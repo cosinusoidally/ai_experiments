@@ -1,5 +1,16 @@
 # Test262 status
 
+2026-11-29, standard Error/conversion/label/eval-this correction (`ad19195`, contract 131):
+
+- Full serial `TZ=UTC` Linux executable: **3292 passed / zero failed, timed
+  out, skipped or not run**. Corpus, selection and limits unchanged. The
+  source snapshot was present; independence is a separate application gate.
+- Harness **405541.245 ms**, process **406.29 s / 578316 KiB**, preceding
+  receipt 377.33 s / 578352 KiB. This unpaired time is higher; an adjacent
+  control and register-local follow-up are pending, not claimed improvements.
+- Receipt: ignored artifacts/ecma-batch-test262.log. No generated image or
+  external corpus changes are included.
+
 2026-11-29, private-inline return correction (`e7779fe`, contract 130):
 
 - Full optimized Linux executable, serial `TZ=UTC`: **3292 executed /

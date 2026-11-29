@@ -45,8 +45,9 @@ Focused receipts show seven previously failing Node-passing files now pass:
 - ecma/Expressions/11.1.1.js
 - ecma_5/strict/10.4.2.js
 
-The remaining Error-family file ecma_3/Exceptions/15.11.5.js compares the text
-of unrelated TypeErrors; it is not fixed by prescribing SpiderMonkey messages.
+The remaining Error-family file ecma_3/Exceptions/15.11.5.js prescribes the
+exact message for constructing Error.prototype; no SpiderMonkey message is
+hardcoded to satisfy that assertion.
 Call/eval/global-environment gaps and implicit with-call receivers are separate
 outstanding issues. Full corpus counts and performance must come from the
 completed acceptance run, not this focused result. Receipts stay ignored under
@@ -59,7 +60,13 @@ unpaired observation is slower and needs an adjacent control before a
 performance-parity claim. Portable Node core passed 15 programs / 321 guest
 assertions before the final GET_THIS change; final cross-host core follows.
 Receipt: ignored artifacts/ecma-batch-test262.log. No generated files are
-checked in. The full ECMA run is in progress at this working checkpoint.
+checked in. The completed full ECMA run now reports **1049 pass / 280 fail
+(39 timeouts) / four existing skips / zero unrun**, 1333 selected. Against
+af3c405 all eight gains also pass Node and no pass was lost. Seven gains are
+listed above; the additional file is the incidental standard-receiver fix
+ecma_5/extensions/extension-methods-reject-null-undefined-this.js. Harness
+630737.369 ms, process 631.06 s / 529524 KiB. This slower unpaired receipt is
+not called performance parity. ECMA_TEST_RESULTS.tsv records all filenames.
 
 The subsequent RegExp/String family cutover is documented in
 [the feature inventory](../../ECMA_FEATURE_GROUPS.md) and

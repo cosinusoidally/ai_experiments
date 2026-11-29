@@ -2,6 +2,37 @@
 
 ## Current target: all Node-passing files except Date first
 
+### Standard Error/conversion/label/eval-this batch, 2026-11-29
+
+- Guest `ad19195` / contract 131, full serial `TZ=UTC`: **1049 passed / 280
+  failed (39 timeouts included) / four existing skips / zero not run**;
+  1333 selected / 1329 executed. Corpus, harness and limits are unchanged.
+- Against `af3c405`: **eight gained passes / zero lost passes**, no missing
+  or extra files. All eight gains also pass Node. Seven are outside extensions
+  directories; the eighth is an incidental standard String receiver fix.
+  The appended `ad19195` TSV column records every filename.
+- Node overlap: **1018 common / 200 Node-only / 31 guest-only**. Date gap
+  remains 81. Excluding extensions directories leaves **154 Node-only**, with
+  **73 outside Date**, down from 161/80. Directory filters are not proof that
+  every remaining case requires only standard ES5.1 features.
+- Harness **630737.369 ms**, process **631.06 s / 529524 KiB**, preceding
+  receipt 604.33 s / 529544 KiB. The unpaired time is higher; an adjacent
+  control is needed before a performance-parity claim.
+- Test262 **3292/3292**. Application/build gates and the separate register-local
+  follow-up are pending. Receipts: ignored artifacts/ecma-batch-full.log and
+  ecma-batch-test262.log. See guest_vm/docs/ecma-node-parity-cleanup.md.
+
+Gained files:
+
+- ecma/Expressions/11.1.1.js
+- ecma_3/Exceptions/15.11.4.4-1.js
+- ecma_5/Exceptions/error-property-enumerability.js
+- ecma_5/extensions/extension-methods-reject-null-undefined-this.js
+- ecma_5/misc/error-undefined-message.js
+- ecma_5/misc/explicit-undefined-optional-argument.js
+- ecma_5/misc/future-reserved-words.js
+- ecma_5/strict/10.4.2.js
+
 ### Private-inline return acceptance, 2026-11-29
 
 - Guest `e7779fe` / contract 130, full serial `TZ=UTC`: **1041 passed /
