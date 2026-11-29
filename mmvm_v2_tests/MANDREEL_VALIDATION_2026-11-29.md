@@ -224,7 +224,7 @@ correction must retain the original whole-function tail-call policy, budget,
 cycle guards, JS semantics and build identity. No runtime cache fields or
 benchmark-specific shortcuts have been introduced.
 
-### Private-inline tail-return correction (stock validation pending)
+### Private-inline tail-return correction (`e7779fe`, broad validation ongoing)
 
 The correction now distinguishes a real native function return from the
 private return scope of an inserted body. Real tails retain tail-call lowering;
@@ -243,6 +243,11 @@ This restores abstraction without manually duplicating the field algorithm.
   versus preceding **239.20 s / 238880 KiB**.
 - RegExp **quick correctness** passes in **67.16 s / 304256 KiB**. This is
   diagnostic only, not a stock acceptance score.
+- Full **stock RegExp passes: 2.82 / 583.79 s / 533504 KiB**, exit zero.
+  The fresh control scored **2.77 / 592.91 s / 468224 KiB**, and the preceding
+  compiler candidate **2.63 / 625.28 s / 533632 KiB**. The score/time gap is
+  recovered in these observations (+1.81% score against control, +7.22%
+  against the preceding candidate); higher RSS remains explicit.
 - Node, js_min and genuine self-build snapshots match, **7928936 bytes**,
   SHA256 `e12deb23dfc0470644682302d68db698f60f555018068ab5ba66c737a0c2e765`.
 - js_min build **95.17 s / 388508 KiB**; genuine self-build **84.13 s /
@@ -251,9 +256,9 @@ This restores abstraction without manually duplicating the field algorithm.
   peak RSS rises, so there is no blanket memory improvement claim.
 
 Native contract/layout stays 130. No runtime cache field, source-parse cache,
-heap override or benchmark-name test is added. Full stock RegExp will run
-first, then the other fourteen stock suites, followed by the final corpus and
-application checks. The completed 15/15 table at the top still belongs to
+heap override or benchmark-name test is added. Full stock RegExp ran first;
+the other fourteen stock suites are now running, followed by the final corpus
+and application checks. The completed 15/15 table at the top still belongs to
 `3136c32` until this follow-up is fully validated. Ignored receipts use the
 `artifacts/mandreel-private-tail-` prefix.
 

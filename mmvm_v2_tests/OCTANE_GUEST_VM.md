@@ -1,5 +1,13 @@
 # Octane guest-VM bring-up and performance approach
 
+2026-11-29 follow-up `e7779fe`: the shared inliner distinguishes a private
+inline return from a real native tail call. Full stock RegExp passes **2.82 /
+583.79 s**, versus fresh accepted control **2.77 / 592.91 s** and preceding
+candidate **2.63 / 625.28 s**. This recovers the measured score/time gap;
+the higher RSS remains reported. Node/i386 core and three-host genuine-build
+identity pass. The rest of the final stock/corpus/application gates are being
+completed; see [the validation report](MANDREEL_VALIDATION_2026-11-29.md).
+
 2026-11-29, Mandreel restoration and bounded accessor inlining (`3136c32`,
 contract 130): **15/15 stock suites pass through js_runner**, including full
 RegExp and repeated stock Gameboy, at the default heap maximum. The preceding
