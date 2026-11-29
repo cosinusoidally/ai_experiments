@@ -14,7 +14,8 @@
   parity. No measurement is hidden by changing limits or selection.
 - All fifteen full stock Octane suites pass, including RegExp **2.82** and
   Mandreel **344**. Node/i386 core and Node/js_min/genuine self-build snapshot
-  identity pass. Final ECMA/application checks are still in progress; see
+  identity pass. Final ECMA preserves all 1333 per-file statuses, and all
+  program/demo/server/GC/packaging gates pass on this candidate; see
   [the validation report](MANDREEL_VALIDATION_2026-11-29.md).
 - Receipts: ignored `artifacts/mandreel-private-tail-test262.log` and `.time`.
 

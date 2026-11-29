@@ -57,7 +57,34 @@ unchanged harness/corpus/limits. Process **377.33 s / 578352 KiB**, harness
 candidate **389.89 s / 578260 KiB**. This is not historical time/RSS parity
 with the older **360.07 s / 512644 KiB** receipt. Source snapshot pathname
 absent. Receipts: `artifacts/mandreel-private-tail-test262.log` and `.time`.
-Final ECMA/application reruns are in progress; earlier complete
+Final ECMA preserves **all 1333 per-file statuses** from `af3c405`: **1041
+pass / 288 fail (39 timeouts included) / four existing skips / zero unrun**,
+1329 executed, zero gained/lost passes and zero missing/extra files. Harness
+**602516.365 ms**, process **604.33 s / 529544 KiB**, versus preceding compiler
+**612.30 s / 529472 KiB** and older **609.94 s / 464040 KiB**. Source snapshot
+pathname absent; corpus/harness/limits unchanged. Receipts:
+`artifacts/mandreel-private-tail-ecma.log` and `.time`.
+Final application and packaging reruns pass on this same `e7779fe` candidate:
+
+- **Seven standalone program gates**, including raw FFI, frontend/net.js
+  compilation, native compiler dependencies, demo8 I/O and multiplexed contexts.
+- **Eight live demos**, including demo8 garage/autodrive transitions, plus
+  **three HTTP examples** with text/binary/index/HEAD/redirect/error checks.
+  These are bounded execution/input/exit checks, not a long endurance or
+  perfect-rendering proof.
+- **Native bounded GC:** 30 audits, 141980 edges, 254 property-index audits,
+  84 embedding collections, one runtime bound function, 8 MiB cap, maximum
+  observed bump **432736**; workload/check time **21894.617 ms**.
+- **61 ELF/launch checks**, including cross-host packaging and source-map
+  page boundaries. Original source snapshot pathname absent throughout the
+  executable gates; input snapshot remains unchanged.
+
+Receipts: ignored `artifacts/mandreel-private-tail-programs/`,
+`artifacts/mandreel-private-tail-apps/`, and
+`artifacts/mandreel-private-tail-packager.log`. No remaining correctness gate
+is pending for this Linux/i386 validation pass. The inherited ECMA failures
+and higher RSS observations above remain explicit. No fresh Windows/WSH or
+external mishmashvm bootstrap run is claimed in this pass. Earlier complete
 `3136c32` gates remain separately identified below.
 
 ## Earlier bounded-inlining sweep (`3136c32`)
@@ -144,7 +171,7 @@ Gameboy is not used for any acceptance score below. Higher score is better.
 
 Receipts: ignored `artifacts/mandreel-growth-octane-SUITE.log` and `.time`.
 
-## Performance comparison: acceptance still in progress
+## Initial performance comparison (history; final acceptance above)
 
 The [November 22 stock sweep](PROPERTY_CUTOVER_VALIDATION_2026-11-22.md)
 predates the current Array/Number/RegExp work. It is historical context, not
@@ -168,7 +195,8 @@ backup checkout or the user's `-O0` executable. Fresh serial stock controls:
 The RegExp control completes in **592.91 s / 468224 KiB**, versus candidate
 **609.15 s / 533760 KiB**. RayTrace and Splay have larger score differences;
 these initial gaps motivated the profiling and adjacent repeats recorded below.
-The RegExp no-performance-regression gate remains open. Candidate RayTrace
+The RegExp performance gate was open at this checkpoint; `e7779fe` recovers
+the measured score/time gap above. Candidate RayTrace
 RSS **261504 KiB** is lower than this
 control's **297856 KiB**, and candidate Splay **402688 KiB** is lower than
 control **419584 KiB**; the old historical RSS comparison alone would have
@@ -179,7 +207,7 @@ Receipts: ignored `artifacts/mandreel-control-SUITE.log` and `.time`.
 The stock Gameboy control itself reproduced the severe repeated-call slowdown;
 its interrupted run is not a passing baseline score.
 
-### Bounded accessor inlining follow-up (validation in progress)
+### Bounded accessor inlining follow-up (`3136c32`, history)
 
 Both old and new constants resolvers remain eligible for small-body inlining
 (36 versus 62 IR nodes), disproving the initial cutoff hypothesis. However,
@@ -196,8 +224,8 @@ PdfJS **787**. Adjacent serial Splay repeats reveal substantial variation:
 - Bounded-inlining candidate: **667, 661, 654**, median **661** (0.90% lower).
 
 The earlier isolated **702 versus 649** comparison therefore overstates the
-repeatable Splay gap. This is not proof of exact parity; larger paired samples
-and the broader final-candidate gates remain open. A separate collector-hoist
+repeatable Splay gap. This is not proof of exact parity; the subsequent paired
+samples and final-candidate gates are recorded separately. A collector-hoist
 and compiler lookup-order experiment produced no useful measured gain and is
 not retained. These uncommitted experiments are not hidden acceptance passes.
 
@@ -278,7 +306,7 @@ retains the original whole-function tail-call policy, budget, cycle guards,
 JS semantics and build identity. No runtime cache fields or
 benchmark-specific shortcuts have been introduced.
 
-### Private-inline tail-return correction (`e7779fe`, broad validation ongoing)
+### Private-inline tail-return correction (`e7779fe`, validated)
 
 The correction now distinguishes a real native function return from the
 private return scope of an inserted body. Real tails retain tail-call lowering;
@@ -312,7 +340,7 @@ This restores abstraction without manually duplicating the field algorithm.
 Native contract/layout stays 130. No runtime cache field, source-parse cache,
 heap override or benchmark-name test is added. Full stock RegExp ran first,
 then all fourteen other stock suites passed. Final corpus and application
-checks are in progress; the top table now records this `e7779fe` sweep.
+checks also pass as recorded at the top; the top table records this `e7779fe` sweep.
 Ignored receipts use the
 `artifacts/mandreel-private-tail-` prefix.
 

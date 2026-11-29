@@ -7,9 +7,8 @@ path: combined **344 / 131.87 s / 574628 KiB**, default heap maximum, exit zero.
 All **15 stock Octane suites** pass on that candidate, including full RegExp
 **2.82 / 583.79 s**, which recovers its measured control score/time gap.
 Node/i386 core and genuine cross-host build identity pass. Final-candidate
-corpus/application reruns are in progress; the preceding `3136c32` passes
-full Test262, exact ECMA baseline parity and all program/demo/server/package
-gates. See the separately scoped
+full Test262 **3292/3292**, exact ECMA baseline parity, bounded GC and all
+program/demo/server/package gates pass. See the separately scoped
 [current validation report](../MANDREEL_VALIDATION_2026-11-29.md).
 
 The first working storage-path observation follows, retained as history:
@@ -32,7 +31,8 @@ passes 30 audits / 141980 edges / 254 property-index audits at an 8 MiB cap.
 Full Test262 on the subsequent small-page candidate passes **3292/3292**.
 Full ECMA preserves every baseline per-file result: **1041 pass / 288 fail
 (39 timeouts included) / four existing skips**, zero unrun. The broad
-application/Octane acceptance is still in progress.
+application/Octane acceptance was still in progress at that intermediate
+checkpoint; the completed final gates are linked above.
 
 The small-page candidate also passes full stock Mandreel: **140** throughput,
 **786** latency, combined **332**, **136.55 s / 574648 KiB**, exit zero.
@@ -134,7 +134,7 @@ engine layout. The existing 64 KiB eligibility cutoff is unchanged. Contract
 130 additionally identifies backed program payloads and allocation-size
 diagnostics; see the current data-structure and compilation documentation.
 
-## Validation so far
+## Intermediate validation history
 
 - Node public versus consuming compilation agrees for unchanged Richards and
   the TypeScript compiler source, including bytecode/register/constant values.
@@ -143,8 +143,8 @@ diagnostics; see the current data-structure and compilation documentation.
   diagnostics and cross-host executable packaging. The diagnostic fixture
   deliberately declines an invalid internal constructor request: ordinary
   ReferenceError uses the shell's separate exit/status reporting contract.
-- Full stock Mandreel passes as recorded above. Broad regression validation
-  is in progress; no complete-suite no-regression claim is made yet.
+- Full stock Mandreel passed at this stage. Broad validation was still
+  underway; the final report above separately records completed acceptance.
 - Node, js_min and genuine self-hosted builds of the committed storage change
   produce identical **7918616-byte** snapshots, SHA256
   `a037806beb455bb60adc0bdd3446456020b995a68d8940812063650fe2eccced`.
@@ -163,7 +163,7 @@ diagnostics; see the current data-structure and compilation documentation.
   **3292** tests in **380.20 s / 578308 KiB**. See `TEST262_STATUS.md` for the
   preceding timing and the distinction between corpus and independence checks.
   Stock Mandreel is rechecked above; final-candidate cross-host build identity
-  remains pending. Its Node-produced snapshot is **7919184 bytes**, SHA256
+  was not yet rechecked at that stage. Its Node-produced snapshot is **7919184 bytes**, SHA256
   `a0cb0f91d70cb9f1248ab19113679c7fe647c04e8f39123de8afcb80cc0a7927`.
 
 ## Repeated-array regression found during stock Octane acceptance

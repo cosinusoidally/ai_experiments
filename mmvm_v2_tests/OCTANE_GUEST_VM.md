@@ -8,7 +8,9 @@ inline return from a real native tail call. Full stock RegExp passes **2.82 /
 candidate **2.63 / 625.28 s**. This recovers the measured score/time gap;
 the higher RSS remains reported. Node/i386 core and three-host genuine-build
 identity pass. Mandreel scores **344 / 131.87 s**, Gameboy **822**, zlib **574**,
-Typescript **1406**. Final corpus/application reruns are being completed;
+Typescript **1406**. Final Test262 **3292/3292**, exact ECMA baseline parity,
+Node/i386 core, eight demos, three servers, bounded GC, seven program gates
+and 61 ELF/launch checks pass on this candidate;
 see [the validation report](MANDREEL_VALIDATION_2026-11-29.md) for every score,
 time/RSS observation, controls, and the higher RSS on some workloads.
 

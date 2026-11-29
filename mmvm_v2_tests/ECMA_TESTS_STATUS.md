@@ -2,6 +2,23 @@
 
 ## Current target: all Node-passing files except Date first
 
+### Private-inline return acceptance, 2026-11-29
+
+- Guest `e7779fe` / contract 130, full serial `TZ=UTC`: **1041 passed /
+  288 failed (39 timeouts included) / four configured skips / zero not run**;
+  1333 selected / 1329 executed. **All 1333 per-file statuses match `af3c405`**,
+  with zero gained/lost passes and zero missing/extra files.
+- Exact Node overlap remains **1010 common / 208 Node-only / 31 guest-only**;
+  outside-Date coverage **917/1044**, gap **127**; Date gap **81**. No corpus,
+  harness, instruction limit, timeout or exclusion changes.
+- Harness **602516.365 ms**, process **604.33 s / 529544 KiB**; preceding
+  compiler candidate **612.30 s / 529472 KiB**, accepted contract-124 receipt
+  **609.94 s / 464040 KiB**. Time is lower in these observations, but the
+  higher RSS remains explicit; no historical memory-parity claim.
+- Original source snapshot pathname absent. Receipts: ignored
+  `artifacts/mandreel-private-tail-ecma.log` and `.time`. The retained
+  `af3c405` TSV column still describes every current result.
+
 ### Bounded accessor-chain acceptance, 2026-11-29
 
 - Guest `3136c32` / contract 130, full serial `TZ=UTC`: **1041 passed /
