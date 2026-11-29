@@ -2,6 +2,23 @@
 
 ## Current target: all Node-passing files except Date first
 
+### Bounded accessor-chain acceptance, 2026-11-29
+
+- Guest `3136c32` / contract 130, full serial `TZ=UTC`: **1041 passed /
+  288 failed (39 timeouts included) / four configured skips / zero not run**;
+  1333 selected / 1329 executed. **Every per-file status matches `af3c405`**;
+  zero lost passes, gained passes, missing files or extra files.
+- Exact Node overlap remains **1010 common / 208 Node-only / 31 guest-only**;
+  outside-Date coverage **917/1044**, gap **127**; Date gap **81**.
+- Harness **610521.616 ms**, process **612.30 s / 529472 KiB**. The preceding
+  storage candidate was **621.27 s / 529604 KiB**, and the accepted
+  contract-124 receipt was **609.94 s / 464040 KiB**. Execution time is close
+  to that older receipt, but peak RSS is higher; this is not a memory-parity
+  claim. No corpus, harness, limits or exclusions changed.
+- Source snapshot pathname absent during executable execution. Receipts:
+  ignored `artifacts/mandreel-transitive-ecma.log` and `.time`.
+  The retained `af3c405` TSV column still describes every current status.
+
 ### Mandreel storage restoration acceptance, 2026-11-29
 
 - Fresh optimized contract-130 executable, serial `TZ=UTC`: **1041 passed /

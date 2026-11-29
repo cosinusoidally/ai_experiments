@@ -181,7 +181,7 @@ show essentially unchanged build times, with lower self-hosted peak RSS;
 they are not an isolated large-speedup claim. Receipts use ignored
 `artifacts/mandreel-transitive-build-{node,jsmin,self}` and
 `artifacts/mandreel-transitive-core-jsmin` prefixes. A new full stock sweep,
-ECMA and live application gates are still pending for this compiler follow-up;
+Live application and packaging gates now pass for this compiler follow-up;
 the complete 15/15 table above belongs to `2efad9a`.
 
 Final compiler-candidate Test262 passes **3292/3292**, zero failures/timeouts/
@@ -190,6 +190,39 @@ Harness **389152.161 ms**, summed tests **367920.472 ms**, process
 **389.89 s / 578260 KiB**. This is slower than the preceding **380.20 s**
 observation, not an improvement claim. Receipt:
 `artifacts/mandreel-transitive-test262.log` and `.time`.
+
+Final compiler-candidate ECMA preserves all **1333 per-file statuses** from
+`af3c405`: **1041 pass / 288 fail (39 timeouts included) / four configured
+skips / zero unrun**, 1329 executed. No gained/lost passes or missing/extra
+files. Harness **610521.616 ms**, process **612.30 s / 529472 KiB**, versus
+the older **609.94 s / 464040 KiB** receipt. Source snapshot pathname absent;
+corpus, harness and limits unchanged. Receipts:
+`artifacts/mandreel-transitive-ecma.log` and `.time`. The nonzero process
+status reflects the known failures, not a new regression.
+
+Final compiler-candidate executable gates, original source snapshot pathname
+absent throughout:
+
+- All **seven program gates** pass: bounded structural GC, raw FFI, frontend,
+  unchanged net.js compilation, native compiler dependencies, demo8 I/O and
+  multiplexed contexts. Native GC: **30 audits / 141980 edges / 254 property
+  index audits / 84 embedding collections**, 8 MiB cap, maximum bump **432736**.
+- All **eight live demos** pass bounded window/input/exit checks; demo8 includes
+  garage and autodrive transitions. No long endurance/perfect-image claim.
+- All **three HTTP examples** pass; file servers include directory listing,
+  text/binary content, HEAD, escaped paths, redirects and missing-file checks.
+- **61 ELF/launch checks** pass, including source-map page boundaries and
+  cross-host packaging. Receipts: `artifacts/mandreel-transitive-programs/`,
+  `artifacts/mandreel-transitive-apps/`, and
+  `artifacts/mandreel-transitive-packager.log`.
+
+The remaining acceptance issue is RegExp performance, not a known correctness
+failure. Inspection identifies a forwarding-helper call left inside a private
+inline return scope: the inliner currently treats that return as a real native
+tail position and declines another eligible small body. The forthcoming
+correction must retain the original whole-function tail-call policy, budget,
+cycle guards, JS semantics and build identity. No runtime cache fields or
+benchmark-specific shortcuts have been introduced.
 
 ## Correctness/build gates and their scope
 
@@ -204,8 +237,8 @@ observation, not an improvement claim. Receipt:
   corpus receipts; the shared array-growth change requires new checks.
 - The main storage fix has identical Node/js_min/genuine self-build snapshots,
   61 packager checks and seven standalone program gates. Compiler-candidate
-  build identity and Test262 are now rechecked above; ECMA, packager/program
-  and live demo/server follow-ups remain pending.
+  build identity, Test262, ECMA, packager/program and live demo/server gates
+  are now rechecked above. RegExp's performance gap remains explicit.
 
 ## What was fixed
 
