@@ -1,5 +1,23 @@
 # Test262 status
 
+2026-11-29, bounded accessor-chain inlining (`3136c32`, contract 130):
+
+- Fresh optimized Linux executable, serial `TZ=UTC`: **3292 executed /
+  3292 passed / zero failures / zero timeouts / zero unrun**. Source snapshot
+  pathname absent. Corpus, harness, exclusions and limits are unchanged.
+- Harness **389152.161 ms**, summed tests **367920.472 ms**; process
+  **389.89 s / 578260 KiB**. The preceding storage candidate was
+  **380.20 s / 578308 KiB**; the previous accepted contract-124 receipt was
+  **360.07 s / 512644 KiB**. These single-run observations show higher time,
+  not a Test262 speedup. Matched-control investigation remains separate from
+  the completed correctness gate.
+- Node/i386 core and Node/js_min/genuine self-build snapshot identity pass.
+  The self-hosted build remains **88.34 s / 512792 KiB**, versus preceding
+  **88.09 s / 526664 KiB**. See
+  [the validation report](MANDREEL_VALIDATION_2026-11-29.md) for scope and
+  pending final-candidate Octane/application gates.
+- Receipts: ignored `artifacts/mandreel-transitive-test262.log` and `.time`.
+
 2026-11-29, restored large-program storage (contract 130):
 
 - Fresh optimized Linux executable, serial `TZ=UTC`: **3292 executed /

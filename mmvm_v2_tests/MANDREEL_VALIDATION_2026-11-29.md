@@ -102,6 +102,18 @@ and the broader final-candidate gates remain open. A separate collector-hoist
 and compiler lookup-order experiment produced no useful measured gain and is
 not retained. These uncommitted experiments are not hidden acceptance passes.
 
+Additional adjacent stock pairs on the bounded-inlining candidate:
+
+- RayTrace: **254 -> 262**, then **251 -> 276**, control -> candidate.
+- CodeLoad: **95.1 -> 95.7**, then **95.3 -> 94.4**; the mean score ratios
+  are effectively equal (about 0.2% lower overall).
+
+These probes no longer reproduce the isolated large score gaps. They are
+small serial samples, not a claim of exact deterministic throughput. Ignored
+receipts use `artifacts/mandreel-paired-SUITE-VARIANT-ROUND` and
+`artifacts/mandreel-splay-VARIANT-ROUND` prefixes. A full final-candidate
+15-suite stock sweep through the ordinary js_runner snapshot path is underway.
+
 Node and i386 js_min core pass the bounded-inlining implementation, including
 the extended existing graph integration check for nested return scopes and
 memory effects, rather than new language micro-tests. js_min core takes
@@ -123,8 +135,15 @@ show essentially unchanged build times, with lower self-hosted peak RSS;
 they are not an isolated large-speedup claim. Receipts use ignored
 `artifacts/mandreel-transitive-build-{node,jsmin,self}` and
 `artifacts/mandreel-transitive-core-jsmin` prefixes. A new full stock sweep,
-full corpora and live application gates are still pending for this compiler
-follow-up; the complete 15/15 table above belongs to `2efad9a`.
+ECMA and live application gates are still pending for this compiler follow-up;
+the complete 15/15 table above belongs to `2efad9a`.
+
+Final compiler-candidate Test262 passes **3292/3292**, zero failures/timeouts/
+unrun, unchanged corpus/harness/limits, source snapshot pathname absent.
+Harness **389152.161 ms**, summed tests **367920.472 ms**, process
+**389.89 s / 578260 KiB**. This is slower than the preceding **380.20 s**
+observation, not an improvement claim. Receipt:
+`artifacts/mandreel-transitive-test262.log` and `.time`.
 
 ## Correctness/build gates and their scope
 
