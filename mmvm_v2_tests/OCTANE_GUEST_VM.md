@@ -1,5 +1,12 @@
 # Octane guest-VM bring-up and performance approach
 
+2026-11-29, Mandreel restoration (`2efad9a`, contract 130): **15/15 stock
+suites pass**, including full RegExp and repeated stock Gameboy, at the default
+heap maximum. The [current validation report](MANDREEL_VALIDATION_2026-11-29.md)
+records all scores/time/RSS, known costs, and pending matched-control and
+broader final-candidate gates. This is a completed correctness sweep, not
+yet a no-performance-regression claim. Older entries below are historical.
+
 Property-reference cleanup audit, 2026-11-22: **14 stock suites pass with
 scores; RegExp passes quick correctness separately** (no new stock RegExp
 score). Mandreel remains working. Scores/time/RSS, immediate-baseline pairs
