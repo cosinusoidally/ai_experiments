@@ -1,5 +1,66 @@
 # Standard-semantics cleanup toward the Node-passing ECMA set
 
+## Active standard-feature batch, 2026-11-29 (contract 131)
+
+The starting full comparison is 1041 pass / 288 fail (including 39 timeouts) /
+four configured skips, with 208 Node-only passes. Excluding the 47 gaps under
+extensions directories leaves 161, of which 81 are in Date directories and
+80 outside. These directory counts are not semantic classifications: several
+ordinary-directory files require nonstandard function.arguments, __proto__,
+destructuring or block-function semantics. Others compare unspecified exact
+error messages or modern numeric-key enumeration order. Do not add extensions
+or alter insertion ordering just to move their counts. No corpus files or
+harness limits are changed.
+
+Approach: diagnose existing failures by shared operation, repair standard
+semantics in the guest, retain native fast paths, and validate exact filename
+sets rather than compensating for regressions with unrelated new passes.
+Descriptor dictionary/middle tests initially hit the ten-second watchdog,
+without demonstrating a descriptor assertion defect. They remain performance
+targets, not a reason to extend limits or special-case the test model.
+
+Implemented changes (full ECMA/application/build acceptance still pending):
+
+- Error construction shares standard own/inherited property policy in kernel
+  and portable execution. Omitted/undefined messages allocate no entry; supplied
+  messages are non-enumerable, and names come from prototypes. One constructor
+  catalog replaces repeated subtype initialization. The generic ToString path
+  no longer mistakes arbitrary own name/message fields for Error conversion.
+- String.substr retains its existing bounded-integer kernel, with a guest
+  continuation for receiver/argument conversion and undefined length. There
+  is no host String call or new benchmark-specific path.
+- Label declarations and break/continue labels use the parser's normal
+  strict Identifier validation rather than bypassing future-reserved checks.
+- GET_THIS reads the nearest function activation's normalized receiver instead
+  of always returning the global object. Kernel, portable and threaded paths
+  agree, and portable lookup no longer depends on a host-side metadata cache.
+
+Focused receipts show seven previously failing Node-passing files now pass:
+
+- ecma_3/Exceptions/15.11.4.4-1.js
+- ecma_5/Exceptions/error-property-enumerability.js
+- ecma_5/misc/error-undefined-message.js
+- ecma_5/misc/explicit-undefined-optional-argument.js
+- ecma_5/misc/future-reserved-words.js
+- ecma/Expressions/11.1.1.js
+- ecma_5/strict/10.4.2.js
+
+The remaining Error-family file ecma_3/Exceptions/15.11.5.js compares the text
+of unrelated TypeErrors; it is not fixed by prescribing SpiderMonkey messages.
+Call/eval/global-environment gaps and implicit with-call receivers are separate
+outstanding issues. Full corpus counts and performance must come from the
+completed acceptance run, not this focused result. Receipts stay ignored under
+artifacts/ecma-{errors,builtins,this}-* and ecma-gaps-baseline.log.
+
+The first complete contract-131 Test262 run passes **3292/3292**, zero failures,
+with unchanged selection and limits: harness 405541.245 ms, process 406.29 s /
+578316 KiB. The earlier contract-130 receipt is 377.33 s / 578352 KiB; this
+unpaired observation is slower and needs an adjacent control before a
+performance-parity claim. Portable Node core passed 15 programs / 321 guest
+assertions before the final GET_THIS change; final cross-host core follows.
+Receipt: ignored artifacts/ecma-batch-test262.log. No generated files are
+checked in. The full ECMA run is in progress at this working checkpoint.
+
 The subsequent RegExp/String family cutover is documented in
 [the feature inventory](../../ECMA_FEATURE_GROUPS.md) and
 [the implementation reference](regexp-and-string.md). Its full checkpoint

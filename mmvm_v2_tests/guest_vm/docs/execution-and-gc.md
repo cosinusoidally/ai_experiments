@@ -1,5 +1,25 @@
 # Execution, boundaries and garbage collection
 
+## Execution-context this and eval
+
+Ordinary function bodies resolve `this` to their dedicated activation slot.
+Global/eval bytecode also uses `GET_THIS`. From contract 131 that instruction
+finds the nearest enclosing function activation's `this` slot, skipping catch
+and with records; only a chain without a function this binding selects the
+context global object. `environmentThisCellKernel` reads named environment and
+program accessors without allocating or consulting portable metadata caches.
+The portable interpreter and threaded JS backend use Runtime.evalThisBinding,
+which reads the same heap-resident program layout.
+
+This preserves a strict caller's undefined receiver and the identity of a
+sloppy caller's already-boxed primitive through direct eval. Eval must not
+substitute the global object or box the primitive a second time. Ordinary
+named `this` resolution still cannot be intercepted by a with object's
+properties. This change does not implement the separate missing implicit
+receiver for calls to identifiers resolved through a with environment.
+
+## Context construction
+
 Context construction preflights its global object, context record and packed
 global-property backing as one aggregate requirement. Normal creation is a
 cached-count/tail-capacity check. Under pressure, allocator ownership is first

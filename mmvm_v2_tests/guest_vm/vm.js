@@ -342,7 +342,7 @@
         loadLibrary("guest_vm/object_runtime.js");
         var stringPrimitives = runtime.makeObject();
         var stringPrimitiveNames = ["charAt", "charCodeAt", "indexOf", "lastIndexOf",
-            "substring", "toLowerCase", "toUpperCase"];
+            "substring", "substr", "toLowerCase", "toUpperCase"];
         for (var stringIndex = 0; stringIndex < stringPrimitiveNames.length; stringIndex++) {
             var stringName = stringPrimitiveNames[stringIndex];
             var stringMethod = runtime.getProperty(runtime.stringPrototype, stringName);

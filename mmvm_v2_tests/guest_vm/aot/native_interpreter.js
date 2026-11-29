@@ -848,7 +848,9 @@
                     (pc + FIRST_OPERAND) * WORD_BYTES);
                 var getThisTarget = registerAddress +
                     getThisTargetIndex * RecordLayout.VALUE_CELL_BYTES;
-                setValueCellReference(getThisTarget, globalObject);
+                var thisBindingCell = environmentThisCellKernel(heapBase, environment);
+                if (thisBindingCell === 0) setValueCellReference(getThisTarget, globalObject);
+                else copyValueCell(getThisTarget, thisBindingCell);
                 pc = pc + TWO_WORD_INSTRUCTION;
             } else if (opcode === Bytecode.GET_GLOBAL || opcode === Bytecode.GET_NAME) {
                 var globalTargetIndex = load32(
@@ -6532,8 +6534,7 @@
                 heapBase, state, intrinsicTarget,
                 valueCellReference(0, vectorCellAddress(heapBase, stringSupport,
                     RuntimeSupportLayout.RESTRICTED_PROPERTY_MESSAGE)),
-                RuntimeSupportLayout.TYPE_ERROR_PROTOTYPE,
-                RuntimeSupportLayout.TYPE_ERROR_NAME, stringSupport);
+                RuntimeSupportLayout.TYPE_ERROR_PROTOTYPE, stringSupport);
             if (restrictedError === 1) {
                 if (unwindExceptionKernel(heapBase, state, frame, intrinsicTarget) === 1) {
                     return INTRINSIC_RESULT_EXCEPTION_HANDLED;
@@ -6648,8 +6649,7 @@
                     intrinsicTarget, valueCellReference(0, vectorCellAddress(
                         heapBase, stringSupport,
                         RuntimeSupportLayout.MALFORMED_URI_MESSAGE)),
-                    RuntimeSupportLayout.URI_ERROR_PROTOTYPE,
-                    RuntimeSupportLayout.URI_ERROR_NAME, stringSupport);
+                    RuntimeSupportLayout.URI_ERROR_PROTOTYPE, stringSupport);
                 if (uriErrorAllocated === 1) {
                     if (unwindExceptionKernel(
                             heapBase, state, frame, intrinsicTarget) === 1) {
@@ -11293,8 +11293,7 @@
         if (message === 0) return 0;
         return allocateErrorKernel(
             heapBase, state, targetCell, message,
-            RuntimeSupportLayout.REFERENCE_ERROR_PROTOTYPE,
-            RuntimeSupportLayout.REFERENCE_ERROR_NAME, stringSupport);
+            RuntimeSupportLayout.REFERENCE_ERROR_PROTOTYPE, stringSupport);
     }
 
     function errorConstructorKernel(heapBase, state, targetCell, registerAddress,
@@ -11315,20 +11314,23 @@
         var prototypeIndex = ERROR_CONSTRUCTOR_PROTOTYPE_BASE +
             (intrinsicId - NativeIntrinsics.FIRST_ERROR_CONSTRUCTOR) *
             ERROR_CONSTRUCTOR_RECORD_STRIDE;
+        var message = 0;
+        if (messageCount !== 0) message = valueCellReference(0, targetCell);
         return allocateErrorKernel(heapBase, state, targetCell,
-            valueCellReference(0, targetCell), prototypeIndex,
-            prototypeIndex + ERROR_CONSTRUCTOR_NAME_OFFSET, stringSupport);
+            message, prototypeIndex, stringSupport);
     }
 
     function allocateErrorKernel(
-            heapBase, state, targetCell, message, prototypeIndex,
-            nameIndex, stringSupport) {
-        var errorBytes = OBJECT_RECORD_BYTES + RecordLayout.PROPERTY_STORAGE_PAIR_BYTES;
+            heapBase, state, targetCell, message, prototypeIndex, stringSupport) {
+        /* Names live on Error prototypes. Zero is the absent-message
+         * sentinel, distinct from a reference to the empty string. */
+        var errorBytes = OBJECT_RECORD_BYTES;
+        if (message !== 0) errorBytes = errorBytes + RecordLayout.PROPERTY_STORAGE_SINGLE_BYTES;
         if (reserveNativeAllocationKernel(
                 heapBase, state, errorBytes) === 0) return 0;
         var errorObject = engineHeapBump(heapBase, state);
         var errorStorage = errorObject + OBJECT_RECORD_BYTES;
-        var errorEnd = errorStorage + RecordLayout.PROPERTY_STORAGE_PAIR_BYTES;
+        var errorEnd = errorObject + errorBytes;
         if (errorEnd > engineHeapLimit(heapBase, state)) return 0;
         var prototypeCell = vectorCellAddress(
             heapBase, stringSupport, prototypeIndex);
@@ -11338,16 +11340,15 @@
         setRecordFlags(heapBase, errorObject, OBJECT_CLASS_ERROR_FLAG);
         setObjectPrototype(heapBase, errorObject,
             valueCellReference(0, prototypeCell));
-        initializeOwnPropertyStorageKernel(heapBase, errorObject, errorStorage, 2);
+        setObjectPropertyHead(heapBase, errorObject, 0);
         setObjectExtensible(heapBase, errorObject, 1);
         setObjectReserved(heapBase, errorObject, 0);
-        initializeOwnDataEntryKernel(heapBase, errorObject, 1,
-            vectorCellAddress(heapBase, stringSupport, RuntimeSupportLayout.MESSAGE_KEY),
-            DEFAULT_PROPERTY_ATTRIBUTES, message);
-        initializeOwnDataEntryKernel(heapBase, errorObject, 2,
-            vectorCellAddress(heapBase, stringSupport, RuntimeSupportLayout.NAME_KEY),
-            DEFAULT_PROPERTY_ATTRIBUTES, valueCellReference(0,
-                vectorCellAddress(heapBase, stringSupport, nameIndex)));
+        if (message !== 0) {
+            initializeOwnPropertyStorageKernel(heapBase, errorObject, errorStorage, 1);
+            initializeOwnDataEntryKernel(heapBase, errorObject, 1,
+                vectorCellAddress(heapBase, stringSupport, RuntimeSupportLayout.MESSAGE_KEY),
+                PropertyAttributes.WRITABLE | PropertyAttributes.CONFIGURABLE, message);
+        }
         setValueCellReference(targetCell, errorObject);
         setEngineHeapBump(
             heapBase, state, errorEnd);
@@ -11361,8 +11362,7 @@
             valueCellReference(0, vectorCellAddress(
                 heapBase, stringSupport,
                 RuntimeSupportLayout.NOT_CALLABLE_MESSAGE)),
-            RuntimeSupportLayout.TYPE_ERROR_PROTOTYPE,
-            RuntimeSupportLayout.TYPE_ERROR_NAME, stringSupport);
+            RuntimeSupportLayout.TYPE_ERROR_PROTOTYPE, stringSupport);
     }
 
     function propertyAccessTypeErrorKernel(heapBase, state, frame, pc, opcode,
@@ -11399,8 +11399,7 @@
         if (allocateErrorKernel(heapBase, state, errorCell,
                 valueCellReference(0, vectorCellAddress(heapBase, stringSupport,
                     messageIndex)),
-                RuntimeSupportLayout.TYPE_ERROR_PROTOTYPE,
-                RuntimeSupportLayout.TYPE_ERROR_NAME, stringSupport) === 0) {
+                RuntimeSupportLayout.TYPE_ERROR_PROTOTYPE, stringSupport) === 0) {
             return unsupportedExitKernel(heapBase, state, frame, pc, opcode, instructions);
         }
         if (unwindExceptionKernel(heapBase, state, frame, errorCell) === 0) {

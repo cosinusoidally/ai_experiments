@@ -19,9 +19,12 @@
         var error = runtime.makeObjectWithPrototype(
             prototype || runtime.objectPrototype);
         runtime.linearHeap.setFlags(error.heapAddress, HeapRecords.ObjectClassFlags.ERROR);
-        runtime.setProperty(error, "name", name || "Error");
-        runtime.setProperty(error, "message",
-            message === undefined ? "" : String(message));
+        /* ES5.1 15.11.1.1: the name is inherited. An absent/undefined
+         * message creates no own property; supplied messages are WC, not
+         * enumerable. Keep imported execution errors on this same path. */
+        if (message !== undefined) {
+            runtime.defineBuiltinProperty(error, "message", runtime.toString(message));
+        }
         return error;
     }
 
@@ -44,47 +47,20 @@
 
     function install(runtime) {
         runtime.errorPrototypes = {};
-        var errorPrototype = runtime.makeObjectWithPrototype(
-            runtime.objectPrototype);
-        runtime.defineBuiltinProperty(errorPrototype, "name", "Error");
-        runtime.defineBuiltinProperty(errorPrototype, "message", "");
-        runtime.errorPrototypes.$Error = errorPrototype;
-        runtime.setGlobal("Error",
-            makeErrorConstructor(runtime, "Error", errorPrototype));
-        var subtypePrototype = runtime.makeObjectWithPrototype(errorPrototype);
-        runtime.defineBuiltinProperty(subtypePrototype, "name", "EvalError");
-        runtime.errorPrototypes.$EvalError = subtypePrototype;
-        runtime.setGlobal("EvalError",
-            makeErrorConstructor(runtime, "EvalError", subtypePrototype));
-        subtypePrototype = runtime.makeObjectWithPrototype(errorPrototype);
-        runtime.defineBuiltinProperty(subtypePrototype, "name", "RangeError");
-        runtime.errorPrototypes.$RangeError = subtypePrototype;
-        runtime.setGlobal("RangeError",
-            makeErrorConstructor(runtime, "RangeError", subtypePrototype));
-        subtypePrototype = runtime.makeObjectWithPrototype(errorPrototype);
-        runtime.defineBuiltinProperty(subtypePrototype, "name", "ReferenceError");
-        runtime.errorPrototypes.$ReferenceError = subtypePrototype;
-        runtime.setGlobal("ReferenceError",
-            makeErrorConstructor(runtime, "ReferenceError", subtypePrototype));
-        subtypePrototype = runtime.makeObjectWithPrototype(errorPrototype);
-        runtime.defineBuiltinProperty(subtypePrototype, "name", "SyntaxError");
-        runtime.errorPrototypes.$SyntaxError = subtypePrototype;
-        runtime.setGlobal("SyntaxError",
-            makeErrorConstructor(runtime, "SyntaxError", subtypePrototype));
-        subtypePrototype = runtime.makeObjectWithPrototype(errorPrototype);
-        runtime.defineBuiltinProperty(subtypePrototype, "name", "TypeError");
-        runtime.errorPrototypes.$TypeError = subtypePrototype;
-        runtime.setGlobal("TypeError",
-            makeErrorConstructor(runtime, "TypeError", subtypePrototype));
-        subtypePrototype = runtime.makeObjectWithPrototype(errorPrototype);
-        runtime.defineBuiltinProperty(subtypePrototype, "name", "URIError");
-        runtime.errorPrototypes.$URIError = subtypePrototype;
-        runtime.setGlobal("URIError",
-            makeErrorConstructor(runtime, "URIError", subtypePrototype));
+        var names = NativeIntrinsics.ERROR_CONSTRUCTOR_NAMES;
+        for (var index = 0; index < names.length; index++) {
+            var name = names[index];
+            var prototype = runtime.makeObjectWithPrototype(index === 0 ?
+                runtime.objectPrototype : runtime.errorPrototypes.$Error);
+            runtime.defineBuiltinProperty(prototype, "name", name);
+            runtime.defineBuiltinProperty(prototype, "message", "");
+            runtime.errorPrototypes["$" + name] = prototype;
+            runtime.setGlobal(name, makeErrorConstructor(runtime, name, prototype));
+        }
         var toStringFunction = runtime.makeNativeFunction(
             "Error.toString", intrinsicImplementedByRuntime);
         toStringFunction.errorToString = true;
-        runtime.defineBuiltinProperty(errorPrototype, "toString", toStringFunction);
+        runtime.defineBuiltinProperty(runtime.errorPrototypes.$Error, "toString", toStringFunction);
     }
 
     var api = {install: install, makeErrorObject: makeErrorObject};

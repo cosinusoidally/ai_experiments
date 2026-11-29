@@ -61,6 +61,23 @@
         var last = end === undefined ? text.length : position(end, text.length);
         return call(primitives.substring, text, first, last);
     };
+    /* Normalize in guest code before entering the bounded integer primitive.
+     * In particular, explicit undefined means the remaining string, not zero.
+     * Receiver/argument conversion may invoke user code and must stay rooted
+     * in an ordinary guest frame rather than exit into host String methods. */
+    this.__guestStringSubstr = function (start, length) {
+        "use strict";
+        var text = receiver(this), size = text.length;
+        var first = integer(start);
+        if (first < 0) {
+            first = size + first;
+            if (first < 0) first = 0;
+        } else if (first > size) first = size;
+        var count = length === undefined ? size - first : integer(length);
+        if (count < 0) count = 0;
+        else if (count > size - first) count = size - first;
+        return call(primitives.substr, text, first, count);
+    };
     this.__guestStringToLowerCase = function () {
         "use strict";
         return call(primitives.toLowerCase, receiver(this));

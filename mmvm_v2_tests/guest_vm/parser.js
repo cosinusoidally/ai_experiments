@@ -201,7 +201,7 @@
         if (this.current.kind === "identifier" &&
             this.peek(false).kind === "punctuator" &&
             this.lookahead.value === ":") {
-            var label = this.advance(false).value;
+            var label = this.expectIdentifier().value;
             this.expectPunctuator(":", true);
             return {type: "LabeledStatement", label: label,
                     body: this.parseStatement()};
@@ -325,7 +325,7 @@
         this.advance(false);
         var label = null;
         if (this.current.kind === "identifier" && !this.current.lineBefore) {
-            label = this.advance(false).value;
+            label = this.expectIdentifier().value;
         }
         if (this.isPunctuator(";")) this.advance(true);
         return {type: "BreakStatement", label: label};
@@ -335,7 +335,7 @@
         this.advance(false);
         var label = null;
         if (this.current.kind === "identifier" && !this.current.lineBefore) {
-            label = this.advance(false).value;
+            label = this.expectIdentifier().value;
         }
         if (this.isPunctuator(";")) this.advance(true);
         return {type: "ContinueStatement", label: label};

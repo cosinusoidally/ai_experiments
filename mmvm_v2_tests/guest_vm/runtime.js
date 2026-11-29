@@ -1019,10 +1019,12 @@
     Runtime.prototype.evalThisBinding = function (context, environment) {
         var current = environment;
         while (current) {
-            var metadata = this.environmentMetadata["$" + current.heapAddress];
-            var slot = metadata ? metadata.bindingSlots.$this : undefined;
-            if (slot !== undefined) {
-                return this.readHeapValue(this.heapRecords.environmentCell(
+            /* Native-created activations need no portable metadata cache.
+             * Read the authoritative program layout just as the kernel does. */
+            var program = this.heapRecords.environmentProgram(current.heapAddress);
+            if (program) {
+                var slot = this.heapRecords.programThisSlot(program);
+                if (slot >= 0) return this.readHeapValue(this.heapRecords.environmentCell(
                     current.heapAddress, slot));
             }
             current = this.environmentParent(current);
@@ -5189,19 +5191,6 @@
         if (value === undefined) return "undefined";
         if (value === null) return "null";
         if (!value || !value.guestType) return String(value);
-        /* Error is currently installed by the embedding environment.  Keep
-         * its ES5 observable string form in the semantic runtime so both the
-         * Node and js_min hosts report guest failures alike. */
-        if (this.hasOwnProperty(value, "name") &&
-            this.hasOwnProperty(value, "message")) {
-            var name = this.getProperty(value, "name");
-            var message = this.getProperty(value, "message");
-            name = name === undefined ? "Error" : String(name);
-            message = message === undefined ? "" : String(message);
-            if (!name) return message;
-            if (!message) return name;
-            return name + ": " + message;
-        }
         return this.toString(this.toPrimitive(value, "string"));
     };
 

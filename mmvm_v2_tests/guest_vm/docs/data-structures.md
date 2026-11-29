@@ -147,6 +147,23 @@ shadowed prototype names. ES5.1 does not mandate every modern enumeration
 rule; do not replace this with hash-bucket order or claim universal
 modern-Node ordering compatibility.
 
+## Error instances and prototypes
+
+Contract 131 keeps Error instances as branded ordinary objects. Their `name`
+comes from the corresponding Error prototype; constructing an instance does
+not copy it into own storage. Each of the seven Error prototypes has its own
+non-enumerable writable/configurable `name` and empty `message` properties.
+
+An omitted or undefined constructor message creates no own message property.
+A supplied message is converted to a string and stored as a non-enumerable
+writable/configurable own property. The kernel's `allocateErrorKernel` uses
+zero as the absent-message sentinel, distinct from the empty-string reference.
+It reserves just the object header when absent, or the object and a single
+packed entry when present. VM-generated errors use the same allocator.
+Portable construction follows the same property policy. Error stringification
+uses ordinary conversion and inherited property lookup, not a shortcut based
+on arbitrary objects having own fields named `name` and `message`.
+
 ## Arrays and arguments
 
 Contract 121's 40-byte `ARRAY` holds prototype, named-property list,

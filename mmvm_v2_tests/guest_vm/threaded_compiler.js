@@ -722,7 +722,7 @@
         function rr(index) { return "r" + c[pc + index]; }
         function constant(index) { return "p.constants[" + c[pc + index] + "]"; }
         if (opcode === op.CONST) lines.push(rr(1) + "=" + constant(2) + ";");
-        else if (opcode === op.GET_THIS) lines.push(rr(1) + "=context.globalObject;");
+        else if (opcode === op.GET_THIS) lines.push(rr(1) + "=runtime.evalThisBinding(context,env);");
         else if (opcode === op.GET_GLOBAL) {
             lines.push(rr(1) + "=runtime.getGlobal(context," + constant(2) + ");");
         } else if (opcode === op.SET_GLOBAL) {

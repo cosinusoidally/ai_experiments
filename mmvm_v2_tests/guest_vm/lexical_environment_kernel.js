@@ -1,8 +1,23 @@
-/* One-binding declarative environments, used for ES5 catch scope. The
+/* Lexical environment lookup, execution-context this and catch scope. The
  * environment's scope-data reference is a binding-name string, not a with
  * object. Header flags distinguish the two uses without widening every
  * function environment. Both references are traced by the collector. */
 (function (root) {
+    /* `this` belongs to the nearest function activation, not to a with or
+     * catch binding object. Eval shares that activation's already-normalized
+     * cell, including strict undefined and a sloppy primitive's one wrapper.
+     * Zero means global code with no enclosing function this binding. */
+    function environmentThisCellKernel(heapBase, environment) {
+        while (environment !== 0) {
+            var program = environmentProgram(heapBase, environment);
+            if (program !== 0) {
+                var slot = programThisSlot(heapBase, program);
+                if (slot >= 0) return environmentCellAddress(heapBase, environment, slot);
+            }
+            environment = environmentParent(heapBase, environment);
+        }
+        return 0;
+    }
     /* Return a binding's value-cell address, zero for an unresolved name, or
      * LEXICAL_LOOKUP_UNSUPPORTED if an object environment requires ordinary
      * HasProperty/Get processing. Never silently skip an unknown scope. */
@@ -124,6 +139,7 @@
     }
 
     var exports = {functions: {
+        environmentThisCellKernel: environmentThisCellKernel,
         resolveNamedBindingCellKernel: resolveNamedBindingCellKernel,
         argumentMappingDetachedKernel: argumentMappingDetachedKernel,
         detachArgumentMappingKernel: detachArgumentMappingKernel,

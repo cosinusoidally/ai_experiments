@@ -633,7 +633,8 @@
                     registers[code[pc + 1]] = constants[code[pc + 2]];
                     frame.pc = pc + 3;
                 } else if (opcode === op.GET_THIS) {
-                    registers[code[pc + 1]] = frame.context.globalObject;
+                    registers[code[pc + 1]] = this.runtime.evalThisBinding(
+                        frame.context, frame.environment);
                     frame.pc = pc + 2;
                 } else if (opcode === op.GET_GLOBAL) {
                     registers[code[pc + 1]] = this.runtime.getGlobal(
