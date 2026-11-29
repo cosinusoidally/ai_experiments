@@ -165,6 +165,15 @@ at most `MAX_INITIAL_DENSE_ARRAY_CAPACITY` cells (16 MiB of cells), and at
 most one eighth of the runtime's maximum heap. Ordinary randomly filled
 numeric work buffers therefore stay dense without exhausting small heaps.
 Sequential writes can grow past the initial threshold geometrically.
+Dense indexed assignment and array intrinsics share
+`ensureArrayCapacityKernel` for growth. The new vector is initialized and
+copied before its owner is updated; unused cells use the common absent-tag
+clearer. A reservation-pressure failure leaves the assignment uncommitted and
+returns to collection/growth/retry. It must not demote an otherwise dense
+write into a named descriptor: that makes subsequent sequential appends scan
+and extend a large descriptor set, depending on transient allocator placement.
+This failure mode was exposed by repeated stock Gameboy iterations; source
+loading and a single quick iteration did not establish its absence.
 Contract 122 also applies that bounded budget to initially distant writes,
 through shared `denseArrayIndex`. Density alone incorrectly trapped growing
 work tables in linked sparse storage after an early gap. Beyond that budget,

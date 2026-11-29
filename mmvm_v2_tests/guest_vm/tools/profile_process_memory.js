@@ -7,6 +7,8 @@
  * --stack-depth COUNT (1..128, default 12) controls the stack bound. Truncated
  * stacks are identified explicitly: filtering for an ancestor absent below
  * that bound otherwise biases a phase analysis toward shallow call chains.
+ * --stack-registers includes up to 64 registers of the top sampled frame,
+ * with guest record kinds/lengths, without invoking any guest getters.
  * --executable FILE runs a standalone image instead of js_runner + SNAPSHOT;
  * SNAPSHOT still supplies the layout used to inspect that image's heap.
  * --cwd DIRECTORY selects the application's working directory without changing
@@ -19,11 +21,16 @@
     var Cells = require("../value_cell.js");
     var Backend = require("../aot/backend_x86.js");
     var args = process.argv.slice(2);
-    var stackOnly = false, stackDepth = 12, childDirectory, executable;
+    var stackOnly = false, stackRegisters = false, stackDepth = 12, childDirectory, executable;
     var MAX_STACK_DEPTH = 128;
+    var MAX_SAMPLED_REGISTERS = 64;
     while (args.length && args[0].substring(0, 2) === "--") {
         var option = args.shift();
         if (option === "--stack-only") stackOnly = true;
+        else if (option === "--stack-registers") {
+            stackOnly = true;
+            stackRegisters = true;
+        }
         else if (option === "--executable") {
             executable = args.shift();
             if (!executable) throw new Error("--executable requires a file");
@@ -207,6 +214,12 @@
             heap.memory = {readU32Trusted: readWord, readU32: readWord,
                 readU8Trusted: readByte, readU8: readByte,
                 readU16: function (address) { return readByte(address) + readByte(address + 1) * 256; }};
+            var doubleWords = Buffer.alloc(Heap.WORD_BYTES * 2);
+            heap.memory.readF64Trusted = function (address) {
+                doubleWords.writeUInt32LE(readWord(address), 0);
+                doubleWords.writeUInt32LE(readWord(address + Heap.WORD_BYTES), Heap.WORD_BYTES);
+                return doubleWords.readDoubleLE(0);
+            };
             heap.bump = heapCapacity;
             var records = new Records(heap, new Cells(heap));
             if (stackOnly) {
@@ -221,11 +234,37 @@
                         while (prefixIndex < prefixLength) prefixText += String.fromCharCode(
                             records.stringCharacterCodeUnit(stackSource, prefixIndex++));
                     }
-                    stack.push({program: stackProgram, pc: records.framePC(stackFrame), source: prefixText});
+                    var frameSample = {program: stackProgram, pc: records.framePC(stackFrame), source: prefixText};
+                    if (stackRegisters && stack.length === 0) {
+                        frameSample.registers = [];
+                        var registerCount = records.frameRegisterCount(stackFrame);
+                        frameSample.registersTruncated = registerCount > MAX_SAMPLED_REGISTERS;
+                        for (var registerIndex = 0; registerIndex <
+                                Math.min(registerCount, MAX_SAMPLED_REGISTERS); registerIndex++) {
+                            var registerCell = records.frameRegisterCell(stackFrame, registerIndex);
+                            var registerTag = records.cells.tagAt(registerCell);
+                            var value = {register: registerIndex, tag: registerTag};
+                            if (registerTag === Cells.Tags.REFERENCE) {
+                                value.reference = records.cells.referenceAddressAt(registerCell);
+                                value.recordType = heap.recordType(value.reference);
+                                if (value.recordType === Heap.Types.BUFFER_VIEW) {
+                                    value.length = records.bufferViewLength(value.reference);
+                                } else if (value.recordType === Heap.Types.ARRAY) {
+                                    value.length = records.arrayLength(value.reference);
+                                    value.elements = records.arrayElements(value.reference);
+                                    value.capacity = records.vectorCapacity(value.elements);
+                                    value.indexedDescriptors = records.arrayHasIndexedDescriptors(value.reference);
+                                }
+                            } else value.value = records.cells.readPrimitiveTaggedAt(registerCell, registerTag);
+                            frameSample.registers.push(value);
+                        }
+                    }
+                    stack.push(frameSample);
                     stackFrame = records.frameCaller(stackFrame);
                 }
                 record({event: "stack", elapsedMs: Date.now() - started,
                     rssKiB: totalRSS, stack: stack, maximumDepth: stackDepth,
+                    collections: records.engineGCCollections(engine),
                     truncated: !!stackFrame});
                 samples++;
                 return;

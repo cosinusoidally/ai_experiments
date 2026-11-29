@@ -6,6 +6,8 @@
  * guest function compilation boundaries, never individual bytecode operations.
  * --no-source-locations is a diagnostic A/B override of frontend metadata
  * capture; it is never used for acceptance scores or normal image execution.
+ * --iteration-progress reports benchmark-call boundaries and measurement
+ * progress. It wraps timed calls: its scores are diagnostic, not acceptance.
  */
 var traceOctaneGlobal = this;
 if (typeof load === "undefined") {
@@ -20,9 +22,13 @@ if (typeof load === "undefined") {
     };
 }
 var traceOctaneArgs = traceOctaneGlobal.arguments;
+var traceOctaneIterations = false;
 var traceOctaneArgumentIndex = 0;
 while (traceOctaneArgumentIndex < traceOctaneArgs.length) {
-    if (traceOctaneArgs[traceOctaneArgumentIndex] === "--no-source-locations") {
+    if (traceOctaneArgs[traceOctaneArgumentIndex] === "--iteration-progress") {
+        traceOctaneArgs.splice(traceOctaneArgumentIndex, 1);
+        traceOctaneIterations = true;
+    } else if (traceOctaneArgs[traceOctaneArgumentIndex] === "--no-source-locations") {
         traceOctaneArgs.splice(traceOctaneArgumentIndex, 1);
         if (typeof GuestStandaloneFrontend === "undefined") {
             throw new Error("source-location comparison requires the standalone frontend");
@@ -62,6 +68,36 @@ traceOctaneGlobal.load = function (filename) {
     print("load begin: " + filename);
     var started = new Date().getTime();
     var result = traceOctaneOriginalLoad(filename);
+    if (traceOctaneIterations && /\/base\.js$/.test(filename)) {
+        var originalMeasure = BenchmarkSuite.prototype.RunSingleBenchmark;
+        BenchmarkSuite.prototype.RunSingleBenchmark = function (benchmark, data) {
+            if (!benchmark.traceOriginalRun) {
+                benchmark.traceOriginalRun = benchmark.run;
+                benchmark.traceCalls = 0;
+                benchmark.traceNextCall = 1;
+                benchmark.run = function () {
+                    this.traceCalls++;
+                    var report = this.traceCalls <= 8 ||
+                        this.traceCalls === this.traceNextCall;
+                    if (this.traceCalls === this.traceNextCall) this.traceNextCall *= 2;
+                    var started = new Date().getTime();
+                    if (report) print("iteration begin: " + this.name +
+                        "; call=" + this.traceCalls + "; clock=" + started);
+                    var result = this.traceOriginalRun.apply(this, arguments);
+                    if (report) print("iteration end: " + this.name +
+                        "; call=" + this.traceCalls + "; elapsed ms=" +
+                        (new Date().getTime() - started));
+                    return result;
+                };
+            }
+            print("measurement begin: " + benchmark.name + "; runs=" +
+                (data ? data.runs : 0));
+            var measured = originalMeasure.call(this, benchmark, data);
+            print("measurement end: " + benchmark.name + "; runs=" +
+                (measured ? measured.runs : "complete"));
+            return measured;
+        };
+    }
     print("load end: " + filename + "; elapsed ms: " +
         (new Date().getTime() - started));
     return result;

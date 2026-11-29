@@ -154,5 +154,49 @@ diagnostics; see the current data-structure and compilation documentation.
   remains pending. Its Node-produced snapshot is **7919184 bytes**, SHA256
   `a0cb0f91d70cb9f1248ab19113679c7fe647c04e8f39123de8afcb80cc0a7927`.
 
+## Repeated-array regression found during stock Octane acceptance
+
+Quick Gameboy correctness passed, but a stock run stopped making useful
+progress during its second benchmark call. The optimized `af3c405` control
+also reproduced the slowdown; this was not explained by source-loading time
+or by the Mandreel source-map change. Iteration tracing localized it to the
+second call. Read-only stopped-heap samples then showed `fromTypedArray`
+advancing only hundreds of elements per second, with a **32768-cell** dense
+capacity and tens of thousands of subsequent indexed descriptors. Collections
+were not advancing while this happened.
+
+The dense SET_PROPERTY path treated an allocation-pressure miss during vector
+growth as permission to fall through to descriptor storage. That permanently
+changed the representation of a sequentially filled array, so temporary
+allocator placement determined future lookup complexity. A different entry
+path could avoid the slow placement, which made short profiled runs misleading.
+
+Dense assignment now shares `ensureArrayCapacityKernel` with the existing
+array intrinsics. A failed reservation leaves the write uncommitted and exits
+for collection/growth/retry, rather than installing a sparse property. Actual
+distant writes and descriptor semantics retain their existing policies. The
+growth transaction copies live cells and uses the shared absent-tag clearer
+before publishing the new vector; duplicate assignment growth code is removed.
+
+The first corrected full stock Gameboy run passes **820 / 17.27 s /
+101760 KiB**. The final consolidation candidate passes Node core and bounded
+GC stress, and is undergoing a fresh **15-suite stock** Octane sweep including
+RegExp. Earlier quick checks and interrupted stock runs are not counted as
+stock acceptance. The full language suites also need final-candidate checks;
+their earlier receipts above cover the preceding storage candidate.
+The frozen candidate's completed stock Mandreel/Gameboy observations are
+**337 / 135.55 s / 574804 KiB** and **807** respectively; the repeated-call
+slowdown is absent. The remaining stock suite results will be recorded after
+the complete sweep, rather than inferred from these targeted passes.
+
+Diagnostics are explicit, not production fast paths:
+
+- `trace_octane_load.js --iteration-progress` wraps benchmark-call boundaries
+  and measurement slices. Its scores are perturbed, not acceptance scores.
+- `profile_process_memory.js --stack-registers` adds at most 64 top-frame
+  registers, tagged values and array/view lengths/capacities to bounded stack
+  samples. It reads authoritative record accessors without guest getters or
+  runtime mutation. Samples now also report the collector count.
+
 Ignored receipts use the `artifacts/mandreel-` prefix. Heap captures and
 watchpoint logs are diagnostic artifacts, not checked-in generated files.

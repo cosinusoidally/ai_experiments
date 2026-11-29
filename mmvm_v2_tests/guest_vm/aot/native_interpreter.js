@@ -1532,56 +1532,17 @@
                 }
                 if (arraySetSupported === 1) {
                     if (arraySetIndex >= arraySetCapacity) {
-                        var grownArrayCapacity = grownArrayCapacityKernel(
-                            arraySetCapacity, arraySetIndex + 1);
-                        if (grownArrayCapacity === 0) {
+                        /* Representation policy already selected dense
+                         * storage. An allocation-pressure miss is not a
+                         * reason to install indexed descriptors permanently:
+                         * leave the write uncommitted, collect/grow and retry.
+                         * Share the constructor/intrinsic growth transaction. */
+                        if (ensureArrayCapacityKernel(heapBase, state,
+                                arraySetObject, arraySetIndex + 1) === 0) {
                             return unsupportedExitKernel(heapBase, state,
                                 frame, pc, opcode, initialBudget - budget);
                         }
-                        var grownVectorBytes = RecordLayout.VECTOR_CELLS +
-                            grownArrayCapacity * RecordLayout.VALUE_CELL_BYTES;
-                        if (reserveNativeAllocationKernel(
-                                heapBase, state, grownVectorBytes) === 0) {
-                            arraySetSupported = 0;
-                        }
-                        var grownVector = engineHeapBump(heapBase, state);
-                        if (grownVector + grownVectorBytes >
-                            engineHeapLimit(heapBase, state)) {
-                            arraySetSupported = 0;
-                        } else {
-                            setRecordType(heapBase, grownVector,
-                                          RecordLayout.HEAP_TYPE_VALUE_VECTOR);
-                            setRecordSize(heapBase, grownVector,
-                                          grownVectorBytes);
-                            setRecordMark(heapBase, grownVector, 0);
-                            setRecordFlags(heapBase, grownVector, 0);
-                            var grownArrayLength = vectorLength(
-                                heapBase, arraySetVector);
-                            setVectorLength(heapBase, grownVector,
-                                            grownArrayLength);
-                            setVectorCapacity(heapBase, grownVector,
-                                              grownArrayCapacity);
-                            var grownCellIndex = 0;
-                            while (grownCellIndex < grownArrayLength) {
-                                var oldArrayCell = heapBase + arraySetVector +
-                                    RecordLayout.VECTOR_CELLS +
-                                    grownCellIndex * RecordLayout.VALUE_CELL_BYTES;
-                                var newArrayCell = heapBase + grownVector +
-                                    RecordLayout.VECTOR_CELLS +
-                                    grownCellIndex * RecordLayout.VALUE_CELL_BYTES;
-                                copyValueCell(newArrayCell, oldArrayCell);
-                                grownCellIndex = grownCellIndex + 1;
-                            }
-                            var clearedGrownArrayCells =
-                                clearAbsentValueCellsKernel(
-                                heapBase, grownVector, grownArrayLength,
-                                grownArrayCapacity);
-                            setArrayElements(heapBase, arraySetObject,
-                                             grownVector);
-                            setEngineHeapBump(heapBase, state,
-                                              grownVector + grownVectorBytes);
-                            arraySetVector = grownVector;
-                        }
+                        arraySetVector = arrayElements(heapBase, arraySetObject);
                     }
                 }
                 var arraySetSource = instructionRegisterCellAddress(
@@ -8167,21 +8128,16 @@
         setVectorLength(heapBase, grownVector, length);
         setVectorCapacity(heapBase, grownVector, grownCapacity);
         var index = 0;
-        while (index < grownCapacity) {
+        while (index < length) {
             var target = heapBase + grownVector + RecordLayout.VECTOR_CELLS +
                 index * RecordLayout.VALUE_CELL_BYTES;
-            if (index < length) {
-                var source = heapBase + vector + RecordLayout.VECTOR_CELLS +
-                    index * RecordLayout.VALUE_CELL_BYTES;
-                copyValueCell(target, source);
-            } else {
-                store32(target, 0);
-                store32(target + RecordLayout.VALUE_CELL_LOW, 0);
-                store32(target + RecordLayout.VALUE_CELL_HIGH, 0);
-                store32(target + RecordLayout.VALUE_CELL_AUX, 0);
-            }
+            var source = heapBase + vector + RecordLayout.VECTOR_CELLS +
+                index * RecordLayout.VALUE_CELL_BYTES;
+            copyValueCell(target, source);
             index = index + 1;
         }
+        var cleared = clearAbsentValueCellsKernel(
+            heapBase, grownVector, length, grownCapacity);
         setArrayElements(heapBase, array, grownVector);
         setEngineHeapBump(heapBase, state, grownVector + grownBytes);
         return 1;
