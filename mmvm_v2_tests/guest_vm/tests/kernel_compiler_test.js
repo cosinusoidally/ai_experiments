@@ -600,7 +600,9 @@
             }
             function graphMiddle(base, address, value, fourth, fifth) {
                 var LOCAL_WEIGHT = 3;
-                return graphLeaf(base, address, value * LOCAL_WEIGHT, fourth, fifth);
+                /* Keep work after the nested call: native execution must
+                 * preserve both return scopes when a small chain expands. */
+                return graphLeaf(base, address, value, fourth, fifth) * LOCAL_WEIGHT;
             }
             function graphLeaf(base, address, value, fourth, fifth) {
                 /* This member sees the external weight, not either caller's
@@ -644,16 +646,16 @@
             var graphX86 = new X86Backend().compile(graphIR);
             var graphHeap = new Heap({heapBytes: 4096});
             try {
-                if (graphJS.fn(graphHeap.memory, 0, 64, 7, 11, 13) !== 55 ||
-                    graphHeap.memory.readU32(104) !== 54 ||
+                if (graphJS.fn(graphHeap.memory, 0, 64, 7, 11, 13) !== 121 ||
+                    graphHeap.memory.readU32(104) !== 40 ||
                     graphHeap.memory.readU32(120) !== 7) {
                     throw new Error("JavaScript kernel function graph mismatch");
                 }
                 graphHeap.memory.writeU32(104, 0);
                 if (graphX86.fn &&
                     (graphX86.fn(graphHeap.memory.nativeAddress(0), 64, 9,
-                                 11, 13) !== 63 ||
-                     graphHeap.memory.readU32(104) !== 62 ||
+                                 11, 13) !== 133 ||
+                     graphHeap.memory.readU32(104) !== 44 ||
                      graphHeap.memory.readU32(120) !== 9)) {
                     throw new Error("i386 kernel function graph mismatch");
                 }

@@ -57,11 +57,74 @@ November 14. The current result must not be described as performance-neutral
 against that historical observation.
 
 A fresh optimized `af3c405` control is built from local git sources, not a
-backup checkout or the user's `-O0` executable. Matched stock control runs
-are in progress for the lower-scoring cases, including RegExp. Results will
-be recorded here before making a no-regression claim. The stock Gameboy
-control itself reproduced the severe repeated-call slowdown; its interrupted
-run is not a passing baseline score.
+backup checkout or the user's `-O0` executable. Fresh serial stock controls:
+
+| Suite | Control score | Candidate score | Score difference |
+| --- | ---: | ---: | ---: |
+| RayTrace | 267 | 252 | -5.62% |
+| Splay | 702 | 649 | -7.55% |
+| PdfJS | 288 | 781 | +171.18% |
+| CodeLoad | 95.2 | 90.9 | -4.52% |
+| RegExp | 2.77 | 2.71 | -2.17% |
+
+The RegExp control completes in **592.91 s / 468224 KiB**, versus candidate
+**609.15 s / 533760 KiB**. RayTrace and Splay have larger score differences;
+profiling and adjacent repeats remain pending, so the no-performance-regression
+gate is still open. Candidate RayTrace RSS **261504 KiB** is lower than this
+control's **297856 KiB**, and candidate Splay **402688 KiB** is lower than
+control **419584 KiB**; the old historical RSS comparison alone would have
+misidentified those as fresh increases. PdfJS exhibits placement-sensitive
+array-growth behavior; this observed gain is not a general 2.7x speedup claim.
+
+Receipts: ignored `artifacts/mandreel-control-SUITE.log` and `.time`.
+The stock Gameboy control itself reproduced the severe repeated-call slowdown;
+its interrupted run is not a passing baseline score.
+
+### Bounded accessor inlining follow-up (validation in progress)
+
+Both old and new constants resolvers remain eligible for small-body inlining
+(36 versus 62 IR nodes), disproving the initial cutoff hypothesis. However,
+the old one-layer expansion left the new bytecode-span helper as a native
+call inside an inlined execution-entry helper. The compiler now permits
+bounded transitive expansion under the same 96-node budget, with explicit
+cycle guards and original-body snapshots. No benchmark names or source
+patterns enter this policy; `-O0` and ordinary JS semantics are unchanged.
+
+Initial stock probes: RayTrace **259**, Splay **667**, CodeLoad **89.8**,
+PdfJS **787**. Adjacent serial Splay repeats reveal substantial variation:
+
+- `af3c405` control: **635, 667, 674**, median **667**.
+- Bounded-inlining candidate: **667, 661, 654**, median **661** (0.90% lower).
+
+The earlier isolated **702 versus 649** comparison therefore overstates the
+repeatable Splay gap. This is not proof of exact parity; larger paired samples
+and the broader final-candidate gates remain open. A separate collector-hoist
+and compiler lookup-order experiment produced no useful measured gain and is
+not retained. These uncommitted experiments are not hidden acceptance passes.
+
+Node and i386 js_min core pass the bounded-inlining implementation, including
+the extended existing graph integration check for nested return scopes and
+memory effects, rather than new language micro-tests. js_min core takes
+**239.20 s / 238880 KiB**, with 15 guest programs / 321 assertions and the
+existing compiler, interpreter, heap and embedding checks passing.
+
+The original Node snapshot, fresh Node, js_min and genuine self-hosted rebuild
+are bit-identical, **7912448 bytes**, SHA256
+`9827fa2191b093e7eab5a1ecb5b916de753c931e130ed50cc85394a2f8d93896`.
+Build observations:
+
+- Node **5.33 s / 332392 KiB**.
+- js_min **97.93 s / 395196 KiB**.
+- Genuine self-hosted **88.34 s / 512792 KiB**.
+
+The preceding storage checkpoint measured **5.43 s / 331456 KiB**,
+**97.35 s / 397416 KiB**, and **88.09 s / 526664 KiB**. These observations
+show essentially unchanged build times, with lower self-hosted peak RSS;
+they are not an isolated large-speedup claim. Receipts use ignored
+`artifacts/mandreel-transitive-build-{node,jsmin,self}` and
+`artifacts/mandreel-transitive-core-jsmin` prefixes. A new full stock sweep,
+full corpora and live application gates are still pending for this compiler
+follow-up; the complete 15/15 table above belongs to `2efad9a`.
 
 ## Correctness/build gates and their scope
 

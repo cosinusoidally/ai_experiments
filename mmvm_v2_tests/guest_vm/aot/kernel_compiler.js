@@ -376,13 +376,14 @@
 
     /* Keep the optimization in the shared middle end. The JS backend retains
      * ordinary calls; native code uses the equivalent inline body. Eligibility
-     * is structural, never name-based. Bodies may call other kernel functions,
-     * but inserted bodies are not expanded again: recursive graphs stay finite.
+     * is structural, never name-based. Small accessor chains can expand
+     * transitively within one total body budget. Active-call guards leave
+     * recursive edges as calls, so recursive graphs stay finite.
      * Unknown native ABI calls remain outside this policy. */
     function inlineSmallCalls(graph) {
         var MAX_INLINE_NODES = 96;
         var candidates = {}, functionIndex = 0;
-        var statistics = {eligibleFunctions: [], callSites: 0};
+        var statistics = {eligibleFunctions: [], callSites: 0, transitiveCallSites: 0};
         graph.inlining = statistics;
         function inspect(node, assigned) {
             if (!node || typeof node !== "object") return 0;
@@ -411,12 +412,12 @@
             if (nodeCount <= MAX_INLINE_NODES) {
                 /* Rewriting a preceding graph member can append locals and
                  * inline its callees. Keep the original eligible body and
-                 * local map: otherwise the advertised one-level/node budget
+                 * local map: otherwise the advertised expansion/node budget
                  * depends on function order and can grow transitively. */
                 candidates["$" + candidate.name] = {fn: {
                     name: candidate.name, body: candidate.body,
                     locals: candidate.locals.slice(0)
-                }, assigned: assigned};
+                }, assigned: assigned, nodes: nodeCount};
                 statistics.eligibleFunctions.push({name: candidate.name, nodes: nodeCount});
             }
         }
@@ -424,12 +425,12 @@
         while (functionIndex < graph.functions.length) {
             var caller = graph.functions[functionIndex++];
             var site = 0;
-            var rewrite = function (node, tailPosition) {
+            var rewrite = function (node, tailPosition, expansion) {
                 if (!node || typeof node !== "object") return node;
                 if (node instanceof Array) {
                     var array = null, arrayIndex = 0;
                     while (arrayIndex < node.length) {
-                        var element = rewrite(node[arrayIndex]);
+                        var element = rewrite(node[arrayIndex], false, expansion);
                         if (element !== node[arrayIndex]) {
                             if (!array) array = node.slice(0);
                             array[arrayIndex] = element;
@@ -443,6 +444,9 @@
                  * callers retain a result for subsequent computation. */
                 var inlineCandidate = node.op === "call_kernel_i32" && !tailPosition ?
                     candidates["$" + node.name] : null;
+                if (inlineCandidate && expansion &&
+                        (inlineCandidate.nodes > expansion.remaining ||
+                         expansion.active["$" + node.name])) inlineCandidate = null;
                 if (inlineCandidate) {
                     var pureArguments = true, argumentIndex = 0;
                     while (argumentIndex < node.arguments.length) {
@@ -452,6 +456,7 @@
                     }
                     if (pureArguments) {
                         statistics.callSites++;
+                        if (expansion) statistics.transitiveCallSites++;
                         var parameterMap = [], localMap = [], bindings = [];
                         var prefix = "$inline" + site++ + "$";
                         argumentIndex = 0;
@@ -472,16 +477,27 @@
                             localMap[localIndex] = caller.locals.length;
                             caller.locals.push(prefix + inlineCandidate.fn.locals[localIndex++]);
                         }
+                        /* Charge the whole original body conservatively;
+                         * retaining the replaced call's cost prevents small
+                         * wrappers from expanding a large dependency tree.
+                         * Each top-level site gets its own bounded budget. */
+                        var context = expansion || {
+                            remaining: MAX_INLINE_NODES, active: {}};
+                        context.remaining -= inlineCandidate.nodes;
+                        context.active["$" + node.name] = true;
+                        var body = rewrite(cloneInlineBody(inlineCandidate.fn.body,
+                            parameterMap, localMap), false, context);
+                        delete context.active["$" + node.name];
                         return {op: "inline_call_i32", name: node.name,
                             arguments: node.arguments, type: "i32", bindings: bindings,
-                            body: cloneInlineBody(inlineCandidate.fn.body,
-                                parameterMap, localMap)};
+                            body: body};
                     }
                 }
                 var result = null, key;
                 for (key in node) {
                     if (Object.prototype.hasOwnProperty.call(node, key)) {
-                        var child = rewrite(node[key], node.op === "return" && key === "value");
+                        var child = rewrite(node[key],
+                            node.op === "return" && key === "value", expansion);
                         if (child !== node[key]) {
                             if (!result) {
                                 result = {};

@@ -315,6 +315,25 @@ computes CFG/liveness-based reusable stack homes. The i386 backend also
 selects registers and dispatch strategy; backend settings are not guest-JS
 language semantics.
 
+The optimized inliner uses a **96-IR-node body budget**, not function names.
+Each outer call site receives one budget. Nested small calls consume the same
+remaining budget, charged conservatively by their entire original bodies;
+replacing a call does not refund its old cost. An active-call set leaves
+recursive edges unexpanded. Original candidate bodies/local maps are captured
+before any caller is rewritten, so expansion is independent of graph order.
+Arguments must satisfy the existing simple-operand rule; assigned parameters
+and private locals receive fresh caller slots. Tail-position calls keep the
+ordinary tail-call lowering. `-O0` disables this optimizing policy.
+
+This permits named storage/accessor chains without a forced native call at
+every helper layer. It does not raise the body budget or recursively expand
+whole interpreter functions. IR diagnostics distinguish total `callSites`
+from `transitiveCallSites`. The JS backend retains ordinary calls as before;
+the i386 backend's nested inline return labels preserve each result scope.
+The existing multi-function compiler integration check exercises work after
+an inner call, shared external bindings, memory effects and both optimized
+and unoptimized backend behavior.
+
 `constantBindings` supplies external integer bindings. In normal mode a local
 `var` declaration still creates a mutable local and shadows an external
 constant of the same name. New kernel work should use actual shared constants
