@@ -51,7 +51,13 @@ These observations do not mean every score is strictly monotonic or that RSS
 is unchanged. Some RSS receipts are about 64 MiB higher than the older/fresh
 control; in particular RegExp is **533504 KiB** versus **468224 KiB**.
 The main-heap maximum remains 512 MiB, not a total-process RSS guarantee.
-Final `e7779fe` corpus/application reruns are in progress; earlier complete
+Final `e7779fe` Test262 passes **3292/3292**, zero failures/timeouts/unrun,
+unchanged harness/corpus/limits. Process **377.33 s / 578352 KiB**, harness
+**376553.393 ms**, summed tests **355175.402 ms**, versus preceding compiler
+candidate **389.89 s / 578260 KiB**. This is not historical time/RSS parity
+with the older **360.07 s / 512644 KiB** receipt. Source snapshot pathname
+absent. Receipts: `artifacts/mandreel-private-tail-test262.log` and `.time`.
+Final ECMA/application reruns are in progress; earlier complete
 `3136c32` gates remain separately identified below.
 
 ## Earlier bounded-inlining sweep (`3136c32`)

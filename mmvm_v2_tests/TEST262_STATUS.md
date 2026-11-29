@@ -1,5 +1,23 @@
 # Test262 status
 
+2026-11-29, private-inline return correction (`e7779fe`, contract 130):
+
+- Full optimized Linux executable, serial `TZ=UTC`: **3292 executed /
+  3292 passed / zero failures / zero timeouts / zero unrun**. Source snapshot
+  pathname absent. Corpus, harness, exclusions and limits unchanged.
+- Harness **376553.393 ms**, summed tests **355175.402 ms**; process
+  **377.33 s / 578352 KiB**. Preceding compiler candidate: **389.89 s /
+  578260 KiB**; first storage candidate: **380.20 s / 578308 KiB**; older
+  accepted contract-124 receipt: **360.07 s / 512644 KiB**. The latest
+  observation recovers time against both current-branch candidates, but
+  remains above the older receipt and does not establish historical time/RSS
+  parity. No measurement is hidden by changing limits or selection.
+- All fifteen full stock Octane suites pass, including RegExp **2.82** and
+  Mandreel **344**. Node/i386 core and Node/js_min/genuine self-build snapshot
+  identity pass. Final ECMA/application checks are still in progress; see
+  [the validation report](MANDREEL_VALIDATION_2026-11-29.md).
+- Receipts: ignored `artifacts/mandreel-private-tail-test262.log` and `.time`.
+
 2026-11-29, bounded accessor-chain inlining (`3136c32`, contract 130):
 
 - Fresh optimized Linux executable, serial `TZ=UTC`: **3292 executed /
