@@ -1,5 +1,13 @@
 # WSH build bring-up
 
+Fresh validation on **2026-11-29** at `6c9cb08`: full Microsoft WSH 5.7 source
+build and fresh Node build again produce bit-identical snapshots and separately
+packaged Windows executables. The WSH executable also passes a clean mishmashvm
+bootstrap and tests 0/1/2/16 under Wine, with default heap settings. Build time
+13m14.85s; highest sampled actual cscript `VmHWM` 1,332,268 KiB. See the
+[complete receipts and limitations](../WSH_MISHMASH_VALIDATION_2026-11-29.md).
+The dated checkpoints below are historical, not the current image hashes.
+
 Source-build identity verified on 2026-11-23 for native contract 124
 (implementation `af3c405`). Genuine WSH and fresh Node source builds produce
 bit-identical snapshots, also matching the accepted js_min/native self-build

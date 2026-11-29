@@ -1,5 +1,14 @@
 # Windows mishmashvm compatibility
 
+Fresh validation on **2026-11-29** at `6c9cb08`: clean reference and current
+guest bootstraps pass on Linux and Windows/Wine; all eight generated objects
+have identical expected hashes. Tests 0/1/2/16 pass on both platforms, including
+the `i` key in Penguin. Current guest runs use the **default 512 MiB maximum**,
+not the historical 1 GiB workaround described below. The Windows guest is the
+fresh cscript-built executable, byte-identical to Node's. See the
+[complete validation report](../WSH_MISHMASH_VALIDATION_2026-11-29.md) for timings,
+setup corrections, source-snapshot independence and bounded coverage.
+
 ## Scope and acceptance
 
 Use one standalone guest VM image for Node-compatible and JS-shell APIs.
