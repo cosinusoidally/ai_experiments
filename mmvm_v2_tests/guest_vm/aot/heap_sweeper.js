@@ -7,6 +7,7 @@
     var Heap = root.GuestVMHeap;
     var HeapRecords = root.GuestVMHeapRecords;
     var FreeIndex = root.GuestVMFreeIndexKernel;
+    var ProgramStorage = root.GuestVMProgramStorageKernel;
     if (typeof module !== "undefined" && module.exports) {
         KernelCompiler = require("./kernel_compiler.js");
         JSBackend = require("./backend_js.js");
@@ -14,6 +15,7 @@
         Heap = require("../heap.js");
         HeapRecords = require("../heap_records.js");
         FreeIndex = require("./free_index_kernel.js");
+        ProgramStorage = require("../program_storage_kernel.js");
     }
 
     var sharedJS = null;
@@ -165,7 +167,9 @@
             if (type === CollectorLayout.HEAP_TYPE_ENVIRONMENT) {
                 cellBytes = CollectorLayout.ENVIRONMENT_CELLS;
             } else if (type === CollectorLayout.HEAP_TYPE_VALUE_VECTOR) {
-                cellBytes = CollectorLayout.VECTOR_CELLS;
+                if ((recordFlags(heapBase, address) & CollectorLayout.VECTOR_BACKED_FLAG) === 0) {
+                    cellBytes = CollectorLayout.VECTOR_CELLS;
+                }
             } else if (type === CollectorLayout.HEAP_TYPE_FRAME) {
                 cellBytes = CollectorLayout.FRAME_REGISTERS;
             } else if (type === CollectorLayout.HEAP_TYPE_PROPERTY_STORAGE) {
@@ -173,6 +177,17 @@
                 itemStride = CollectorLayout.PROPERTY_STORAGE_ENTRY_BYTES;
             }
             var recordLayoutValid = 1;
+            if (type === CollectorLayout.HEAP_TYPE_VALUE_VECTOR &&
+                    (recordFlags(heapBase, address) & CollectorLayout.VECTOR_BACKED_FLAG) !== 0) {
+                var backing = vectorBacking(heapBase, address);
+                if (recordBytes < CollectorLayout.BACKED_PROGRAM_DATA_RECORD_BYTES ||
+                        backing < CollectorLayout.HEAP_FIRST_RECORD || backing >= heapBump ||
+                        (backing & CollectorLayout.RECORD_ALIGNMENT_MASK) !== 0) recordLayoutValid = 0;
+                else if (recordType(heapBase, backing) !== CollectorLayout.HEAP_TYPE_BUFFER_BACKING) recordLayoutValid = 0;
+                else if (itemCount < 0 || itemCount > divideI32(
+                        bufferBackingLength(heapBase, backing) - CollectorLayout.VECTOR_CELLS,
+                        CollectorLayout.VALUE_CELL_BYTES)) recordLayoutValid = 0;
+            }
             if (recordBytes < CollectorLayout.HEAP_HEADER_BYTES) recordLayoutValid = 0;
             else if ((recordBytes & CollectorLayout.RECORD_ALIGNMENT_MASK) !== 0) {
                 recordLayoutValid = 0;
@@ -309,8 +324,11 @@
                         }
                     } else referenceIndex = -2;
                 } else if (type === CollectorLayout.HEAP_TYPE_VALUE_VECTOR) {
-                    if (itemIndex < itemCount) {
-                        cellAddress = address + CollectorLayout.VECTOR_CELLS +
+                    if (referenceIndex === 0 &&
+                            (recordFlags(heapBase, address) & CollectorLayout.VECTOR_BACKED_FLAG) !== 0) {
+                        target = vectorBacking(heapBase, address);
+                    } else if (itemIndex < itemCount) {
+                        cellAddress = programVectorDataOffsetKernel(heapBase, address) +
                                       itemIndex * CollectorLayout.VALUE_CELL_BYTES;
                         itemIndex = itemIndex + 1;
                     } else referenceIndex = -2;
@@ -349,6 +367,8 @@
                     else referenceIndex = -2;
                 } else if (type === CollectorLayout.HEAP_TYPE_BYTECODE) {
                     if (referenceIndex === 0) target = bytecodeExecutionCache(heapBase, address);
+                    else if (referenceIndex === 1 &&
+                            (recordFlags(heapBase, address) & CollectorLayout.BYTECODE_STORAGE_FLAG_MASK) === CollectorLayout.BYTECODE_BACKED_FLAG) target = bytecodeBacking(heapBase, address);
                     else referenceIndex = -2;
                 } else if (type === CollectorLayout.HEAP_TYPE_PROGRAM) {
                     if (referenceIndex === 0) target = programBytecode(heapBase, address);
@@ -554,7 +574,7 @@
                 registerPreferences: ["heapBase", "heapBump", "address"]
             });
             var sweeper = backend.compile(ir);
-            var markIR = new KernelCompiler().compile(heapMarkKernel, {
+            var markIR = new KernelCompiler().compileGraph(heapMarkKernel, ProgramStorage, {
                 constantBindings: CollectorLayout,
                 constantNamespaces: collectorNamespaces,
                 registerPreferences: ["heapBase", "address", "stackCount"]
@@ -741,6 +761,7 @@
      * the implementation object so host-coordinated and self-coordinated
      * collection cannot drift into separate marking or sweeping semantics. */
     HeapSweeper.markKernel = heapMarkKernel;
+    HeapSweeper.kernelFunctions = ProgramStorage;
     HeapSweeper.kernelNamespaces = collectorNamespaces;
     HeapSweeper.sweepKernel = heapSweepKernel;
 

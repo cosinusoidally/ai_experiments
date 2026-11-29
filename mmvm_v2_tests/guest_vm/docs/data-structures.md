@@ -354,6 +354,47 @@ have a decoded execution cache. The collector traces live references in either
 form, not inactive raw payloads. Sharing immutable metadata must use
 copy-on-write before specialization changes it.
 
+### Large program payloads (contract 130)
+
+Native program construction stores bytecode and constant vectors of at least
+`LARGE_BUFFER_BYTES` in existing `BUFFER_BACKING` storage. The actual BYTECODE
+or VALUE_VECTOR owner is 32 bytes: its ordinary length/cache or length/capacity
+fields, plus a heap-relative backing reference in the former inline-data area.
+The owner is never an absolute pointer. Ordinary small records remain inline.
+The backing follows the existing native calloc/inline-JS policy, external-byte
+pressure accounting, snapshot materialization and GC-owned release. It is not
+a host JavaScript Buffer or a second JS-object heap.
+
+Each backing begins with an execution prefix having the ordinary inline data
+layout. This prefix is raw backing data, **not another GC record**. Integer
+bytecode words or tagged constant cells follow it. Execution resolves the data
+address once on frame entry and retains the existing direct word/cell accesses
+inside the interpreter. Absolute addresses and translated memory displacements
+are transient execution locals, not persisted program references. Both kernel
+backends use `program_storage_kernel.js` to resolve these addresses.
+
+`VECTOR_BACKED_FLAG` identifies backed vectors. For bytecode, storage modes
+are disjoint: `BYTECODE_BACKED_FLAG` is meaningful only without
+`BYTECODE_COMPACT_FLAG`, because compact records use high flag bits for their
+wide-entry count. `BYTECODE_STORAGE_FLAG_MASK` owns that discrimination. Do
+not test the backed bit alone on a compact record.
+
+The collector traces the owner's backing edge and, for vectors, the tagged
+reference cells inside that backing. Vector validation checks the backing's
+length rather than requiring all cells to fit inside the small owner. The
+backing remains live while its owning program/vector is reachable, and the
+existing backing sweeper releases external memory after its last owner dies.
+Raw main-heap-only dumps do not include external payload bytes; a complete
+snapshot materializes those bytes through the existing buffer snapshot path.
+
+Record consumers must use `bytecodeWord`, `vectorCell`, `vectorCellsAddress`
+and the corresponding kernel storage helpers instead of deriving payload
+addresses from the owner's size. Returned cell addresses are trusted-memory
+displacements, not guest object references: under native execution a backing
+can lie outside the main linear allocation. ValueCells' trusted cell operations
+handle these addresses. Checked arbitrary linear-memory offsets and
+`requireRecord` remain confined to real main-heap records.
+
 ## RegExp, boxed primitives, Date and Error
 
 A `REGEXP` record stores pattern/flags string references, prototype and named

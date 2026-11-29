@@ -19,6 +19,7 @@
     var PropertyOperations = root.GuestVMPropertyOperationsRuntime;
     var MemoryTransferKernels = root.GuestVMMemoryTransferKernel;
     var LexicalEnvironmentKernels = root.GuestVMLexicalEnvironmentKernel;
+    var ProgramStorageKernels = root.GuestVMProgramStorageKernel;
     if (typeof module !== "undefined" && module.exports) {
         KernelCompiler = require("./kernel_compiler.js");
         JSBackend = require("./backend_js.js");
@@ -38,6 +39,7 @@
         PropertyOperations = require("../property_operations_runtime.js");
         MemoryTransferKernels = require("../memory_transfer_kernel.js");
         LexicalEnvironmentKernels = require("../lexical_environment_kernel.js");
+        ProgramStorageKernels = require("../program_storage_kernel.js");
     }
 
     var HeapSizePolicy = HeapRecords.HeapSizePolicy;
@@ -578,6 +580,10 @@
     }
 
     function canonicalBytecodeWordKernel(heapBase, bytecode, index) {
+        if ((recordFlags(heapBase, bytecode) & RecordLayout.BYTECODE_STORAGE_FLAG_MASK) === RecordLayout.BYTECODE_BACKED_FLAG) {
+            return load32(heapBase + programBytecodeDataOffsetKernel(heapBase, bytecode) +
+                index * RecordLayout.HEAP_WORD_BYTES);
+        }
         if ((recordFlags(heapBase, bytecode) & RecordLayout.BYTECODE_COMPACT_FLAG) === 0) {
             return bytecodePayloadWord(heapBase, bytecode + BYTECODE_WORDS, index);
         }
@@ -627,14 +633,23 @@
         var length = bytecodeLength(heapBase, bytecode);
         var bytes = (BYTECODE_FIXED_BYTES + length * RecordLayout.HEAP_WORD_BYTES +
             RecordLayout.HEAP_RECORD_ALIGNMENT - 1) & (0 - RecordLayout.HEAP_RECORD_ALIGNMENT);
-        if (reserveNativeAllocationKernel(heapBase, state, bytes) === 0) return 0;
-        var decoded = engineHeapBump(heapBase, state);
-        setRecordType(heapBase, decoded, RecordLayout.HEAP_TYPE_BYTECODE);
-        setRecordSize(heapBase, decoded, bytes);
-        setRecordMark(heapBase, decoded, 0);
-        setRecordFlags(heapBase, decoded, 0);
-        setBytecodeLength(heapBase, decoded, length);
-        setBytecodeExecutionCache(heapBase, decoded, 0);
+        var decoded = 0;
+        if (bytes >= RecordLayout.LARGE_BUFFER_BYTES) {
+            decoded = allocateBackedProgramDataKernel(heapBase, state,
+                RecordLayout.HEAP_TYPE_BYTECODE, length, bytes);
+            if (decoded === 0) return 0;
+        } else {
+            if (reserveNativeAllocationKernel(heapBase, state, bytes) === 0) return 0;
+            decoded = engineHeapBump(heapBase, state);
+            setRecordType(heapBase, decoded, RecordLayout.HEAP_TYPE_BYTECODE);
+            setRecordSize(heapBase, decoded, bytes);
+            setRecordMark(heapBase, decoded, 0);
+            setRecordFlags(heapBase, decoded, 0);
+            setBytecodeLength(heapBase, decoded, length);
+            setBytecodeExecutionCache(heapBase, decoded, 0);
+            setEngineHeapBump(heapBase, state, decoded + bytes);
+        }
+        var decodedAddress = heapBase + programBytecodeDataOffsetKernel(heapBase, decoded);
         var pc = 0;
         while (pc < length) {
             var opcode = canonicalBytecodeWordKernel(heapBase, bytecode, pc);
@@ -656,12 +671,11 @@
                     if (offset < 0 || divideI32(offset, RecordLayout.VALUE_CELL_BYTES) !== word) return 0;
                     word = offset;
                 }
-                store32(bytecodeWordAddress(heapBase, decoded, pc + operand), word);
+                store32(decodedAddress + (pc + operand) * RecordLayout.HEAP_WORD_BYTES, word);
                 operand = operand + 1;
             }
             pc = pc + width;
         }
-        setEngineHeapBump(heapBase, state, decoded + bytes);
         setBytecodeExecutionCache(heapBase, bytecode, decoded);
         return decoded;
     }
@@ -677,7 +691,7 @@
             }
             bytecode = cached;
         }
-        return bytecodeWordAddress(heapBase, bytecode, 0);
+        return heapBase + programBytecodeDataOffsetKernel(heapBase, bytecode);
     }
 
     function bytecodePreparationExitKernel(heapBase, state, frame, instructions) {
@@ -14878,7 +14892,7 @@
         if (engineNativeRegionActive(heapBase, state) === 0) {
             if (engineNativeFreeRegion(heapBase, state) !== 0) {
                 var entryArena = activateNativeFreeRegionKernel(
-                    heapBase, state, FREE_RECORD_HEADER_BYTES);
+                    heapBase, state, FREE_RECORD_HEADER_BYTES, 0);
             }
         }
         var reason = executeInterpreterTransitionsKernel(
@@ -14909,19 +14923,10 @@
                     shouldCollect = 0;
                     var externalExhausted = engineExternalBufferRequest(heapBase, state) >
                         maximumTailLimit - engineExternalBufferBytes(heapBase, state);
-                    if (externalExhausted || (currentTailLimit >= maximumTailLimit &&
-                            engineLargeReserveReleased(heapBase, state) !== 0)) {
+                    if (externalExhausted || currentTailLimit >= maximumTailLimit) {
                         collectionCanResume = 0;
                     } else {
-                        if (currentTailLimit >= maximumTailLimit) {
-                            /* The reserve is placement policy, not a reduced
-                             * heap cap. After collection and a failed retry,
-                             * genuine small-object pressure may consume it. */
-                            setEngineLargeReserveReleased(heapBase, state, 1);
-                        } else {
-                            var retryLimitGrowth = growNativeHeapLimitKernel(
-                                heapBase, state);
-                        }
+                        var retryLimitGrowth = growNativeHeapLimitKernel(heapBase, state);
                         setEngineAllocationFailed(heapBase, state, 0);
                         collectionJustRan = 0;
                         frame = engineCurrentFrame(heapBase, state);
@@ -15227,13 +15232,11 @@
         return address;
     }
 
-    /* Keep the final eighth of the existing reservation unfragmented by
-     * sub-arena requests. Larger records can use it normally. Reclaimed
-     * interior regions remain available to every size class, and exhaustion
-     * after a full collection releases the preference rather than lowering
-     * usable capacity. This is nonmoving placement, not another allocation. */
+    /* Prefer keeping the final eighth available for larger records. A miss
+     * on this placement policy is not OOM: reserveNativeAllocationKernel
+     * tries one unrestricted fit before asking the dispatcher to collect. */
     function nativeTailAllocationLimitKernel(heapBase, state, bytes, limit) {
-        return nativeAllocationRegionLimitKernel(heapBase, state, bytes, limit);
+        return nativeAllocationRegionLimitKernel(heapBase, state, bytes, limit, 0);
     }
 
     function reserveNativeAllocationKernel(heapBase, state, bytes) {
@@ -15250,16 +15253,20 @@
          * common header, so rejecting any other request makes this function
          * the single authoritative boundary for native heap allocation. */
         if (bytes < MINIMUM_RECORD_BYTES) {
+            setEngineAllocationRequestBytes(heapBase, state, bytes);
             setEngineAllocationFailed(heapBase, state, 1);
             return 0;
         }
         if ((bytes & RecordLayout.RECORD_ALIGNMENT_MASK) !== 0) {
+            setEngineAllocationRequestBytes(heapBase, state, bytes);
             setEngineAllocationFailed(heapBase, state, 1);
             return 0;
         }
         if (current >= RecordLayout.HEAP_FIRST_RECORD) {
             if (current <= currentLimit) {
-                if (bytes <= currentLimit - current) return 1;
+                if (bytes <= currentLimit - current) {
+                    return 1;
+                }
             }
         }
         if (engineNativeRegionActive(heapBase, state) !== 0) {
@@ -15295,7 +15302,9 @@
         } else {
             setEngineNativeTailBump(heapBase, state, current);
         }
-        if (activateNativeFreeRegionKernel(heapBase, state, bytes) === 1) return 1;
+        if (activateNativeFreeRegionKernel(heapBase, state, bytes, 0) === 1) {
+            return 1;
+        }
         var tailBump = engineNativeTailBump(heapBase, state);
         var tailLimit = engineNativeTailLimit(heapBase, state);
         setEngineHeapBump(heapBase, state, tailBump);
@@ -15304,9 +15313,21 @@
             heapBase, state, bytes, tailLimit);
         if (tailBump >= RecordLayout.HEAP_FIRST_RECORD) {
             if (tailBump <= tailLimit) {
-                if (bytes <= tailLimit - tailBump) return 1;
+                if (bytes <= tailLimit - tailBump) {
+                    return 1;
+                }
             }
         }
+        /* Placement is a preference, not exhaustion. Try one unrestricted
+         * reservation before requesting GC. No sticky mode or instruction
+         * retry is needed when usable storage already exists. */
+        if (activateNativeFreeRegionKernel(heapBase, state, bytes, 1) === 1) return 1;
+        tailLimit = engineNativeTailLimit(heapBase, state);
+        setEngineHeapBump(heapBase, state, tailBump);
+        setEngineHeapLimit(heapBase, state, tailLimit);
+        if (tailBump >= RecordLayout.HEAP_FIRST_RECORD && tailBump <= tailLimit &&
+                bytes <= tailLimit - tailBump) return 1;
+        setEngineAllocationRequestBytes(heapBase, state, bytes);
         setEngineAllocationFailed(heapBase, state, 1);
         return 0;
     }
@@ -15838,6 +15859,60 @@
         return end;
     }
 
+    /* A construction transaction may span separate free regions. Until all
+     * pieces are reserved they are valid, unindexed FREE records, not a
+     * partially rooted program. No collection/callback runs inside this
+     * transaction. On failure the next sweep can reclaim/coalesce every
+     * unpublished piece; on success their final types/edges are installed
+     * before publishing the callable. */
+    function reserveUnpublishedProgramRecordKernel(heapBase, state, bytes) {
+        if (reserveNativeAllocationKernel(heapBase, state, bytes) === 0) return 0;
+        var address = engineHeapBump(heapBase, state);
+        setRecordType(heapBase, address, RecordLayout.HEAP_TYPE_FREE);
+        setRecordSize(heapBase, address, bytes);
+        setRecordMark(heapBase, address, 0);
+        setRecordFlags(heapBase, address, 0);
+        setEngineHeapBump(heapBase, state, address + bytes);
+        return address;
+    }
+
+    /* Large code/constant payloads use the same traced, budgeted byte backing
+     * as typed arrays. Its prefix has the ordinary inline data layout, so
+     * execution can cache a transient data address without changing dispatch.
+     * The actual guest record contains only a heap-relative backing edge. */
+    function allocateBackedProgramDataKernel(heapBase, state, type, length, bytes) {
+        var backingBytes = bufferBackingRecordBytesKernel(heapBase, state, bytes);
+        var record = reserveUnpublishedProgramRecordKernel(heapBase, state,
+            RecordLayout.BACKED_PROGRAM_DATA_RECORD_BYTES);
+        if (record === 0) return 0;
+        var backing = reserveUnpublishedProgramRecordKernel(heapBase, state, backingBytes);
+        if (backing === 0) return 0;
+        if (initializeBufferBackingKernel(heapBase, state, backing, backingBytes, bytes) === 0) return 0;
+        var data = bufferBackingDataOffsetKernel(heapBase, backing);
+        setRecordType(heapBase, record, type);
+        setRecordSize(heapBase, record, RecordLayout.BACKED_PROGRAM_DATA_RECORD_BYTES);
+        setRecordMark(heapBase, record, 0);
+        if (type === RecordLayout.HEAP_TYPE_BYTECODE) {
+            setRecordFlags(heapBase, record, RecordLayout.BYTECODE_BACKED_FLAG);
+            setBytecodeLength(heapBase, record, length);
+            setBytecodeExecutionCache(heapBase, record, 0);
+            setBytecodeBacking(heapBase, record, backing);
+            setRecordType(heapBase, data, type);
+            setRecordSize(heapBase, data, bytes);
+            setRecordMark(heapBase, data, 0);
+            setRecordFlags(heapBase, data, 0);
+            setBytecodeLength(heapBase, data, length);
+            setBytecodeExecutionCache(heapBase, data, 0);
+        } else {
+            setRecordFlags(heapBase, record, RecordLayout.VECTOR_BACKED_FLAG);
+            setVectorLength(heapBase, record, length);
+            setVectorCapacity(heapBase, record, length);
+            setVectorBacking(heapBase, record, backing);
+            var initialized = initializeProgramVectorKernel(heapBase, data, length, INVALID_PROGRAM_INTEGER);
+        }
+        return record;
+    }
+
     function programCreateKernel(heapBase, state, targetCell, registerAddress,
                                  argumentsVector, argumentCount, context,
                                  stringSupport) {
@@ -15922,12 +15997,26 @@
         if (bindingNamesLength > 0) bindingNamesBytes =
             VECTOR_FIXED_BYTES + bindingNamesLength * RecordLayout.VALUE_CELL_BYTES;
         var callableBytes = programCallableRecordBytesKernel(strictProgram);
+        var backedCode = 0;
+        var backedConstants = 0;
+        var externalBytes = 0;
+        if (bytecodeBytes >= RecordLayout.LARGE_BUFFER_BYTES) {
+            backedCode = 1;
+            if (bufferBackingRecordBytesKernel(heapBase, state, bytecodeBytes) === BUFFER_BACKING_DATA) externalBytes = externalBytes + bytecodeBytes;
+        }
+        if (constantBytes >= RecordLayout.LARGE_BUFFER_BYTES) {
+            backedConstants = 1;
+            if (bufferBackingRecordBytesKernel(heapBase, state, constantBytes) === BUFFER_BACKING_DATA) externalBytes = externalBytes + constantBytes;
+        }
+        /* Preflight both external payloads together. Otherwise a retry could
+         * repeatedly fit the first but exceed pressure on the second. */
+        if (externalBytes > 0 && reserveExternalBufferKernel(heapBase, state, externalBytes) === 0) return 2;
         var programAllocationBytes = bytecodeBytes + constantBytes + constantMapBytes +
             bindingBytes + parameterBytes + bindingNamesBytes + PROGRAM_RECORD_BYTES +
             callableBytes;
         if (programAllocationBytes < bytecodeBytes) return 0;
-        if (reserveNativeAllocationKernel(
-                heapBase, state, programAllocationBytes) === 0) return 2;
+        var contiguous = 0;
+        if (backedCode === 0 && backedConstants === 0) contiguous = reserveNativeAllocationKernel(heapBase, state, programAllocationBytes);
         var bytecode = engineHeapBump(heapBase, state);
         var constants = bytecode + bytecodeBytes;
         var constantRegisters = constants + constantBytes;
@@ -15936,9 +16025,39 @@
         var bindingNames = parameters + parameterBytes;
         var program = bindingNames + bindingNamesBytes;
         var callable = program + PROGRAM_RECORD_BYTES;
+        if (contiguous === 0) {
+            /* These records are independently addressed by named fields.
+             * Requiring their sum to fit one hole was an unnecessary extra
+             * constraint on an otherwise valid nonmoving heap. */
+            setEngineAllocationFailed(heapBase, state, 0);
+            if (backedCode !== 0) bytecode = allocateBackedProgramDataKernel(heapBase, state,
+                RecordLayout.HEAP_TYPE_BYTECODE, codeLength, bytecodeBytes);
+            else bytecode = reserveUnpublishedProgramRecordKernel(heapBase, state, bytecodeBytes);
+            if (bytecode === 0) return 2;
+            if (backedConstants !== 0) constants = allocateBackedProgramDataKernel(heapBase, state,
+                RecordLayout.HEAP_TYPE_VALUE_VECTOR, constantLength, constantBytes);
+            else constants = reserveUnpublishedProgramRecordKernel(heapBase, state, constantBytes);
+            if (constants === 0) return 2;
+            constantRegisters = reserveUnpublishedProgramRecordKernel(heapBase, state, constantMapBytes);
+            if (constantRegisters === 0) return 2;
+            bindingRegisters = reserveUnpublishedProgramRecordKernel(heapBase, state, bindingBytes);
+            if (bindingRegisters === 0) return 2;
+            parameters = reserveUnpublishedProgramRecordKernel(heapBase, state, parameterBytes);
+            if (parameters === 0) return 2;
+            bindingNames = 0;
+            if (bindingNamesBytes > 0) {
+                bindingNames = reserveUnpublishedProgramRecordKernel(heapBase, state, bindingNamesBytes);
+                if (bindingNames === 0) return 2;
+            }
+            program = reserveUnpublishedProgramRecordKernel(heapBase, state, PROGRAM_RECORD_BYTES);
+            if (program === 0) return 2;
+            callable = reserveUnpublishedProgramRecordKernel(heapBase, state, callableBytes);
+            if (callable === 0) return 2;
+        }
         var end = callable + callableBytes;
         if (end < callable) return 0;
         if (end > engineHeapLimit(heapBase, state)) return 2;
+        if (backedCode === 0) {
         setRecordType(heapBase, bytecode, RecordLayout.HEAP_TYPE_BYTECODE);
         setRecordSize(heapBase, bytecode, bytecodeBytes);
         setRecordMark(heapBase, bytecode, 0);
@@ -15950,7 +16069,9 @@
             store32(bytecodeWordAddress(heapBase, bytecode, index), 0);
             index = index + 1;
         }
-        var initializedBytes = initializeProgramVectorKernel(
+        }
+        var initializedBytes = 0;
+        if (backedConstants === 0) initializedBytes = initializeProgramVectorKernel(
             heapBase, constants, constantLength, INVALID_PROGRAM_INTEGER);
         initializedBytes = initializeIntegerVectorKernel(
             heapBase, constantRegisters, constantLength, -1);
@@ -16027,6 +16148,10 @@
 
     function executionProgramConstantsKernel(heapBase, state, program) {
         var pool = programConstants(heapBase, program);
+        if (recordType(heapBase, pool) === RecordLayout.HEAP_TYPE_VALUE_VECTOR &&
+                (recordFlags(heapBase, pool) & RecordLayout.VECTOR_BACKED_FLAG) !== 0) {
+            return programVectorDataOffsetKernel(heapBase, pool) - RecordLayout.VECTOR_CELLS;
+        }
         if (recordType(heapBase, pool) !== RecordLayout.HEAP_TYPE_CONSTANT_POOL) return pool;
         var cached = constantPoolExecutionCache(heapBase, pool);
         if (cached !== 0) return cached;
@@ -16148,19 +16273,20 @@
             setProgramBytecode(heapBase, program, writable);
             bytecode = writable;
         }
+        var codeWriteAddress = heapBase + programBytecodeDataOffsetKernel(heapBase, bytecode);
         if (sourceWordPointer !== 0) {
             var copiedPackedWord = 0;
             while (copiedPackedWord < writeCount) {
-                store32(bytecodeWordAddress(heapBase, bytecode, index + copiedPackedWord),
+                store32(codeWriteAddress + (index + copiedPackedWord) * RecordLayout.HEAP_WORD_BYTES,
                     loadRaw32(sourceWordPointer + copiedPackedWord * RecordLayout.HEAP_WORD_BYTES));
                 copiedPackedWord = copiedPackedWord + 1;
             }
         } else if (sourceVector === 0) {
-            store32(bytecodeWordAddress(heapBase, bytecode, index), value);
+            store32(codeWriteAddress + index * RecordLayout.HEAP_WORD_BYTES, value);
         } else {
             var copiedWord = 0;
             while (copiedWord < writeCount) {
-                store32(bytecodeWordAddress(heapBase, bytecode, index + copiedWord),
+                store32(codeWriteAddress + (index + copiedWord) * RecordLayout.HEAP_WORD_BYTES,
                     valueCellInt32(0, vectorCellAddress(heapBase, sourceVector, copiedWord)));
                 copiedWord = copiedWord + 1;
             }
@@ -18649,6 +18775,8 @@
             programBooleanArgumentKernel: programBooleanArgumentKernel,
             programCallableKernel: programCallableKernel,
             programCreateKernel: programCreateKernel,
+            reserveUnpublishedProgramRecordKernel: reserveUnpublishedProgramRecordKernel,
+            allocateBackedProgramDataKernel: allocateBackedProgramDataKernel,
             programDebugLocationCellKernel: programDebugLocationCellKernel,
             reportGuestStackKernel: reportGuestStackKernel,
             diagnosticFilenameKernel: diagnosticFilenameKernel,
@@ -18734,6 +18862,11 @@
         for (propertyKernelName in ObjectOperationKernels.functions) {
             if (Object.prototype.hasOwnProperty.call(ObjectOperationKernels.functions, propertyKernelName)) {
                 kernelDependencies[propertyKernelName] = ObjectOperationKernels.functions[propertyKernelName];
+            }
+        }
+        for (propertyKernelName in ProgramStorageKernels) {
+            if (Object.prototype.hasOwnProperty.call(ProgramStorageKernels, propertyKernelName)) {
+                kernelDependencies[propertyKernelName] = ProgramStorageKernels[propertyKernelName];
             }
         }
         for (propertyKernelName in NumberFormatKernels.functions) {

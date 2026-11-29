@@ -67,7 +67,7 @@
             callCount = 0;
             if (opcode === op.CALL || opcode === op.CONSTRUCT) {
                 var argumentConstant = code[pc + (opcode === op.CALL ? 4 : 3)];
-                vector = pagedConstants ? constants.get(argumentConstant) : constants[argumentConstant];
+                vector = op.constantAt(program, argumentConstant);
                 callCount = vector.length;
             }
             destination = op.DESTINATION_OPERANDS[opcode];
@@ -179,15 +179,14 @@
                 var flagPage = remappedVectors[constantIndex >>> PAGE_SHIFT];
                 var flagIndex = constantIndex & PAGE_MASK;
                 if (!flagPage[flagIndex]) {
-                    vector = pagedConstants ? constants.get(constantIndex) : constants[constantIndex];
+                    vector = op.constantAt(program, constantIndex);
                     var remapped = [];
                     for (argument = 0; argument < vector.length; argument++) {
                         register = vector[argument];
                         remapped.push(metadata[register >>> PAGE_SHIFT][
                             (register & PAGE_MASK) * ANALYSIS_WORDS + REGISTER_MAP]);
                     }
-                    if (pagedConstants) constants.set(constantIndex, remapped);
-                    else constants[constantIndex] = remapped;
+                    op.setArgumentList(program, constantIndex, remapped);
                     flagPage[flagIndex] = 1;
                 }
             }

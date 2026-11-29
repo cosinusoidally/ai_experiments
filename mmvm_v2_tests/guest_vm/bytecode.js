@@ -176,9 +176,12 @@
     var TABLE_PAGE_SHIFT = 10;
     var TABLE_PAGE_SIZE = 1 << TABLE_PAGE_SHIFT;
     var TABLE_PAGE_MASK = TABLE_PAGE_SIZE - 1;
-    function PagedTable() {
+    function PagedTable(integerValues) {
         this.pages = [];
         this.length = 0;
+        /* Private dense integer tables may use unboxed pages. Generic tables
+         * retain normal sparse/undefined semantics and arbitrary values. */
+        this.integerValues = !!integerValues;
     }
     PagedTable.prototype.get = function (index) {
         var page = this.pages[index >>> TABLE_PAGE_SHIFT];
@@ -187,7 +190,9 @@
     PagedTable.prototype.set = function (index, value) {
         var pageIndex = index >>> TABLE_PAGE_SHIFT;
         var page = this.pages[pageIndex];
-        if (!page) page = this.pages[pageIndex] = [];
+        if (!page) page = this.pages[pageIndex] =
+            this.integerValues && typeof Int32Array === "function" ?
+                new Int32Array(TABLE_PAGE_SIZE) : [];
         page[index & TABLE_PAGE_MASK] = value;
         if (index >= this.length) this.length = index + 1;
     };
@@ -202,30 +207,41 @@
      * may still supply the historical sparse-array representation. */
     function SourceLocationTable() {
         this.compactLocations = true;
-        this.positions = new PagedTable();
-        this.values = new PagedTable();
+        this.positions = new PagedTable(true);
+        this.lines = new PagedTable(true);
+        this.columns = new PagedTable(true);
+        this.filenames = new PagedTable();
         this.length = 0;
     }
     SourceLocationTable.prototype.append = function (pc, location) {
         if (!location) return;
         var last = this.length - 1;
         if (last >= 0) {
-            var previous = this.values.get(last);
-            if (previous === location ||
-                    (previous.line === location.line &&
-                     previous.column === location.column &&
-                     previous.filename === location.filename)) return;
+            if (this.lines.get(last) === location.line &&
+                    this.columns.get(last) === location.column &&
+                    this.filenames.get(last) === location.filename) return;
             if (pc < this.positions.get(last)) {
                 throw new Error("source locations must be ordered");
             }
             if (pc === this.positions.get(last)) {
-                this.values.set(last, location);
+                this.lines.set(last, location.line);
+                this.columns.set(last, location.column);
+                this.filenames.set(last, location.filename);
                 return;
             }
         }
         this.positions.push(pc);
-        this.values.push(location);
+        this.lines.push(location.line);
+        this.columns.push(location.column);
+        this.filenames.push(location.filename);
         this.length++;
+    };
+    /* Location objects are API results, not persistent compiler roots. Keeping
+     * AST location objects here pinned small records throughout a large
+     * consuming compilation and prevented reclaimed AST spans coalescing. */
+    SourceLocationTable.prototype.locationAt = function (index) {
+        return {filename: this.filenames.get(index), line: this.lines.get(index),
+            column: this.columns.get(index)};
     };
     op.SourceLocationTable = SourceLocationTable;
     op.recordSourceLocation = function (locations, pc, location) {
@@ -248,7 +264,7 @@
             if (locations.positions.get(middle) <= pc) low = middle + 1;
             else high = middle;
         }
-        return low ? locations.values.get(low - 1) : null;
+        return low ? locations.locationAt(low - 1) : null;
     };
     /* Monotonic instruction rewriting is linear in boundaries/words, rather
      * than performing a binary search for every instruction. */
@@ -258,7 +274,7 @@
             if (!locations) return null;
             if (locations.compactLocations) {
                 while (next < locations.length && locations.positions.get(next) <= pc) {
-                    current = locations.values.get(next++);
+                    current = locations.locationAt(next++);
                 }
             } else {
                 while (next < locations.length && next <= pc) {
@@ -274,7 +290,7 @@
         var index = 0, previous = null;
         while (index < locations.length) {
             var pc = locations.compactLocations ? locations.positions.get(index) : index;
-            var location = locations.compactLocations ? locations.values.get(index) : locations[index];
+            var location = locations.compactLocations ? locations.locationAt(index) : locations[index];
             if (location && (!previous || previous.line !== location.line ||
                     previous.column !== location.column || previous.filename !== location.filename)) {
                 visitor(pc, location);
@@ -289,6 +305,41 @@
     op.tableSet = function (table, index, value) {
         if (table.pages) table.set(index, value);
         else table[index] = value;
+    };
+    /* Compiler-owned immutable register lists share integer pages. A list is
+     * identified by its constant index, not by an array object retained among
+     * AST records. Materialize an ordinary array only at an API/adoption edge. */
+    function ArgumentListTable() {
+        this.offsets = new PagedTable(true);
+        this.words = new PagedTable(true);
+    }
+    ArgumentListTable.prototype.append = function (constantIndex, registers) {
+        this.offsets.set(constantIndex, this.words.length + 1);
+        this.words.push(registers.length);
+        for (var index = 0; index < registers.length; index++) this.words.push(registers[index]);
+    };
+    ArgumentListTable.prototype.get = function (constantIndex) {
+        var encoded = this.offsets.get(constantIndex);
+        if (!encoded) return null;
+        var start = encoded - 1, length = this.words.get(start), result = [];
+        for (var index = 0; index < length; index++) result.push(this.words.get(start + index + 1));
+        return result;
+    };
+    ArgumentListTable.prototype.set = function (constantIndex, registers) {
+        var start = this.offsets.get(constantIndex) - 1;
+        if (start < 0 || this.words.get(start) !== registers.length) {
+            throw new Error("argument-list rewrite changes its shape");
+        }
+        for (var index = 0; index < registers.length; index++) this.words.set(start + index + 1, registers[index]);
+    };
+    op.ArgumentListTable = ArgumentListTable;
+    op.constantAt = function (program, index) {
+        var argumentsList = program.argumentLists && program.argumentLists.get(index);
+        return argumentsList || op.tableGet(program.constants, index);
+    };
+    op.setArgumentList = function (program, index, registers) {
+        if (program.argumentLists) program.argumentLists.set(index, registers);
+        else op.tableSet(program.constants, index, registers);
     };
     op.createWordArena = function (sourceLength) {
         if (typeof Int32Array !== "function") return null;

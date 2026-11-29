@@ -35,6 +35,7 @@
         this.wordArena = this.packedWords && options && options.wordArena || null;
         this.code = new op.WordBuffer(this.packedWords, this.wordArena);
         this.constants = this.pagedTables ? new op.PagedTable() : [];
+        this.argumentLists = this.pagedTables ? new op.ArgumentListTable() : null;
         this.primitiveConstantIndexes = {};
         this.emptyArgumentConstant = -1;
         this.smallIntegerConstantIndexes = [];
@@ -167,7 +168,10 @@
             return this.emptyArgumentConstant;
         }
         var index = this.constants.length;
-        this.constants.push(registers);
+        if (this.argumentLists) {
+            this.argumentLists.append(index, registers);
+            this.constants.push(undefined);
+        } else this.constants.push(registers);
         if (registers.length === 0) this.emptyArgumentConstant = index;
         return index;
     };
@@ -230,6 +234,7 @@
         this.emit(op.RETURN, this.completionRegister < 0 ?
                   this.emitConstant(undefined) : this.completionRegister);
         return optimizer.optimize({code: this.code.finish(), constants: this.constants,
+                argumentLists: this.argumentLists,
                 packedWords: this.packedWords,
                 wordArena: this.wordArena,
                 constantRegisters: this.constantRegisters,
@@ -333,12 +338,19 @@
          * Its parent then retains only the executable template rather than
          * every child's temporary bytecode and analysis arrays. */
         if (this.finishFunction) {
-            /* The completed descriptor owns this map now. Do not keep a
-             * second edge from the suspended compiler while its sink turns
-             * locations into persistent debug pages and allocates code. */
+            /* Lowering is complete. The sink owns the descriptor, not the
+             * compiler's free-register stacks and other temporary builders.
+             * Retaining the whole compiler across adoption needlessly pins
+             * potentially large work vectors in the nonmoving heap. Only
+             * the word workspace needs its explicit post-consumption reset. */
+            var completedWords = nested.code;
+            var completedArena = nested.wordArena;
+            nested.freeTemporaryRegisters = null;
+            nested.statementTemporaries = null;
             nested.sourceLocations = null;
+            nested = null;
             var adopted = this.finishFunction(program);
-            nested.code.releaseWorkspace(nested.wordArena);
+            completedWords.releaseWorkspace(completedArena);
             return adopted;
         }
         return program;
@@ -1875,9 +1887,7 @@
 
     Compiler.createWordArena = op.createWordArena;
     Compiler.visitSourceLocations = op.visitSourceLocations;
-    Compiler.constantAt = function (program, index) {
-        return op.tableGet(program.constants, index);
-    };
+    Compiler.constantAt = op.constantAt;
     Compiler.constantRegisterAt = function (program, index) {
         return op.tableGet(program.constantRegisters, index);
     };

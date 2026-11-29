@@ -9,8 +9,13 @@ Public compiler descriptors retain their historical sparse `sourceLocations`
 array by default. `compactLocations: true` selects a compiler-owned ordered
 `Bytecode.SourceLocationTable`; `pagedTables: true` implies that choice for
 self-hosted/native adoption. Its `length` counts boundaries, not bytecode
-words. `positions` and `values` are paired PagedTables (1024 entries per page),
-and `append(pc, location)` records monotonically ordered changes. Emitting
+words. `positions`, `lines` and `columns` are dense integer PagedTables (1024
+entries per page, using Int32Array when available and ES3 arrays otherwise).
+`filenames` is a generic PagedTable of string references. The table copies
+the scalar fields, not the AST location objects: retaining those small objects
+through a consuming compilation kept otherwise dead AST spans fragmented.
+`locationAt(index)` materializes an API result only when queried, and
+`append(pc, location)` records monotonically ordered changes. Emitting
 several instructions from one statement does not duplicate its boundary.
 
 Do not index a location table directly. `Bytecode.findSourceLocation(table,
@@ -39,6 +44,59 @@ rebuilt a single large tagged array. Both the temporary map and the persistent
 adopted map now use bounded pages. Ordinary GC array edges trace the header,
 directory and pages, so no additional collector record or rooting convention
 is needed. Function source text and `Function.prototype.toString` are unaffected.
+
+## Compiler call-argument metadata
+
+Public/plain descriptors retain their ordinary array-valued argument constants.
+The private `pagedTables` representation uses `Bytecode.ArgumentListTable`:
+an integer offset table indexed by constant number and a paged integer stream
+of length-prefixed register lists. Offset zero means no argument list; stored
+offsets are biased by one. Nonargument constants still occupy their normal
+constant slots; argument slots contain undefined until resolved through the
+accessor. There is no persistent array/header per call site during lowering.
+This matters on a nonmoving heap: even tiny register-list arrays kept alive
+among transient AST records can prevent hundreds of MiB from coalescing.
+
+Use `Bytecode.constantAt(program, index)` (also exported as
+`Compiler.constantAt`) to inspect logical constants in either representation.
+It materializes a register array only for a packed argument list. Verifier,
+register-use analysis and adoption share this accessor. Register allocation
+uses `Bytecode.setArgumentList` to replace list contents without changing its
+length or appending another persistent array. Ordinary argument-list identity
+is compiler-private, not observable guest Array identity. The executable
+program and its CALL/CONSTRUCT encoding are unchanged; adoption still supplies
+the runtime's existing supported argument-array representation. No benchmark
+names, external sources, host language support or source caches are involved.
+
+## Native adoption allocation
+
+The constructor first uses its existing aggregate preflight for small inline
+programs. If a single combined fit is unavailable, individually addressed
+records may occupy separate regions. Reservations remain complete, unindexed
+FREE records until initialized; failure leaves them reclaimable by the next
+sweep. The kernel does not collect or invoke guest callbacks inside this
+construction transaction. The callable is published only after every record
+and its ownership edges are initialized.
+
+Large code and constant payloads use the backed representation described in
+[data structures](data-structures.md#large-program-payloads-contract-130).
+Native external-buffer pressure is preflighted for both payloads together,
+so retry cannot repeatedly admit the first allocation but reject the second.
+Large decoded bytecode views use this same representation. Code words, register
+indices, tagged value/double semantics and CALL/CONSTRUCT encoding are unchanged.
+This is storage ownership, not benchmark recognition or compilation of guest
+functions into machine code.
+
+After lowering, the private compiler's temporary-register stacks and location
+builder are detached before calling the adoption sink. Only the word workspace
+is retained for its explicit post-consumption reset. Public retained ASTs and
+descriptors keep their existing ownership contracts.
+
+Cold native allocation diagnostics include the last failed request size as
+`requested`, in addition to instruction/PC and heap/GC accounting. The request
+field is build-process history and is zeroed only in the serialized snapshot,
+then restored in the producing runtime; it must not introduce build-path
+nondeterminism. Filename/line/column maps are preserved independently of storage.
 
 ## Bounded kernel string literals
 

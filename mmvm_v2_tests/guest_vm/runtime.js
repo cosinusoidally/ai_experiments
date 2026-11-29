@@ -2201,7 +2201,7 @@
         var argumentConstants = this.programArgumentConstants(program);
         index = 0;
         while (program.constants && index < program.constants.length) {
-            var value = program.constants[index];
+            var value = Bytecode.constantAt(program, index);
             var cell = this.heapRecords.vectorCell(
                 program.heapConstantsAddress, index);
             if (value && typeof value === "object" && value.code && value.constants) {

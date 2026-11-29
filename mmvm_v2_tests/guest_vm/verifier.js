@@ -180,7 +180,7 @@
             throw new Error("invalid argument-list constant at bytecode " + pc);
         }
         var constants = program.constants;
-        var registers = constants.pages ? constants.get(constantIndex) : constants[constantIndex];
+        var registers = op.constantAt(program, constantIndex);
         if (!registers || typeof registers.length !== "number") {
             throw new Error("invalid argument list at bytecode " + pc);
         }

@@ -38,22 +38,33 @@
 
     function clearNativeFreeIndexKernel(heapBase, state) {
         var index = 0;
-        while (index < NATIVE_FREE_BIN_COUNT) {
+        while (index < RecordLayout.NATIVE_FREE_DOMAIN_COUNT * RecordLayout.NATIVE_FREE_DOMAIN_BIN_STRIDE) {
             setEngineFreeBinHead(heapBase, state, index, 0);
             index = index + 1;
         }
         index = 0;
-        while (index < NATIVE_FREE_BITMAP_WORDS) {
+        while (index < RecordLayout.NATIVE_FREE_DOMAIN_COUNT * NATIVE_FREE_BITMAP_WORDS) {
             setEngineFreeBinBitmap(heapBase, state, index, 0);
             index = index + 1;
         }
         setEngineFreeBinSummary(heapBase, state, 0);
+        setEngineReserveFreeBinSummary(heapBase, state, 0);
         setEngineFreeIndexValid(heapBase, state, 1);
         return 0;
     }
 
+    function nativeFreeRegionDomainKernel(heapBase, state, region) {
+        var maximum = engineNativeMaximumLimit(heapBase, state);
+        if (maximum !== 0 && region >= maximum - (maximum >> NATIVE_LARGE_SPAN_RESERVE_SHIFT)) {
+            return RecordLayout.NATIVE_FREE_RESERVED_DOMAIN;
+        }
+        return RecordLayout.NATIVE_FREE_ORDINARY_DOMAIN;
+    }
+
     function linkNativeFreeBinKernel(heapBase, state, region) {
-        var bin = nativeFreeBinKernel(recordSize(heapBase, region));
+        var domain = nativeFreeRegionDomainKernel(heapBase, state, region);
+        var sizeClass = nativeFreeBinKernel(recordSize(heapBase, region));
+        var bin = sizeClass + domain * RecordLayout.NATIVE_FREE_DOMAIN_BIN_STRIDE;
         var head = engineFreeBinHead(heapBase, state, bin);
         setFreeBinPrevious(heapBase, region, 0);
         setFreeBinNext(heapBase, region, head);
@@ -62,8 +73,14 @@
         var word = bin >>> 5;
         setEngineFreeBinBitmap(heapBase, state, word,
             engineFreeBinBitmap(heapBase, state, word) | (1 << (bin & 31)));
-        setEngineFreeBinSummary(heapBase, state,
-            engineFreeBinSummary(heapBase, state) | (1 << word));
+        var classWord = sizeClass >>> 5;
+        if (domain === RecordLayout.NATIVE_FREE_RESERVED_DOMAIN) {
+            setEngineReserveFreeBinSummary(heapBase, state,
+                engineReserveFreeBinSummary(heapBase, state) | (1 << classWord));
+        } else {
+            setEngineFreeBinSummary(heapBase, state,
+                engineFreeBinSummary(heapBase, state) | (1 << classWord));
+        }
         return 0;
     }
 
@@ -91,15 +108,18 @@
         return linkNativeFreeBinKernel(heapBase, state, region);
     }
 
-    function nextNativeFreeBinKernel(heapBase, state, first) {
+    function nextNativeFreeBinKernel(heapBase, state, first, domain) {
         if (first >= NATIVE_FREE_BIN_COUNT) return -1;
         var word = first >>> 5;
-        var bits = engineFreeBinBitmap(heapBase, state, word) & (-1 << (first & 31));
+        var bitmapOffset = domain * NATIVE_FREE_BITMAP_WORDS;
+        var bits = engineFreeBinBitmap(heapBase, state, bitmapOffset + word) & (-1 << (first & 31));
         if (bits === 0) {
-            var summary = engineFreeBinSummary(heapBase, state) & (-1 << (word + 1));
+            var summary = engineFreeBinSummary(heapBase, state);
+            if (domain === RecordLayout.NATIVE_FREE_RESERVED_DOMAIN) summary = engineReserveFreeBinSummary(heapBase, state);
+            summary = summary & (-1 << (word + 1));
             if (summary === 0) return -1;
             word = lowestFreeBitKernel(summary);
-            bits = engineFreeBinBitmap(heapBase, state, word);
+            bits = engineFreeBinBitmap(heapBase, state, bitmapOffset + word);
         }
         return word * 32 + lowestFreeBitKernel(bits);
     }
@@ -107,9 +127,9 @@
     /* The same placement preference must survive a collection. Protecting
      * only the never-used tail allowed the free-space index to hand reclaimed
      * reserve spans straight back to small interleaved records. */
-    function nativeAllocationRegionLimitKernel(heapBase, state, bytes, limit) {
+    function nativeAllocationRegionLimitKernel(heapBase, state, bytes, limit, allowReserve) {
         if (bytes >= PREFERRED_NATIVE_REGION_BYTES) return limit;
-        if (engineLargeReserveReleased(heapBase, state) !== 0) return limit;
+        if (allowReserve !== 0) return limit;
         var maximum = engineNativeMaximumLimit(heapBase, state);
         if (maximum === 0) return limit;
         var smallLimit = maximum - (maximum >> NATIVE_LARGE_SPAN_RESERVE_SHIFT);
@@ -117,29 +137,39 @@
         return limit;
     }
 
-    function eligibleNativeFreeRegionKernel(heapBase, state, region, bytes, required) {
+    function eligibleNativeFreeRegionKernel(heapBase, state, region, bytes, required, allowReserve) {
         while (region !== 0) {
-            var limit = nativeAllocationRegionLimitKernel(heapBase, state,
-                bytes, region + recordSize(heapBase, region));
+            var limit = nativeReusableRegionLimitKernel(heapBase, state, region, bytes, allowReserve);
             if (required <= limit - region) return region;
             region = freeBinNext(heapBase, region);
         }
         return 0;
     }
 
-    function takeNativeFreeRegionKernel(heapBase, state, bytes) {
-        var ensured = ensureNativeFreeIndexKernel(heapBase, state);
+    /* Reusing an already arena-sized hole cannot fragment a large span.
+     * Admit its whole size class, so bin heads never require a linear scan
+     * to distinguish neighboring sizes in that same rounded class. */
+    function nativeReusableRegionLimitKernel(heapBase, state, region, bytes, allowReserve) {
+        var size = recordSize(heapBase, region);
+        var end = region + size;
+        if (nativeFreeBinKernel(size) <= nativeFreeBinKernel(PREFERRED_NATIVE_REGION_BYTES)) return end;
+        return nativeAllocationRegionLimitKernel(heapBase, state, bytes, end, allowReserve);
+    }
+
+    function findNativeFreeRegionKernel(heapBase, state, bytes, domain, maximumClass, allowReserve) {
         var required = bytes + FREE_RECORD_HEADER_BYTES;
         if (required < bytes) return 0;
         var containing = nativeFreeBinKernel(required);
+        if (containing > maximumClass) return 0;
         var preferred = containing;
         if (nativeFreeBinLowerBoundKernel(containing) < required) preferred = preferred + 1;
-        var bin = nextNativeFreeBinKernel(heapBase, state, preferred);
+        var bin = nextNativeFreeBinKernel(heapBase, state, preferred, domain);
+        var binOffset = domain * RecordLayout.NATIVE_FREE_DOMAIN_BIN_STRIDE;
         var region = 0;
-        while (bin >= 0 && region === 0) {
+        while (bin >= 0 && bin <= maximumClass && region === 0) {
             region = eligibleNativeFreeRegionKernel(heapBase, state,
-                engineFreeBinHead(heapBase, state, bin), bytes, required);
-            if (region === 0) bin = nextNativeFreeBinKernel(heapBase, state, bin + 1);
+                engineFreeBinHead(heapBase, state, binOffset + bin), bytes, required, allowReserve);
+            if (region === 0) bin = nextNativeFreeBinKernel(heapBase, state, bin + 1, domain);
         }
         if (region === 0) {
             /* Rounded-up classes avoid searching undersized fragments. If
@@ -147,9 +177,26 @@
              * must not be rejected merely because it falls inside a bucket. */
             bin = containing;
             region = eligibleNativeFreeRegionKernel(heapBase, state,
-                engineFreeBinHead(heapBase, state, bin), bytes, required);
+                engineFreeBinHead(heapBase, state, binOffset + bin), bytes, required, allowReserve);
+        }
+        return region;
+    }
+
+    function takeNativeFreeRegionKernel(heapBase, state, bytes, allowReserve) {
+        var ensured = ensureNativeFreeIndexKernel(heapBase, state);
+        var region = findNativeFreeRegionKernel(heapBase, state, bytes,
+            RecordLayout.NATIVE_FREE_ORDINARY_DOMAIN, NATIVE_FREE_BIN_COUNT - 1, allowReserve);
+        if (region === 0) {
+            var maximumClass = nativeFreeBinKernel(PREFERRED_NATIVE_REGION_BYTES);
+            if (bytes >= PREFERRED_NATIVE_REGION_BYTES ||
+                    allowReserve !== 0) maximumClass = NATIVE_FREE_BIN_COUNT - 1;
+            region = findNativeFreeRegionKernel(heapBase, state, bytes,
+                RecordLayout.NATIVE_FREE_RESERVED_DOMAIN, maximumClass, allowReserve);
         }
         if (region === 0) return 0;
+        var domain = nativeFreeRegionDomainKernel(heapBase, state, region);
+        var sizeClass = nativeFreeBinKernel(recordSize(heapBase, region));
+        var bin = sizeClass + domain * RecordLayout.NATIVE_FREE_DOMAIN_BIN_STRIDE;
         var previous = freeRegionPrevious(heapBase, region);
         var next = recordMark(heapBase, region);
         if (previous === 0) setEngineNativeFreeRegion(heapBase, state, next);
@@ -164,20 +211,28 @@
             var word = bin >>> 5;
             var bits = engineFreeBinBitmap(heapBase, state, word) & ~(1 << (bin & 31));
             setEngineFreeBinBitmap(heapBase, state, word, bits);
-            if (bits === 0) setEngineFreeBinSummary(heapBase, state,
-                engineFreeBinSummary(heapBase, state) & ~(1 << word));
+            if (bits === 0) {
+                var classWord = sizeClass >>> 5;
+                if (domain === RecordLayout.NATIVE_FREE_RESERVED_DOMAIN) {
+                    setEngineReserveFreeBinSummary(heapBase, state,
+                        engineReserveFreeBinSummary(heapBase, state) & ~(1 << classWord));
+                } else {
+                    setEngineFreeBinSummary(heapBase, state,
+                        engineFreeBinSummary(heapBase, state) & ~(1 << classWord));
+                }
+            }
         }
         return region;
     }
 
-    function activateNativeFreeRegionKernel(heapBase, state, bytes) {
-        var region = takeNativeFreeRegionKernel(heapBase, state, bytes);
+    function activateNativeFreeRegionKernel(heapBase, state, bytes, allowReserve) {
+        var region = takeNativeFreeRegionKernel(heapBase, state, bytes, allowReserve);
         if (region === 0) return 0;
         var regionSize = recordSize(heapBase, region);
         var arenaBytes = bytes + FREE_RECORD_HEADER_BYTES;
         if (arenaBytes < PREFERRED_NATIVE_REGION_BYTES) arenaBytes = PREFERRED_NATIVE_REGION_BYTES;
         var end = region + regionSize;
-        var allocationLimit = nativeAllocationRegionLimitKernel(heapBase, state, bytes, end);
+        var allocationLimit = nativeReusableRegionLimitKernel(heapBase, state, region, bytes, allowReserve);
         if (arenaBytes > allocationLimit - region) arenaBytes = allocationLimit - region;
         if (regionSize - arenaBytes >= MIN_NATIVE_REGION_BYTES) {
             var suffix = region + arenaBytes;
@@ -205,8 +260,11 @@
         insertNativeFreeRegionKernel: insertNativeFreeRegionKernel,
         nextNativeFreeBinKernel: nextNativeFreeBinKernel,
         takeNativeFreeRegionKernel: takeNativeFreeRegionKernel,
+        findNativeFreeRegionKernel: findNativeFreeRegionKernel,
+        nativeFreeRegionDomainKernel: nativeFreeRegionDomainKernel,
         nativeAllocationRegionLimitKernel: nativeAllocationRegionLimitKernel,
         eligibleNativeFreeRegionKernel: eligibleNativeFreeRegionKernel,
+        nativeReusableRegionLimitKernel: nativeReusableRegionLimitKernel,
         activateNativeFreeRegionKernel: activateNativeFreeRegionKernel
     };
     root.GuestVMNativeFreeIndexKernel = exported;

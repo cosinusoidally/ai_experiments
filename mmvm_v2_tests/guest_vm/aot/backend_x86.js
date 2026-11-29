@@ -803,7 +803,7 @@
         resolveSymbol(layout.dprintfNameOffset);
         /* Include allocator pressure in cold-exit diagnostics. These are
          * authoritative engine fields, not guesses from process RSS. */
-        var allocationDiagnosticFields = ["heapMaximum", "heapLimit",
+        var allocationDiagnosticFields = ["allocationBytes", "heapMaximum", "heapLimit",
             "heapTail", "gcLiveBytes", "gcCollections"];
         var diagnosticIndex = 0;
         while (diagnosticIndex < allocationDiagnosticFields.length) {
@@ -888,7 +888,7 @@
         var unsupportedFormatBytes = standaloneStringBytes(
             "guest VM unsupported opcode %d at bytecode pc %d " +
             "(detail %d, allocation %d; GC %u, live %u, " +
-            "tail %u, limit %u, maximum %u)\n");
+            "tail %u, limit %u, maximum %u, requested %u)\n");
         var layout = {
             entryOffset: STANDALONE_HEADER_BYTES,
             heapOffset: 0,
@@ -1016,9 +1016,11 @@
             nativeInterpreter.stateAddress);
         var savedGCDiagnostics = records.engineGCDiagnostics(
             nativeInterpreter.stateAddress);
+        var savedAllocationRequest = records.engineAllocationRequestBytes(nativeInterpreter.stateAddress);
         /* Timings describe the producing process, never the ready-to-run
          * runtime image. Exclude them from deterministic snapshots. */
         records.setEngineGCDiagnostics(nativeInterpreter.stateAddress, null);
+        records.setEngineAllocationRequestBytes(nativeInterpreter.stateAddress, 0);
         records.setEngineCurrentFrame(
             nativeInterpreter.stateAddress, frame.heapAddress);
         var snapshotGCGeneration =
@@ -1071,6 +1073,7 @@
                 nativeInterpreter.stateAddress, savedCurrentFrame);
             records.setEngineGCDiagnostics(
                 nativeInterpreter.stateAddress, savedGCDiagnostics);
+            records.setEngineAllocationRequestBytes(nativeInterpreter.stateAddress, savedAllocationRequest);
         }
 
         var output = null;

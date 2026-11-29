@@ -207,9 +207,41 @@ the embedder is not automatically a guest root.
 The portable heap has reusable blocks; native allocation additionally uses a
 current region, tail region and a segregated intrusive free index. Small
 aligned size classes are indexed directly; larger sizes use subdivided
-power-of-two classes with bitmap summaries. Free links are scratch in dead
+power-of-two classes with bitmap summaries. Ordinary and reserved-address
+regions have separate bin directories and summaries (contract 128), but share
+the same authoritative ownership chain. Domain classification uses the stable
+maximum reservation, not its growing logical limit. A region crossing the
+boundary belongs to the ordinary domain; arena activation caps its ordinary
+prefix and publishes the reserved suffix separately. This avoids scanning
+protected records while searching for an ordinary fit. Free links are scratch in dead
 records, not live object references. The portable largest-block structure is
 not the native bin index.
+
+Large-span placement reserves the final eighth of the selected heap maximum
+preferentially for requests of at least `PREFERRED_NATIVE_REGION_BYTES`
+(64 KiB). The shared
+`nativeAllocationRegionLimitKernel` applies the preference to fresh tail
+allocation and to reclaimed free-index spans, including spans crossing the
+reservation boundary. Already arena-sized reclaimed fragments in the reserve
+remain reusable by small requests: the allocator searches their bounded size
+classes directly instead of collecting merely to borrow an existing small
+hole. An ordinary fit is preferred over carving a small arena out of a larger
+reserved span. Collection does not silently discard
+this policy. The structural free-index audit checks both domains, their size
+classes and bitmap summaries, as well as total coverage of the ownership chain.
+If preferred placement has no fit, `reserveNativeAllocationKernel` tries an
+unrestricted region/tail fit before reporting allocation failure. Its explicit
+`allowReserve` parameter applies to this reservation only, not later allocations.
+A placement miss is not grounds for collecting when usable storage already
+exists. This also avoids discarding cached frames during pointless collections.
+There is no sticky release flag, per-instruction permission or extra scheduling
+slice. Only failure of both preferred and unrestricted allocation requests
+enters normal collection/growth. After a full collection and a zero-progress
+retry at the maximum, the dispatcher terminates the failure rather than trying
+to release a placement restriction that the allocator has already exhausted.
+The old release state word is removed. This does not lower usable capacity
+or raise the heap cap. Portable allocation
+with a zero native-maximum sentinel retains the unrestricted policy.
 
 Only one allocator may own a free span at a time. Native entry transfers
 ownership. Ordinary embedding constructors reserve through the native engine

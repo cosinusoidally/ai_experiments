@@ -102,7 +102,7 @@ function adoptProgramDescriptor(program, contextAnchor, consumeLocations) {
             var pagedConstants = !!constants.pages, pagedRegisters = !!constantRegisters.pages;
             var index = 0;
             while (index < constants.length) {
-                var constant = pagedConstants ? constants.get(index) : constants[index];
+                var constant = SelfHostedCompiler.constantAt(program, index);
                 if (constant && typeof constant === "object" &&
                     constant.code && constant.constants) {
                     constant = adoptProgramDescriptor(

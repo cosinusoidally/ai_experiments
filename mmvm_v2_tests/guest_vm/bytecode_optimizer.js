@@ -279,7 +279,7 @@
             }
             if (opcode === op.CALL || opcode === op.CONSTRUCT) {
                 var argumentsIndex = code[pc + (opcode === op.CALL ? 4 : 3)];
-                vector = pagedConstants ? constants.get(argumentsIndex) : constants[argumentsIndex];
+                vector = op.constantAt(program, argumentsIndex);
                 for (index = 0; index < vector.length; index++) {
                     countRegisterOccurrence(occurrences, vector[index], registerCount);
                 }

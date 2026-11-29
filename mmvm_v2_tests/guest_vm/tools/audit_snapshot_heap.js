@@ -792,7 +792,7 @@
     }
     var generation = maximumMark + 1;
     var compiled = new Backend().compile(
-        new Compiler().compileGraph(Sweeper.markKernel, {},
+        new Compiler().compileGraph(Sweeper.markKernel, Sweeper.kernelFunctions,
             {constantBindings: markerConstants,
              constantNamespaces: {
                  /* Include any inspected historical-layout adjustments in

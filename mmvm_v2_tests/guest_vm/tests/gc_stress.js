@@ -80,8 +80,15 @@
             if (header.type === Heap.Types.VALUE_VECTOR) {
                 var length = records.vectorLength(position);
                 var capacity = records.vectorCapacity(position);
-                if (length > capacity || records.vectorCellsAddress(position) +
-                        capacity * Cells.PAYLOAD_BYTES > position + header.size) {
+                var storageValid;
+                if (header.flags & RecordLayouts.KernelConstants.VECTOR_BACKED_FLAG) {
+                    var backing = records.vectorBacking(position);
+                    heap.requireRecord(backing, Heap.Types.BUFFER_BACKING);
+                    storageValid = records.bufferBackingLength(backing) >=
+                        RecordLayouts.KernelConstants.VECTOR_CELLS + capacity * Cells.PAYLOAD_BYTES;
+                } else storageValid = records.vectorCellsAddress(position) +
+                    capacity * Cells.PAYLOAD_BYTES <= position + header.size;
+                if (length > capacity || !storageValid) {
                     throw new Error("GC stress: corrupt vector bounds at " + position);
                 }
             }

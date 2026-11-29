@@ -128,7 +128,10 @@
             locationSource += "value++;\n";
         }
         var failureLine = locationCounts[locationCase] + 3;
-        locationSource += "missingLocationValue();\n}\nlocationFailure();\n";
+        /* An invalid internal constructor request deliberately exercises the
+         * cold native-exit reporter. A normal ReferenceError is caught by the
+         * shell and has a different exit/status reporting contract. */
+        locationSource += "__guestVMProgramCreate(-1,0,0,0,0,-1,-1,-1,false,0,false,false);\n}\nlocationFailure();\n";
         var locationFile = directory + "/location-" + locationCase + ".js";
         fs.writeFileSync(locationFile, locationSource);
         var locationFailure = run(executable, [locationFile], 70);

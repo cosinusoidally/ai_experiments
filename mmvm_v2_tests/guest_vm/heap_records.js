@@ -147,6 +147,7 @@
     var STRING_ROPE_FLAG = 1;
     var STRING_LATIN1_FLAG = 2;
     var VECTOR_SHARED_METADATA_FLAG = 1;
+    var VECTOR_BACKED_FLAG = 2;
     var STRING_SLICE_FLAG = 4;
     var STRING_KEY_HASH_FLAG = 8;
     var STRING_HASH_OFFSET_BASIS = StringHash.offsetBasis;
@@ -158,6 +159,8 @@
     var VECTOR_LENGTH = 0;
     var VECTOR_CAPACITY = 4;
     var VECTOR_CELLS = 8;
+    var VECTOR_BACKING = VECTOR_CELLS;
+    var BACKED_PROGRAM_DATA_RECORD_BYTES = Heap.HEADER_SIZE + VECTOR_BACKING + 2 * Heap.WORD_BYTES;
 
     var ARRAY_PROTOTYPE = 0;
     var ARRAY_PROPERTIES = 4;
@@ -202,6 +205,9 @@
     var BYTECODE_WORDS = 8;
     var BYTECODE_COMPACT_FLAG = 1;
     var BYTECODE_COMPACT8_FLAG = 2;
+    var BYTECODE_BACKED_FLAG = 4;
+    var BYTECODE_STORAGE_FLAG_MASK = BYTECODE_COMPACT_FLAG | BYTECODE_BACKED_FLAG;
+    var BYTECODE_BACKING = BYTECODE_WORDS;
     var BYTECODE_WIDE_COUNT_SHIFT = 2;
     var BYTECODE_PACKED_UNIT_BYTES = 2;
     var BYTECODE_PACKED_MINUS_ONE = 65534;
@@ -311,7 +317,6 @@
     var ENGINE_GC_STRESS_INTERVAL = ENGINE_GC_LIVE_BYTES + 4;
     var GC_STRESS_DEFAULT_INTERVAL = 1000000;
     var ENGINE_GC_STRESS_REMAINING = ENGINE_GC_STRESS_INTERVAL + 4;
-    var ENGINE_LARGE_RESERVE_RELEASED = ENGINE_GC_STRESS_REMAINING + 4;
     /* Free-only intrusive links are scratch, never object references. Exact
      * small classes avoid scanning the many common aligned fragment sizes;
      * larger classes divide each power-of-two range into eight intervals. */
@@ -327,20 +332,24 @@
         (NATIVE_FREE_LARGE_MAX_SHIFT - NATIVE_FREE_LARGE_MIN_SHIFT + 1) *
         NATIVE_FREE_SUBCLASS_COUNT;
     var NATIVE_FREE_BITMAP_WORDS = (NATIVE_FREE_BIN_COUNT + 31) >>> 5;
+    var NATIVE_FREE_DOMAIN_COUNT = 2;
+    var NATIVE_FREE_DOMAIN_BIN_STRIDE = NATIVE_FREE_BITMAP_WORDS * 32;
     var FREE_REGION_PREVIOUS = Heap.HEADER_SIZE;
     var FREE_BIN_NEXT = FREE_REGION_PREVIOUS + Heap.WORD_BYTES;
     var FREE_BIN_PREVIOUS = FREE_BIN_NEXT + Heap.WORD_BYTES;
-    var ENGINE_FREE_INDEX_VALID = ENGINE_LARGE_RESERVE_RELEASED + Heap.WORD_BYTES;
+    var ENGINE_FREE_INDEX_VALID = ENGINE_GC_STRESS_REMAINING + Heap.WORD_BYTES;
     var ENGINE_FREE_BIN_SUMMARY = ENGINE_FREE_INDEX_VALID + Heap.WORD_BYTES;
-    var ENGINE_FREE_BIN_BITMAP = ENGINE_FREE_BIN_SUMMARY + Heap.WORD_BYTES;
+    var ENGINE_RESERVE_FREE_BIN_SUMMARY = ENGINE_FREE_BIN_SUMMARY + Heap.WORD_BYTES;
+    var ENGINE_FREE_BIN_BITMAP = ENGINE_RESERVE_FREE_BIN_SUMMARY + Heap.WORD_BYTES;
     var ENGINE_FREE_BIN_HEADS = ENGINE_FREE_BIN_BITMAP +
-        NATIVE_FREE_BITMAP_WORDS * Heap.WORD_BYTES;
+        NATIVE_FREE_DOMAIN_COUNT * NATIVE_FREE_BITMAP_WORDS * Heap.WORD_BYTES;
     var ENGINE_RANDOM_STATE = ENGINE_FREE_BIN_HEADS +
-        NATIVE_FREE_BIN_COUNT * Heap.WORD_BYTES;
+        NATIVE_FREE_DOMAIN_COUNT * NATIVE_FREE_DOMAIN_BIN_STRIDE * Heap.WORD_BYTES;
     var ENGINE_EXTERNAL_BUFFER_BYTES = ENGINE_RANDOM_STATE + Heap.WORD_BYTES;
     var ENGINE_EXTERNAL_BUFFER_THRESHOLD = ENGINE_EXTERNAL_BUFFER_BYTES + Heap.WORD_BYTES;
     var ENGINE_EXTERNAL_BUFFER_REQUEST = ENGINE_EXTERNAL_BUFFER_THRESHOLD + Heap.WORD_BYTES;
-    var ENGINE_STATE_BYTES = ENGINE_EXTERNAL_BUFFER_REQUEST + Heap.WORD_BYTES;
+    var ENGINE_ALLOCATION_REQUEST_BYTES = ENGINE_EXTERNAL_BUFFER_REQUEST + Heap.WORD_BYTES;
+    var ENGINE_STATE_BYTES = ENGINE_ALLOCATION_REQUEST_BYTES + Heap.WORD_BYTES;
 
     var REGEXP_PATTERN = 0;
     var REGEXP_FLAGS = 4;
@@ -420,7 +429,7 @@
     /* Executable compatibility changes independently of the heap layout.
      * Bump when native kernel/backend semantics change: loaders deliberately
      * do not fingerprint current sources at startup. */
-    Records.NativeInterpreterContractVersion = 125;
+    Records.NativeInterpreterContractVersion = 130;
     Records.HeapSizePolicy = Heap.SizePolicy;
     Records.ProgramDebugLayout = ProgramDebugLayout;
     /* Ordinary-object header flags retain internal [[Class]] identity even
@@ -683,6 +692,12 @@
         HEAP_TYPE_BYTECODE: Heap.Types.BYTECODE,
         BYTECODE_COMPACT_FLAG: BYTECODE_COMPACT_FLAG,
         BYTECODE_COMPACT8_FLAG: BYTECODE_COMPACT8_FLAG,
+        BYTECODE_BACKED_FLAG: BYTECODE_BACKED_FLAG,
+        BYTECODE_STORAGE_FLAG_MASK: BYTECODE_STORAGE_FLAG_MASK,
+        BYTECODE_BACKING: Heap.HEADER_SIZE + BYTECODE_BACKING,
+        VECTOR_BACKED_FLAG: VECTOR_BACKED_FLAG,
+        VECTOR_BACKING: Heap.HEADER_SIZE + VECTOR_BACKING,
+        BACKED_PROGRAM_DATA_RECORD_BYTES: BACKED_PROGRAM_DATA_RECORD_BYTES,
         BYTECODE_WIDE_COUNT_SHIFT: BYTECODE_WIDE_COUNT_SHIFT,
         BYTECODE_PACKED8_MINUS_ONE: BYTECODE_PACKED8_MINUS_ONE,
         BYTECODE_PACKED8_WIDE: BYTECODE_PACKED8_WIDE,
@@ -727,6 +742,7 @@
         ENGINE_NATIVE_MAX_LIMIT: ENGINE_NATIVE_MAX_LIMIT,
         ENGINE_NATIVE_REGION_ACTIVE: ENGINE_NATIVE_REGION_ACTIVE,
         ENGINE_ALLOCATION_FAILED: ENGINE_ALLOCATION_FAILED,
+        ENGINE_ALLOCATION_REQUEST_BYTES: ENGINE_ALLOCATION_REQUEST_BYTES,
         ENGINE_NATIVE_RETIRED_REGION: ENGINE_NATIVE_RETIRED_REGION,
         ENGINE_PROPERTY_CACHE_OBJECT: ENGINE_PROPERTY_CACHE_OBJECT,
         ENGINE_PROPERTY_CACHE_KEY: ENGINE_PROPERTY_CACHE_KEY,
@@ -752,9 +768,9 @@
         ENGINE_GC_LIVE_BYTES: ENGINE_GC_LIVE_BYTES,
         ENGINE_GC_STRESS_INTERVAL: ENGINE_GC_STRESS_INTERVAL,
         ENGINE_GC_STRESS_REMAINING: ENGINE_GC_STRESS_REMAINING,
-        ENGINE_LARGE_RESERVE_RELEASED: ENGINE_LARGE_RESERVE_RELEASED,
         ENGINE_FREE_INDEX_VALID: ENGINE_FREE_INDEX_VALID,
         ENGINE_FREE_BIN_SUMMARY: ENGINE_FREE_BIN_SUMMARY,
+        ENGINE_RESERVE_FREE_BIN_SUMMARY: ENGINE_RESERVE_FREE_BIN_SUMMARY,
         ENGINE_FREE_BIN_BITMAP: ENGINE_FREE_BIN_BITMAP,
         ENGINE_FREE_BIN_HEADS: ENGINE_FREE_BIN_HEADS,
         ENGINE_RANDOM_STATE: ENGINE_RANDOM_STATE,
@@ -771,6 +787,10 @@
         NATIVE_FREE_SUBCLASS_COUNT: NATIVE_FREE_SUBCLASS_COUNT,
         NATIVE_FREE_BIN_COUNT: NATIVE_FREE_BIN_COUNT,
         NATIVE_FREE_BITMAP_WORDS: NATIVE_FREE_BITMAP_WORDS,
+        NATIVE_FREE_DOMAIN_COUNT: NATIVE_FREE_DOMAIN_COUNT,
+        NATIVE_FREE_ORDINARY_DOMAIN: 0,
+        NATIVE_FREE_RESERVED_DOMAIN: 1,
+        NATIVE_FREE_DOMAIN_BIN_STRIDE: NATIVE_FREE_DOMAIN_BIN_STRIDE,
         GC_STRESS_DEFAULT_INTERVAL: GC_STRESS_DEFAULT_INTERVAL,
         HEAP_FIRST_RECORD: Heap.FIRST_RECORD,
         MIN_NATIVE_REGION_BYTES: MIN_NATIVE_REGION_BYTES,
@@ -1607,6 +1627,9 @@
     };
 
     Records.prototype.narrowProgramConstants = function (vector) {
+        /* A compact owner cannot be shrunk into an inline pool larger than
+         * itself. Its backing remains the canonical storage. */
+        if (this.heap.flags(vector) & VECTOR_BACKED_FLAG) return false;
         var length = this.vectorLength(vector);
         var tagBytes = (length + Heap.RECORD_ALIGNMENT - 1) & ~(Heap.RECORD_ALIGNMENT - 1);
         var tags = [], highs = [], base = this.vectorCellsAddress(vector), index;
@@ -1730,11 +1753,17 @@
         if (index < 0 || index >= capacity || index !== Math.floor(index)) {
             throw new RangeError("value-vector index is out of bounds");
         }
+        if (this.heap.flags(vector) & VECTOR_BACKED_FLAG) {
+            return this.vectorCellsAddress(vector) + index * CELL_BYTES;
+        }
         return this.heap.trustedPayloadAddress(vector, VECTOR_CELLS + index * CELL_BYTES,
                                         CELL_BYTES, Heap.Types.VALUE_VECTOR);
     };
 
     Records.prototype.vectorCellWithinLength = function (vector, index) {
+        if (this.heap.flags(vector) & VECTOR_BACKED_FLAG) {
+            return this.vectorCellsAddress(vector) + index * CELL_BYTES;
+        }
         return this.heap.trustedPayloadAddress(vector,
             VECTOR_CELLS + index * CELL_BYTES);
     };
@@ -2430,6 +2459,9 @@
     Records.prototype.bytecodeWord = function (bytecode, index) {
         if (index < 0 || index >= this.bytecodeLength(bytecode) ||
             index !== Math.floor(index)) throw new RangeError("invalid bytecode index");
+        if ((this.heap.flags(bytecode) & BYTECODE_STORAGE_FLAG_MASK) === BYTECODE_BACKED_FLAG) {
+            return this.heap.memory.readU32Trusted(this.bytecodeWordsAddress(bytecode) + index * Heap.WORD_BYTES) | 0;
+        }
         if (this.heap.flags(bytecode) & BYTECODE_COMPACT_FLAG) {
             var flags = this.heap.flags(bytecode);
             var small = !!(flags & BYTECODE_COMPACT8_FLAG);
@@ -2466,19 +2498,41 @@
         }
         if (index < 0 || index >= this.bytecodeLength(bytecode) ||
             index !== Math.floor(index)) throw new RangeError("invalid bytecode index");
+        if ((this.heap.flags(bytecode) & BYTECODE_STORAGE_FLAG_MASK) === BYTECODE_BACKED_FLAG) {
+            this.heap.memory.writeU32Trusted(this.bytecodeWordsAddress(bytecode) + index * Heap.WORD_BYTES, value);
+            this.setBytecodeExecutionCache(bytecode, 0);
+            return;
+        }
         this.heap.writeTrustedFieldU32(bytecode,
             BYTECODE_WORDS + index * 4, value >>> 0, Heap.Types.BYTECODE);
         this.setBytecodeExecutionCache(bytecode, 0);
     };
 
     Records.prototype.bytecodeWordsAddress = function (bytecode) {
+        if ((this.heap.flags(bytecode) & BYTECODE_STORAGE_FLAG_MASK) === BYTECODE_BACKED_FLAG) {
+            return this.bufferBackingDataOffset(this.bytecodeBacking(bytecode)) + Heap.HEADER_SIZE + BYTECODE_WORDS;
+        }
         return this.heap.trustedPayloadAddress(
             bytecode, BYTECODE_WORDS, 0, Heap.Types.BYTECODE);
     };
 
     Records.prototype.vectorCellsAddress = function (vector) {
+        if (this.heap.flags(vector) & VECTOR_BACKED_FLAG) {
+            return this.bufferBackingDataOffset(this.vectorBacking(vector)) + Heap.HEADER_SIZE + VECTOR_CELLS;
+        }
         return this.heap.trustedPayloadAddress(
             vector, VECTOR_CELLS, 0, Heap.Types.VALUE_VECTOR);
+    };
+    Records.prototype.bytecodeBacking = function (bytecode) {
+        return this.heap.readTrustedFieldU32(bytecode, BYTECODE_BACKING, Heap.Types.BYTECODE);
+    };
+    Records.prototype.vectorBacking = function (vector) {
+        return this.heap.readTrustedFieldU32(vector, VECTOR_BACKING, Heap.Types.VALUE_VECTOR);
+    };
+    Records.prototype.bufferBackingDataOffset = function (backing) {
+        var pointer = this.bufferBackingPointer(backing);
+        return pointer ? (pointer - this.heap.memory.nativeAddress(0)) | 0 :
+            backing + Heap.HEADER_SIZE + BUFFER_BACKING_DATA;
     };
 
     /* Ordered packed property storage. Entry IDs are one-based slots (zero
@@ -3342,6 +3396,7 @@
             opcode: ENGINE_RESULT_CELL,
             detail: ENGINE_CALL_REJECT_REASON,
             allocation: ENGINE_ALLOCATION_FAILED,
+            allocationBytes: ENGINE_ALLOCATION_REQUEST_BYTES,
             gcCollections: ENGINE_GC_COLLECTIONS,
             gcLiveBytes: ENGINE_GC_LIVE_BYTES,
             heapTail: ENGINE_NATIVE_TAIL_BUMP,
@@ -3438,6 +3493,9 @@
     Records.prototype.engineFreeBinSummary = function (state) {
         return this.heap.readTrustedFieldU32(state, ENGINE_FREE_BIN_SUMMARY);
     };
+    Records.prototype.engineReserveFreeBinSummary = function (state) {
+        return this.heap.readTrustedFieldU32(state, ENGINE_RESERVE_FREE_BIN_SUMMARY);
+    };
     Records.prototype.freeRegionPrevious = function (region) {
         return this.heap.readTrustedFieldU32(region, FREE_REGION_PREVIOUS - Heap.HEADER_SIZE);
     };
@@ -3466,14 +3524,18 @@
             previous = region;
             region = this.heap.freeRecordNext(region);
         }
-        var expectedWords = [], expectedSummary = 0, usedBins = 0;
-        for (var bin = 0; bin < NATIVE_FREE_BIN_COUNT; bin++) {
+        var expectedWords = [], expectedSummaries = [0, 0], usedBins = 0;
+        var maximum = this.engineNativeMaximumLimit(state);
+        var reservedStart = maximum - (maximum >>> Records.KernelConstants.NATIVE_LARGE_SPAN_RESERVE_SHIFT);
+        for (var bin = 0; bin < NATIVE_FREE_DOMAIN_COUNT * NATIVE_FREE_DOMAIN_BIN_STRIDE; bin++) {
+            var domain = Math.floor(bin / NATIVE_FREE_DOMAIN_BIN_STRIDE);
+            var sizeClass = bin % NATIVE_FREE_DOMAIN_BIN_STRIDE;
             var lower, width;
-            if (bin < NATIVE_FREE_SMALL_COUNT) {
-                lower = MIN_NATIVE_REGION_BYTES + bin * Heap.RECORD_ALIGNMENT;
+            if (sizeClass < NATIVE_FREE_SMALL_COUNT) {
+                lower = MIN_NATIVE_REGION_BYTES + sizeClass * Heap.RECORD_ALIGNMENT;
                 width = Heap.RECORD_ALIGNMENT;
             } else {
-                var large = bin - NATIVE_FREE_SMALL_COUNT;
+                var large = sizeClass - NATIVE_FREE_SMALL_COUNT;
                 var level = (large >>> NATIVE_FREE_SUBCLASS_BITS) + NATIVE_FREE_LARGE_MIN_SHIFT;
                 width = 1 << (level - NATIVE_FREE_SUBCLASS_BITS);
                 lower = (1 << level) + (large & (NATIVE_FREE_SUBCLASS_COUNT - 1)) * width;
@@ -3483,7 +3545,8 @@
             if (region) {
                 var word = bin >>> 5;
                 expectedWords[word] = (expectedWords[word] || 0) | (1 << (bin & 31));
-                expectedSummary |= 1 << word;
+                if (sizeClass >= NATIVE_FREE_BIN_COUNT) throw new Error("native free index uses padding class");
+                expectedSummaries[domain] |= 1 << (sizeClass >>> 5);
                 usedBins++;
             }
             while (region) {
@@ -3492,8 +3555,11 @@
                     throw new Error("corrupt native free bin " + bin + " at " + region);
                 }
                 var size = this.heap.freeRecordSize(region);
+                var expectedDomain = maximum && region >= reservedStart ?
+                    Records.KernelConstants.NATIVE_FREE_RESERVED_DOMAIN : Records.KernelConstants.NATIVE_FREE_ORDINARY_DOMAIN;
                 if (size < lower || size >= lower + width ||
-                        (bin >= NATIVE_FREE_SMALL_COUNT && size <= NATIVE_FREE_SMALL_MAX)) {
+                        domain !== expectedDomain ||
+                        (sizeClass >= NATIVE_FREE_SMALL_COUNT && size <= NATIVE_FREE_SMALL_MAX)) {
                     throw new Error("native free region " + region + " in wrong size class " + bin);
                 }
                 binRegions["$" + region] = true;
@@ -3503,12 +3569,13 @@
             }
         }
         if (globalCount !== binCount) throw new Error("native free-bin coverage mismatch");
-        for (var bitmapWord = 0; bitmapWord < NATIVE_FREE_BITMAP_WORDS; bitmapWord++) {
+        for (var bitmapWord = 0; bitmapWord < NATIVE_FREE_DOMAIN_COUNT * NATIVE_FREE_BITMAP_WORDS; bitmapWord++) {
             if (this.engineFreeBinBitmap(state, bitmapWord) !== ((expectedWords[bitmapWord] || 0) >>> 0)) {
                 throw new Error("native free-bin bitmap mismatch at word " + bitmapWord);
             }
         }
-        if (this.engineFreeBinSummary(state) !== (expectedSummary >>> 0)) {
+        if (this.engineFreeBinSummary(state) !== (expectedSummaries[Records.KernelConstants.NATIVE_FREE_ORDINARY_DOMAIN] >>> 0) ||
+                this.engineReserveFreeBinSummary(state) !== (expectedSummaries[Records.KernelConstants.NATIVE_FREE_RESERVED_DOMAIN] >>> 0)) {
             throw new Error("native free-bin summary mismatch");
         }
         return {valid: true, regions: globalCount, bins: usedBins};
@@ -3568,6 +3635,14 @@
 
     Records.prototype.engineAllocationFailed = function (state) {
         return this.heap.readTrustedFieldU32(state, ENGINE_ALLOCATION_FAILED,
+            Heap.Types.ENGINE_STATE);
+    };
+    Records.prototype.engineAllocationRequestBytes = function (state) {
+        return this.heap.readTrustedFieldU32(state, ENGINE_ALLOCATION_REQUEST_BYTES,
+            Heap.Types.ENGINE_STATE);
+    };
+    Records.prototype.setEngineAllocationRequestBytes = function (state, bytes) {
+        this.heap.writeTrustedFieldU32(state, ENGINE_ALLOCATION_REQUEST_BYTES, bytes,
             Heap.Types.ENGINE_STATE);
     };
 
@@ -3693,6 +3768,7 @@
             cell(this.heap.trustedPayloadAddress(address, 0));
             reference(records.rootSlotNext(address));
         } else if (type === Heap.Types.VALUE_VECTOR) {
+            if (this.heap.flags(address) & VECTOR_BACKED_FLAG) reference(records.vectorBacking(address));
             var vectorIndex = 0;
             while (vectorIndex < records.vectorLength(address)) {
                 cell(records.vectorCell(address, vectorIndex++));
@@ -3721,6 +3797,7 @@
             }
         } else if (type === Heap.Types.BYTECODE) {
             reference(records.bytecodeExecutionCache(address));
+            if ((this.heap.flags(address) & BYTECODE_STORAGE_FLAG_MASK) === BYTECODE_BACKED_FLAG) reference(records.bytecodeBacking(address));
         } else if (type === Heap.Types.PROGRAM) {
             reference(records.programBytecode(address));
             reference(records.programConstants(address));
