@@ -1,11 +1,14 @@
 # Octane guest-VM bring-up and performance approach
 
-2026-11-29, Mandreel restoration (`2efad9a`, contract 130): **15/15 stock
-suites pass**, including full RegExp and repeated stock Gameboy, at the default
-heap maximum. The [current validation report](MANDREEL_VALIDATION_2026-11-29.md)
-records all scores/time/RSS, known costs, and pending matched-control and
-broader final-candidate gates. This is a completed correctness sweep, not
-yet a no-performance-regression claim. Older entries below are historical.
+2026-11-29, Mandreel restoration and bounded accessor inlining (`3136c32`,
+contract 130): **15/15 stock suites pass through js_runner**, including full
+RegExp and repeated stock Gameboy, at the default heap maximum. The preceding
+`2efad9a` also passes all fifteen through the packaged executable. The
+[current validation report](MANDREEL_VALIDATION_2026-11-29.md) records all
+scores/time/RSS and matched controls. **RegExp's remaining 5.05% score gap is
+open**; broader final-candidate gates are still being completed. These are
+completed correctness sweeps, not a blanket no-performance-regression claim.
+Older entries below are historical.
 
 Property-reference cleanup audit, 2026-11-22: **14 stock suites pass with
 scores; RegExp passes quick correctness separately** (no new stock RegExp

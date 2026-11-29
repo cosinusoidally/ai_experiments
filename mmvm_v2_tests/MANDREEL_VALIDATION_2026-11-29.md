@@ -1,18 +1,62 @@
 # Mandreel restoration: full stock Octane and regression validation
 
-Implementation `2efad9a`, native contract 130, default optimized Linux image
+Current implementation `3136c32`, native contract 130, default optimized Linux image
 and unchanged 512 MiB main-heap maximum. This follows the program-storage fix
 `9b95d60` and bounded-page follow-up `4667ad7`. No external benchmark, test
 corpus, demo, C code, timeout, correctness check or heap option was changed.
 Heavy runs are serial. Generated binaries and logs remain ignored artifacts.
 
-The final image is built from `artifacts/mandreel-growth.saved.snap`, **7882176
+## Current final-compiler sweep through js_runner
+
+**15/15 stock suites pass** through the normal snapshot launcher on `3136c32`,
+each in a fresh serial process, all correctness checks enabled and exit zero.
+No quick substitution, iteration wrapping, cache or heap override is used.
+
+```sh
+TZ=UTC artifacts/js_runner.exe artifacts/mandreel-transitive.saved.snap octane_runner.js --diagnostics SUITE
+```
+
+| Suite | Stock aggregate score | Process seconds | Peak RSS KiB |
+| --- | ---: | ---: | ---: |
+| Richards | 96.3 | 3.36 | 23680 |
+| DeltaBlue | 99.9 | 3.50 | 54272 |
+| Crypto | 175 | 25.72 | 43648 |
+| RayTrace | 276 | 10.19 | 150016 |
+| EarleyBoyer | 450 | 27.04 | 533376 |
+| Splay | 709 | 4.02 | 423680 |
+| NavierStokes | 255 | 10.81 | 27904 |
+| PdfJS | 803 | 19.56 | 297332 |
+| Mandreel | 334 | 138.47 | 574488 |
+| Gameboy | 819 | 17.36 | 104156 |
+| CodeLoad | 91.7 | 30.75 | 310656 |
+| Box2D | 403 | 15.06 | 116864 |
+| zlib | 525 | 291.49 | 112384 |
+| Typescript | 1296 | 111.14 | 441712 |
+| RegExp | 2.63 | 625.28 | 533632 |
+
+Snapshot **7912448 bytes**, SHA256
+`9827fa2191b093e7eab5a1ecb5b916de753c931e130ed50cc85394a2f8d93896`;
+Node, js_min and genuine self-builds match as detailed below. Receipts:
+ignored `artifacts/mandreel-transitive-octane-SUITE.log` and `.time`.
+
+This closes stock correctness for the compiler follow-up. It does **not**
+close the performance gate: full RegExp remains **5.05% lower-scoring** than
+the fresh `af3c405` control (**2.77**), with **625.28 s** versus **592.91 s**
+and **533632 KiB** versus **468224 KiB**. Profiling remains required rather
+than dismissing the difference or calling this uniformly regression-free.
+RayTrace and CodeLoad adjacent pairs and Splay repeats below separately
+resolve the earlier isolated large gaps; these are not substitutes for the
+current full-score observations.
+
+## Earlier executable sweep (`2efad9a`)
+
+That image is built from `artifacts/mandreel-growth.saved.snap`, **7882176
 bytes**, SHA256
 `1c459a9f5b1e1fc0b001cd1a251ae67fae93af75a147211f393ac20e63d2a702`.
 The original snapshot pathname was moved aside before executable acceptance.
 The default executable runs without opening that source snapshot.
 
-## Complete stock Octane sweep
+### Complete stock Octane sweep
 
 **15/15 stock suites pass**, each in a fresh serial process with unchanged
 warmup, iteration counts and benchmark correctness checks. RegExp is a full
@@ -69,8 +113,9 @@ backup checkout or the user's `-O0` executable. Fresh serial stock controls:
 
 The RegExp control completes in **592.91 s / 468224 KiB**, versus candidate
 **609.15 s / 533760 KiB**. RayTrace and Splay have larger score differences;
-profiling and adjacent repeats remain pending, so the no-performance-regression
-gate is still open. Candidate RayTrace RSS **261504 KiB** is lower than this
+these initial gaps motivated the profiling and adjacent repeats recorded below.
+The RegExp no-performance-regression gate remains open. Candidate RayTrace
+RSS **261504 KiB** is lower than this
 control's **297856 KiB**, and candidate Splay **402688 KiB** is lower than
 control **419584 KiB**; the old historical RSS comparison alone would have
 misidentified those as fresh increases. PdfJS exhibits placement-sensitive
@@ -112,7 +157,8 @@ These probes no longer reproduce the isolated large score gaps. They are
 small serial samples, not a claim of exact deterministic throughput. Ignored
 receipts use `artifacts/mandreel-paired-SUITE-VARIANT-ROUND` and
 `artifacts/mandreel-splay-VARIANT-ROUND` prefixes. A full final-candidate
-15-suite stock sweep through the ordinary js_runner snapshot path is underway.
+15-suite stock sweep through the ordinary js_runner snapshot path is complete
+and recorded at the top of this report.
 
 Node and i386 js_min core pass the bounded-inlining implementation, including
 the extended existing graph integration check for nested return scopes and
@@ -157,8 +203,9 @@ observation, not an improvement claim. Receipt:
   four configured skips**, zero unrun. These are not yet final-candidate
   corpus receipts; the shared array-growth change requires new checks.
 - The main storage fix has identical Node/js_min/genuine self-build snapshots,
-  61 packager checks and seven standalone program gates. Final-candidate
-  build identity, full corpora and live demo/server checks remain pending.
+  61 packager checks and seven standalone program gates. Compiler-candidate
+  build identity and Test262 are now rechecked above; ECMA, packager/program
+  and live demo/server follow-ups remain pending.
 
 ## What was fixed
 
