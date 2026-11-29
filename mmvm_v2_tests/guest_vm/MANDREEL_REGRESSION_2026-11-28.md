@@ -17,7 +17,15 @@ Reducing that peak remains an opportunity; no page-discard policy is added.
 Node core passes all 15 guest programs / 321 assertions, plus existing heap,
 compiler, embedding and source-location checks. Node GC structural stress
 passes 30 audits / 141980 edges / 254 property-index audits at an 8 MiB cap.
-Full corpus, live application and build-identity acceptance is still pending.
+Full Test262 on the subsequent small-page candidate passes **3292/3292**.
+Full ECMA preserves every baseline per-file result: **1041 pass / 288 fail
+(39 timeouts included) / four existing skips**, zero unrun. The broad
+application/Octane acceptance is still in progress.
+
+The small-page candidate also passes full stock Mandreel: **140** throughput,
+**786** latency, combined **332**, **136.55 s / 574648 KiB**, exit zero.
+This is a second full run, not the earlier 347 observation restated. Receipt:
+ignored `artifacts/mandreel-final-octane-Mandreel.log` and `.time`.
 
 ## Scope
 
@@ -125,6 +133,26 @@ diagnostics; see the current data-structure and compilation documentation.
   ReferenceError uses the shell's separate exit/status reporting contract.
 - Full stock Mandreel passes as recorded above. Broad regression validation
   is in progress; no complete-suite no-regression claim is made yet.
+- Node, js_min and genuine self-hosted builds of the committed storage change
+  produce identical **7918616-byte** snapshots, SHA256
+  `a037806beb455bb60adc0bdd3446456020b995a68d8940812063650fe2eccced`.
+  Build observations: Node **5.43 s / 331456 KiB**, js_min **97.35 s /
+  397416 KiB**, self-hosted **88.09 s / 526664 KiB**. Previous observations
+  were **4.76 s / 275700 KiB**, **92.48 s / 374744 KiB**, and **83.05 s /
+  483848 KiB** respectively; this is a measurable cost, not an unchanged-build
+  performance claim. No source-cache or snapshot-copy shortcut is used.
+- All seven standalone program gates pass with the source snapshot absent,
+  including bounded structural GC, FFI, frontend, native compiler dependencies,
+  demo8 I/O and multiplexed contexts.
+- A follow-up reduces the initial allocation of private integer compiler pages
+  from 1024 to 32 entries, growing geometrically within the same page bound.
+  This avoids full-page waste for small functions. Compiler comparison agrees
+  for Richards and TypeScript; the complete final Test262 run passes all
+  **3292** tests in **380.20 s / 578308 KiB**. See `TEST262_STATUS.md` for the
+  preceding timing and the distinction between corpus and independence checks.
+  Stock Mandreel is rechecked above; final-candidate cross-host build identity
+  remains pending. Its Node-produced snapshot is **7919184 bytes**, SHA256
+  `a0cb0f91d70cb9f1248ab19113679c7fe647c04e8f39123de8afcb80cc0a7927`.
 
 Ignored receipts use the `artifacts/mandreel-` prefix. Heap captures and
 watchpoint logs are diagnostic artifacts, not checked-in generated files.

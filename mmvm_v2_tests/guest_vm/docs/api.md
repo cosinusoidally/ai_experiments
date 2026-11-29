@@ -22,6 +22,15 @@ or an arbitrary Node-compatible API. Sources: [`vm.js`](../vm.js),
 [`node_environment.js`](../node_environment.js). Examples use ES3 syntax and
 assume the working directory is `mmvm_v2_tests`.
 
+Program-storage changes in contract 130 add no new JSRuntime/JSContext public
+method or execution status. Internal record clients must not assume program
+code/constant payloads follow their owning header inline. Use the named
+HeapRecords accessors; returned trusted cell displacements may address a
+runtime-owned backing outside the main native allocation, and are not guest
+object references suitable for `requireRecord`. Ordinary embedding value and
+persistent-root APIs are unchanged. See
+[large program payloads](data-structures.md#large-program-payloads-contract-130).
+
 ## Loading and exports
 
 CommonJS, with no package manifest:

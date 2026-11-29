@@ -7,7 +7,17 @@ the code does, not the intended endpoint of the earlier plans. Update these
 documents alongside implementation changes.
 Source definitions remain the final authority for binary layouts and flags.
 
-The current native interpreter uses contract **124**. Arrays have independent
+The current native interpreter uses contract **130**. Large program bytecode
+and constants use traced, budgeted backing storage without changing the inner
+dispatch loop; small programs remain inline. Compiler source locations and
+call-register metadata use bounded scalar pages, and native free-space bins
+distinguish ordinary/reserved address domains without a sticky placement flag.
+See [program storage](data-structures.md#large-program-payloads-contract-130),
+[compilation](compilation.md), [allocation and GC](execution-and-gc.md) and the
+[Mandreel regression investigation](../MANDREEL_REGRESSION_2026-11-28.md) for
+the implementation and separately scoped validation results.
+
+Arrays have independent
 uint32 logical length, bounded dense storage and a named-index descriptor
 summary that avoids redundant linked scans without changing prototype lookup.
 See [data structures](data-structures.md)

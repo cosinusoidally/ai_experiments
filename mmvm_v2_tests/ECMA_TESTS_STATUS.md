@@ -2,6 +2,22 @@
 
 ## Current target: all Node-passing files except Date first
 
+### Mandreel storage restoration acceptance, 2026-11-29
+
+- Fresh optimized contract-130 executable, serial `TZ=UTC`: **1041 passed /
+  288 failed (39 watchdog timeouts included) / four configured skips / zero
+  not run**; 1333 selected / 1329 executed. **Every per-file status matches
+  `af3c405`**, with no extra or missing files and no gained or lost passes.
+- Node parity therefore remains **1010 common / 208 Node-only / 31 guest-only**;
+  outside-Date coverage **917/1044**, gap **127**, with **81** Date gaps.
+  No corpus, harness, limits or exclusions were changed.
+- Harness **619650.090 ms**, process **621.27 s / 529604 KiB**; previous
+  recorded run **609.94 s / 464040 KiB**. These individual receipts show
+  higher elapsed time and RSS, not a performance improvement claim.
+- The executable ran with its source snapshot moved aside. Receipts:
+  ignored `artifacts/mandreel-smallpages-ecma.log` and `.time`. The retained
+  `af3c405` TSV column describes every current result without alteration.
+
 ### Final profiled array/number acceptance, 2026-11-23
 
 - Guest `af3c405` / contract 124, full serial `TZ=UTC`: **1041 passed /

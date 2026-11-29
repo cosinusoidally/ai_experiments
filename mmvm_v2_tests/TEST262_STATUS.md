@@ -1,5 +1,19 @@
 # Test262 status
 
+2026-11-29, restored large-program storage (contract 130):
+
+- Fresh optimized Linux executable, serial `TZ=UTC`: **3292 executed /
+  3292 passed / zero failures / zero timeouts / zero unrun**. Corpus,
+  harness, exclusions and limits are unchanged.
+- Harness **379528.800 ms**, summed tests **359318.429 ms**; process
+  **380.20 s / 578308 KiB**. The preceding recorded contract-124 run was
+  **360.07 s / 512644 KiB**. These observations show higher elapsed time and
+  RSS; they are not evidence of performance parity or an isolated attribution.
+- This executable was packaged from the final small-page compiler candidate.
+  Its source snapshot was still present during this corpus run; independent
+  executable loading is checked separately with the snapshot moved aside.
+- Receipts: ignored `artifacts/mandreel-smallpages-test262.log` and `.time`.
+
 2026-11-23, profiled named-index lookup (`af3c405`, contract 124):
 
 - Fresh optimized Linux executable, serial `TZ=UTC`: **3292 executed /

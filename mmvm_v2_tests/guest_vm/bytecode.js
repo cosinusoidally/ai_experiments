@@ -190,10 +190,20 @@
     PagedTable.prototype.set = function (index, value) {
         var pageIndex = index >>> TABLE_PAGE_SHIFT;
         var page = this.pages[pageIndex];
-        if (!page) page = this.pages[pageIndex] =
-            this.integerValues && typeof Int32Array === "function" ?
-                new Int32Array(TABLE_PAGE_SIZE) : [];
-        page[index & TABLE_PAGE_MASK] = value;
+        var offset = index & TABLE_PAGE_MASK;
+        if (this.integerValues && typeof Int32Array === "function") {
+            if (!page || offset >= page.length) {
+                /* Most functions need only a few entries. A full page for
+                 * every tiny table wasted far more than its integer data.
+                 * Growth stays geometric and bounded by TABLE_PAGE_SIZE. */
+                var capacity = page ? page.length : INITIAL_WORD_CAPACITY;
+                while (capacity <= offset) capacity *= 2;
+                var grown = new Int32Array(capacity);
+                if (page) grown.set(page);
+                page = this.pages[pageIndex] = grown;
+            }
+        } else if (!page) page = this.pages[pageIndex] = [];
+        page[offset] = value;
         if (index >= this.length) this.length = index + 1;
     };
     PagedTable.prototype.push = function (value) {
