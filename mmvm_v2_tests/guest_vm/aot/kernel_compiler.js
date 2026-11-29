@@ -439,10 +439,12 @@
                     }
                     return array || node;
                 }
-                /* Tail calls can reuse the native frame instead. Expanding
-                 * their bodies bloats error/exit paths without helping their
-                 * callers retain a result for subsequent computation. */
-                var inlineCandidate = node.op === "call_kernel_i32" && !tailPosition ?
+                /* Only a real function return can reuse the native frame.
+                 * An inserted body's return targets its private inline label:
+                 * keeping a forwarding call there would incur an ordinary
+                 * call, not a tail jump. Expand it within the shared budget. */
+                var inlineCandidate = node.op === "call_kernel_i32" &&
+                    (!tailPosition || expansion) ?
                     candidates["$" + node.name] : null;
                 if (inlineCandidate && expansion &&
                         (inlineCandidate.nodes > expansion.remaining ||

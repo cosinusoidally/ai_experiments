@@ -9,6 +9,7 @@
  * sorted code-relative labels for native debugger/profiler attribution.
  * --blocks [function-name] reports the shared control-flow block graph.
  * --code-digests compares per-function machine-code fingerprints across hosts.
+ * --calls [function-name] reports retained and expanded calls in lowered IR.
  */
 (function (shellArguments) {
     var nodeHost = typeof module !== "undefined" && module.exports;
@@ -33,6 +34,8 @@
     if (blocksOnly) args = args.slice(1);
     var registersOnly = args[0] === "--registers";
     if (registersOnly) args = args.slice(1);
+    var callsOnly = args[0] === "--calls";
+    if (callsOnly) args = args.slice(1);
     if (args[0] === "--numbers") {
         var conversion = nodeHost ? require("../binary64.js") : GuestVMBinary64;
         var hashing = nodeHost ? require("../string_hash.js") : GuestVMStringHash;
@@ -147,6 +150,33 @@
                 continue;
             }
             if (args.length && fn.name !== args[0]) continue;
+            if (callsOnly) {
+                var calls = {}, callKeys = [];
+                var visitCalls = function (node) {
+                    if (!node || typeof node !== "object") return;
+                    var kind = node.op === "inline_call_i32" ? "inline" :
+                        node.op === "call_kernel_i32" ? "direct" : null;
+                    if (kind) {
+                        var callKey = kind + " " + node.name;
+                        if (!Object.prototype.hasOwnProperty.call(calls, callKey)) {
+                            calls[callKey] = 0;
+                            callKeys.push(callKey);
+                        }
+                        calls[callKey]++;
+                    }
+                    for (var childKey in node) {
+                        if (Object.prototype.hasOwnProperty.call(node, childKey) &&
+                                childKey !== "debugLocation") visitCalls(node[childKey]);
+                    }
+                };
+                visitCalls(fn.body);
+                callKeys.sort();
+                report(fn.name + " lowered calls (static sites, not execution counts):");
+                for (var callIndex = 0; callIndex < callKeys.length; callIndex++) {
+                    report("  " + callKeys[callIndex] + " x" + calls[callKeys[callIndex]]);
+                }
+                continue;
+            }
             if (registersOnly) {
                 report(fn.name);
                 var allocation = engine.nativeResult.registerAllocation[fn.name];

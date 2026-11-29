@@ -602,7 +602,12 @@
                 var LOCAL_WEIGHT = 3;
                 /* Keep work after the nested call: native execution must
                  * preserve both return scopes when a small chain expands. */
-                return graphLeaf(base, address, value, fourth, fifth) * LOCAL_WEIGHT;
+                return graphForward(base, address, value, fourth, fifth) * LOCAL_WEIGHT;
+            }
+            function graphForward(base, address, value, fourth, fifth) {
+                /* This becomes a private inline return, not a tail return
+                 * from graphEntry: graphMiddle still has work to perform. */
+                return graphLeaf(base, address, value, fourth, fifth);
             }
             function graphLeaf(base, address, value, fourth, fifth) {
                 /* This member sees the external weight, not either caller's
@@ -616,12 +621,13 @@
             }
             var preparedGraphSource = compiler.prepareSource(
                 graphEntry.toString() + "\n" + graphMiddle.toString() + "\n" +
-                graphLeaf.toString() + "\n" + graphSink.toString());
+                graphForward.toString() + "\n" + graphLeaf.toString() + "\n" + graphSink.toString());
             /* Only explicit external bindings join the graph environment.
              * A name cannot denote both a scalar and a namespace there. */
             var rejectedGraphBinding = false;
             try {
-                compiler.compileGraph(graphMiddle, {graphLeaf: graphLeaf}, {
+                compiler.compileGraph(graphMiddle,
+                    {graphForward: graphForward, graphLeaf: graphLeaf}, {
                     constantBindings: {LOCAL_WEIGHT: 3},
                     constantNamespaces: {LOCAL_WEIGHT: {VALUE: 3}}
                 });
@@ -634,6 +640,7 @@
             }
             var graphIR = compiler.compileGraph(graphEntry, {
                 graphMiddle: graphMiddle,
+                graphForward: graphForward,
                 graphLeaf: graphLeaf,
                 graphSink: graphSink
             }, {preparedSource: preparedGraphSource,
@@ -682,7 +689,8 @@
             /* The same graph must preserve observable effects without the
              * optimizing policy; exercise calls/locals through both backends. */
             var unoptimizedGraph = compiler.compileGraph(graphEntry,
-                {graphMiddle: graphMiddle, graphLeaf: graphLeaf, graphSink: graphSink},
+                {graphMiddle: graphMiddle, graphForward: graphForward,
+                    graphLeaf: graphLeaf, graphSink: graphSink},
                 {optimization: "none", constantNamespaces: {GraphLayout: GraphLayout},
                     constantBindings: {VECTOR_CELLS: VECTOR_CELLS,
                         VALUE_CELL_BYTES: VALUE_CELL_BYTES, LOCAL_WEIGHT: LOCAL_WEIGHT}});

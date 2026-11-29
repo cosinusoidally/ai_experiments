@@ -322,8 +322,12 @@ replacing a call does not refund its old cost. An active-call set leaves
 recursive edges unexpanded. Original candidate bodies/local maps are captured
 before any caller is rewritten, so expansion is independent of graph order.
 Arguments must satisfy the existing simple-operand rule; assigned parameters
-and private locals receive fresh caller slots. Tail-position calls keep the
-ordinary tail-call lowering. `-O0` disables this optimizing policy.
+and private locals receive fresh caller slots. Real function tail positions
+keep ordinary tail-call lowering. A return inside an inserted body targets
+its private inline label, not the native function's epilogue; its small
+forwarding call may therefore expand under the same remaining budget.
+Treating that private return as a real tail call left an ordinary native call
+on the allocator's named-wrapper path. `-O0` disables this optimizing policy.
 
 This permits named storage/accessor chains without a forced native call at
 every helper layer. It does not raise the body budget or recursively expand
@@ -333,6 +337,18 @@ the i386 backend's nested inline return labels preserve each result scope.
 The existing multi-function compiler integration check exercises work after
 an inner call, shared external bindings, memory effects and both optimized
 and unoptimized backend behavior.
+
+For a human-readable account of which named abstractions survived lowering:
+
+```sh
+node guest_vm/tools/inspect_kernel_build.js --calls reserveNativeAllocationKernel
+```
+
+The same inspector runs under js_min or a standalone image. `direct` means a
+retained kernel call; `inline` means an expanded body, including nested ones.
+Counts are static sites, not measured execution counts. This exposed the
+allocator forwarding-wrapper issue without manually inlining field logic or
+putting machine-code literals into the source.
 
 `constantBindings` supplies external integer bindings. In normal mode a local
 `var` declaration still creates a mutable local and shadows an external

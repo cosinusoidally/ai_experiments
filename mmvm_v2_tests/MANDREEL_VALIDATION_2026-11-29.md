@@ -224,6 +224,39 @@ correction must retain the original whole-function tail-call policy, budget,
 cycle guards, JS semantics and build identity. No runtime cache fields or
 benchmark-specific shortcuts have been introduced.
 
+### Private-inline tail-return correction (stock validation pending)
+
+The correction now distinguishes a real native function return from the
+private return scope of an inserted body. Real tails retain tail-call lowering;
+small forwarding calls inside an inserted body may expand within the existing
+96-node budget and active-call guards. The existing multi-function integration
+fixture includes a forwarding return followed by work in its enclosing caller.
+
+The new portable inspector mode
+`guest_vm/tools/inspect_kernel_build.js --calls reserveNativeAllocationKernel`
+shows **two inline region-limit sites**, with no retained direct call to that
+helper in this function. These are static IR sites, not execution counts.
+This restores abstraction without manually duplicating the field algorithm.
+
+- Node and i386 js_min core pass **15 programs / 321 assertions** plus the
+  existing compiler/heap/embedding checks. js_min **230.48 s / 240796 KiB**,
+  versus preceding **239.20 s / 238880 KiB**.
+- RegExp **quick correctness** passes in **67.16 s / 304256 KiB**. This is
+  diagnostic only, not a stock acceptance score.
+- Node, js_min and genuine self-build snapshots match, **7928936 bytes**,
+  SHA256 `e12deb23dfc0470644682302d68db698f60f555018068ab5ba66c737a0c2e765`.
+- js_min build **95.17 s / 388508 KiB**; genuine self-build **84.13 s /
+  527056 KiB**. Preceding observations were **97.93 s / 395196 KiB** and
+  **88.34 s / 512792 KiB**. Times improve in these observations; self-build
+  peak RSS rises, so there is no blanket memory improvement claim.
+
+Native contract/layout stays 130. No runtime cache field, source-parse cache,
+heap override or benchmark-name test is added. Full stock RegExp will run
+first, then the other fourteen stock suites, followed by the final corpus and
+application checks. The completed 15/15 table at the top still belongs to
+`3136c32` until this follow-up is fully validated. Ignored receipts use the
+`artifacts/mandreel-private-tail-` prefix.
+
 ## Correctness/build gates and their scope
 
 - Final candidate: Node core **15 programs / 321 assertions**, plus the
