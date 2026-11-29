@@ -1,12 +1,60 @@
 # Mandreel restoration: full stock Octane and regression validation
 
-Current implementation `3136c32`, native contract 130, default optimized Linux image
+Current implementation `e7779fe`, native contract 130, default optimized Linux image
 and unchanged 512 MiB main-heap maximum. This follows the program-storage fix
 `9b95d60` and bounded-page follow-up `4667ad7`. No external benchmark, test
 corpus, demo, C code, timeout, correctness check or heap option was changed.
 Heavy runs are serial. Generated binaries and logs remain ignored artifacts.
 
-## Current final-compiler sweep through js_runner
+## Current full stock sweep (`e7779fe`)
+
+**15/15 stock suites pass through js_runner**, each in a fresh serial process,
+all correctness checks and original warmup/iteration settings enabled, all
+exit zero. No larger heap, disk parse cache, timed-call wrapper or special
+case for any benchmark is used.
+
+```sh
+TZ=UTC artifacts/js_runner.exe artifacts/mandreel-private-tail.saved.snap octane_runner.js --diagnostics SUITE
+```
+
+| Suite | Stock aggregate score | Process seconds | Peak RSS KiB |
+| --- | ---: | ---: | ---: |
+| Richards | 96.1 | 3.36 | 23808 |
+| DeltaBlue | 95.5 | 4.46 | 61824 |
+| Crypto | 183 | 25.27 | 43904 |
+| RayTrace | 276 | 10.18 | 150144 |
+| EarleyBoyer | 474 | 25.85 | 530560 |
+| RegExp | 2.82 | 583.79 | 533504 |
+| Splay | 687 | 4.01 | 419456 |
+| NavierStokes | 246 | 11.14 | 27776 |
+| PdfJS | 769 | 20.15 | 255064 |
+| Mandreel | 344 | 131.87 | 574628 |
+| Gameboy | 822 | 17.23 | 101504 |
+| CodeLoad | 92.8 | 30.43 | 310528 |
+| Box2D | 407 | 14.96 | 116864 |
+| zlib | 574 | 266.54 | 112384 |
+| Typescript | 1406 | 102.79 | 533368 |
+
+Snapshot **7928936 bytes**, SHA256
+`e12deb23dfc0470644682302d68db698f60f555018068ab5ba66c737a0c2e765`,
+identical across Node, js_min and a genuine self-hosted rebuild. Receipts:
+ignored `artifacts/mandreel-private-tail-octane-SUITE.log` and `.time`.
+
+The RegExp score/time gap against the fresh control is recovered: **2.82 /
+583.79 s** versus **2.77 / 592.91 s**. Mandreel is back at the historical
+working elapsed time (**131.87 s**, historical **131.57 s**), with score
+**344** versus historical **333**. The repeated-call Gameboy slowdown is
+absent. Adjacent RayTrace/CodeLoad pairs and Splay repeats are documented
+below rather than hidden behind favorable single scores.
+
+These observations do not mean every score is strictly monotonic or that RSS
+is unchanged. Some RSS receipts are about 64 MiB higher than the older/fresh
+control; in particular RegExp is **533504 KiB** versus **468224 KiB**.
+The main-heap maximum remains 512 MiB, not a total-process RSS guarantee.
+Final `e7779fe` corpus/application reruns are in progress; earlier complete
+`3136c32` gates remain separately identified below.
+
+## Earlier bounded-inlining sweep (`3136c32`)
 
 **15/15 stock suites pass** through the normal snapshot launcher on `3136c32`,
 each in a fresh serial process, all correctness checks enabled and exit zero.
@@ -39,11 +87,11 @@ Snapshot **7912448 bytes**, SHA256
 Node, js_min and genuine self-builds match as detailed below. Receipts:
 ignored `artifacts/mandreel-transitive-octane-SUITE.log` and `.time`.
 
-This closes stock correctness for the compiler follow-up. It does **not**
-close the performance gate: full RegExp remains **5.05% lower-scoring** than
+This closed stock correctness for that compiler checkpoint. It did **not**
+close the performance gate: full RegExp was **5.05% lower-scoring** than
 the fresh `af3c405` control (**2.77**), with **625.28 s** versus **592.91 s**
-and **533632 KiB** versus **468224 KiB**. Profiling remains required rather
-than dismissing the difference or calling this uniformly regression-free.
+and **533632 KiB** versus **468224 KiB**. The subsequent private-inline
+tail-return correction recovers the score/time gap as recorded above.
 RayTrace and CodeLoad adjacent pairs and Splay repeats below separately
 resolve the earlier isolated large gaps; these are not substitutes for the
 current full-score observations.
@@ -216,12 +264,12 @@ absent throughout:
   `artifacts/mandreel-transitive-apps/`, and
   `artifacts/mandreel-transitive-packager.log`.
 
-The remaining acceptance issue is RegExp performance, not a known correctness
-failure. Inspection identifies a forwarding-helper call left inside a private
+At `3136c32` the remaining acceptance issue was RegExp performance, not a known
+correctness failure. Inspection identified a forwarding-helper call inside a private
 inline return scope: the inliner currently treats that return as a real native
-tail position and declines another eligible small body. The forthcoming
-correction must retain the original whole-function tail-call policy, budget,
-cycle guards, JS semantics and build identity. No runtime cache fields or
+tail position and declined another eligible small body. The correction below
+retains the original whole-function tail-call policy, budget, cycle guards,
+JS semantics and build identity. No runtime cache fields or
 benchmark-specific shortcuts have been introduced.
 
 ### Private-inline tail-return correction (`e7779fe`, broad validation ongoing)
@@ -256,10 +304,10 @@ This restores abstraction without manually duplicating the field algorithm.
   peak RSS rises, so there is no blanket memory improvement claim.
 
 Native contract/layout stays 130. No runtime cache field, source-parse cache,
-heap override or benchmark-name test is added. Full stock RegExp ran first;
-the other fourteen stock suites are now running, followed by the final corpus
-and application checks. The completed 15/15 table at the top still belongs to
-`3136c32` until this follow-up is fully validated. Ignored receipts use the
+heap override or benchmark-name test is added. Full stock RegExp ran first,
+then all fourteen other stock suites passed. Final corpus and application
+checks are in progress; the top table now records this `e7779fe` sweep.
+Ignored receipts use the
 `artifacts/mandreel-private-tail-` prefix.
 
 ## Correctness/build gates and their scope

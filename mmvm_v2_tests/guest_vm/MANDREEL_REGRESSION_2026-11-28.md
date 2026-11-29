@@ -2,6 +2,18 @@
 
 ## Working result
 
+Latest `e7779fe`, full stock Mandreel through the ordinary js_runner snapshot
+path: combined **344 / 131.87 s / 574628 KiB**, default heap maximum, exit zero.
+All **15 stock Octane suites** pass on that candidate, including full RegExp
+**2.82 / 583.79 s**, which recovers its measured control score/time gap.
+Node/i386 core and genuine cross-host build identity pass. Final-candidate
+corpus/application reruns are in progress; the preceding `3136c32` passes
+full Test262, exact ECMA baseline parity and all program/demo/server/package
+gates. See the separately scoped
+[current validation report](../MANDREEL_VALIDATION_2026-11-29.md).
+
+The first working storage-path observation follows, retained as history:
+
 The full unchanged stock Mandreel benchmark passes on the new backed-program
 storage path: Mandreel **147**, MandreelLatency **818**, combined **347**,
 **132.49 s**, exit zero. The generic load tracer reports **77.180 s** for

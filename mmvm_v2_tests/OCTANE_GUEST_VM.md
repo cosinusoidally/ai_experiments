@@ -1,20 +1,24 @@
 # Octane guest-VM bring-up and performance approach
 
-2026-11-29 follow-up `e7779fe`: the shared inliner distinguishes a private
+2026-11-29, **15/15 stock suites pass through js_runner on `e7779fe`**, all
+correctness checks and original iterations enabled, default heap maximum.
+The shared inliner distinguishes a private
 inline return from a real native tail call. Full stock RegExp passes **2.82 /
 583.79 s**, versus fresh accepted control **2.77 / 592.91 s** and preceding
 candidate **2.63 / 625.28 s**. This recovers the measured score/time gap;
 the higher RSS remains reported. Node/i386 core and three-host genuine-build
-identity pass. The rest of the final stock/corpus/application gates are being
-completed; see [the validation report](MANDREEL_VALIDATION_2026-11-29.md).
+identity pass. Mandreel scores **344 / 131.87 s**, Gameboy **822**, zlib **574**,
+Typescript **1406**. Final corpus/application reruns are being completed;
+see [the validation report](MANDREEL_VALIDATION_2026-11-29.md) for every score,
+time/RSS observation, controls, and the higher RSS on some workloads.
 
 2026-11-29, Mandreel restoration and bounded accessor inlining (`3136c32`,
 contract 130): **15/15 stock suites pass through js_runner**, including full
 RegExp and repeated stock Gameboy, at the default heap maximum. The preceding
 `2efad9a` also passes all fifteen through the packaged executable. The
 [current validation report](MANDREEL_VALIDATION_2026-11-29.md) records all
-scores/time/RSS and matched controls. **RegExp's remaining 5.05% score gap is
-open**; broader final-candidate gates are still being completed. These are
+scores/time/RSS and matched controls. Its **5.05% RegExp score gap was then
+recovered by `e7779fe` above**. These are
 completed correctness sweeps, not a blanket no-performance-regression claim.
 Older entries below are historical.
 
