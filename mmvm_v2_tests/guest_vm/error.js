@@ -47,15 +47,19 @@
 
     function install(runtime) {
         runtime.errorPrototypes = {};
-        var names = NativeIntrinsics.ERROR_CONSTRUCTOR_NAMES;
-        for (var index = 0; index < names.length; index++) {
-            var name = names[index];
-            var prototype = runtime.makeObjectWithPrototype(index === 0 ?
-                runtime.objectPrototype : runtime.errorPrototypes.$Error);
-            runtime.defineBuiltinProperty(prototype, "name", name);
-            runtime.defineBuiltinProperty(prototype, "message", "");
-            runtime.errorPrototypes["$" + name] = prototype;
-            runtime.setGlobal(name, makeErrorConstructor(runtime, name, prototype));
+        for (var constructorIndex = 0;
+                constructorIndex < NativeIntrinsics.ERROR_CONSTRUCTOR_NAMES.length;
+                constructorIndex++) {
+            var name = NativeIntrinsics.ERROR_CONSTRUCTOR_NAMES[constructorIndex];
+            var parentPrototype = runtime.objectPrototype;
+            if (constructorIndex !== 0) parentPrototype = runtime.errorPrototypes.$Error;
+            /* js_min's legacy host can misbind a loop-local named prototype;
+             * use an explicit name without changing guest Error semantics. */
+            var errorPrototype = runtime.makeObjectWithPrototype(parentPrototype);
+            runtime.defineBuiltinProperty(errorPrototype, "name", name);
+            runtime.defineBuiltinProperty(errorPrototype, "message", "");
+            runtime.errorPrototypes["$" + name] = errorPrototype;
+            runtime.setGlobal(name, makeErrorConstructor(runtime, name, errorPrototype));
         }
         var toStringFunction = runtime.makeNativeFunction(
             "Error.toString", intrinsicImplementedByRuntime);
