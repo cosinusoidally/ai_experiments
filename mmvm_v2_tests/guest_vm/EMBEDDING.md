@@ -260,10 +260,13 @@ The callback receives a repository-relative module name and must return its
 source string. Node embedders can supply `fs.readFileSync(filename, "utf8")`;
 embedded applications can instead serve strings from their own source bundle.
 The VM API itself does not require Node, a filesystem or a CommonJS loader.
-Include `guest_vm/math_runtime.js`, `array_runtime.js`, `buffer_runtime.js`,
-`object_runtime.js`, `json.js`, `number_runtime.js` and `regexp_runtime.js` under
-the same `guest_vm/` prefix in that source bundle. The last two are installed
-when the corresponding native prototypes are available.
+The source bundle must provide these names under the `guest_vm/` prefix:
+`math_runtime.js`, `array_runtime.js`, `buffer_runtime.js`,
+`function_runtime.js`, `indexed_view_policy.js`, `object_runtime.js`,
+`string_runtime.js` and `json.js`. With the corresponding native prototypes
+available, installation also reads `number_runtime.js`, `regexp_parser.js`
+and `regexp_runtime.js`. These are sources for guest implementations, not
+host-library dependencies. `vm.js` owns their installation order.
 
 Installation owns a private context for lexical captures, keeps implementation
 functions reachable through traced builtin closures, and retains the ordinary

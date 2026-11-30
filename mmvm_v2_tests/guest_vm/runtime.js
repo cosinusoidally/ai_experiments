@@ -483,6 +483,14 @@
         return this.linearHeap.rebuildFreeBlocks();
     };
 
+    /* Collection policy observes the producer's certified summary. Asking
+     * about free space must not build a host allocation heap that the native
+     * ownership handoff immediately discards and sorts again. */
+    Runtime.prototype.largestReusableBlockSize = function () {
+        var summary = this.heapSweeper ? this.heapSweeper.largestReusableBlockSize() : -1;
+        return summary >= 0 ? summary : this.linearHeap.largestFreeBlockSize();
+    };
+
     Runtime.prototype.makeNativeFunction = function (name, callback, callMode,
                                                       intrinsicId) {
         this.ensureLinearHeap();
@@ -511,15 +519,22 @@
         return callable;
     };
 
-    Runtime.prototype.setGuestBuiltinImplementation = function (callable, implementation) {
+    Runtime.prototype.setGuestBuiltinImplementation = function (callable, implementation, preserveCallerContext) {
         var runtime = this;
+        /* Closed-over private primitives do not require a private execution
+         * realm. Transparent call adapters must preserve their caller's realm
+         * for context-sensitive targets such as the Function constructor. */
+        if (preserveCallerContext) {
+            this.heapRecords.setFunctionHomeContext(implementation.heapAddress, 0);
+            implementation.homeContext = null;
+        }
         var layout = NativeIntrinsics.GuestBuiltinLayout;
         var closure = this.heapRecords.allocateValueVector(layout.LENGTH);
         this.writeHeapValue(this.heapRecords.vectorCell(closure, layout.IMPLEMENTATION), implementation);
         this.heapRecords.setVectorLength(closure, layout.LENGTH);
         this.heapRecords.setFunctionClosure(callable.heapAddress, closure);
-        callable.callback = function (receiver, args) {
-            return runtime.invokePropertyFunction(implementation, receiver, args);
+        callable.callback = function (receiver, args, context) {
+            return runtime.invokePropertyFunction(implementation, receiver, args, context);
         };
         return callable;
     };
@@ -1318,9 +1333,9 @@
         callable.name = "bound";
         callable.callMode = "intrinsic";
         callable.nativeIntrinsic = NativeIntrinsics.BOUND_FUNCTION;
-        callable.callback = function (ignoredReceiver, args) {
+        callable.callback = function (ignoredReceiver, args, context) {
             var state = runtime.boundFunctionCallState(address, args);
-            return runtime.invokePropertyFunction(state.target, state.receiver, state.args);
+            return runtime.invokePropertyFunction(state.target, state.receiver, state.args, context);
         };
         callable.constructCallback = function (args, context) {
             var state = runtime.boundFunctionCallState(address, args);
@@ -1330,7 +1345,7 @@
             var prototype = runtime.getProperty(state.target, "prototype");
             var receiver = runtime.makeObjectWithPrototype(prototype && prototype.guestType ?
                 prototype : runtime.objectPrototype);
-            var result = runtime.invokePropertyFunction(state.target, receiver, state.args);
+            var result = runtime.invokePropertyFunction(state.target, receiver, state.args, context);
             return result && result.guestType ? result : receiver;
         };
         this.functionMetadata["$" + address] = callable;
@@ -1668,16 +1683,16 @@
     };
 
     Runtime.prototype.invokePropertyFunction = function (
-            callable, receiver, args) {
+            callable, receiver, args, context) {
         if (!callable) return undefined;
         if (callable.guestType === "bytecodeFunction") {
             if (!this.interpretGuest) {
                 throw new Error("guest accessor execution is unavailable");
             }
             return this.interpretGuest(callable, receiver, args,
-                                       this.functionHomeContext(callable));
+                                       this.functionHomeContext(callable, context));
         }
-        return this.call(callable, receiver, args);
+        return this.call(callable, receiver, args, context);
     };
 
     Runtime.prototype.readPropertyEntry = function (
@@ -3703,17 +3718,17 @@
         this.setGlobal("Object", objectConstructor);
         this.functionMethods = {};
         this.functionMethods.call = this.makeNativeFunction("Function.call",
-            function (receiver, args) {
+            function (receiver, args, context) {
                 if (!receiver || (receiver.guestType !== "function" &&
                                   receiver.guestType !== "bytecodeFunction")) {
                     throw new TypeError("Function.call receiver is not callable");
                 }
                 return runtime.invokePropertyFunction(receiver,
-                    args.length ? args[0] : undefined, args.slice(1));
+                    args.length ? args[0] : undefined, args.slice(1), context);
             }, "intrinsic", NativeIntrinsics.FUNCTION_CALL);
         this.functionMethods.call.intrinsicKind = "functionCall";
         this.functionMethods.apply = this.makeNativeFunction("Function.apply",
-            function (receiver, args) {
+            function (receiver, args, context) {
                 if (!receiver || (receiver.guestType !== "function" &&
                                   receiver.guestType !== "bytecodeFunction")) {
                     throw new TypeError("Function.apply receiver is not callable");
@@ -3734,7 +3749,7 @@
                     }
                 }
                 return runtime.invokePropertyFunction(receiver,
-                    args.length ? args[0] : undefined, argumentsList);
+                    args.length ? args[0] : undefined, argumentsList, context);
             }, "intrinsic", NativeIntrinsics.FUNCTION_APPLY);
         this.functionMethods.apply.intrinsicKind = "functionApply";
         this.functionMethods.bind = this.makeNativeFunction("Function.bind",
@@ -3748,7 +3763,7 @@
                 var boundArguments = runtime.arrayFrom(args.slice(1));
                 var boundFunction = runtime.makeNativeFunction(
                     "bound " + (target.name || ""),
-                    function (ignoredReceiver, callArguments) {
+                    function (ignoredReceiver, callArguments, context) {
                         var storedTarget = runtime.getProperty(
                             boundFunction, "\x00boundTarget");
                         var storedReceiver = runtime.getProperty(
@@ -3760,7 +3775,7 @@
                             combined.push(callArguments[callIndex++]);
                         }
                         return runtime.invokePropertyFunction(storedTarget,
-                            storedReceiver, combined);
+                            storedReceiver, combined, context);
                     });
                 runtime.setProperty(boundFunction, "\x00boundTarget", target);
                 runtime.setProperty(boundFunction, "\x00boundReceiver", boundReceiver);
@@ -5822,7 +5837,7 @@
             var exhaustedContiguousTail = this.linearHeap.bump >=
                 Math.floor(this.linearHeap.allocationLimit * 15 / 16);
             var largestReusableBlock =
-                this.linearHeap.largestFreeBlockSize();
+                this.largestReusableBlockSize();
             /* An exhausted tail is not itself evidence that the logical heap
              * is too small. High-churn programs commonly leave a tiny live
              * set plus one very large reusable arena. Grow for fragmentation
@@ -5876,7 +5891,7 @@
                      " reclaimedRecords=" + sweepResult.records) +
                     " freeBlocks=" +
                     this.linearHeap.freeBlocks.length + " largestFree=" +
-                    this.linearHeap.largestFreeBlockSize() +
+                    this.largestReusableBlockSize() +
                     " freeDistribution(min:count/bytes)=" +
                     freeDistribution + " markMs=" +
                     (markingFinished - preparationFinished) + " sweepMs=" +

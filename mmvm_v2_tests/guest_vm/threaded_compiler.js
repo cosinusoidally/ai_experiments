@@ -209,7 +209,8 @@
             callable = receiver;
             receiver = args.length ? args[0] : undefined;
             args = args.slice(1);
-        } else if (callable.intrinsicKind === "functionApply") {
+        } else if (callable.intrinsicKind === "functionApply" &&
+                !this.runtime.heapRecords.functionClosure(callable.heapAddress)) {
             callable = receiver;
             receiver = args.length ? args[0] : undefined;
             if (args.length > 1 && args[1] !== null &&
@@ -235,7 +236,7 @@
             return this.fallback(callable, receiver, args, context);
         }
         if (callable.guestType !== "function") throw new TypeError("value is not callable");
-        return callable.callback(receiver, args);
+        return callable.callback(receiver, args, context);
     };
 
     ThreadedCompiler.prototype.callFixed = function (callable, receiver, context,

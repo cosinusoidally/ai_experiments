@@ -429,7 +429,7 @@
     /* Executable compatibility changes independently of the heap layout.
      * Bump when native kernel/backend semantics change: loaders deliberately
      * do not fingerprint current sources at startup. */
-    Records.NativeInterpreterContractVersion = 131;
+    Records.NativeInterpreterContractVersion = 132;
     Records.HeapSizePolicy = Heap.SizePolicy;
     Records.ProgramDebugLayout = ProgramDebugLayout;
     /* Ordinary-object header flags retain internal [[Class]] identity even
@@ -2244,6 +2244,15 @@
     Records.prototype.functionGCNext = function (address) {
         return this.heap.readTrustedFieldU32(
             address, FUNCTION_GC_NEXT, Heap.Types.NATIVE_FUNCTION);
+    };
+
+    Records.prototype.setFunctionHomeContext = function (address, context) {
+        var type = this.heap.recordType(address);
+        if (type !== Heap.Types.NATIVE_FUNCTION && type !== Heap.Types.BYTECODE_FUNCTION) {
+            throw new TypeError("record is not a function");
+        }
+        if (context) this.heap.requireRecord(context, Heap.Types.CONTEXT);
+        this.heap.writeTrustedFieldU32(address, FUNCTION_HOME_CONTEXT, context, type);
     };
 
     Records.prototype.setFunctionGCNext = function (address, next) {

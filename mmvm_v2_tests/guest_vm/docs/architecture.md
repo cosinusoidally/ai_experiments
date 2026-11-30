@@ -96,7 +96,7 @@ the bare constructor: see [maintenance](maintenance.md).
 | Shared low-level operations | `property_storage_kernel.js`, `string_key_kernel.js`, `object_operations_kernel.js`, `lexical_environment_kernel.js`, `memory_transfer_kernel.js`, `native_free_index_kernel.js`, `number_format_kernel.js` |
 | AOT | `aot/kernel_compiler.js`, `kernel_slots.js`, `backend_js.js`, `backend_x86.js`, `x86_assembler.js` |
 | Native engine/collector | `aot/native_interpreter.js`, `heap_sweeper.js`, `free_index_kernel.js`, `record_initializer.js` |
-| Guest libraries | `array_runtime.js`, `object_runtime.js`, `math_runtime.js`, `number_runtime.js`, `regexp_runtime.js`, `buffer_runtime.js`, shared `json.js` |
+| Guest libraries | `array_runtime.js`, `function_runtime.js`, `object_runtime.js`, `math_runtime.js`, `number_runtime.js`, `regexp_runtime.js`, `buffer_runtime.js`, shared `json.js` |
 | Binary/platform facilities | `binary64.js`, `buffer.js`, `typed_array.js`, `date.js`, `error.js`, `host_ffi.js` |
 | Self-hosting | `self_hosted_frontend.js`, `standalone_source_runner.js`, `standalone_test262.js`, `node_environment.js` |
 | Outer project | `guest_runner.js`, `js_runner.c`, `node_compat/`, external-corpus runners and demos |

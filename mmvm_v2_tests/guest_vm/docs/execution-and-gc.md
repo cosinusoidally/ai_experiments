@@ -182,6 +182,43 @@ fallback loops. Array generic algorithms similarly complement native dense
 paths. Prototype descriptors remain authoritative even when an old method
 table contains an implementation handle.
 
+### Apply lists and call argument sources (contract 132)
+
+`function_runtime.js` implements the observable part of ES5.1 Function.apply
+as guest bytecode: callable validation, one Get(length), ToUint32, then ordered
+indexed Gets. It captures pristine call/define/create primitives, reuses one
+null-prototype descriptor, and creates own list elements without invoking
+inherited array setters. A separate private apply intrinsic has no continuation,
+so forwarding the completed list cannot recursively enter the public algorithm.
+Portable and threaded shortcuts must not bypass an installed continuation.
+Transparent adapters use the caller's execution context but retain their
+private lexical captures. Call/bind/native adapters propagate that context
+explicitly, rather than guessing a default realm for Function construction.
+`Runtime.setGuestBuiltinImplementation(callable, implementation, true)` opts
+an internal, fully closed-over implementation into this policy by clearing
+its home-context field; omitted/false preserves the implementation's home
+context. This does not change ordinary user functions or other built-ins.
+
+The native guard uses the array's **logical length**, not the dense vector's
+physical length. DefineProperty can legitimately leave data in indexed
+descriptors with an empty dense vector. `simpleApplyListLengthKernel` accepts
+only non-observing reads: present dense/data-descriptor elements, consistent
+length metadata and supported typed views. Holes, accessors and observable
+length conversions select the guest continuation. Mapped argument values
+are read through their parameter cells. No vector cell is read past its
+physical extent merely because an array has a larger logical length.
+
+`callArgumentSourceCellKernel` supplies both parameter initialization and
+`arguments` object initialization. Sources are caller-register descriptors,
+an explicit single value, or a validated array list. For explicit forwarded
+sources, the record tag distinguishes a register-descriptor vector from an
+array value list; this is an internal tagged protocol, not a new public API.
+Validated array lists copy directly into bytecode callees without creating
+argument-sized temporary value and descriptor vectors. Native/typed-view
+forwarding retains its scratch vectors where still needed. The list remains
+rooted in the active caller; call reservation does not collect or invoke a
+getter halfway through copying. Normal allocation failure/retry rules apply.
+
 ## Cooperative scheduling and exceptions
 
 `resume(budget)` runs until completion, throw, explicit host call or budget
@@ -299,6 +336,15 @@ The coordination API has three operations:
   allocation or collection occurs during staging/sorting. Insufficient scratch
   retains the ordinary handoff. Publication and the borrowed-index certificate
   remain responsibilities of NativeInterpreter, not HeapSweeper.
+  The free-index producer also publishes the largest ordinary reusable block.
+  Collection policy observes this summary without building the embedding's
+  allocation max-heap. A scratch certificate checks index identity/count,
+  allocation count, bump and ordering state; on a match, acquisition consumes
+  the producer's address words directly. Otherwise it stages the current
+  index normally. Every known scratch writer invalidates before use, including
+  marking, sweeping, index recovery and snapshot collection. Sorting consumes
+  the certificate before mutating scratch. Debug verification compares each
+  staged address and the largest-block summary against the live index.
 - `releaseAllocatorOwnership(deferIndexRebuild)` publishes remaining native
   spans and resets the engine allocator. It restores a certified index,
   recovers the tracked free spans or reconstructs the index from headers.

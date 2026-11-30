@@ -3,8 +3,10 @@
 (function (root) {
     var Heap = root.GuestVMHeap;
     if (typeof module !== "undefined" && module.exports) Heap = require("../heap.js");
-    var layout = {COUNT_WORD: 0, BUMP_WORD: 1, FREE_BYTES_WORD: 2, FIRST_ADDRESS_WORD: 3};
-    var handoffLayout = {LARGE_HEAD_WORD: 0, SMALL_HEAD_WORD: 1, FIRST_ADDRESS_WORD: 2};
+    var layout = {COUNT_WORD: 0, BUMP_WORD: 1, FREE_BYTES_WORD: 2,
+        LARGEST_BYTES_WORD: 3, FIRST_ADDRESS_WORD: 4};
+    var handoffLayout = {LARGE_HEAD_WORD: 0, SMALL_HEAD_WORD: 1,
+        FIRST_ADDRESS_WORD: layout.FIRST_ADDRESS_WORD};
     function handoffRegionAtKernel(heapBase, output, index) {
         return load32(heapBase + output +
             (HANDOFF_FIRST_ADDRESS_WORD + index) * WORD_BYTES);
@@ -107,6 +109,10 @@
         store32(heapBase + output + OUTPUT_FREE_BYTES_WORD * WORD_BYTES, bytes);
         return bytes;
     }
+    function setFreeIndexLargestBytesKernel(heapBase, output, bytes) {
+        store32(heapBase + output + OUTPUT_LARGEST_BYTES_WORD * WORD_BYTES, bytes);
+        return bytes;
+    }
     function setFreeIndexEntryKernel(heapBase, output, index, address) {
         store32(heapBase + output + (OUTPUT_FIRST_ADDRESS_WORD + index) * WORD_BYTES, address);
         return address;
@@ -117,9 +123,12 @@
     function recoverTrackedFreeBlocksKernel(heapBase, heapBump, output, outputLimit,
                                             freeHead, retiredHead, remainder, count) {
         var freeBytes = 0;
+        var largestBytes = 0;
         var initial = 0;
         while (initial < count) {
-            freeBytes = freeBytes + recordSize(heapBase, freeIndexEntryKernel(heapBase, output, initial));
+            var initialBytes = recordSize(heapBase, freeIndexEntryKernel(heapBase, output, initial));
+            freeBytes = freeBytes + initialBytes;
+            if (initialBytes > largestBytes) largestBytes = initialBytes;
             initial = initial + 1;
         }
         var pass = 0;
@@ -138,6 +147,7 @@
                 var next = recordMark(heapBase, region);
                 setRecordMark(heapBase, region, 0);
                 freeBytes = freeBytes + size;
+                if (size > largestBytes) largestBytes = size;
                 if (output + (OUTPUT_FIRST_ADDRESS_WORD + count + 1) * WORD_BYTES > outputLimit) {
                     overflow = 1;
                 } else {
@@ -156,6 +166,7 @@
         setFreeIndexCountKernel(heapBase, output, count);
         setFreeIndexBumpKernel(heapBase, output, heapBump);
         setFreeIndexBytesKernel(heapBase, output, freeBytes);
+        setFreeIndexLargestBytesKernel(heapBase, output, largestBytes);
         return count;
     }
     var exported = {layout: layout, handoffLayout: handoffLayout, constants: {
@@ -163,6 +174,7 @@
         OUTPUT_COUNT_WORD: layout.COUNT_WORD,
         OUTPUT_BUMP_WORD: layout.BUMP_WORD,
         OUTPUT_FREE_BYTES_WORD: layout.FREE_BYTES_WORD,
+        OUTPUT_LARGEST_BYTES_WORD: layout.LARGEST_BYTES_WORD,
         OUTPUT_FIRST_ADDRESS_WORD: layout.FIRST_ADDRESS_WORD,
         HANDOFF_FIRST_ADDRESS_WORD: handoffLayout.FIRST_ADDRESS_WORD,
         HANDOFF_LARGE_HEAD_WORD: handoffLayout.LARGE_HEAD_WORD,
@@ -171,6 +183,7 @@
         setFreeIndexCountKernel: setFreeIndexCountKernel,
         setFreeIndexBumpKernel: setFreeIndexBumpKernel,
         setFreeIndexBytesKernel: setFreeIndexBytesKernel,
+        setFreeIndexLargestBytesKernel: setFreeIndexLargestBytesKernel,
         setFreeIndexEntryKernel: setFreeIndexEntryKernel,
         freeIndexEntryKernel: freeIndexEntryKernel,
         recoverTrackedFreeBlocksKernel: recoverTrackedFreeBlocksKernel,

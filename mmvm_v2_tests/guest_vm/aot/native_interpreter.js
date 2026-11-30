@@ -4388,6 +4388,7 @@
         var bytecodeArgumentsAreValues = 0;
         var bytecodeThisSource = 0;
         var bytecodeApplyForwarding = 0;
+        var applyValuesArray = 0;
         if (load32(callFunctionCell) === RecordLayout.VALUE_TAG_REFERENCE) {
             var bytecodeCallable = load32(
                 callFunctionCell + RecordLayout.VALUE_CELL_LOW);
@@ -4457,7 +4458,6 @@
                             applyForwardingValid = 0;
                         }
                     }
-                    var applyValuesArray = 0;
                     if (applyForwardingValid === 1) {
                         bytecodeCallable = load32(
                             bytecodeCallableCell + RecordLayout.VALUE_CELL_LOW);
@@ -4473,10 +4473,14 @@
                         }
                     }
                     if (applyForwardingValid === 1) {
+                        var applyLength = simpleApplyListLengthKernel(
+                            heapBase, state, applyValuesArray, stringSupport);
+                        if (applyLength < 0) applyForwardingValid = 0;
+                    }
+                    if (applyForwardingValid === 1) {
                         bytecodeArgumentVector = arrayElements(
                             heapBase, applyValuesArray);
-                        bytecodeArgumentCount = vectorLength(
-                            heapBase, bytecodeArgumentVector);
+                        bytecodeArgumentCount = applyLength;
                         bytecodeArgumentsAreValues = 1;
                         bytecodeApplyForwarding = 1;
                     }
@@ -4555,8 +4559,17 @@
                     bytecodeArgumentsAreValues = 1;
                     if (explicitArgumentRegisters !== 0) {
                         bytecodeArgumentVector = explicitArgumentRegisters;
-                        bytecodeArgumentCount = vectorLength(heapBase, bytecodeArgumentVector);
-                        bytecodeArgumentsAreValues = 0;
+                        /* The tagged record identifies the source protocol:
+                         * an ARRAY is a validated value list; a VALUE_VECTOR
+                         * contains register descriptors from a bound call. */
+                        if (recordType(heapBase, explicitArgumentRegisters) === RecordLayout.HEAP_TYPE_ARRAY) {
+                            applyValuesArray = explicitArgumentRegisters;
+                            bytecodeArgumentVector = arrayElements(heapBase, applyValuesArray);
+                            bytecodeArgumentCount = arrayLength(heapBase, applyValuesArray);
+                        } else {
+                            bytecodeArgumentCount = vectorLength(heapBase, bytecodeArgumentVector);
+                            bytecodeArgumentsAreValues = 0;
+                        }
                     } else if (explicitArgumentCell !== 0) {
                         bytecodeArgumentCount = 1;
                     } else bytecodeArgumentCount = 0;
@@ -4984,25 +4997,10 @@
                         var copyArgumentIndex = 0;
                         while (copyArgumentIndex <
                                bytecodeArgumentCount) {
-                            var copiedArgumentRegisterCell = heapBase +
-                                bytecodeArgumentVector + RecordLayout.VECTOR_CELLS +
-                                (copyArgumentIndex +
-                                 bytecodeArgumentOffset) *
-                                RecordLayout.VALUE_CELL_BYTES;
-                            var copiedArgumentRegister = load32(
-                                copiedArgumentRegisterCell +
-                                RecordLayout.VALUE_CELL_LOW);
-                            var copiedArgumentSource = explicitArgumentCell;
-                            if (explicitArgumentCell === 0) {
-                                copiedArgumentSource =
-                                    copiedArgumentRegisterCell;
-                            }
-                            if (bytecodeArgumentsAreValues === 0) {
-                                copiedArgumentSource =
-                                    registerAddress +
-                                    copiedArgumentRegister *
-                                    RecordLayout.VALUE_CELL_BYTES;
-                            }
+                            var copiedArgumentSource = callArgumentSourceCellKernel(
+                                heapBase, state, bytecodeArgumentVector, bytecodeArgumentOffset,
+                                registerAddress, copyArgumentIndex, bytecodeArgumentsAreValues,
+                                explicitArgumentCell, applyValuesArray);
                             var copiedArgumentTarget = heapBase +
                                 calleeArgumentsVector + RecordLayout.VECTOR_CELLS +
                                 copyArgumentIndex * RecordLayout.VALUE_CELL_BYTES;
@@ -5100,25 +5098,10 @@
                                 RecordLayout.VALUE_CELL_BYTES;
                         }
                         if (initializeParameter < bytecodeArgumentCount) {
-                            var parameterArgumentRegisterCell = heapBase +
-                                bytecodeArgumentVector + RecordLayout.VECTOR_CELLS +
-                                (initializeParameter +
-                                 bytecodeArgumentOffset) *
-                                RecordLayout.VALUE_CELL_BYTES;
-                            var parameterArgumentRegister = load32(
-                                parameterArgumentRegisterCell +
-                                RecordLayout.VALUE_CELL_LOW);
-                            var parameterSource = explicitArgumentCell;
-                            if (explicitArgumentCell === 0) {
-                                parameterSource =
-                                    parameterArgumentRegisterCell;
-                            }
-                            if (bytecodeArgumentsAreValues === 0) {
-                                parameterSource =
-                                    registerAddress +
-                                    parameterArgumentRegister *
-                                    RecordLayout.VALUE_CELL_BYTES;
-                            }
+                            var parameterSource = callArgumentSourceCellKernel(
+                                heapBase, state, bytecodeArgumentVector, bytecodeArgumentOffset,
+                                registerAddress, initializeParameter, bytecodeArgumentsAreValues,
+                                explicitArgumentCell, applyValuesArray);
                             copyValueCell(parameterTarget, parameterSource);
                         } else {
                             setValueCellUndefined(parameterTarget);
@@ -5503,64 +5486,147 @@
      * result cell and caller frame stay those of the original instruction.
      * No collection/user code runs before dispatch copies any continuation's
      * arguments into its callee frame. Getter-bearing lists decline here. */
+    /* A negative result means observable Get/ToUint32 work is required.
+     * Both direct bytecode forwarding and intrinsic forwarding use this guard. */
+    function simpleApplyListLengthKernel(heapBase, state, list, stringSupport) {
+        var kind = recordType(heapBase, list);
+        var length = 0;
+        if (kind === RecordLayout.HEAP_TYPE_ARRAY) {
+            length = arrayLength(heapBase, list);
+            if (length < 0) return -1;
+        } else if (kind === RecordLayout.HEAP_TYPE_BUFFER_VIEW) {
+            var elementKind = bufferViewKind(heapBase, list);
+            if (elementKind !== BUFFER_KIND_NATIVE && typedArrayElementBytesKernel(elementKind) === 0) return -1;
+            length = bufferViewLength(heapBase, list);
+        } else return -1;
+        var key = valueCellReference(0, vectorCellAddress(heapBase, stringSupport,
+            RuntimeSupportLayout.ARGUMENTS_LENGTH_KEY));
+        var entry = findOwnPropertyEntryKernel(heapBase, state, list, key);
+        if (kind === RecordLayout.HEAP_TYPE_ARRAY &&
+                arrayReserved(heapBase, list) !== 0 && entry === 0) return -1;
+        if (entry !== 0) {
+            if ((ownPropertyEntryAttributesKernel(heapBase, list, entry) &
+                    RecordLayout.PROPERTY_ATTRIBUTE_ACCESSOR) !== 0) return -1;
+            var cell = ownPropertyEntryValueCellKernel(heapBase, list, entry);
+            if (valueCellTag(0, cell) !== VALUE_TAG_INT32 ||
+                    valueCellInt32(0, cell) !== length) return -1;
+        }
+        if (kind === RecordLayout.HEAP_TYPE_ARRAY) {
+            var elements = arrayElements(heapBase, list);
+            var index = 0;
+            while (index < length) {
+                var indexed = 0;
+                if (arrayHasIndexedDescriptors(heapBase, list) !== 0) {
+                    indexed = indexedOwnPropertyDescriptorKernel(heapBase, state, list, index);
+                }
+                if (indexed !== 0) {
+                    if ((propertyDescriptorAttributes(0, indexed) &
+                            RecordLayout.PROPERTY_ATTRIBUTE_ACCESSOR) !== 0) return -1;
+                } else {
+                    if (index >= vectorLength(heapBase, elements)) return -1;
+                    if (valueCellTag(0, vectorCellAddress(heapBase, elements, index)) === 0) return -1;
+                }
+                index++;
+            }
+        }
+        return length;
+    }
+
+    function simpleApplyElementCellKernel(heapBase, state, list, index) {
+        var mapped = argumentsMappedCellKernel(heapBase, list, index);
+        if (mapped !== 0) return mapped;
+        if (arrayHasIndexedDescriptors(heapBase, list) !== 0) {
+            var entry = indexedOwnPropertyDescriptorKernel(heapBase, state, list, index);
+            if (entry !== 0) return propertyDescriptorValueCell(0, entry);
+        }
+        return vectorCellAddress(heapBase, arrayElements(heapBase, list), index);
+    }
+
+    /* One source reader for parameters and observable arguments objects.
+     * Values may come from caller registers, an explicit single cell, or a
+     * validated array list (including mapped arguments and sparse data slots). */
+    function callArgumentSourceCellKernel(heapBase, state, vector, offset,
+            registers, index, values, singleCell, list) {
+        if (values === 0) {
+            var descriptor = vectorCellAddress(heapBase, vector, index + offset);
+            return valueCellAddress(0, registers, valueCellInt32(0, descriptor));
+        }
+        if (list !== 0) return simpleApplyElementCellKernel(heapBase, state, list, index);
+        if (singleCell !== 0) return singleCell;
+        return vectorCellAddress(heapBase, vector, index + offset);
+    }
+
     function applyNativeIntrinsicKernel(heapBase, state, frame,
             argumentsVector, argumentCount, callTargetIndex, currentContext,
             stringSupport, arrayPrototype, bytecodeAddress, registerAddress,
-            pc, opcode, instructions, platformServices, receiverIndex, targetCell) {
-        if (receiverIndex < 0) return unsupportedDiagnosticExitKernel(
-            heapBase, state, frame, pc, opcode, instructions);
-        var functionCell = valueCellAddress(0, registerAddress, receiverIndex);
-        if (valueCellTag(0, functionCell) !== RecordLayout.VALUE_TAG_REFERENCE) {
-            return unsupportedDiagnosticExitKernel(heapBase, state, frame, pc, opcode, instructions);
-        }
-        var functionType = recordType(heapBase, valueCellReference(0, functionCell));
-        if (functionType !== RecordLayout.HEAP_TYPE_NATIVE_FUNCTION &&
-                functionType !== RecordLayout.HEAP_TYPE_BYTECODE_FUNCTION) {
-            return unsupportedDiagnosticExitKernel(heapBase, state, frame, pc, opcode, instructions);
-        }
+            pc, opcode, instructions, platformServices, receiverIndex, targetCell,
+            applyFunction) {
+        var simple = 1;
+        var functionCell = 0, functionType = 0;
         var thisCell = 0, list = 0, count = 0;
+        if (receiverIndex < 0) simple = 0;
+        else {
+            functionCell = valueCellAddress(0, registerAddress, receiverIndex);
+            if (valueCellTag(0, functionCell) !== RecordLayout.VALUE_TAG_REFERENCE) simple = 0;
+            else {
+                functionType = recordType(heapBase, valueCellReference(0, functionCell));
+                if (functionType !== RecordLayout.HEAP_TYPE_NATIVE_FUNCTION &&
+                        functionType !== RecordLayout.HEAP_TYPE_BYTECODE_FUNCTION) simple = 0;
+            }
+        }
+        if (simple === 1 && argumentCount > 1) {
+            var candidate = programArgumentCellKernel(heapBase, argumentsVector, registerAddress, 1);
+            var candidateTag = valueCellTag(0, candidate);
+            if (candidateTag !== VALUE_TAG_UNDEFINED && candidateTag !== VALUE_TAG_NULL) {
+                if (candidateTag !== RecordLayout.VALUE_TAG_REFERENCE) simple = 0;
+                else {
+                    list = valueCellReference(0, candidate);
+                    count = simpleApplyListLengthKernel(heapBase, state, list, stringSupport);
+                    if (count < 0) simple = 0;
+                }
+            }
+        }
+        if (simple === 0) {
+            if (enterGuestBuiltinKernel(heapBase, state, frame, applyFunction,
+                    callTargetIndex, currentContext, stringSupport, arrayPrototype,
+                    bytecodeAddress, registerAddress, pc, receiverIndex, argumentsVector) === 1) {
+                return INTRINSIC_RESULT_FRAME_ENTERED;
+            }
+            return unsupportedDiagnosticExitKernel(heapBase, state, frame, pc, opcode, instructions);
+        }
         var typedKind = -1, typedPointer = 0, typedBytes = 0;
         if (argumentCount > 0) thisCell = programArgumentCellKernel(
             heapBase, argumentsVector, registerAddress, 0);
-        if (argumentCount > 1) {
-            var listCell = programArgumentCellKernel(heapBase, argumentsVector, registerAddress, 1);
-            var listTag = valueCellTag(0, listCell);
-            if (listTag !== VALUE_TAG_UNDEFINED && listTag !== VALUE_TAG_NULL) {
-                if (listTag !== RecordLayout.VALUE_TAG_REFERENCE) return unsupportedDiagnosticExitKernel(
-                    heapBase, state, frame, pc, opcode, instructions);
-                list = valueCellReference(0, listCell);
-                var listType = recordType(heapBase, list);
-                if (listType === RecordLayout.HEAP_TYPE_ARRAY) {
-                    count = vectorLength(heapBase, arrayElements(heapBase, list));
-                } else if (listType === RecordLayout.HEAP_TYPE_BUFFER_VIEW) {
-                    typedKind = bufferViewKind(heapBase, list);
-                    if (typedKind === BUFFER_KIND_NATIVE) typedKind = BUFFER_KIND_UINT8;
-                    typedBytes = typedArrayElementBytesKernel(typedKind);
-                    if (typedBytes === 0) return unsupportedDiagnosticExitKernel(
-                        heapBase, state, frame, pc, opcode, instructions);
-                    var typedBacking = bufferViewBacking(heapBase, list);
-                    typedPointer = bufferBackingPointer(heapBase, typedBacking);
-                    if (heapBase === 0) typedPointer = typedBacking + BUFFER_BACKING_DATA;
-                    typedPointer = typedPointer + bufferViewOffset(heapBase, list);
-                    count = bufferViewLength(heapBase, list);
-                } else return unsupportedDiagnosticExitKernel(heapBase, state, frame, pc, opcode, instructions);
-            }
+        if (list !== 0 && recordType(heapBase, list) === RecordLayout.HEAP_TYPE_BUFFER_VIEW) {
+            typedKind = bufferViewKind(heapBase, list);
+            if (typedKind === BUFFER_KIND_NATIVE) typedKind = BUFFER_KIND_UINT8;
+            typedBytes = typedArrayElementBytesKernel(typedKind);
+            var typedBacking = bufferViewBacking(heapBase, list);
+            typedPointer = bufferBackingPointer(heapBase, typedBacking);
+            if (heapBase === 0) typedPointer = typedBacking + BUFFER_BACKING_DATA;
+            typedPointer = typedPointer + bufferViewOffset(heapBase, list);
         }
         var index = 0;
-        while (typedKind < 0 && index < count) {
-            if (arrayPropertyHead(heapBase, list) !== 0 &&
-                indexedOwnPropertyDescriptorKernel(heapBase, state, list, index) !== 0) {
-                return unsupportedDiagnosticExitKernel(heapBase, state, frame, pc, opcode, instructions);
-            }
-            if (valueCellTag(0, vectorCellAddress(heapBase, arrayElements(heapBase, list), index)) === 0) {
-                return unsupportedDiagnosticExitKernel(heapBase, state, frame, pc, opcode, instructions);
-            }
-            index++;
-        }
         var maximumCount = divideI32(MAX_SIGNED_INT32 - 2 * VECTOR_FIXED_BYTES,
             2 * RecordLayout.VALUE_CELL_BYTES) - NATIVE_APPLY_ARGUMENT_BASE;
         if (count > maximumCount) return unsupportedDiagnosticExitKernel(
             heapBase, state, frame, pc, opcode, instructions);
+        if (functionType === RecordLayout.HEAP_TYPE_BYTECODE_FUNCTION && typedKind < 0) {
+            var directReceiver = thisCell;
+            if (directReceiver === 0) {
+                directReceiver = engineScratchRightAddress(heapBase, state);
+                setValueCellUndefined(directReceiver);
+            }
+            /* Copy from the already-validated list straight into the callee.
+             * No temporary value/descriptor vectors proportional to argc. */
+            if (bytecodeCallKernel(heapBase, state, frame, functionCell, 0,
+                    CALL_OPERATION_CALL, callTargetIndex, currentContext, stringSupport,
+                    arrayPrototype, bytecodeAddress, registerAddress, pc, frame + FRAME_PC,
+                    directReceiver, FIVE_WORD_INSTRUCTION, 0, list) === 1) {
+                return INTRINSIC_RESULT_FRAME_ENTERED;
+            }
+            return unsupportedDiagnosticExitKernel(heapBase, state, frame, pc, opcode, instructions);
+        }
         var valueBytes = VECTOR_FIXED_BYTES + (count + NATIVE_APPLY_ARGUMENT_BASE) * RecordLayout.VALUE_CELL_BYTES;
         var descriptorBytes = VECTOR_FIXED_BYTES + count * RecordLayout.VALUE_CELL_BYTES;
         if (reserveNativeAllocationKernel(heapBase, state, valueBytes + descriptorBytes) === 0) {
@@ -5579,8 +5645,7 @@
             if (typedKind >= 0) {
                 var copied = readTypedArrayElementKernel(typedPointer + index * typedBytes, typedKind, destination);
             } else {
-                var source = argumentsMappedCellKernel(heapBase, list, index);
-                if (source === 0) source = vectorCellAddress(heapBase, arrayElements(heapBase, list), index);
+                var source = simpleApplyElementCellKernel(heapBase, state, list, index);
                 copyValueCell(destination, source);
             }
             setValueCellInt32(vectorCellAddress(heapBase, descriptors, index), index + NATIVE_APPLY_ARGUMENT_BASE);
@@ -6383,7 +6448,7 @@
                 intrinsicArgumentsVector, intrinsicArgumentCount, callTargetIndex,
                 currentContext, stringSupport, arrayPrototype, bytecodeAddress,
                 registerAddress, pc, opcode, instructions, platformServices,
-                callReceiverIndex, applyTargetCell);
+                callReceiverIndex, applyTargetCell, intrinsicFunction);
         }
         if (intrinsicId >= NativeIntrinsics.FIRST_ERROR_CONSTRUCTOR &&
             intrinsicId <= NativeIntrinsics.LAST_ERROR_CONSTRUCTOR) {
@@ -6797,6 +6862,8 @@
             if (valueCellTag(0, functionCompilerCell) === RecordLayout.VALUE_TAG_REFERENCE) {
                 var functionCallerAdvance = FIVE_WORD_INSTRUCTION;
                 if (callOperation === CALL_OPERATION_CONSTRUCT) functionCallerAdvance = FOUR_WORD_INSTRUCTION;
+                var functionCompilerReceiver = engineScratchRightAddress(heapBase, state);
+                setValueCellUndefined(functionCompilerReceiver);
                 /* Call the compiler normally, even for new Function(...).
                  * Its argument count is read from the descriptor vector;
                  * call mode must never be inferred from that count. */
@@ -6805,7 +6872,7 @@
                     callArgumentsCell, CALL_OPERATION_CALL, callTargetIndex,
                     currentContext, stringSupport, arrayPrototype,
                     bytecodeAddress, registerAddress, pc, frame + FRAME_PC,
-                    0, functionCallerAdvance, 0, 0);
+                    functionCompilerReceiver, functionCallerAdvance, 0, intrinsicArgumentsVector);
                 if (functionCompileEntered !== 1) {
                     return unsupportedDiagnosticExitKernel(
                         heapBase, state, frame, pc, opcode, instructions);
@@ -18615,6 +18682,9 @@
             arrayJoinKernel: arrayJoinKernel,
             joinPrimitiveVectorKernel: joinPrimitiveVectorKernel,
             applyNativeIntrinsicKernel: applyNativeIntrinsicKernel,
+            simpleApplyListLengthKernel: simpleApplyListLengthKernel,
+            simpleApplyElementCellKernel: simpleApplyElementCellKernel,
+            callArgumentSourceCellKernel: callArgumentSourceCellKernel,
             functionBindKernel: functionBindKernel,
             boundFunctionCallKernel: boundFunctionCallKernel,
             readTypedArrayElementKernel: readTypedArrayElementKernel,
@@ -19818,6 +19888,7 @@
         var nativeRegions = [];
         var smallHead = 0;
         var index = 0;
+        if (this.runtime.verifyNativeHeap) this.runtime.heapSweeper.verifyFreeIndexScratch();
         var handoff = this.runtime.heapSweeper.acquireFreeRegions(
             MIN_NATIVE_ALLOCATION_REGION_BYTES);
         if (handoff) {
@@ -19926,7 +19997,7 @@
         var heap = this.runtime.linearHeap;
         return heap.bump + MIN_NATIVE_ALLOCATION_REGION_BYTES >
                    heap.allocationLimit &&
-               heap.largestFreeBlockSize() <
+               this.runtime.largestReusableBlockSize() <
                    MIN_NATIVE_ALLOCATION_REGION_BYTES;
     };
 
@@ -20184,7 +20255,8 @@
             " rebuilt=" + this.freeIndexRebuildCount +
             " rebuildMs=" + this.freeIndexRebuildElapsedMs +
             " acquired=" + this.allocatorAcquireCount +
-            " acquireMs=" + this.allocatorAcquireElapsedMs;
+            " acquireMs=" + this.allocatorAcquireElapsedMs +
+            " scratchReused=" + this.runtime.heapSweeper.freeIndexScratchReuseCount;
         if (typeof print === "function") print(line);
         else if (typeof console !== "undefined" && console.log) console.log(line);
         line = "native guest GC: collections=" +

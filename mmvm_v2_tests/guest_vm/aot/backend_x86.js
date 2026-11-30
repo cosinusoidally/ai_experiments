@@ -1028,6 +1028,7 @@
         if (runtime.gcGeneration > snapshotGCGeneration) {
             snapshotGCGeneration = runtime.gcGeneration;
         }
+        runtime.heapSweeper.invalidateFreeIndexScratch();
         records.setEngineGCState(nativeInterpreter.stateAddress,
             snapshotGCGeneration, heap.collectorStackBase,
             heap.byteLength, 0);

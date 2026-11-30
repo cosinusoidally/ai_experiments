@@ -1,5 +1,18 @@
 # Test262 status
 
+2026-11-30, apply/context/free-index summary checkpoint (contract 132):
+
+- Full serial `TZ=UTC` executable run: **3292 executed / 3292 passed /
+  zero failures, timeouts, skips or unrun**. Corpus/harness/limits unchanged.
+- Harness **354396.823 ms**, summed tests **337060.819 ms**; process
+  **355.05 s / 578424 KiB**, preceding 407.90 s / 578372 KiB. This unpaired
+  observation is faster with essentially unchanged peak RSS, not a paired
+  attribution of the entire difference to this change.
+- Full ECMA gains eleven passes with zero lost; Node core and bounded GC
+  pass. Other release gates are pending at this checkpoint. Snapshot SHA-256
+  `1d1ac647f52fa1cb959539b008f29d02ae901a3e6461e86c9eab1ae35bcb79f3`.
+- Receipt: ignored artifacts/apply-accept-test262.log and .time.
+
 2026-11-30, register-local / compiled allocator-handoff candidate (after `a737b4a`, contract 131):
 
 - Complete serial `TZ=UTC` Linux executable run: **3292 executed / 3292

@@ -2,6 +2,29 @@
 
 ## Current target: all Node-passing files except Date first
 
+### Apply, calling contexts and free-index summaries, 2026-11-30
+
+- Contract 132, complete serial `TZ=UTC` executable run: **1065 passed /
+  264 failed (26 timeouts included) / four existing skips / zero unrun**.
+  All 1333 selected filenames are accounted for; no corpus or limit changes.
+- Against `handoff_2026_11_30`: **eleven gained passes / zero lost passes**.
+  All eleven gains pass Node: the two Function.apply files,
+  `eval-native-callback-is-indirect.js`, dictionary-redefinition-7-of-8,
+  middle-redefinition-1 through 6-of-8, and redefinition-2-of-4. The appended
+  `apply_2026_11_30` column retains every per-file outcome.
+- Node overlap: **1034 common / 184 Node-only / 31 guest-only**. Excluding
+  extension directories leaves **138 Node-only**: 81 Date-directory and
+  **57 outside-Date** gaps. Directory filters are not semantic classifications.
+- Harness **565018.434 ms**; process **565.31 s / 529560 KiB**, preceding
+  607.63 s / 529576 KiB. Full Test262 passes 3292/3292, process **355.05 s /
+  578424 KiB**, preceding 407.90 s / 578372 KiB. These are unpaired observations,
+  not a claim that all timing differences come from this feature batch.
+- Node core and bounded GC audit pass. Snapshot/build/application/Octane
+  follow-up is pending at this working checkpoint. Detailed design, the
+  rejected candidate and its resolved regressions are in
+  guest_vm/docs/apply-bringup-notes.md. Raw receipts use ignored
+  artifacts/apply-accept-*.
+
 ### Register locals and compiled free-index handoff, 2026-11-30
 
 - Complete serial `TZ=UTC` Linux executable: **1054 passed / 275 failed

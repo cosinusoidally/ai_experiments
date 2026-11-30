@@ -1,5 +1,34 @@
 # Function.apply bring-up
 
+## Working checkpoint, contract 132
+
+The final full ECMA run reports **1065 pass / 264 fail (26 timeouts) / four
+configured skips / zero unrun**, with eleven Node-passing gains and zero lost
+passes against the accepted 1054-pass baseline. Process **565.31 s / 529560
+KiB**, preceding 607.63 s / 529576 KiB. Test262 remains **3292/3292**, **355.05 s /
+578424 KiB**, preceding 407.90 s / 578372 KiB. These are unpaired observations;
+they show no measured overall CPU/RSS regression, not causal proof for every
+timing difference. Core and bounded GC checks pass. Build identity, application
+and Octane follow-up remain pending at this working checkpoint.
+
+The transient functional regressions described below are restored. A native
+Function compiler continuation consumes normalized forwarded operands, and
+portable/threaded/native call adapters explicitly propagate their context.
+The private apply adapter retains lexical captures but inherits its caller's
+execution context. No host language evaluator supplies the new semantics.
+
+Memory improvement is structural: validated array lists feeding bytecode
+callees no longer allocate both argument-sized scratch vectors. Under the
+current 16-byte value-cell layout this removes 96 + 32*N bytes per applicable
+handoff, excluding the callee's required frame/arguments object. Normal direct
+dense apply calls already had a fast path and are not claimed as new savings.
+The continuation reuses one input descriptor; peak process RSS is essentially
+unchanged in the measured full suites. Collector scratch is reused only with
+the guarded ownership certificate, not by retaining a second free-address list.
+
+Receipts: ignored artifacts/apply-accept-*. The historical failed candidate
+below was rejected; its totals never replaced the accepted matrix.
+
 ## Context and collector follow-up (acceptance pending)
 
 The first complete candidate run passed Test262 3292/3292 (373.92 s /

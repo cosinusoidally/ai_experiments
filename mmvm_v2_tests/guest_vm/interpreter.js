@@ -880,7 +880,8 @@
                         receiver = args.length ? args[0] : undefined;
                         args = args.slice(1);
                     } else if (callableValue &&
-                        callableValue.intrinsicKind === "functionApply") {
+                        callableValue.intrinsicKind === "functionApply" &&
+                        !this.runtime.heapRecords.functionClosure(callableValue.heapAddress)) {
                         callableValue = receiver;
                         receiver = args.length ? args[0] : undefined;
                         if (args.length > 1 && args[1] !== null &&

@@ -245,10 +245,10 @@
                 runtime.makeGuestBuiltin(builtinName, implementation));
             runtime.deleteProperty(context.globalObject, globalName, false);
         }
-        function installFallback(prototype, name, globalName) {
+        function installFallback(prototype, name, globalName, preserveCallerContext) {
             var implementation = runtime.getGlobal(context, globalName);
             var callable = runtime.getProperty(prototype, name);
-            runtime.setGuestBuiltinImplementation(callable, implementation);
+            runtime.setGuestBuiltinImplementation(callable, implementation, preserveCallerContext);
             runtime.deleteProperty(context.globalObject, globalName, false);
         }
         /* Public Math functions keep their existing numeric entry points.
@@ -330,6 +330,15 @@
             "<object-internal-call>");
         runtime.defineBuiltinProperty(objectPrimitives, "call", runtime.getGlobal(context, "__guestObjectCall"));
         runtime.deleteProperty(context.globalObject, "__guestObjectCall", false);
+        /* Clone the primitive before attaching the public continuation. A
+         * captured reference to the public callable would recurse on fallback. */
+        var applyPrimitive = runtime.makeNativeFunction("Function.apply",
+            runtime.functionMethods.apply.callback, "intrinsic", NativeIntrinsics.FUNCTION_APPLY);
+        applyPrimitive.intrinsicKind = "functionApply";
+        context.installGlobal("__guestFunctionApplyPrimitive", applyPrimitive);
+        loadLibrary("guest_vm/function_runtime.js");
+        installFallback(runtime.functionPrototype, "apply", "__guestFunctionApply", true);
+        runtime.deleteProperty(context.globalObject, "__guestFunctionApplyPrimitive", false);
         runtime.defineBuiltinProperty(objectPrimitives, "indexedViewLength",
             runtime.makeNativeFunction("<indexed-view-length>", function (receiver, args) {
                 var value = args[0];
