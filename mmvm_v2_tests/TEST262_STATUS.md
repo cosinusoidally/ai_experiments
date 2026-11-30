@@ -9,8 +9,14 @@
   observation is faster with essentially unchanged peak RSS, not a paired
   attribution of the entire difference to this change.
 - Full ECMA gains eleven passes with zero lost; Node core and bounded GC
-  pass. Other release gates are pending at this checkpoint. Snapshot SHA-256
+  pass. This complete native receipt precedes portable bootstrap alignment;
+  its snapshot SHA-256 is
   `1d1ac647f52fa1cb959539b008f29d02ae901a3e6461e86c9eab1ae35bcb79f3`.
+- Final `4823783` portable-aligned image has byte-identical native instruction
+  and collector code (729753 bytes). Node core, cross-host/self-build identity,
+  seven program gates, eleven demo/server gates, selected JSON 12/12 and all
+  fifteen Octane quick correctness groups pass on the follow-up. No new full
+  native suite rerun is claimed after this adapter-only alignment.
 - Receipt: ignored artifacts/apply-accept-test262.log and .time.
 
 2026-11-30, register-local / compiled allocator-handoff candidate (after `a737b4a`, contract 131):

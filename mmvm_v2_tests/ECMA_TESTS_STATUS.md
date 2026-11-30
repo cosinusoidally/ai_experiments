@@ -19,11 +19,24 @@
   607.63 s / 529576 KiB. Full Test262 passes 3292/3292, process **355.05 s /
   578424 KiB**, preceding 407.90 s / 578372 KiB. These are unpaired observations,
   not a claim that all timing differences come from this feature batch.
-- Node core and bounded GC audit pass. Snapshot/build/application/Octane
-  follow-up is pending at this working checkpoint. Detailed design, the
+- Node core and bounded GC audit pass. Follow-up `4823783` aligns portable
+  scratch publication and restores Node/js_min/self-build snapshot identity.
+  Final core, seven program gates, eleven demo/server gates, JSON 12/12 and
+  all fifteen Octane quick correctness groups pass. Native-code bytes remain
+  identical after alignment; the full suite receipt above is from the earlier
+  `33943d1` image, not a claimed repeat of the final artifact. Detailed design, the
   rejected candidate and its resolved regressions are in
   guest_vm/docs/apply-bringup-notes.md. Raw receipts use ignored
   artifacts/apply-accept-*.
+
+Final image: 7947408 bytes, SHA-256
+`ce479fed6762374542956bd3dfab0882858c9c509d8b061196f5742a7fa262f7`.
+Native instruction/collector code: 729753 unchanged bytes. Source builds:
+Node **5.81 s / 319588 KiB**, js_min **96.55 s / 383412 KiB**, genuine
+self-build **87.73 s / 500900 KiB** (previous self-build 94.46 s / 499340 KiB).
+These are recorded observations, not paired pre-feature build comparisons.
+Final stock CodeLoad **89.2 / 31.79 s / 287616 KiB**, previous 88.6 /
+32.10 s / 287104 KiB. This is not a fresh full-stock all-Octane score run.
 
 ### Register locals and compiled free-index handoff, 2026-11-30
 

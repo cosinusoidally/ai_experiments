@@ -1,5 +1,20 @@
 # Octane guest-VM bring-up and performance approach
 
+2026-11-30, apply/context/free-index summaries (`33943d1`, portable alignment
+`4823783`, contract 132): **15/15 quick correctness groups pass**, fresh serial
+processes through the packaged Linux executable. RegExp, PdfJS, Mandreel and
+its latency check, Gameboy, zlib and Typescript all complete. Stock CodeLoad
+scores **89.2**, process **31.79 s / 287616 KiB**, versus the previous receipt
+88.6 / 32.10 s / 287104 KiB. These unpaired observations are essentially
+unchanged; this is not a fresh all-suite stock score comparison. Source
+snapshot absent from its original pathname during executable app/program
+gates. Full ECMA gains eleven passes with zero lost; Test262 stays 3292/3292
+on the pre-alignment native image. The final image preserves the same native
+code, and passes core/GC/applications, JSON and three-host genuine-build
+identity. See [the scoped validation record](guest_vm/docs/apply-bringup-notes.md).
+Raw receipts: ignored artifacts/apply-portable-octane-*.log and
+apply-portable-codeload.log/.time. No benchmark or corpus sources changed.
+
 2026-11-30, compiled allocator-handoff checkpoint (contract 131, snapshot
 `a165c457da5211a1fe8ca887e046793e3b3f751df00988958e9a68a4b5abf729`):
 **15/15 quick correctness groups pass** through the packaged Linux executable,

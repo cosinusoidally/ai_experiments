@@ -1,5 +1,42 @@
 # Function.apply bring-up
 
+## Final follow-up validation
+
+- Code checkpoints: `33943d1` (apply/context/summary implementation) and
+  `4823783` (portable producer alignment). No source changes after alignment;
+  the following receipts describe that image.
+- Node core: 15 programs / 321 assertions plus CLI/three-context gates pass.
+  Seven standalone program gates and eleven graphical/HTTP gates pass, with
+  source snapshot moved aside. Dedicated Function/apply global-context and
+  bound indirect-eval checks pass. The final program matrix includes bounded
+  GC verification; no corruption or scratch-ownership mismatch was reported.
+- All fifteen Octane quick correctness groups pass in fresh serial processes,
+  including Mandreel/latency and RegExp. Stock CodeLoad **89.2 / 31.79 s /
+  287616 KiB**, versus the preceding 88.6 / 32.10 s / 287104 KiB observation.
+  Selected JSON: **12 files / 908 assertions / zero failures**. No fresh
+  all-suite stock-score comparison or WSH/Windows validation is claimed.
+- Node, js_min and genuine self-build snapshots are byte-identical; a fresh
+  timed Node repeat also matches. Snapshot **7947408 bytes**, SHA-256
+  `ce479fed6762374542956bd3dfab0882858c9c509d8b061196f5742a7fa262f7`.
+  Node build **5.81 s / 319588 KiB**; js_min **96.55 s / 383412 KiB**;
+  self-build **87.73 s / 500900 KiB**. Previous self-build 94.46 s / 499340
+  KiB: faster observed time and about 0.3% higher peak RSS. No fresh paired
+  pre-feature js_min build-memory baseline was available; do not claim one.
+- A final instrumented run of the unchanged redefinition-1-of-4 file completes
+  in **8491.130 ms**, 67878102 test instructions, 4756.580 ms in its inner
+  native entry. Including harness setup, **27 of 31** allocator acquisitions
+  reuse certified scratch; acquisition totals **35.931 ms**. Profiling adds
+  overhead and is not the default-watchdog acceptance receipt.
+- Full Test262 and exact ECMA comparison below were run on the pre-alignment
+  native image (3292/3292 and 1065/264). The final alignment changes the
+  portable producer and shared staging fallback, not its **729753 byte**
+  native instruction/collector code, which compares byte-for-byte equal.
+  Final Node core, native GC/program/app gates and reproducibility cover the
+  follow-up; no full native suite rerun on the final artifact is claimed.
+
+Final receipts use ignored artifacts/apply-portable-*. No generated output,
+external corpus/demo code, C code or dependency downloads are included.
+
 ## Bootstrap producer alignment
 
 The first cross-host build check failed despite equal snapshot sizes. Native
@@ -13,13 +50,14 @@ for reuse without a mutation-generation guarantee.
 Fresh Node and js_min snapshots now match, SHA-256
 `ce479fed6762374542956bd3dfab0882858c9c509d8b061196f5742a7fa262f7`.
 Final Node core passes again. The two images' **729753 native-code bytes are
-identical** before and after this portable-only alignment; native collector
-and language paths used by the complete suite receipts are unchanged.
+identical** before and after this alignment; the native instruction and
+collector kernels are unchanged. Shared JS-adapter staging on certificate
+misses was also consolidated and requires the final GC/application gates.
 js_min source build: 96.55 s / 383412 KiB. The adjacent pre-alignment trial
 was 97.86 s / 382200 KiB; this is not a paired pre-feature build-memory claim.
-Self-build and application follow-up are still pending here. Source files
-were changed only on the portable collector adapter/staging paths after the
-full native suite runs, not on their native kernel or native collection paths.
+Self-build and application follow-up are still pending here. The complete
+suite receipts precede this alignment; the Node collector adapter and shared
+scratch staging changed afterward, not the native machine-code kernels.
 
 ## Working checkpoint, contract 132
 
