@@ -669,17 +669,11 @@
         /* Scratch is outside the managed allocation domain. Retain the host
          * index unchanged until the owner publishes the completed handoff. */
         var reusable = this.hasCurrentFreeIndexScratch();
+        if (!reusable && !this.publishFreeIndexScratch()) return null;
         /* The producer's address words already have the consumer layout.
          * Consume the certificate before sorting mutates those words. */
         this.invalidateFreeIndexScratch();
         if (reusable) this.freeIndexScratchReuseCount++;
-        var index = 0;
-        while (!reusable && index < count) {
-            heap.memory.writeU32Trusted(output +
-                (layout.FIRST_ADDRESS_WORD + index) * Heap.WORD_BYTES,
-                heap.freeBlocks[index]);
-            index++;
-        }
         var result = this.handoff.backend === "i386" ?
             this.handoff.fn(heap.memory.nativeAddress(0), heap.bump, output, count, minimumBytes) :
             this.handoff.fn(heap.memory, 0, heap.bump, output, count, minimumBytes);
@@ -820,6 +814,36 @@
         return !!(certificate && certificate.blocks === heap.freeBlocks &&
             certificate.count === heap.freeBlocks.length && certificate.bump === heap.bump &&
             certificate.allocations === heap.allocationCount && !heap.freeBlocksAreMaxHeap);
+    };
+
+    /* Portable sweeping already coalesces the authoritative headers and
+     * produces an address-ordered index. Publish that same producer protocol
+     * instead of letting an observational query reorder it on one host only. */
+    HeapSweeper.prototype.publishFreeIndexScratch = function () {
+        this.invalidateFreeIndexScratch();
+        var heap = this.heap, layout = FreeIndex.layout;
+        var count = heap.freeBlocks.length, output = heap.collectorStackBase;
+        if (!output || output + (layout.FIRST_ADDRESS_WORD + count) * Heap.WORD_BYTES >
+                heap.byteLength) return false;
+        var largest = 0, bytes = 0, index = 0;
+        while (index < count) {
+            var address = heap.freeBlocks[index];
+            var size = heap.freeRecordSize(address);
+            if (size > largest) largest = size;
+            bytes += size;
+            heap.memory.writeU32Trusted(output +
+                (layout.FIRST_ADDRESS_WORD + index) * Heap.WORD_BYTES, address);
+            index++;
+        }
+        heap.memory.writeU32Trusted(output + layout.COUNT_WORD * Heap.WORD_BYTES, count);
+        heap.memory.writeU32Trusted(output + layout.BUMP_WORD * Heap.WORD_BYTES, heap.bump);
+        heap.memory.writeU32Trusted(output + layout.FREE_BYTES_WORD * Heap.WORD_BYTES, bytes);
+        heap.memory.writeU32Trusted(output + layout.LARGEST_BYTES_WORD * Heap.WORD_BYTES, largest);
+        if (!heap.freeBlocksAreMaxHeap) {
+            this.freeIndexScratch = {blocks: heap.freeBlocks, count: count,
+                bump: heap.bump, allocations: heap.allocationCount, largestBytes: largest};
+        }
+        return true;
     };
 
     HeapSweeper.prototype.largestReusableBlockSize = function () {

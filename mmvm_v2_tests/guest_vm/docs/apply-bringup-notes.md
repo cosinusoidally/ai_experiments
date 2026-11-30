@@ -1,5 +1,26 @@
 # Function.apply bring-up
 
+## Bootstrap producer alignment
+
+The first cross-host build check failed despite equal snapshot sizes. Native
+collection published the certified summary, while portable sweeping still
+allowed the observational largest-block query to heapify/reorder its index.
+Portable collection now publishes the same scratch/summary protocol from its
+already-coalesced address index. Acquisition shares that staging implementation
+on a certificate miss. Heapified indexes can be staged, but are not certified
+for reuse without a mutation-generation guarantee.
+
+Fresh Node and js_min snapshots now match, SHA-256
+`ce479fed6762374542956bd3dfab0882858c9c509d8b061196f5742a7fa262f7`.
+Final Node core passes again. The two images' **729753 native-code bytes are
+identical** before and after this portable-only alignment; native collector
+and language paths used by the complete suite receipts are unchanged.
+js_min source build: 96.55 s / 383412 KiB. The adjacent pre-alignment trial
+was 97.86 s / 382200 KiB; this is not a paired pre-feature build-memory claim.
+Self-build and application follow-up are still pending here. Source files
+were changed only on the portable collector adapter/staging paths after the
+full native suite runs, not on their native kernel or native collection paths.
+
 ## Working checkpoint, contract 132
 
 The final full ECMA run reports **1065 pass / 264 fail (26 timeouts) / four

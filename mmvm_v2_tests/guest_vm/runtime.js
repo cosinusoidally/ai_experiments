@@ -5798,6 +5798,7 @@
                 this.rebuildFreeBlockIndex();
             } else {
                 sweepResult = this.linearHeap.sweepUnmarked(generation);
+                if (this.heapSweeper) this.heapSweeper.publishFreeIndexScratch();
                 var nativeIndexStarted = 0;
             }
             var sweepingFinished = this.profileOpcodeCounts ?
