@@ -9,6 +9,7 @@ exports.create = function (fs, options) {
         throw new Error("ECMA guest tests need the shared standard-library API; rebuild the snapshot");
     }
     var vm = new GuestVM({rawFFI: true, nativeInterpreter: true, gcThreshold: 16384,
+        profile: !!options.profileNative,
         heapBytes: 8 * 1024 * 1024, maxHeapBytes: 128 * 1024 * 1024});
     vm.installStandardLibrary(function (filename) {
         return fs.readFileSync(filename, "utf8");
@@ -82,6 +83,17 @@ exports.create = function (fs, options) {
             harnessSources[key] : fs.readFileSync(filename, "utf8");
     }
     return {
+        /* Read-only diagnostic description of this embedding's actual kernel.
+         * Nested VMs may execute outside the launcher's code mapping; profiling
+         * the outer snapshot would then miss the work being investigated. */
+        nativeProfileTarget: function () {
+            var native = vm.runtime.nativeInterpreter, result = native.nativeResult;
+            return {pointer: result.pointer, length: result.length,
+                symbols: result.symbols, nativeMs: native.nativeElapsedMs,
+                instructions: native.instructionCount, runs: native.runCount,
+                exits: native.unsupportedExitCount};
+        },
+        reportNativeProfile: function () { vm.runtime.nativeInterpreter.reportProfile(); },
         /* Compile only shared support scripts, before fork. Do not execute
          * directory setup here: its side effects still belong to each test.
          * Retention keeps immutable programs alive across baseline restore.

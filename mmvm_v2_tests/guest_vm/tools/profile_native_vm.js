@@ -3,28 +3,36 @@
  * debugger, C helper, extra guest VM, or system configuration change.
  * Usage: node .../profile_native_vm.js [--after-seconds N]
  *        [--executable] IMAGE SECONDS PROGRAM [ARGS...]
+ * --direct-entry --symbols FILE runs a profiling-aware guest entry directly.
+ * It emits NATIVE_PROFILE_SYMBOLS JSON for the actual measured kernel; the
+ * parent writes FILE, then consumes the usual profiling-buffer marker.
  * The optional warmup is excluded by subtracting two counter reads. */
 var fs = require("fs");
 var spawn = require("child_process").spawn;
 var Bytecode = require("../bytecode.js");
 var args = process.argv.slice(2), afterSeconds = 0;
-if (args[0] === "--after-seconds") {
-    args.shift();
-    afterSeconds = Number(args.shift());
-    if (!(afterSeconds >= 0 && afterSeconds <= 120)) {
-        throw new Error("--after-seconds must be 0..120");
-    }
+var executable = false, directEntry = false, symbolsFile = null;
+while (args.length && args[0].substring(0, 2) === "--") {
+    var option = args.shift();
+    if (option === "--after-seconds") {
+        afterSeconds = Number(args.shift());
+        if (!(afterSeconds >= 0 && afterSeconds <= 120)) {
+            throw new Error("--after-seconds must be 0..120");
+        }
+    } else if (option === "--executable") executable = true;
+    else if (option === "--direct-entry") directEntry = true;
+    else if (option === "--symbols") symbolsFile = args.shift();
+    else throw new Error("unknown profiler option: " + option);
 }
-var executable = args[0] === "--executable";
-if (executable) args.shift();
+if (directEntry && !symbolsFile) throw new Error("--direct-entry requires --symbols FILE");
 var image = args.shift();
 var seconds = Number(args.shift());
 if (!(seconds > 0 && seconds <= 120)) throw new Error("seconds must be 1..120");
 if (afterSeconds + seconds > 120) throw new Error("total profiling window exceeds 120 seconds");
 if (!image || !args.length) throw new Error("expected IMAGE SECONDS PROGRAM [ARGS...]");
-var metadata = JSON.parse(fs.readFileSync(image + ".symbols.json", "utf8"));
+var metadata = directEntry ? null : JSON.parse(fs.readFileSync(symbolsFile || image + ".symbols.json", "utf8"));
 var child = spawn(executable ? image : "./artifacts/js_runner.exe",
-    (executable ? [] : [image]).concat([
+    (executable ? [] : [image]).concat(directEntry ? [] : [
     "guest_vm/tools/native_profile_entry.js"]).concat(args),
     {stdio: ["ignore", "pipe", "inherit"]});
 var pending = "", started = false, baseline = null, completed = false;
@@ -34,6 +42,15 @@ child.stdout.on("data", function (data) {
     pending += String(data);
     var match = /NATIVE_PROFILE (\d+) (\d+) (\d+)/.exec(pending);
     if (!match || started) return;
+    if (!metadata) {
+        var symbolLine = /NATIVE_PROFILE_SYMBOLS ([^\n]+)\n/.exec(pending);
+        if (!symbolLine) return;
+        try {
+            metadata = JSON.parse(symbolLine[1]);
+            fs.writeFileSync(symbolsFile, JSON.stringify(metadata), {flag: "wx"});
+        }
+        catch (error) { child.kill(); throw error; }
+    }
     started = true;
     if (Number(match[3]) !== metadata.sourceHash ||
             Number(match[2]) !== metadata.codeLength + 2) {
