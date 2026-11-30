@@ -1,4 +1,57 @@
-# Function.apply bring-up — paused 2026-11-30
+# Function.apply bring-up
+
+## Context and collector follow-up (acceptance pending)
+
+The first complete candidate run passed Test262 3292/3292 (373.92 s /
+578464 KiB) but was **rejected** on ECMA: 1053 pass / 276 fail (35 timeouts),
+four skips. It gained the two apply files but lost String/15.5.4.11.js and
+Function-arguments-gc.js to a missing constructor JSContext, and narrowly
+timed out redefinition-1-of-4.js. Receipt: artifacts/apply-ecma.log. This does
+not replace the accepted 1054-pass baseline.
+
+Call/bind adapters now explicitly propagate the calling context through native
+callbacks. The apply continuation preserves its caller's context while keeping
+its private lexical captures. Native Function compilation also consumes the
+normalized forwarded argument vector, not the original call's operands.
+Both functional regressions pass the focused follow-up.
+
+The remaining timing issue exposed an unnecessary allocator round trip.
+Collection queried the largest free block by constructing the embedding
+allocator's max-heap, although native acquisition immediately discards that
+structure. The index producer now publishes its largest-block summary, and
+collection policy uses that certified observation without reordering the index.
+A guarded scratch certificate lets acquisition consume the producer's address
+words directly instead of writing the same list back to scratch.
+
+Certificates check index identity/count, allocation count, bump and ordering
+state, and are consumed before sorting. Marking, sweeping, index producers
+and snapshot collection invalidate scratch ownership. Debug heap verification
+compares certified scratch entries and the largest-block summary with the live
+index before reuse. The complete focused follow-up passes all five selected
+files; redefinition-1-of-4.js takes 7600.174 ms (artifacts/apply-summary-focused.log).
+Final Node core passes 15 programs / 321 assertions plus CLI/context gates.
+The bounded native GC audit passes 24 rounds / 30 audits / 142340 edges /
+254 property-index audits / 84 embedding collections, unchanged 8 MiB cap
+and maximum bump 432736 bytes. Broad acceptance of this follow-up is running;
+do not treat the earlier complete run as validation of the fixes.
+
+## Resumed investigation, 2026-11-30 (contract 132 candidate)
+
+The storage diagnosis below is resolved. Array logical length is an explicit
+record field, independent of its dense vector length. DefineProperty stores
+indexed descriptors without necessarily extending that vector. The native
+guard and copier now account for logical length and descriptor-backed data,
+and reject callback-capable reads to the guest continuation. Both originally
+failing focused corpus files pass on a fresh executable (225.021 / 86.149 ms
+in the focused receipt). These are targeted results; broad acceptance is
+still in progress, not a completed pass-rate claim.
+
+The two argument-copy loops now share a source accessor. Validated array
+lists can feed bytecode callees directly without allocating both temporary
+argument-sized vectors. See execution-and-gc.md for the implementation
+protocol and ownership constraints. No temporary probes remain in source.
+
+## Historical pause notes, 2026-11-30
 
 The accepted baseline is `524a98e`: 1054 ECMA passes / 275 failures,
 including 34 timeouts; four configured skips. Test262 passes 3292/3292.
