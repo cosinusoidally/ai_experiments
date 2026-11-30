@@ -4,6 +4,97 @@
     var Heap = root.GuestVMHeap;
     if (typeof module !== "undefined" && module.exports) Heap = require("../heap.js");
     var layout = {COUNT_WORD: 0, BUMP_WORD: 1, FREE_BYTES_WORD: 2, FIRST_ADDRESS_WORD: 3};
+    var handoffLayout = {LARGE_HEAD_WORD: 0, SMALL_HEAD_WORD: 1, FIRST_ADDRESS_WORD: 2};
+    function handoffRegionAtKernel(heapBase, output, index) {
+        return load32(heapBase + output +
+            (HANDOFF_FIRST_ADDRESS_WORD + index) * WORD_BYTES);
+    }
+    function setHandoffRegionAtKernel(heapBase, output, index, address) {
+        store32(heapBase + output +
+            (HANDOFF_FIRST_ADDRESS_WORD + index) * WORD_BYTES, address);
+        return address;
+    }
+    function regionSortsAfterKernel(heapBase, left, right) {
+        var leftBytes = recordSize(heapBase, left);
+        var rightBytes = recordSize(heapBase, right);
+        if (leftBytes > rightBytes) return 1;
+        if (leftBytes === rightBytes && left > right) return 1;
+        return 0;
+    }
+    function siftHandoffRegionsKernel(heapBase, output, rootIndex, length) {
+        var root = rootIndex;
+        var value = handoffRegionAtKernel(heapBase, output, root);
+        var child = root * 2 + 1;
+        while (child < length) {
+            var next = handoffRegionAtKernel(heapBase, output, child);
+            if (child + 1 < length) {
+                var right = handoffRegionAtKernel(heapBase, output, child + 1);
+                if (regionSortsAfterKernel(heapBase, right, next) !== 0) {
+                    child = child + 1;
+                    next = right;
+                }
+            }
+            if (regionSortsAfterKernel(heapBase, next, value) === 0) break;
+            setHandoffRegionAtKernel(heapBase, output, root, next);
+            root = child;
+            child = root * 2 + 1;
+        }
+        setHandoffRegionAtKernel(heapBase, output, root, value);
+        return 0;
+    }
+    /* The embedding supplies exactly its free-index entries, not a heap scan:
+     * frame caches and other reserved records must not join the free domain.
+     * Sort in collector scratch storage, without guest allocations or host
+     * comparator callbacks. Descending size/address links match the previous
+     * explicit ascending sort followed by head insertion on every host. */
+    function acquireFreeRegionsKernel(heapBase, heapBump, output, count, minimumBytes) {
+        var index = 0;
+        var largeCount = 0;
+        var smallHead = 0;
+        while (index < count) {
+            var address = handoffRegionAtKernel(heapBase, output, index);
+            if (address < HEAP_FIRST_RECORD || address > heapBump - RECORD_HEADER_BYTES ||
+                    (address & RECORD_ALIGNMENT_MASK) !== 0) return -1;
+            if (recordType(heapBase, address) !== HEAP_TYPE_FREE ||
+                    recordFlags(heapBase, address) !== 0) return -1;
+            var bytes = recordSize(heapBase, address);
+            if (bytes < RECORD_HEADER_BYTES || (bytes & RECORD_ALIGNMENT_MASK) !== 0 ||
+                    bytes > heapBump - address) return -1;
+            if (bytes >= minimumBytes) {
+                setHandoffRegionAtKernel(heapBase, output, largeCount, address);
+                largeCount = largeCount + 1;
+            } else {
+                setRecordMark(heapBase, address, smallHead);
+                smallHead = address;
+            }
+            index = index + 1;
+        }
+        var root = largeCount >> 1;
+        while (root > 0) {
+            root = root - 1;
+            siftHandoffRegionsKernel(heapBase, output, root, largeCount);
+        }
+        var end = largeCount;
+        while (end > 1) {
+            end = end - 1;
+            var first = handoffRegionAtKernel(heapBase, output, 0);
+            var last = handoffRegionAtKernel(heapBase, output, end);
+            setHandoffRegionAtKernel(heapBase, output, 0, last);
+            setHandoffRegionAtKernel(heapBase, output, end, first);
+            siftHandoffRegionsKernel(heapBase, output, 0, end);
+        }
+        var largeHead = 0;
+        index = 0;
+        while (index < largeCount) {
+            address = handoffRegionAtKernel(heapBase, output, index);
+            setRecordMark(heapBase, address, largeHead);
+            largeHead = address;
+            index = index + 1;
+        }
+        store32(heapBase + output + HANDOFF_LARGE_HEAD_WORD * WORD_BYTES, largeHead);
+        store32(heapBase + output + HANDOFF_SMALL_HEAD_WORD * WORD_BYTES, smallHead);
+        return largeCount;
+    }
     function setFreeIndexCountKernel(heapBase, output, count) {
         store32(heapBase + output + OUTPUT_COUNT_WORD * WORD_BYTES, count);
         return count;
@@ -67,19 +158,27 @@
         setFreeIndexBytesKernel(heapBase, output, freeBytes);
         return count;
     }
-    var exported = {layout: layout, constants: {
+    var exported = {layout: layout, handoffLayout: handoffLayout, constants: {
         WORD_BYTES: Heap.WORD_BYTES,
         OUTPUT_COUNT_WORD: layout.COUNT_WORD,
         OUTPUT_BUMP_WORD: layout.BUMP_WORD,
         OUTPUT_FREE_BYTES_WORD: layout.FREE_BYTES_WORD,
-        OUTPUT_FIRST_ADDRESS_WORD: layout.FIRST_ADDRESS_WORD
+        OUTPUT_FIRST_ADDRESS_WORD: layout.FIRST_ADDRESS_WORD,
+        HANDOFF_FIRST_ADDRESS_WORD: handoffLayout.FIRST_ADDRESS_WORD,
+        HANDOFF_LARGE_HEAD_WORD: handoffLayout.LARGE_HEAD_WORD,
+        HANDOFF_SMALL_HEAD_WORD: handoffLayout.SMALL_HEAD_WORD
     }, functions: {
         setFreeIndexCountKernel: setFreeIndexCountKernel,
         setFreeIndexBumpKernel: setFreeIndexBumpKernel,
         setFreeIndexBytesKernel: setFreeIndexBytesKernel,
         setFreeIndexEntryKernel: setFreeIndexEntryKernel,
         freeIndexEntryKernel: freeIndexEntryKernel,
-        recoverTrackedFreeBlocksKernel: recoverTrackedFreeBlocksKernel
+        recoverTrackedFreeBlocksKernel: recoverTrackedFreeBlocksKernel,
+        handoffRegionAtKernel: handoffRegionAtKernel,
+        setHandoffRegionAtKernel: setHandoffRegionAtKernel,
+        regionSortsAfterKernel: regionSortsAfterKernel,
+        siftHandoffRegionsKernel: siftHandoffRegionsKernel,
+        acquireFreeRegionsKernel: acquireFreeRegionsKernel
     }};
     root.GuestVMFreeIndexKernel = exported;
     if (typeof module !== "undefined" && module.exports) module.exports = exported;

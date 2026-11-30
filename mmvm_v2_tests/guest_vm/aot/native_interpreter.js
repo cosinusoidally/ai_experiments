@@ -19433,6 +19433,9 @@
         this.runCount = 0;
         this.instructionCount = 0;
         this.nativeElapsedMs = 0;
+        this.runElapsedMs = 0;
+        this.allocatorAcquireElapsedMs = 0;
+        this.allocatorAcquireCount = 0;
         this.synchronizationCount = 0;
         this.synchronizationElapsedMs = 0;
         this.allocationExitCount = 0;
@@ -19808,12 +19811,22 @@
 
     NativeInterpreter.prototype.acquireAllocatorOwnership = function () {
         if (this.nativeFreeRegionsOwned) return;
+        var acquireStarted = this.runtime.profileOpcodeCounts ?
+            new Date().getTime() : 0;
         var heap = this.runtime.linearHeap;
         var nativeHead = 0;
         var nativeRegions = [];
         var smallHead = 0;
         var index = 0;
-        while (index < heap.freeBlocks.length) {
+        var handoff = this.runtime.heapSweeper.acquireFreeRegions(
+            MIN_NATIVE_ALLOCATION_REGION_BYTES);
+        if (handoff) {
+            nativeHead = handoff.largeHead;
+            smallHead = handoff.smallHead;
+        }
+        /* A runtime without collector scratch storage retains the ordinary
+         * implementation. Both paths have identical ordering and ownership. */
+        while (!handoff && index < heap.freeBlocks.length) {
             var address = heap.freeBlocks[index++];
             var size = heap.freeRecordSize(address);
             if (size >= MIN_NATIVE_ALLOCATION_REGION_BYTES) {
@@ -19855,6 +19868,9 @@
         this.runtime.heapRecords.setEngineNativeRetiredRegion(this.stateAddress, smallHead);
         this.borrowedFreeHead = nativeHead;
         this.nativeFreeRegionsOwned = true;
+        this.allocatorAcquireCount++;
+        if (acquireStarted) this.allocatorAcquireElapsedMs +=
+            new Date().getTime() - acquireStarted;
     };
 
     NativeInterpreter.prototype.prepareSemanticFallback = function (opcode) {
@@ -19942,6 +19958,8 @@
     };
 
     NativeInterpreter.prototype.run = function (frame, program, budget, context) {
+        var runStarted = this.runtime.profileOpcodeCounts ?
+            new Date().getTime() : 0;
         var records = this.runtime.heapRecords;
         var contextAddress = context ? context.heapAddress : 0;
         var arrayLengthKey = this.runtime.internStringAddress("length");
@@ -20074,6 +20092,7 @@
             }
         }
         var returnedCurrentFrame = records.engineCurrentFrame(this.stateAddress);
+        if (runStarted) this.runElapsedMs += new Date().getTime() - runStarted;
         return {reason: reason,
                 frame: returnedCurrentFrame,
                 pc: records.enginePC(this.stateAddress),
@@ -20143,6 +20162,7 @@
         var line = "native guest profile: bytecodes=" + this.instructionCount +
                    " exits=" + this.unsupportedExitCount +
                    " nativeMs=" + this.nativeElapsedMs +
+                   " entryMs=" + this.runElapsedMs +
                    " sync=" + this.synchronizationCount + "/" +
                    this.synchronizationElapsedMs + "ms" +
                    " allocationExits=" + this.allocationExitCount +
@@ -20162,7 +20182,9 @@
         }
         line = "native allocator index handoffs: reused=" + this.freeIndexReuseCount +
             " rebuilt=" + this.freeIndexRebuildCount +
-            " rebuildMs=" + this.freeIndexRebuildElapsedMs;
+            " rebuildMs=" + this.freeIndexRebuildElapsedMs +
+            " acquired=" + this.allocatorAcquireCount +
+            " acquireMs=" + this.allocatorAcquireElapsedMs;
         if (typeof print === "function") print(line);
         else if (typeof console !== "undefined" && console.log) console.log(line);
         line = "native guest GC: collections=" +

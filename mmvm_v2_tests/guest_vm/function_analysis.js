@@ -102,7 +102,9 @@
                 return;
             }
             if (type === "TryStatement") {
-                result.environmentRequired = true;
+                /* Catch bindings have their own environment. A handler
+                 * does not itself make this function's locals observable;
+                 * captures, with and direct eval below still pin them. */
                 visit(node.block);
                 visit(node.handler);
                 visit(node.finalizer);

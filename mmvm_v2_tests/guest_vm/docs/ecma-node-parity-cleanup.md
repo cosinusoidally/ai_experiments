@@ -224,3 +224,99 @@ Two selected Node-passing external files pass in the standalone candidate:
 Receipts use `artifacts/ecma-parity-*`. The broad acceptance run followed
 the final loop-length hoist; earlier targeted results do not substitute for
 these final gates. Raw logs are ignored build artifacts, not corpus changes.
+
+### 2026-11-30: legacy-host bootstrap investigation
+
+The Error-prototype refactor exposed a js_min host-local binding defect.
+An isolated host script, with no guest runtime or generated native code,
+reproduces it: in a function containing a loop, assigning an object returned
+by a call to a local named `prototype` can change the loop counter instead.
+The same script with that local named `errorPrototype` preserves the counter.
+Error initialization now uses the latter name; the prototype hierarchy and
+ES5.1 property attributes are unchanged. All seven prototype entries have
+been observed in a fresh js_min runtime. This is a host-compatibility measure,
+not a change to guest identifier semantics. The complete Node and js_min
+core runners pass: 15 guest programs / 321 assertions each, plus CLI and
+three-context integration checks (`artifacts/ecma-bootstrap-core-both.log`).
+
+Descriptor-test profiling remains diagnostic, not a passing-test claim.
+On `15.2.3.6-dictionary-redefinition-1-of-8.js`, retaining eligible function
+locals in registers across try statements reduced executed instructions
+from 180560054 to 175709078 and measured test time from 30.81 to 28.67 s.
+Both exceed the normal ten-second watchdog; the diagnostic used sixty seconds.
+One inner-kernel sample found call/property lookup and constant/register
+initialization costs, rather than Object.defineProperty alone. A complete
+counter run measured 29.22 s overall, 11.16 s in the inner native entry,
+0.61 s synchronizing frames and 3.32 s in collection phases. The unaccounted
+time must be measured before choosing an architectural optimization.
+In particular, native allocator acquisition after embedding collections
+reprocesses the free-record index; optional profile counters now distinguish
+that work from native execution and index rebuilding on return.
+
+The first measured handoff candidate takes **24.81 s**, versus **30.98 s**
+for its serial control: the same 175708726 test instructions, with acquisition
+reduced from **8.32 to 2.67 s** across 55 entries (including harness setup).
+These are instrumented, single-file observations, not full-suite performance
+or a new passing-test claim. Both runs complete the unchanged file; neither
+meets its ordinary ten-second watchdog.
+
+#### Free-index ownership handoff
+
+`HeapSweeper.acquireFreeRegions` stages the embedding allocator's exact
+free-address index in bounded collector scratch storage. It deliberately
+does not rediscover free space by walking the heap: cached frames and reserved
+spans are separate ownership domains. The kernel validates record boundaries,
+types, flags and sizes, partitions small records in original index order,
+and sorts large records in-place with heapsort. Ordering is size then address,
+ascending before head insertion, matching the previous host sort exactly.
+`FreeIndex.handoffLayout` owns the scratch result/input layout; the scratch
+buffer is neither an allocated guest record nor a retained execution root.
+The entry is compiled by the same kernel front end for JS and x86 backends.
+
+The NativeInterpreter still owns publication and borrowed-index certificates.
+Only after the compiled entry returns successfully does it remove all those
+addresses from the embedding allocator and publish the native chains. Return
+to embedding allocation keeps the existing unchanged-domain certificate,
+tracked recovery, or complete rebuild protocol. No GC root, heap ceiling,
+collection policy, or allocation tie-break changes. Runtimes without enough
+collector scratch retain the ordinary handoff. Bulk staging checks the entire
+scratch range before using trusted word writes. Default execution does not
+enable profiling timers; optional counters distinguish entry, native, sync,
+rebuild and acquisition time.
+
+#### Final acceptance, 2026-11-30
+
+- Final bounded bulk staging reduces the descriptor diagnostic to **23.04 s**
+  versus **30.98 s** control (about 26% lower elapsed time). Acquisition is
+  **1.10 s versus 8.32 s**, with the same **175708726** test instructions.
+  The whole scratch range is checked once before trusted word writes; record
+  validation remains in the kernel. Both runs complete the unchanged file.
+- Full ECMA: **1054 pass / 275 fail (34 timeouts) / four skips / zero unrun**,
+  five gained passes and zero lost against `ad19195`. All five gains also pass
+  Node. Process **607.63 s / 529576 KiB**, preceding 631.06 s / 529524 KiB.
+  Two new passes finish close to ten seconds (9.91 and 9.80); further timing
+  headroom is needed. The per-file TSV retains the complete comparison.
+- Full Test262: **3292/3292**, no failures/timeouts/skips/unrun, **407.90 s /
+  578372 KiB**, preceding 406.29 s / 578316 KiB. No Test262 speedup is claimed.
+- Node/js_min core runs pass before handoff, and final Node core passes.
+  Final executable passes all seven program gates and eleven application
+  gates with its source snapshot moved aside. Bounded GC: 24 rounds,
+  30 structural audits / 142340 checked edges / 254 property-index audits /
+  84 embedding collections, unchanged 8 MiB cap, maximum bump 432736 bytes.
+  Demo8 enters garage and free-drive auto mode and closes cleanly; this is
+  the bounded application smoke check, not a long-run stability guarantee.
+- All fifteen fresh-process Octane quick correctness groups pass. Paired
+  stock CodeLoad **88.8 -> 88.6**, process **32.01 -> 32.10 s**, both
+  **287104 KiB**. No new full-stock all-suite score comparison is claimed.
+- Node, js_min and both genuine self-build controls produce the same
+  **7914896-byte** snapshot, SHA-256
+  `a165c457da5211a1fe8ca887e046793e3b3f751df00988958e9a68a4b5abf729`.
+  Self-build through control/candidate, both reading current sources:
+  **94.05 s / 499324 KiB -> 94.46 s / 499340 KiB**. No self-build speedup
+  is claimed. No paired js_min wall-time claim is made. The added shared
+  kernel/source metadata increases the snapshot by 15392 bytes versus the
+  instrumented pre-handoff control; it remains below 8 MiB.
+
+Receipts use ignored `artifacts/ecma-handoff-*`; no generated images, external
+corpus files, demo sources or C sources are committed. This checkpoint has
+Linux acceptance, not a new WSH/Windows mishmashvm validation run.

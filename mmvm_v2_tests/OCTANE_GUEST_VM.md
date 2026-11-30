@@ -1,5 +1,19 @@
 # Octane guest-VM bring-up and performance approach
 
+2026-11-30, compiled allocator-handoff checkpoint (contract 131, snapshot
+`a165c457da5211a1fe8ca887e046793e3b3f751df00988958e9a68a4b5abf729`):
+**15/15 quick correctness groups pass** through the packaged Linux executable,
+each in a fresh serial process, including RegExp, PdfJS, Mandreel and its
+latency check, Gameboy, zlib and Typescript. These are not fresh stock scores
+for all suites. A paired stock CodeLoad check reports **88.8 control -> 88.6
+candidate**, essentially unchanged in these single observations. No corpus,
+iteration policy, heap maximum or benchmark source changes. Receipts are
+ignored artifacts/ecma-handoff-octane-*.log and ecma-handoff-codeload*.log.
+Full Test262 passes 3292/3292; full ECMA gains five passes with zero lost;
+bounded GC, eight graphical demos, three servers, seven standalone program
+gates and genuine cross-host/self-build identity also pass. See
+[the ECMA architecture record](guest_vm/docs/ecma-node-parity-cleanup.md).
+
 2026-11-29, **15/15 stock suites pass through js_runner on `e7779fe`**, all
 correctness checks and original iterations enabled, default heap maximum.
 The shared inliner distinguishes a private

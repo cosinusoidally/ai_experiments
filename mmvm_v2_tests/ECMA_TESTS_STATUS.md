@@ -2,6 +2,34 @@
 
 ## Current target: all Node-passing files except Date first
 
+### Register locals and compiled free-index handoff, 2026-11-30
+
+- Complete serial `TZ=UTC` Linux executable: **1054 passed / 275 failed
+  (34 timeouts included) / four existing skips / zero not run**; all 1333
+  selected files accounted for. No corpus, harness or limit changes.
+- Exact comparison against `ad19195`: **five gained passes / zero lost**.
+  `15.2.3.6-middle-redefinition-{7,8}-of-8.js` and
+  `15.2.3.6-redefinition-{1,3,4}-of-4.js` now finish under the unchanged
+  ten-second watchdog. The last two near-threshold observations (9.91 and
+  9.80 seconds for redefinition 1 and 3) still need more headroom; these
+  receipts do not establish reliable timing on every machine.
+- All five gains pass Node. Node overlap is **1023 common / 195 Node-only /
+  31 guest-only**. Excluding extension directories leaves **149 Node-only**,
+  including 81 Date-directory and **68 outside-Date** gaps. These directory
+  filters do not classify every remaining test as standard ES5.1.
+- Harness **605935.166 ms**; process **607.63 s / 529576 KiB**, versus
+  631.06 s / 529524 KiB at the preceding semantic checkpoint. The appended
+  `handoff_2026_11_30` TSV column preserves all 1333 per-file outcomes.
+- Full Test262 remains **3292/3292**. Node/js_min core checks passed before
+  the handoff follow-up, and final Node core checks pass. All seven standalone
+  program gates and eleven graphical/HTTP gates pass with the source snapshot
+  moved aside. Node,
+  js_min and genuine self-build snapshots are byte-identical, SHA-256
+  `a165c457da5211a1fe8ca887e046793e3b3f751df00988958e9a68a4b5abf729`.
+- Receipts: ignored artifacts/ecma-handoff-full.log and .time. Design and
+  narrower diagnostic measurements are in
+  guest_vm/docs/ecma-node-parity-cleanup.md.
+
 ### Standard Error/conversion/label/eval-this batch, 2026-11-29
 
 - Guest `ad19195` / contract 131, full serial `TZ=UTC`: **1049 passed / 280

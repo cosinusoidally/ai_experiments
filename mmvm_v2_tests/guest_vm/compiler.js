@@ -1590,11 +1590,14 @@
     /* A capture-free callback does not make its enclosing locals observable.
      * Be conservative about shadowing: any matching identifier in any nested
      * function pins the enclosing bindings, even if a nested declaration may
-     * shadow it. Dynamic scopes/eval and exception handlers retain the
-     * existing environment representation. No escaping closure loses a cell. */
+     * shadow it. Dynamic with scopes and direct eval retain the existing
+     * activation representation. Catch bindings keep their own environment;
+     * no escaping closure loses a cell. */
     function requiresEnvironmentBindings(node, bindingMap, nestedFunction) {
         if (!node || typeof node !== "object") return false;
-        if (node.type === "TryStatement" || node.type === "WithStatement") return true;
+        /* Catch scope is separate from the activation. Its presence alone
+         * does not prevent nonescaping activation bindings using registers. */
+        if (node.type === "WithStatement") return true;
         if (node.type === "FunctionDeclaration" ||
                 node.type === "FunctionExpression") nestedFunction = true;
         if (nestedFunction && node.type === "Identifier" &&

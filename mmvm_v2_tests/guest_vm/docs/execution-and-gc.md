@@ -1,5 +1,18 @@
 # Execution, boundaries and garbage collection
 
+## Activation registers and exception scopes
+
+The presence of try/catch/finally does not by itself make activation locals
+observable. The compiler can retain eligible nonescaping locals in frame
+registers across these statements. A catch parameter still gets its separate
+lexical environment through `enterCatchScope`; it does not reuse or replace
+the containing function's binding. Closures that may capture activation
+locals, direct eval, dynamic with scopes and observable argument mappings
+retain their existing conservative environment representation. Register
+values remain part of the ordinary frame root graph during exceptions and
+collections; this optimization does not add a second exception protocol or
+remove any escaping closure's binding cell.
+
 ## Execution-context this and eval
 
 Ordinary function bodies resolve `this` to their dedicated activation slot.
@@ -276,6 +289,16 @@ The coordination API has three operations:
 - `acquireAllocatorOwnership()` removes every reusable address from the
   portable index and installs the engine's region lists. The borrowed portable
   index is dormant and reusable only with an unchanged-domain certificate.
+  `HeapSweeper.acquireFreeRegions(minimumBytes)` stages that exact index in
+  bounded collector scratch storage and runs `acquireFreeRegionsKernel` from
+  `aot/free_index_kernel.js`. The shared JS/x86 kernel validates free headers,
+  partitions small records and heapsorts large records by size/address before
+  constructing the intrusive chains. This replaces temporary host region
+  objects and host sort callbacks, not the allocator or its tie-breaking
+  policy. The scratch layout belongs to `FreeIndex.handoffLayout`; no managed
+  allocation or collection occurs during staging/sorting. Insufficient scratch
+  retains the ordinary handoff. Publication and the borrowed-index certificate
+  remain responsibilities of NativeInterpreter, not HeapSweeper.
 - `releaseAllocatorOwnership(deferIndexRebuild)` publishes remaining native
   spans and resets the engine allocator. It restores a certified index,
   recovers the tracked free spans or reconstructs the index from headers.

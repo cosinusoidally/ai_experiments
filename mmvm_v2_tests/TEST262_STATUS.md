@@ -1,5 +1,24 @@
 # Test262 status
 
+2026-11-30, register-local / compiled allocator-handoff candidate (after `a737b4a`, contract 131):
+
+- Complete serial `TZ=UTC` Linux executable run: **3292 executed / 3292
+  passed / zero failures, timeouts, skips or not-run tests**. External corpus,
+  harness, selection and instruction limits unchanged.
+- Harness **407139.960 ms**, summed tests **385220.962 ms**; process
+  **407.90 s / 578372 KiB**. Preceding semantic checkpoint: 406.29 s /
+  578316 KiB. This is essentially unchanged in these single-run observations,
+  not a Test262 speedup claim or proof of historical performance parity.
+- Snapshot SHA-256
+  `a165c457da5211a1fe8ca887e046793e3b3f751df00988958e9a68a4b5abf729`,
+  byte-identical across Node, js_min and both genuine self-build controls.
+  Source snapshot present for this suite; executable independence and
+  application gates are separate checks. The complete ECMA follow-up reports
+  1054 passed / 275 failed / four existing skips, five gains and zero lost
+  passes. Seven program gates and eleven demo/server gates pass with the
+  source snapshot moved aside.
+- Receipts: ignored artifacts/ecma-handoff-test262.log and .time.
+
 2026-11-29, standard Error/conversion/label/eval-this correction (`ad19195`, contract 131):
 
 - Full serial `TZ=UTC` Linux executable: **3292 passed / zero failed, timed

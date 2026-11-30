@@ -28,6 +28,8 @@
     var sharedTrackedIndexX86 = null;
     var sharedClearLinksJS = null;
     var sharedClearLinksX86 = null;
+    var sharedHandoffJS = null;
+    var sharedHandoffX86 = null;
     /* One layout owner, shared by embedding and standalone compilation. */
     var CollectorLayout = HeapRecords.KernelConstants;
     var MarkStatus = {WORK_STACK_EXHAUSTED: -1, INVALID_REFERENCE: -2,
@@ -601,6 +603,10 @@
                 FreeIndex.functions.recoverTrackedFreeBlocksKernel,
                 FreeIndex.functions, {constantBindings: trackedBindings});
             var trackedIndexer = backend.compile(trackedIR);
+            var handoffIR = new KernelCompiler().compileGraph(
+                FreeIndex.functions.acquireFreeRegionsKernel,
+                FreeIndex.functions, {constantBindings: trackedBindings});
+            var handoff = backend.compile(handoffIR);
             var clearLinksIR = new KernelCompiler().compile(
                 clearFreeRegionLinksKernel, {
                     constantBindings: CollectorLayout,
@@ -612,12 +618,14 @@
                 sharedMarkX86 = marker;
                 sharedIndexX86 = indexer;
                 sharedTrackedIndexX86 = trackedIndexer;
+                sharedHandoffX86 = handoff;
                 sharedClearLinksX86 = linkReleaser;
             } else {
                 sharedJS = sweeper;
                 sharedMarkJS = marker;
                 sharedIndexJS = indexer;
                 sharedTrackedIndexJS = trackedIndexer;
+                sharedHandoffJS = handoff;
                 sharedClearLinksJS = linkReleaser;
             }
         }
@@ -630,6 +638,7 @@
                        sharedIndexX86 : sharedIndexJS;
         this.trackedIndexer = heap.memory.nativeAddress(0) && sharedTrackedIndexX86.fn ?
                        sharedTrackedIndexX86 : sharedTrackedIndexJS;
+        this.handoff = nativeMemory ? sharedHandoffX86 : sharedHandoffJS;
         this.linkReleaser = heap.memory.nativeAddress(0) &&
             sharedClearLinksX86.fn ? sharedClearLinksX86 : sharedClearLinksJS;
     }
@@ -644,6 +653,30 @@
             throw new Error("invalid native allocator free-region chain");
         }
         return cleared;
+    };
+
+    HeapSweeper.prototype.acquireFreeRegions = function (minimumBytes) {
+        var heap = this.heap, layout = FreeIndex.handoffLayout;
+        var count = heap.freeBlocks.length, output = heap.collectorStackBase;
+        if (!output || output + (layout.FIRST_ADDRESS_WORD + count) * Heap.WORD_BYTES >
+                heap.byteLength) return null;
+        /* Scratch is outside the managed allocation domain. Retain the host
+         * index unchanged until the owner publishes the completed handoff. */
+        var index = 0;
+        while (index < count) {
+            heap.memory.writeU32Trusted(output +
+                (layout.FIRST_ADDRESS_WORD + index) * Heap.WORD_BYTES,
+                heap.freeBlocks[index]);
+            index++;
+        }
+        var result = this.handoff.backend === "i386" ?
+            this.handoff.fn(heap.memory.nativeAddress(0), heap.bump, output, count, minimumBytes) :
+            this.handoff.fn(heap.memory, 0, heap.bump, output, count, minimumBytes);
+        if (result < 0) throw new Error("invalid free record during allocator handoff");
+        return {largeHead: heap.memory.readU32Trusted(output +
+                    layout.LARGE_HEAD_WORD * Heap.WORD_BYTES),
+                smallHead: heap.memory.readU32Trusted(output +
+                    layout.SMALL_HEAD_WORD * Heap.WORD_BYTES)};
     };
 
     HeapSweeper.prototype.mark = function (generation) {
