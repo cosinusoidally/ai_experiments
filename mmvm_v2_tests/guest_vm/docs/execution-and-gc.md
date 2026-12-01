@@ -2,6 +2,13 @@
 
 ## Activation registers and exception scopes
 
+The compiled interpreter prepares a program-owned register-initialization
+image lazily and copies it into each activation before installing per-call
+values. Both collectors trace this ordinary value vector; program mutation
+invalidates it. It is not a shared mutable frame or a retained receiver. The
+ownership, validation boundary and shared compiler operation are described in
+[call-setup-refactor.md](call-setup-refactor.md).
+
 The presence of try/catch/finally does not by itself make activation locals
 observable. The compiler can retain eligible nonescaping locals in frame
 registers across these statements. A catch parameter still gets its separate

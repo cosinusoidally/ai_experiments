@@ -2,6 +2,32 @@
 
 ## Current target: all Node-passing files except Date first
 
+### Call setup and program-owned register images, 2026-12-01
+
+- Contract 134, full serial UTC executable run: **1070 passed / 259 failed
+  (25 timeouts included) / four existing skips / zero unrun**.
+  Process **555.44 s / 529564 KiB**, harness **555131.712 ms**, versus
+  586.39 s / 529584 KiB at the preceding checkpoint. Roughly 5% less total
+  elapsed time, with essentially unchanged RSS; unpaired full-run observations.
+- **Two gained Node-passing files / zero lost passes**: dictionary-redefinition
+  partitions 7 and 8. Full-run times **8588.391 / 9866.139 ms**. Partition 8
+  remains close to the unchanged ten-second watchdog. The raw per-file column
+  is `call_setup_2026_12_01`; no retries substituted for failures.
+- Node parity: **1036 common / 182 Node-only / 34 guest-only**. Excluding
+  extension directories leaves **136 Node-only**, including 81 Date-directory
+  and **55 outside-Date** files. Exact filenames, not numeric pass equality,
+  remain the target.
+- Sample-guided design and ownership/invalidation rules are documented in
+  guest_vm/docs/call-setup-refactor.md. No test-specific shortcut or extra
+  threads. Node core passes 15 guest programs / 321 assertions, including the
+  existing program-edit/GC check. Seven standalone program gates pass with
+  the snapshot pathname absent. Bounded GC: 30 audits / 144401 edges / 254
+  property-index audits / 84 embedding collections, 8 MiB cap, maximum bump
+  458960; no corruption detected (previous maximum bump 432840).
+- Raw receipts: ignored artifacts/call-setup-ecma.*, call-setup-core.log and
+  call-setup-programs*. Full Test262/Octane/application and cross-host/self-build
+  acceptance is pending at this intermediate checkpoint, not yet claimed.
+
 ### Builtin singleton class identity, 2026-12-01
 
 - Contract 133, complete serial UTC executable run: **1068 passed / 261

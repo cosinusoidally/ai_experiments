@@ -30,7 +30,7 @@ prototype, global binding name or property shape. Changing those public
 properties cannot change `[[Class]]`. `Records.ObjectClassNames` is the
 authoritative native tag-string inventory; the runtime-support vector reserves
 its length dynamically. Adding class tags changes the native interpreter
-contract (currently 133), so old compiled snapshots cannot silently reuse an
+contract (currently 134), so old compiled snapshots cannot silently reuse an
 incompatible support-vector layout.
 
 `Heap` tracks the logical allocation limit, reserved maximum, bump, reusable
@@ -377,7 +377,12 @@ object; registration/adoption creates this runtime-owned record graph.
 
 Contract 106 makes the complete program record 80 bytes, including its header.
 Its traced debug reference points to compact filename/default-position and
-PC/line/column metadata; the following reserved word is zero. Shell-policy
+PC/line/column metadata. Contract 134 assigns the following formerly reserved
+word to the traced register-initialization image; record size remains 80 bytes.
+Zero means not yet prepared. The image contains initial constants/undefined
+only, never mutable activation values. Program constant/mapping mutation
+invalidates it. See [call setup](call-setup-refactor.md) for ownership, GC and
+kernel bulk-copy semantics. Shell-policy
 compilation captures statement positions. Ordinary images retain filename and
 default position without enabling the larger statement map. This metadata is
 separate from function source, which remains available for `toString()`.

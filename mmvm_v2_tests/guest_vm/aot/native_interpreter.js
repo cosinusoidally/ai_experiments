@@ -4569,6 +4569,9 @@
                             bytecodeArgumentVector = arrayElements(heapBase, applyValuesArray);
                             bytecodeArgumentCount = arrayLength(heapBase, applyValuesArray);
                         } else {
+                            bytecodeArgumentVector = argumentRegisterVectorKernel(
+                                heapBase, state, explicitArgumentRegisters);
+                            if (bytecodeArgumentVector === 0) return 0;
                             bytecodeArgumentCount = vectorLength(heapBase, bytecodeArgumentVector);
                             bytecodeArgumentsAreValues = 0;
                         }
@@ -4601,7 +4604,7 @@
                 }
                 var calleeProgram = functionMetadata(
                     heapBase, bytecodeCallable);
-                if (executionProgramConstantsKernel(heapBase, state, calleeProgram) === 0) return 0;
+                if (prepareProgramRegisterTemplateKernel(heapBase, state, calleeProgram) === 0) return 0;
                 /* Program flags cannot change during call setup. Reuse the
                  * same read for receiver normalization and arguments layout. */
                 var calleeProgramFlags = programFlags(heapBase, calleeProgram);
@@ -4648,22 +4651,6 @@
                 }
                 var calleeBindingRegisters = programBindingRegisters(
                     heapBase, calleeProgram);
-                var argumentCheckIndex = 0;
-                if (bytecodeArgumentsAreValues === 1) {
-                    argumentCheckIndex = bytecodeArgumentCount;
-                }
-                while (argumentCheckIndex < bytecodeArgumentCount) {
-                    var argumentRegisterCell = heapBase +
-                        bytecodeArgumentVector + RecordLayout.VECTOR_CELLS +
-                        (argumentCheckIndex +
-                         bytecodeArgumentOffset) * RecordLayout.VALUE_CELL_BYTES;
-                    if (load32(argumentRegisterCell) !== VALUE_TAG_INT32) {
-                        bytecodeCallValid = 0;
-                        setEngineCallRejectReason(
-                            heapBase, state, CALL_REJECT_ARGUMENT_REGISTER);
-                    }
-                    argumentCheckIndex = argumentCheckIndex + 1;
-                }
                 var calleeNeedsArguments = 0;
                 if ((calleeProgramFlags &
                      PROGRAM_FLAG_USES_ARGUMENTS) !== 0) {
@@ -5075,10 +5062,7 @@
                     setFrameContext(heapBase, calleeFrame, calleeContext);
                     setContextActiveFrame(
                         heapBase, calleeContext, calleeFrame);
-                    initializeRegisterBankKernel(heapBase, state,
-                        frameRegisterCellAddress(heapBase, calleeFrame, 0),
-                        calleeRegisterCount);
-                    copyProgramRegisterConstantsKernel(heapBase, state, calleeProgram,
+                    copyProgramRegisterTemplateKernel(heapBase, calleeProgram,
                         frameRegisterCellAddress(heapBase, calleeFrame, 0));
                     var calleeParameterSlots = programParameterSlots(
                         heapBase, calleeProgram);
@@ -15770,7 +15754,8 @@
     /* Compiler register lists are immutable integers, not guest arrays.
      * Resolve a tagged execution view once; all existing intrinsic argument
      * readers then retain their direct value-cell access. Ordinary ARRAY
-     * descriptors from embedders remain supported and independently mutable. */
+     * descriptors from embedders remain supported and independently mutable;
+     * validate those here, not again in each bytecode-call consumer. */
     function argumentRegisterVectorKernel(heapBase, state, descriptor) {
         var kind = recordType(heapBase, descriptor);
         if (kind === RecordLayout.HEAP_TYPE_INTEGER_VECTOR) {
@@ -15778,9 +15763,19 @@
             if (cached !== 0) return cached;
             return prepareArgumentRegisterVectorKernel(heapBase, state, descriptor);
         }
-        if (kind === RecordLayout.HEAP_TYPE_ARRAY) return arrayElements(heapBase, descriptor);
-        if (kind === RecordLayout.HEAP_TYPE_VALUE_VECTOR) return descriptor;
-        return 0;
+        var vector = 0;
+        if (kind === RecordLayout.HEAP_TYPE_ARRAY) vector = arrayElements(heapBase, descriptor);
+        else if (kind === RecordLayout.HEAP_TYPE_VALUE_VECTOR) vector = descriptor;
+        else return 0;
+        var count = vectorLength(heapBase, vector), index = 0;
+        while (index < count) {
+            if (valueCellTag(0, vectorCellAddress(heapBase, vector, index)) !== VALUE_TAG_INT32) {
+                setEngineCallRejectReason(heapBase, state, CALL_REJECT_ARGUMENT_REGISTER);
+                return 0;
+            }
+            index++;
+        }
+        return vector;
     }
 
     function prepareArgumentRegisterVectorKernel(heapBase, state, descriptor) {
@@ -16126,7 +16121,7 @@
         setProgramBindingCount(heapBase, program, bindingCount);
         setProgramSource(heapBase, program, sourceProgram);
         setProgramDebugReference(heapBase, program, debugReference);
-        setProgramDebugReserved(heapBase, program, 0);
+        setProgramRegisterTemplate(heapBase, program, 0);
         if (bindingNamesLength === 0) setProgramBindingNames(heapBase, program, 0);
         else setProgramBindingNames(heapBase, program, bindingNames);
         initializedBytes = initializeProgramCallableKernel(
@@ -16211,9 +16206,7 @@
         return cached;
     }
 
-    function copyProgramRegisterConstantsKernel(heapBase, state, program, registers) {
-        var constants = executionProgramConstantsKernel(heapBase, state, program);
-        var mapping = programConstantRegisters(heapBase, program);
+    function copyProgramRegisterConstantsKernel(heapBase, constants, mapping, registers) {
         var count = integerVectorLength(heapBase, mapping);
         var index = 0;
         while (index < count) {
@@ -16224,6 +16217,35 @@
             }
             index = index + 1;
         }
+        return 0;
+    }
+
+    /* Program-owned, traced initial register values, never an activation's
+     * mutable registers. Prepare before call allocation so a failed reserve
+     * returns at the ordinary retry boundary, not with a half-published frame. */
+    function prepareProgramRegisterTemplateKernel(heapBase, state, program) {
+        var cached = programRegisterTemplate(heapBase, program);
+        if (cached !== 0) return cached;
+        var constants = executionProgramConstantsKernel(heapBase, state, program);
+        if (constants === 0) return 0;
+        var count = programRegisterCount(heapBase, program);
+        var bytes = VECTOR_FIXED_BYTES + count * RecordLayout.VALUE_CELL_BYTES;
+        if (reserveNativeAllocationKernel(heapBase, state, bytes) === 0) return 0;
+        cached = engineHeapBump(heapBase, state);
+        initializeProgramVectorKernel(heapBase, cached, count, INVALID_PROGRAM_INTEGER);
+        var cells = vectorCellAddress(heapBase, cached, 0);
+        initializeRegisterBankKernel(heapBase, state, cells, count);
+        copyProgramRegisterConstantsKernel(heapBase, constants,
+            programConstantRegisters(heapBase, program), cells);
+        setEngineHeapBump(heapBase, state, cached + bytes);
+        setProgramRegisterTemplate(heapBase, program, cached);
+        return cached;
+    }
+
+    function copyProgramRegisterTemplateKernel(heapBase, program, registers) {
+        var template = programRegisterTemplate(heapBase, program);
+        copyValueCells(registers, vectorCellAddress(heapBase, template, 0),
+            programRegisterCount(heapBase, program));
         return 0;
     }
 
@@ -16335,6 +16357,7 @@
         var constants = executionProgramConstantsKernel(heapBase, state, program);
         if (constants === 0) return 0;
         if (index >= vectorLength(heapBase, constants)) return 0;
+        setProgramRegisterTemplate(heapBase, program, 0);
         var target = vectorCellAddress(heapBase, constants, index);
         copyValueCell(target, source);
         var canonicalized = canonicalizeNumberCellKernel(target);
@@ -16408,6 +16431,7 @@
             vector = writable;
         }
         setIntegerVectorValue(heapBase, vector, index, value);
+        if (kind === 0) setProgramRegisterTemplate(heapBase, program, 0);
         setValueCellReference(targetCell, callable);
         return 1;
     }
@@ -18739,6 +18763,8 @@
             programCallableRecordBytesKernel: programCallableRecordBytesKernel,
             initializeRestrictedPropertyKernel: initializeRestrictedPropertyKernel,
             initializeRegisterBankKernel: initializeRegisterBankKernel,
+            prepareProgramRegisterTemplateKernel: prepareProgramRegisterTemplateKernel,
+            copyProgramRegisterTemplateKernel: copyProgramRegisterTemplateKernel,
             copyProgramRegisterConstantsKernel: copyProgramRegisterConstantsKernel,
             executionProgramConstantsKernel: executionProgramConstantsKernel,
             prepareConstantPoolKernel: prepareConstantPoolKernel,

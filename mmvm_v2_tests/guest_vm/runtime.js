@@ -4478,6 +4478,7 @@
                             runtime.heapRecords.executionProgramConstants(program.heapAddress), index), value);
                 }
                 program.constants[index] = value;
+                runtime.heapRecords.setProgramRegisterTemplate(program.heapAddress, 0);
                 return args[0];
             }, "intrinsic", NativeIntrinsics.PROGRAM_SET_CONSTANT));
         this.setGlobal("__guestVMProgramSetVector", this.makeNativeFunction(
@@ -4504,6 +4505,7 @@
                 values[index] = value;
                 address = runtime.writableProgramVector(program, kind);
                 runtime.heapRecords.setIntegerVectorValue(address, index, value);
+                if (kind === 0) runtime.heapRecords.setProgramRegisterTemplate(program.heapAddress, 0);
                 return args[0];
             }, "intrinsic", NativeIntrinsics.PROGRAM_SET_VECTOR));
     };

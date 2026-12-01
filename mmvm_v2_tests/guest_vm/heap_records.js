@@ -240,7 +240,7 @@
      * Only environment-backed programs need a slot-to-name vector. */
     var PROGRAM_BINDING_NAMES = 52;
     var PROGRAM_DEBUG_REFERENCE = 56;
-    var PROGRAM_DEBUG_RESERVED = 60;
+    var PROGRAM_REGISTER_TEMPLATE = 60;
     var PROGRAM_BYTES = 64;
 
     var CONTEXT_GLOBAL = 0;
@@ -429,7 +429,7 @@
     /* Executable compatibility changes independently of the heap layout.
      * Bump when native kernel/backend semantics change: loaders deliberately
      * do not fingerprint current sources at startup. */
-    Records.NativeInterpreterContractVersion = 133;
+    Records.NativeInterpreterContractVersion = 134;
     Records.HeapSizePolicy = Heap.SizePolicy;
     Records.ProgramDebugLayout = ProgramDebugLayout;
     /* Ordinary-object header flags retain internal [[Class]] identity even
@@ -545,6 +545,7 @@
         PROGRAM_BINDING_NAMES: Heap.HEADER_SIZE + PROGRAM_BINDING_NAMES,
         PROGRAM_BINDING_NAMES_EDGE: 6,
         PROGRAM_DEBUG_EDGE: 7,
+        PROGRAM_REGISTER_TEMPLATE_EDGE: 8,
         LEXICAL_LOOKUP_UNSUPPORTED: -1,
         ENVIRONMENT_SINGLE_BINDING_FLAG: Records.EnvironmentFlags.SINGLE_BINDING,
         ENVIRONMENT_DETACHED_ARGUMENTS_FLAG: Records.EnvironmentFlags.DETACHED_ARGUMENTS,
@@ -668,7 +669,7 @@
         PROGRAM_PARAMETER_SLOTS: Heap.HEADER_SIZE + PROGRAM_PARAMETER_SLOTS,
         PROGRAM_SOURCE: Heap.HEADER_SIZE + PROGRAM_SOURCE,
         PROGRAM_DEBUG_REFERENCE: Heap.HEADER_SIZE + PROGRAM_DEBUG_REFERENCE,
-        PROGRAM_DEBUG_RESERVED: Heap.HEADER_SIZE + PROGRAM_DEBUG_RESERVED,
+        PROGRAM_REGISTER_TEMPLATE: Heap.HEADER_SIZE + PROGRAM_REGISTER_TEMPLATE,
         CONTEXT_GLOBAL: Heap.HEADER_SIZE + CONTEXT_GLOBAL,
         CONTEXT_ACTIVE_FRAME: Heap.HEADER_SIZE + CONTEXT_ACTIVE_FRAME,
         CONTEXT_NEXT: Heap.HEADER_SIZE + CONTEXT_NEXT,
@@ -2824,6 +2825,7 @@
     };
 
     Records.prototype.setProgramConstantRegisters = function (program, vector) {
+        this.setProgramRegisterTemplate(program, 0);
         this.heap.writeTrustedFieldU32(program, PROGRAM_CONSTANT_REGISTERS,
             vector, Heap.Types.PROGRAM);
     };
@@ -2882,6 +2884,14 @@
 
     Records.prototype.programDebugReference = function (program) {
         return this.heap.readTrustedFieldU32(program, PROGRAM_DEBUG_REFERENCE);
+    };
+
+    Records.prototype.programRegisterTemplate = function (program) {
+        return this.heap.readTrustedFieldU32(program, PROGRAM_REGISTER_TEMPLATE, Heap.Types.PROGRAM);
+    };
+
+    Records.prototype.setProgramRegisterTemplate = function (program, vector) {
+        this.heap.writeTrustedFieldU32(program, PROGRAM_REGISTER_TEMPLATE, vector, Heap.Types.PROGRAM);
     };
 
     Records.prototype.programSource = function (program) {
@@ -3818,6 +3828,7 @@
             reference(records.programParameterSlots(address));
             reference(records.programSource(address));
             reference(records.programDebugReference(address));
+            reference(records.programRegisterTemplate(address));
         } else if (type === Heap.Types.CONTEXT) {
             reference(records.contextGlobal(address));
             reference(records.contextActiveFrame(address));

@@ -94,6 +94,12 @@
                 emitControlExpression(node.source, parameters, locals) + "," +
                 node.wordCount + ");";
         }
+        if (node.op === "copy_word_range") {
+            return "memory.copyWordsTrusted(" +
+                emitControlExpression(node.target, parameters, locals) + "," +
+                emitControlExpression(node.source, parameters, locals) + "," +
+                emitControlExpression(node.count, parameters, locals) + ");";
+        }
         if (node.op === "block") {
             return "{" + emitStatements(node.body, parameters, locals) + "}";
         }

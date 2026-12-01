@@ -315,6 +315,13 @@ computes CFG/liveness-based reusable stack homes. The i386 backend also
 selects registers and dispatch strategy; backend settings are not guest-JS
 language semantics.
 
+The dynamic `copyValueCells` memory primitive lowers to a shared forward
+word-range copy. JavaScript uses the memory adapter; i386 emits named
+CLD/REP MOVSD macro operations while preserving live registers. This supports
+program-owned register initialization without embedding machine-code sequences
+in interpreter source. See [call setup](call-setup-refactor.md) for its precise
+evaluation, range and overlap contract.
+
 The optimized inliner uses a **96-IR-node body budget**, not function names.
 Each outer call site receives one budget. Nested small calls consume the same
 remaining budget, charged conservatively by their entire original bodies;

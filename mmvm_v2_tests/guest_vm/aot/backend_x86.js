@@ -1618,6 +1618,29 @@
             restoreBorrowedEdx(assembler, state, fieldsEdx);
             return;
         }
+        if (node.op === "copy_word_range") {
+            /* Preserve live kernel registers; evaluate arguments left to
+             * right before installing the string-instruction operands. */
+            assembler.pushEsi();
+            assembler.pushEdi();
+            assembler.pushEcx();
+            emitControlExpression(assembler, node.target, state);
+            assembler.pushEax();
+            emitControlExpression(assembler, node.source, state);
+            assembler.pushEax();
+            emitControlExpression(assembler, node.count, state);
+            assembler.movEcxEax();
+            assembler.popEax();
+            assembler.movEsiEax();
+            assembler.popEax();
+            assembler.movEdiEax();
+            assembler.clearDirectionFlag();
+            assembler.repeatMoveDwords();
+            assembler.popEcx();
+            assembler.popEdi();
+            assembler.popEsi();
+            return;
+        }
         if (node.op === "copy_words") {
             var copyEdx = borrowEdx(state);
             emitControlExpression(assembler, node.target, state);

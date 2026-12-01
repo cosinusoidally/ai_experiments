@@ -1,0 +1,92 @@
+# Program-owned activation initialization
+
+## Motivation and scope (2026-12-01)
+
+A six-second `profil` sample of the unchanged ECMA dictionary-redefinition-7
+workload attributed 13.2% of samples to bytecode call setup, 4.5% to register
+initialization and 3.9% to copying constant registers. Object.defineProperty
+itself accounted for 1.7%. These are exclusive statistical samples, not exact
+instruction counts. The general call machinery, rather than a test-specific
+descriptor shortcut, is therefore the first target.
+
+Previously each call cleared the complete register bank, set its undefined
+tags, then walked the program's constant-to-register mapping and copied the
+preloaded constants. The mapping and initial values do not depend on the
+activation. Repeating that preparation is unnecessary.
+
+## Ownership and lifecycle
+
+The program's former reserved payload word is now the named
+`PROGRAM_REGISTER_TEMPLATE` reference. Program records do not grow. Zero
+means unprepared; otherwise it points to a normal, traced VALUE_VECTOR of
+exactly programRegisterCount cells. Every cell contains the canonical initial
+undefined value or its preloaded constant. It contains no receiver, actual
+argument, lexical environment or result from a previous activation.
+
+`prepareProgramRegisterTemplateKernel` prepares the constants first, then
+reserves and initializes the image. It publishes the vector only after all
+cells are valid. Preparation precedes borrowing or publishing the callee
+frame. Allocation failure returns through the existing interpreter retry/GC
+boundary. No callback or collection takes place during initialization.
+
+Each call copies the image into its own mutable frame and then installs the
+ordinary per-call receiver, parameters, arguments object and function-name
+binding. Recursive calls never share mutable register banks.
+
+Both reference traversal in heap_records.js and the compiled collector trace
+the program's image reference. It is reclaimed with its owning program.
+`__guestVMProgramSetConstant` and changes to the constant-register vector
+invalidate it, in both portable and native adapters. Low-level embedders that
+mutate program constants or their register mapping directly must likewise
+call `setProgramRegisterTemplate(program, 0)` before executing the program.
+Changing ordinary property storage, call arguments or lexical bindings does
+not invalidate it. Contract 134 prevents loading old compiled layouts.
+
+The cost is one additional value vector per prepared program, not per call.
+It must be assessed against allocation, GC, RSS and snapshot-size measurements;
+it is not a claim that caching is free.
+
+## Shared compiler operation
+
+The kernel memory primitive `copyValueCells(target, source, count)` copies
+nonnegative-count contiguous cells forward, word by word. Target, source and
+count are evaluated once, in that order. Like other kernel memory primitives,
+the caller supplies valid ranges; this is not a guest-language API. The shared
+IR represents a dynamic word-range copy. The JS backend uses
+LinearMemory.copyWordsTrusted; i386 uses named macro-assembler operations,
+including CLD and REP MOVSD, preserving live ECX/ESI/EDI. No emitted instruction
+sequence is embedded in interpreter source, no libc/host-VM call is required,
+and no threading is involved. The kernel debugger decodes both instructions.
+
+Forward copying, not memmove, defines overlapping-range behaviour. Register
+images and activation banks are disjoint, so overlap is not needed here.
+
+## Argument-list boundary
+
+`argumentRegisterVectorKernel` is the common decoder/validator for register
+descriptors. Compiler integer vectors materialize int32 cells by construction;
+their cached execution views need no per-call tag-validation loop. Mutable
+ARRAY/VALUE_VECTOR descriptors from embedding/forwarding paths are still
+checked on every decode. Validated value-list apply uses its separate protocol
+and is not treated as a register-descriptor list. This removes a second
+validation loop from bytecodeCallKernel rather than trusting arbitrary arrays.
+
+## Acceptance
+
+Intermediate, not final: the old executable completed dictionary partition 7
+in 9094.132 ms; the initial bulk-copy candidate completed it in 8451.208 ms.
+These nearby serial observations suggest about 7% improvement, not a paired
+statistical benchmark. The per-cell template prototype was only modestly
+faster and is not the selected implementation. The final argument-boundary
+cleanup still requires the existing full suite, GC/application, Octane and
+cross-host/self-build checks. Ignored raw receipts use artifacts/register-*
+and artifacts/call-setup-*; no external test or demo sources are modified.
+
+The final call-setup candidate passes the full ECMA run with 1070 passes,
+259 failures including 25 timeouts, four existing skips and zero unrun. Exact
+comparison gains dictionary partitions 7 and 8 with no lost passes. Total
+555.44 s / 529564 KiB versus 586.39 s / 529584 KiB. Node core and seven native
+program gates, including the bounded GC structural workload, pass. The existing
+native_interpreter_test.js already covers editing a cached function constant,
+collecting, and executing again; no new language micro-test was added. Broader
+acceptance is still pending at this intermediate checkpoint.

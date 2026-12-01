@@ -912,6 +912,15 @@
     Assembler.prototype.pushEsi = function () {
         if (this.macros) this.macros.push("push_esi()"); this.emitByte(0x56);
     };
+    Assembler.prototype.pushEcx = function () {
+        if (this.macros) this.macros.push("push_ecx()"); this.emitByte(0x51); this.stackWords++;
+    };
+    Assembler.prototype.clearDirectionFlag = function () {
+        if (this.macros) this.macros.push("cld()"); this.emitByte(0xfc);
+    };
+    Assembler.prototype.repeatMoveDwords = function () {
+        if (this.macros) this.macros.push("rep_movsd()"); this.emitBytes2(0xf3, 0xa5);
+    };
     Assembler.prototype.pushEdi = function () {
         if (this.macros) this.macros.push("push_edi()"); this.emitByte(0x57);
     };

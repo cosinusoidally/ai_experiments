@@ -674,6 +674,7 @@
         programBindingCount: "PROGRAM_BINDING_COUNT",
         programSource: "PROGRAM_SOURCE",
         programDebugReference: "PROGRAM_DEBUG_REFERENCE",
+        programRegisterTemplate: "PROGRAM_REGISTER_TEMPLATE",
         programParameterSlots: "PROGRAM_PARAMETER_SLOTS",
         programRegisterCount: "PROGRAM_REGISTER_COUNT",
         programArgumentsSlot: "PROGRAM_ARGUMENTS_SLOT",
@@ -886,7 +887,7 @@
         setProgramBindingCount: "PROGRAM_BINDING_COUNT",
         setProgramSource: "PROGRAM_SOURCE",
         setProgramDebugReference: "PROGRAM_DEBUG_REFERENCE",
-        setProgramDebugReserved: "PROGRAM_DEBUG_RESERVED",
+        setProgramRegisterTemplate: "PROGRAM_REGISTER_TEMPLATE",
         setEngineExitReason: "ENGINE_EXIT_REASON",
         setEnginePC: "ENGINE_PC",
         setEngineResult: "ENGINE_RESULT",
@@ -1632,6 +1633,18 @@
                     value: {op: expression.operator === "++" ? "add_i32" : "sub_i32",
                         left: lowerKernelExpression(expression.argument, symbols),
                         right: {op: "const_i32", value: 1, type: "i32"},
+                        type: "i32"}};
+            }
+            if (expression.type === "CallExpression" &&
+                expression.callee.type === "Identifier" &&
+                expression.callee.name === "copyValueCells" &&
+                expression.arguments.length === 3) {
+                var cellCopy = lowerValueCellCopy(expression.arguments[0],
+                    expression.arguments[1], symbols);
+                return {op: "copy_word_range", target: cellCopy.target,
+                    source: cellCopy.source, count: {op: "mul_i32",
+                        left: lowerKernelExpression(expression.arguments[2], symbols),
+                        right: {op: "const_i32", value: cellCopy.wordCount, type: "i32"},
                         type: "i32"}};
             }
             if (expression.type === "CallExpression" &&

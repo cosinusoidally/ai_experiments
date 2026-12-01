@@ -43,6 +43,8 @@
         else if (op === 0xc3) text = "ret";
         else if (op === 0xc9) text = "leave";
         else if (op === 0x90) text = "nop";
+        else if (op === 0xfc) text = "cld";
+        else if (op === 0xf3) { if (u8() === 0xa5) text = "rep movsd"; }
         else if (op === 0x91) text = "xchg eax, ecx";
         else if (op === 0x99) text = "cdq";
         else if (op === 0xcc) text = "int3";
