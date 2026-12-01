@@ -78,7 +78,7 @@ node ai_experiments/process_transcript/calculate_gpt54_session_cost.js ~/.codex/
 You can point it at a single `.jsonl` log file instead of a directory tree:
 
 ```sh
-node ai_experiments/process_transcript/calculate_gpt54_session_cost.js ~/.codex/sessions/2026/05/07/rollout-2026-05-07T13-23-52-019e0264-f6ed-7141-ae99-ea4aa3b0572c.jsonl
+node ai_experiments/process_transcript/calculate_gpt54_session_cost.js /path/to/session.jsonl
 ```
 
 Use `--detailed` for a per-session breakdown in addition to the aggregate summary:
@@ -98,30 +98,30 @@ The build is still running.
 
 [2026-04-30T09:09:45.795Z line 123] Tool Call
 name: exec_command
-call_id: call_aRy6Y7GuKBjvhyD0OkUdebxq
+call_id: example_call_id
 arguments:
   {"cmd":"./bootstrap-i386.sh","workdir":"/home/foo/src/gpt/tcc-0.9.27"}
 
 [2026-04-30T09:09:46.988Z line 124] Tool Output
-call_id: call_aRy6Y7GuKBjvhyD0OkUdebxq
+call_id: example_call_id
 output:
   Chunk ID: f6171d
   Wall time: 1.0009 seconds
-  Process running with session ID 21814
+  Process running with session ID <example-process-id>
 
 [2026-04-30T09:06:35.340Z line 9] Reasoning
 [encrypted reasoning omitted]
 
 [2026-04-30T09:07:50.708Z line 79] Custom Tool Call
 name: apply_patch
-call_id: call_eUgxSXn4iO7iVcp9eX6PuPOM
+call_id: example_call_id
 status: completed
 input:
   *** Begin Patch
   ...
 
 [2026-04-30T09:07:51.244Z line 81] Patch Result
-call_id: call_eUgxSXn4iO7iVcp9eX6PuPOM
+call_id: example_call_id
 status: completed
 success: true
 stdout:
@@ -129,7 +129,7 @@ stdout:
   A /path/to/file
 
 [2026-04-30T09:11:47.923Z line 173] File Read
-call_id: call_XWK9kmC4OCbgfK6t1qH984xD
+call_id: example_call_id
 status: completed
 exit_code: 0
 operation: read
@@ -167,3 +167,102 @@ run the bootstrap
   - Pricing: https://openai.com/api/pricing/
   - Usage schema: https://platform.openai.com/docs/api-reference/responses/list
   - Prompt caching: https://developers.openai.com/api/docs/guides/prompt-caching
+
+## Generic session cost calculator (GPT-5.4 and later)
+
+`calculate_session_cost.js` is a separate ES5.1 Node.js program. It includes the
+published GPT-5.4, 5.5, 5.6, 6, 6.1 and 6.2 model variants in the official text
+model pricing tables, including mini/nano, Pro, Sol/Terra/Luna and the listed
+specialist configurations. It streams JSONL input so large rollouts do not have
+to fit in one JavaScript string. It leaves the existing calculators unchanged.
+
+```sh
+node ai_experiments/process_transcript/calculate_session_cost.js --help
+node ai_experiments/process_transcript/calculate_session_cost.js --detailed
+node ai_experiments/process_transcript/calculate_session_cost.js --model gpt-5.4 --context short
+node ai_experiments/process_transcript/calculate_session_cost.js --match guest_vm --json --detailed
+```
+
+The optional positional input is a single JSONL file or a recursively scanned
+directory (default `~/.codex/sessions`). `--match TEXT` selects **whole sessions**
+whose cwd, user messages or tool calls contain that literal string. A mention
+selects all usage in that session, including earlier work on other projects.
+It does not attempt to allocate individual requests to projects. Use a specific
+rollout file for a reproducible session total. `--exclude-session ID` is
+repeatable and can exclude this calculator-development conversation when using
+`--match guest_vm` across the entire sessions directory.
+
+The calculation subtracts each preceding cumulative usage snapshot before
+filtering by model. Repeated snapshots contribute zero. Counter decreases start
+fresh segments, matching the original calculator's reset policy. The report
+records resets and malformed lines; malformed lines are skipped. Mirrored
+`token_usage_record` entries are not added to `token_count` entries. Cached input
+is subtracted from input before charging the normal input rate, and reasoning
+output is already included in output. See the official
+[usage and caching documentation](https://developers.openai.com/api/docs/guides/prompt-caching).
+
+Rates are USD per million tokens from the
+[official pricing tables](https://developers.openai.com/api/docs/pricing.md),
+checked on 2026-12-01. The default `--context auto` selects the long-context rate
+when `last_token_usage.input_tokens` exceeds 272,000. If that field is absent,
+it uses the snapshot input delta. It never uses the cumulative session input or
+model context-window capacity as the request size. A snapshot that aggregates
+multiple requests cannot reliably expose each request's size; automatic context
+classification is an estimate in that case. `--context short` and `--context long`
+force a rate tier, with short rates used for models that have no separate long
+rate. `--context short` also reproduces the original GPT-5.4 pricing policy.
+
+These are fixed **standard API reference prices**, applied to historical tokens.
+They do not reconstruct historical promotions, Fast/Priority/Flex/Batch pricing,
+regional surcharges, explicit cache-write charges or separately billed tools.
+They are not a ChatGPT subscription bill. To use different rates or add future
+models, pass `--pricing FILE`, with a JSON object like this (arrays are uncached
+input, cached input, output; `null` cached price means unsupported):
+
+```json
+{
+  "gpt-6.1-sol": {
+    "short": [2, 0.1, 10],
+    "long": [4, 0.2, 15]
+  }
+}
+```
+
+Unrecognized models and unsupported cached usage remain in token totals and
+increase `unpriced_snapshots`; the JSON report has `complete: false` and the
+command exits with status 2. A no-match result also exits with status 2. Invalid
+arguments and read errors exit with status 1. Known dated model names inherit
+the corresponding base model's rates; other aliases require an explicit entry.
+
+### Guest VM session estimate
+
+The guest VM work is in a long-running session logged from 2026-08-17 through
+2026-11-30. To reproduce the saved report:
+
+```sh
+node ai_experiments/process_transcript/calculate_session_cost.js --json --detailed \
+  /path/to/guest-vm-session.jsonl \
+  > ai_experiments/process_transcript/guest_vm_session_cost.json
+```
+
+The result in `guest_vm_session_cost.json` is **$2,109.631564 USD**:
+
+| Model | Estimated cost |
+| --- | ---: |
+| GPT-5.6 Sol | $1,346.486369 |
+| GPT-6.1 Sol | $763.145195 |
+
+This is the entire session, including its initial MMVM work before `guest_vm`
+was introduced. It contains 6,266,184,368 input tokens (6,191,201,536 cached) and
+17,252,246 output tokens. There are 5,060 long-context snapshots, seven counter
+resets, four malformed JSONL lines and no unpriced snapshots. A complete pricing
+mapping does not imply that malformed records contain no missing usage.
+
+Validation: on the five GPT-5.4 sessions under `~/.codex/sessions/2026/05/07`,
+`--model gpt-5.4 --context short` matches every input/cached/output/reasoning count
+and every cost component of `calculate_gpt54_session_cost.js` (total
+$17.5207105, within floating-point rounding). Run the focused synthetic checks:
+
+```sh
+node ai_experiments/process_transcript/test_calculate_session_cost.js
+```
