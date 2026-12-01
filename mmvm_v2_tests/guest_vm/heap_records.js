@@ -429,7 +429,7 @@
     /* Executable compatibility changes independently of the heap layout.
      * Bump when native kernel/backend semantics change: loaders deliberately
      * do not fingerprint current sources at startup. */
-    Records.NativeInterpreterContractVersion = 138;
+    Records.NativeInterpreterContractVersion = 139;
     Records.HeapSizePolicy = Heap.SizePolicy;
     Records.ProgramDebugLayout = ProgramDebugLayout;
     /* Ordinary-object header flags retain internal [[Class]] identity even
@@ -450,6 +450,7 @@
             Records.ObjectClassNames[objectClassIndex].toUpperCase()] = objectClassIndex++;
     }
     Records.EnvironmentFlags = {SINGLE_BINDING: 1, DETACHED_ARGUMENTS: 2, PROVIDE_THIS: 4};
+    Records.ContextFlags = {IMPLEMENTATION: 1};
     Records.HandlerFlags = {LEXICAL_BINDING: 1};
     Records.ArgumentsLayout = {UNMAPPED_ENVIRONMENT: 4294967295};
     Records.ArgumentsLayout.MAPPING_WORD_BITS = Heap.WORD_BYTES * 8;
@@ -548,6 +549,7 @@
         PROGRAM_REGISTER_TEMPLATE_EDGE: 8,
         LEXICAL_LOOKUP_UNSUPPORTED: -1,
         ENVIRONMENT_SINGLE_BINDING_FLAG: Records.EnvironmentFlags.SINGLE_BINDING,
+        CONTEXT_IMPLEMENTATION_FLAG: Records.ContextFlags.IMPLEMENTATION,
         ENVIRONMENT_PROVIDE_THIS_FLAG: Records.EnvironmentFlags.PROVIDE_THIS,
         ENVIRONMENT_DETACHED_ARGUMENTS_FLAG: Records.EnvironmentFlags.DETACHED_ARGUMENTS,
         HANDLER_LEXICAL_BINDING_FLAG: Records.HandlerFlags.LEXICAL_BINDING,
@@ -673,6 +675,7 @@
         PROGRAM_REGISTER_TEMPLATE: Heap.HEADER_SIZE + PROGRAM_REGISTER_TEMPLATE,
         CONTEXT_GLOBAL: Heap.HEADER_SIZE + CONTEXT_GLOBAL,
         CONTEXT_ACTIVE_FRAME: Heap.HEADER_SIZE + CONTEXT_ACTIVE_FRAME,
+        CONTEXT_FLAGS: Heap.HEADER_SIZE + CONTEXT_FLAGS,
         CONTEXT_NEXT: Heap.HEADER_SIZE + CONTEXT_NEXT,
         HANDLER_NEXT: Heap.HEADER_SIZE + HANDLER_NEXT,
         ENGINE_RECORD_CURRENT_FRAME: Heap.HEADER_SIZE + ENGINE_CURRENT_FRAME,
@@ -2977,6 +2980,15 @@
     Records.prototype.contextActiveFrame = function (context) {
         return this.heap.readTrustedFieldU32(
             context, CONTEXT_ACTIVE_FRAME, Heap.Types.CONTEXT);
+    };
+
+    Records.prototype.contextFlags = function (context) {
+        return this.heap.readTrustedFieldU32(context, CONTEXT_FLAGS, Heap.Types.CONTEXT);
+    };
+
+    Records.prototype.markImplementationContext = function (context) {
+        this.heap.writeTrustedFieldU32(context, CONTEXT_FLAGS,
+            this.contextFlags(context) | Records.ContextFlags.IMPLEMENTATION, Heap.Types.CONTEXT);
     };
 
     Records.prototype.contextNext = function (context) {

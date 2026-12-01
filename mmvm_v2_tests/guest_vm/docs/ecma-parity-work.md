@@ -89,3 +89,19 @@ under ch10/ch13 pass. Seven distinct focused gains are now demonstrated across
 these checkpoints, not yet a new full ECMA matrix. The complete contract-137
 Test262 receipt predates the contract-138 declaration follow-up; it must not be
 misrepresented as a full run of the later image.
+
+## Application versus implementation contexts (contract 139)
+
+The remaining eval-01 failure came from eval used as an Array.map callback:
+the guest library's private lexical global was mistaken for the application's
+global. Library contexts now carry an IMPLEMENTATION flag in the existing
+context-flags field. Context-sensitive eval/Function operations locate the
+nearest application execution context, while the library frame keeps its
+original private lexical global. No user globals are copied into library
+contexts, and no per-context permanently rooted native callbacks are created.
+Named context-field accessors are shared by portable code and kernel lowering.
+
+Node core passes. The final context-field image passes eval-01 and both
+exhaustive indirect-eval files, three of three, in 17096 ms including setup.
+This demonstrates an eighth distinct focused Node-parity gain. Full final
+matrix, broad regression and cross-host build measurements are still pending.

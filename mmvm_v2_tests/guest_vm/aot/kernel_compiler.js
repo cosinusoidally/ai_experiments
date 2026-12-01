@@ -687,6 +687,7 @@
         vectorBacking: "VECTOR_BACKING",
         contextGlobal: "CONTEXT_GLOBAL",
         contextActiveFrame: "CONTEXT_ACTIVE_FRAME",
+        contextFlags: "CONTEXT_FLAGS",
         contextNext: "CONTEXT_NEXT",
         handlerNext: "HANDLER_NEXT",
         handlerTarget: "HANDLER_TARGET",

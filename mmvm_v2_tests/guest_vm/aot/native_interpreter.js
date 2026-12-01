@@ -4257,6 +4257,19 @@
         return 0;
     }
 
+    /* Semantic library frames own private lexical globals, not application
+     * realms. Context-sensitive callbacks see the nearest application frame
+     * without exposing or mutating the library's lexical environment. */
+    function userExecutionContextKernel(heapBase, frame) {
+        var fallback = frameContext(heapBase, frame);
+        while (frame !== 0) {
+            var context = frameContext(heapBase, frame);
+            if ((contextFlags(heapBase, context) & RecordLayout.CONTEXT_IMPLEMENTATION_FLAG) === 0) return context;
+            frame = frameCaller(heapBase, frame);
+        }
+        return fallback;
+    }
+
     function returnFromBytecodeKernel(
             heapBase, state, frame, registerAddress, returnIndex, pc,
             instructions, stringSupport) {
@@ -4298,7 +4311,7 @@
                 /* Function constructors resolve against the calling realm's
                  * global environment, never the compiler module's scope. */
                 setFunctionHomeContext(heapBase, compiledFunction,
-                    frameContext(heapBase, nativeCallerFrame));
+                    userExecutionContextKernel(heapBase, nativeCallerFrame));
             }
             if (nativeFrameFlags === FRAME_FLAG_INDIRECT_EVAL_COMPILE) {
                 var compiledEvalValid = 0;
@@ -4322,11 +4335,11 @@
                  * resolve through the correct context. */
                 setFunctionHomeContext(
                     heapBase, compiledEvalCallable,
-                    frameContext(heapBase, nativeCallerFrame));
+                    userExecutionContextKernel(heapBase, nativeCallerFrame));
                 var evalDeclarationsInstantiated =
                     instantiateGlobalDeclarationsKernel(
                         heapBase, state, compiledEvalCallable,
-                        frameContext(heapBase, nativeCallerFrame),
+                        userExecutionContextKernel(heapBase, nativeCallerFrame),
                         stringSupport);
                 if (evalDeclarationsInstantiated === GlobalDeclarationResult.REJECTED) {
                     return typeErrorAtInstructionKernel(heapBase, state, nativeCallerFrame,
@@ -7012,6 +7025,7 @@
         }
         }
         if (intrinsicId === NativeIntrinsics.FUNCTION_CONSTRUCTOR) {
+            currentContext = userExecutionContextKernel(heapBase, frame);
             var functionCompilerCell = vectorCellAddress(heapBase, stringSupport,
                 RuntimeSupportLayout.FUNCTION_COMPILER);
             if (valueCellTag(0, functionCompilerCell) === RecordLayout.VALUE_TAG_REFERENCE) {
@@ -19024,6 +19038,7 @@
             restoreContextActiveFrameKernel:
                 restoreContextActiveFrameKernel,
             returnFromBytecodeKernel: returnFromBytecodeKernel,
+            userExecutionContextKernel: userExecutionContextKernel,
             reserveNativeAllocationKernel: reserveNativeAllocationKernel,
             nativeTailAllocationLimitKernel: nativeTailAllocationLimitKernel,
             reservePortableRecordKernel: reservePortableRecordKernel,

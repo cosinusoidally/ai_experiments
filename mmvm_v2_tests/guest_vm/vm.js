@@ -126,6 +126,7 @@
         }
         var functionConstructor = semanticRuntime.makeNativeFunction(
             "Function", function (receiver, args, callContext) {
+                callContext = semanticRuntime.userExecutionContext(callContext);
                 if (!callContext) {
                     throw new Error("Function constructor needs a JSContext");
                 }
@@ -182,6 +183,7 @@
 
         var evalFunction = semanticRuntime.makeNativeFunction(
             "eval", function (receiver, args, callContext) {
+                callContext = semanticRuntime.userExecutionContext(callContext);
                 var source = args.length ? args[0] : undefined;
                 if (typeof source !== "string") return source;
                 if (!callContext) {
@@ -223,6 +225,10 @@
         if (this.standardLibraryInstalled) return;
         var runtime = this.runtime;
         var context = this.createContext();
+        /* Library closures keep a private lexical global, but their frames
+         * are implementation details, not the calling realm of eval or
+         * Function passed as an application callback. */
+        runtime.heapRecords.markImplementationContext(context.heapAddress);
         function loadLibrary(filename) {
             var source = readSource(filename);
             if (typeof source !== "string") {

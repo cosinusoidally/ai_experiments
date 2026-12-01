@@ -1739,6 +1739,34 @@
         return context;
     };
 
+    Runtime.prototype.userExecutionContext = function (fallback) {
+        if (!fallback || !(this.heapRecords.contextFlags(fallback.heapAddress) &
+                HeapRecords.ContextFlags.IMPLEMENTATION)) return fallback;
+        var records = this.heapRecords;
+        if (this.nativeInterpreter) {
+            var frame = records.engineCurrentFrame(this.nativeInterpreter.stateAddress);
+            while (frame) {
+                var address = records.frameContext(frame);
+                if (!(records.contextFlags(address) & HeapRecords.ContextFlags.IMPLEMENTATION)) {
+                    return this.contextForHeapAddress(address);
+                }
+                frame = records.frameCaller(frame);
+            }
+        }
+        var executionIndex = this.activeExecutions.length;
+        while (executionIndex > 0) {
+            var frames = this.activeExecutions[--executionIndex].frames;
+            var index = frames.length;
+            while (index > 0) {
+                var context = frames[--index].context;
+                if (!(records.contextFlags(context.heapAddress) & HeapRecords.ContextFlags.IMPLEMENTATION)) {
+                    return context;
+                }
+            }
+        }
+        return fallback;
+    };
+
     Runtime.prototype.invokePropertyFunction = function (
             callable, receiver, args, context) {
         if (!callable) return undefined;
