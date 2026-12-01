@@ -1,5 +1,22 @@
 # Test262 status
 
+2026-12-01, call setup / program-owned register images (`163fa22`, contract 134):
+
+- Full serial UTC executable: **3292/3292 passed**, zero failures, timeouts,
+  skips or unrun; corpus/harness/limits unchanged.
+- Process **347.52 s / 578528 KiB**, harness **346851.305 ms**, summed tests
+  **330130.197 ms**. Preceding 362.44 s / 578368 KiB: about 4% less elapsed
+  time with essentially unchanged RSS, as unpaired observations.
+- Exact full ECMA comparison gains two Node-passing files with no pass losses.
+  Node and js_min core, bounded GC and all eleven application gates pass.
+  Logs: ignored artifacts/call-setup-test262.*, call-setup-core.log,
+  call-setup-jsmin-core.log, call-setup-programs* and call-setup-apps*.
+- A later compiler statement-classification cleanup has identical native
+  interpreter/collector code (731028 bytes), with fresh Node core and
+  Node/js_min/genuine-self-build equality. Full native receipt remains from
+  `163fa22`, not a claimed second full run of the final artifact. See the
+  exact image/build provenance in ECMA_TESTS_STATUS.md.
+
 2026-12-01, Math/JSON internal class tags (contract 133):
 
 - Full serial UTC executable: **3292 executed / 3292 passed / zero failures,

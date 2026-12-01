@@ -1,5 +1,15 @@
 # Octane guest-VM bring-up and performance approach
 
+2026-12-01, call setup (`163fa22`, contract 134): **15/15 quick correctness
+groups pass**, in fresh serial executable processes, including Mandreel and
+latency, RegExp, PdfJS, Gameboy, zlib and Typescript. Stock Richards: **99.6**
+versus nearby control **97.0** (about 2.7% score increase); whole processes
+3.35 s / 23808 KiB versus 3.37 s / 23424 KiB. This small, unreplicated score
+comparison is not a general Octane speedup claim or a fresh full-stock score
+table. Full ECMA and Test262 are respectively about 5% and 4% faster in their
+unpaired observations, with effectively unchanged RSS. Receipts:
+artifacts/call-setup-octane-*.log and call-setup-richards*.log/.time.
+
 2026-12-01, builtin Math/JSON class tags (`9e038af`, contract 133):
 **15/15 quick correctness groups pass**, each in a fresh serial packaged
 Linux executable process. Includes RegExp, Mandreel/latency, PdfJS, Gameboy,

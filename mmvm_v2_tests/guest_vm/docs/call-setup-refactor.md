@@ -77,9 +77,8 @@ Intermediate, not final: the old executable completed dictionary partition 7
 in 9094.132 ms; the initial bulk-copy candidate completed it in 8451.208 ms.
 These nearby serial observations suggest about 7% improvement, not a paired
 statistical benchmark. The per-cell template prototype was only modestly
-faster and is not the selected implementation. The final argument-boundary
-cleanup still requires the existing full suite, GC/application, Octane and
-cross-host/self-build checks. Ignored raw receipts use artifacts/register-*
+faster and is not the selected implementation. The full acceptance below
+covers the final argument-boundary cleanup. Ignored raw receipts use artifacts/register-*
 and artifacts/call-setup-*; no external test or demo sources are modified.
 
 The final call-setup candidate passes the full ECMA run with 1070 passes,
@@ -88,5 +87,32 @@ comparison gains dictionary partitions 7 and 8 with no lost passes. Total
 555.44 s / 529564 KiB versus 586.39 s / 529584 KiB. Node core and seven native
 program gates, including the bounded GC structural workload, pass. The existing
 native_interpreter_test.js already covers editing a cached function constant,
-collecting, and executing again; no new language micro-test was added. Broader
-acceptance is still pending at this intermediate checkpoint.
+collecting, and executing again; no new language micro-test was added.
+
+Follow-up acceptance: full Test262 3292/3292, zero fail/timeouts, 347.52 s /
+578528 KiB (previous 362.44 s / 578368 KiB); both Node and js_min core pass;
+all eleven demo/server gates and fifteen Octane quick groups pass. The source
+snapshot pathname remains absent during executable application checks. Short
+demo8 samples were approximately 19/16/19 FPS versus 19/15.4/19 previously;
+these are not sustained or paired frame-rate benchmarks. Stock Richards scored
+99.6 versus 97.0 on nearby serial runs, not a broad performance claim.
+
+Initial js_min source builds took 101.92 and 100.70 s, slower than the prior
+97.04 s. A follow-up simplifies statement lowering: classify a named call and
+its arity once rather than repeatedly reading the same parsed-node fields at
+each memory-operation case. This removes thirty net compiler source lines.
+It changes no operation selection or source evaluation order. All 731028
+native interpreter/collector bytes compare identical to the full-suite-tested
+image; the native suites were not repeated after this compiler-only change.
+Fresh Node core, hello/JSON and cross-host/self-build tests pass afterward.
+
+Final snapshots are identical across Node/js_min/genuine self-build at
+8061432 bytes, SHA-256
+`87578792d37cfb07f6ba17c1fa7aa04633e122a1331adab497c26fc7272917ce`.
+This costs 111616 bytes (1.40%) versus the preceding snapshot. Final source
+build observations: Node 5.36 s / 336316 KiB versus 5.37 s / 330920 KiB;
+js_min 97.20 s / 383728 KiB versus 97.04 s / 379904 KiB; genuine self-build
+83.80 s / 502844 KiB versus 90.30 s / 500860 KiB. No source-build speedup is
+claimed for js_min; the observed regression was addressed before acceptance.
+See ECMA_TESTS_STATUS.md for exact per-file parity. No fresh Windows/WSH or
+mishmashvm acceptance is claimed for this change.

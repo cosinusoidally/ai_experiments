@@ -1597,9 +1597,14 @@
         }
         if (statement.type === "ExpressionStatement") {
             var expression = statement.expression;
-            if (expression.type === "CallExpression" &&
-                expression.callee.type === "Identifier" &&
-                expression.callee.name === "storeNativeCString") {
+            /* Classify the parsed call once. Named memory operations below
+             * share this boundary instead of repeatedly walking its AST. */
+            var callName = null, callArity = -1;
+            if (expression.type === "CallExpression" && expression.callee.type === "Identifier") {
+                callName = expression.callee.name;
+                callArity = expression.arguments.length;
+            }
+            if (callName === "storeNativeCString") {
                 if (expression.arguments.length !== 2) {
                     throw new SyntaxError("storeNativeCString expects pointer and literal");
                 }
@@ -1635,10 +1640,7 @@
                         right: {op: "const_i32", value: 1, type: "i32"},
                         type: "i32"}};
             }
-            if (expression.type === "CallExpression" &&
-                expression.callee.type === "Identifier" &&
-                expression.callee.name === "copyValueCells" &&
-                expression.arguments.length === 3) {
+            if (callName === "copyValueCells" && callArity === 3) {
                 var cellCopy = lowerValueCellCopy(expression.arguments[0],
                     expression.arguments[1], symbols);
                 return {op: "copy_word_range", target: cellCopy.target,
@@ -1647,30 +1649,21 @@
                         right: {op: "const_i32", value: cellCopy.wordCount, type: "i32"},
                         type: "i32"}};
             }
-            if (expression.type === "CallExpression" &&
-                expression.callee.type === "Identifier" &&
-                expression.callee.name === "copyValueCell" &&
-                expression.arguments.length === 2) {
+            if (callName === "copyValueCell" && callArity === 2) {
                 return lowerValueCellCopy(expression.arguments[0],
                                           expression.arguments[1], symbols);
             }
-            if (expression.type === "CallExpression" &&
-                expression.callee.type === "Identifier" &&
-                (expression.callee.name === "setValueCellUndefined" ||
-                 expression.callee.name === "setValueCellFalse" ||
-                 expression.callee.name === "setValueCellTrue" ||
-                 expression.callee.name === "setValueCellInt32" ||
-                 expression.callee.name === "setValueCellReference" ||
-                 expression.callee.name === "setValueCellDoubleBits") &&
-                (expression.arguments.length >= 1 &&
-                 expression.arguments.length <= 3)) {
-                return setValueCellBlock(expression.callee.name,
+            if ((callName === "setValueCellUndefined" ||
+                 callName === "setValueCellFalse" ||
+                 callName === "setValueCellTrue" ||
+                 callName === "setValueCellInt32" ||
+                 callName === "setValueCellReference" ||
+                 callName === "setValueCellDoubleBits") &&
+                (callArity >= 1 && callArity <= 3)) {
+                return setValueCellBlock(callName,
                                          expression.arguments, symbols);
             }
-            if (expression.type === "CallExpression" &&
-                expression.callee.type === "Identifier" &&
-                expression.callee.name === "beginOpcodeDispatch" &&
-                expression.arguments.length === 3) {
+            if (callName === "beginOpcodeDispatch" && callArity === 3) {
                 var minimum = lowerKernelExpression(
                     expression.arguments[1], symbols);
                 var maximum = lowerKernelExpression(
@@ -1692,69 +1685,46 @@
                         index: target.index,
                         value: lowerKernelExpression(expression.right, symbols)};
             }
-            if (expression.type === "CallExpression" &&
-                expression.callee.type === "Identifier" &&
-                expression.callee.name === "setOpcodeExecutionCount" &&
-                expression.arguments.length === 4) {
+            if (callName === "setOpcodeExecutionCount" && callArity === 4) {
                 return {op: "store_u32",
                     address: opcodeCounterAddress(
                         expression.arguments, symbols),
                     value: lowerKernelExpression(
                         expression.arguments[3], symbols)};
             }
-            if (expression.type === "CallExpression" &&
-                expression.callee.type === "Identifier" &&
-                WRITE_INDEXED_FIELD_ACCESSORS[expression.callee.name] &&
-                expression.arguments.length === 4) {
+            if (callName !== null && WRITE_INDEXED_FIELD_ACCESSORS[callName] && callArity === 4) {
                 return {op: "store_u32",
                     address: indexedAddressDescriptor(
-                        WRITE_INDEXED_FIELD_ACCESSORS[expression.callee.name],
+                        WRITE_INDEXED_FIELD_ACCESSORS[callName],
                         expression.arguments, symbols),
                     value: lowerKernelExpression(
                         expression.arguments[3], symbols)};
             }
-            if (expression.type === "CallExpression" &&
-                expression.callee.type === "Identifier" &&
-                WRITE_FIELD_ACCESSORS[expression.callee.name] &&
-                expression.arguments.length === 3) {
+            if (callName !== null && WRITE_FIELD_ACCESSORS[callName] && callArity === 3) {
                 return {op: "store_u32",
-                    address: namedFieldAddress(expression.callee.name,
+                    address: namedFieldAddress(callName,
                         expression.arguments, symbols, WRITE_FIELD_ACCESSORS),
                     value: lowerKernelExpression(expression.arguments[2], symbols)};
             }
-            if (expression.type === "CallExpression" &&
-                expression.callee.type === "Identifier" &&
-                expression.callee.name === "setStringCharacterByte" &&
-                expression.arguments.length === 4) {
+            if (callName === "setStringCharacterByte" && callArity === 4) {
                 return {op: "store_u8",
                     address: stringCharacterByteAddress(
                         expression.arguments, symbols),
                     value: lowerKernelExpression(
                         expression.arguments[3], symbols)};
             }
-            if (expression.type === "CallExpression" &&
-                expression.callee.type === "Identifier" &&
-                expression.callee.name === "store32" &&
-                expression.arguments.length === 2) {
+            if (callName === "store32" && callArity === 2) {
                 return {op: "store_u32",
                     address: lowerKernelExpression(expression.arguments[0], symbols),
                     value: lowerKernelExpression(expression.arguments[1], symbols)};
             }
-            if (expression.type === "CallExpression" &&
-                expression.callee.type === "Identifier" &&
-                (expression.callee.name === "storeF64" ||
-                 expression.callee.name === "storeRawF32") &&
-                expression.arguments.length === 2) {
-                return {op: expression.callee.name === "storeF64" ? "store_f64" : "store_raw_f32",
+            if ((callName === "storeF64" || callName === "storeRawF32") && callArity === 2) {
+                return {op: callName === "storeF64" ? "store_f64" : "store_raw_f32",
                     address: lowerKernelExpression(expression.arguments[0], symbols),
                     value: lowerKernelF64Expression(expression.arguments[1], symbols)};
             }
-            if (expression.type === "CallExpression" &&
-                expression.callee.type === "Identifier" &&
-                (expression.callee.name === "storeRaw8" ||
-                 expression.callee.name === "storeRaw32") &&
-                expression.arguments.length === 2) {
-                return {op: expression.callee.name === "storeRaw8" ?
+            if ((callName === "storeRaw8" || callName === "storeRaw32") && callArity === 2) {
+                return {op: callName === "storeRaw8" ?
                             "store_raw_u8" : "store_raw_u32",
                     address: lowerKernelExpression(
                         expression.arguments[0], symbols),

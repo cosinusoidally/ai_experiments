@@ -25,8 +25,28 @@
   property-index audits / 84 embedding collections, 8 MiB cap, maximum bump
   458960; no corruption detected (previous maximum bump 432840).
 - Raw receipts: ignored artifacts/call-setup-ecma.*, call-setup-core.log and
-  call-setup-programs*. Full Test262/Octane/application and cross-host/self-build
-  acceptance is pending at this intermediate checkpoint, not yet claimed.
+  call-setup-programs*. Follow-up full Test262 **3292/3292**, zero failures or
+  timeouts, **347.52 s / 578528 KiB** versus 362.44 s / 578368 KiB. Both Node
+  and js_min core pass. All eleven demo/server gates and fifteen Octane quick
+  correctness groups pass. Stock Richards **99.6** versus nearby control 97.0;
+  this is not a new full-stock all-Octane score run.
+- Final Node/js_min/genuine-self-build snapshots are bit-identical:
+  **8061432 bytes**, SHA-256
+  `87578792d37cfb07f6ba17c1fa7aa04633e122a1331adab497c26fc7272917ce`.
+  Snapshot growth **111616 bytes (1.40%)**. Final Node build **5.36 s /
+  336316 KiB** versus 5.37 s / 330920 KiB; js_min **97.20 s / 383728 KiB**
+  versus 97.04 s / 379904 KiB; self-build **83.80 s / 502844 KiB** versus
+  90.30 s / 500860 KiB. These are unpaired timing/RSS observations.
+- Intermediate js_min builds were slower: **101.92 / 100.70 s**, both
+  384576 KiB. A further compiler cleanup classifies statement calls once,
+  rather than repeatedly traversing the same callee/type/arity AST fields;
+  it removes thirty net source lines and restores the observed source-build
+  time. The final native interpreter/collector code is **731028 byte-identical
+  bytes** to the full-suite-tested `163fa22` image (SHA-256 `31f9b091...ce289`).
+  Final Node core, hello/JSON and all three build paths pass; the complete
+  native suites were not needlessly repeated after that compiler-only change.
+  Final executable hello/JSON run with its source snapshot pathname absent.
+  No fresh Wine/WSH/mishmashvm run is claimed for this checkpoint.
 
 ### Builtin singleton class identity, 2026-12-01
 
