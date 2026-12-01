@@ -185,7 +185,7 @@
             this.reloadNativeOperand(frame, code[pc + 2]);
         } else if (opcode === op.JUMP_IF_FALSE || opcode === op.THROW) {
             this.reloadNativeOperand(frame, code[pc + 1]);
-        } else if (opcode === op.CALL) {
+        } else if (opcode === op.CALL || opcode === op.CALL_EVAL) {
             this.reloadNativeOperand(frame, code[pc + 2]);
             this.reloadNativeOperand(frame, code[pc + 3]);
             var callRegisters = constants[code[pc + 4]];
@@ -658,6 +658,10 @@
                         frame.heapAddress,
                         frame.environment ? frame.environment.heapAddress : 0);
                     frame.pc = pc + 1;
+                } else if (opcode === op.GET_NAME_RECEIVER) {
+                    registers[code[pc + 1]] = this.runtime.getBindingReceiver(
+                        frame.environment, constants[code[pc + 2]]);
+                    frame.pc = pc + 3;
                 } else if (opcode === op.GET_NAME) {
                     registers[code[pc + 1]] = this.runtime.getBinding(
                         frame.context, frame.environment,
@@ -857,7 +861,7 @@
                 } else if (opcode === op.JUMP_IF_FALSE) {
                     frame.pc = !this.runtime.truthy(registers[code[pc + 1]]) ?
                                code[pc + 2] : pc + 3;
-                } else if (opcode === op.CALL) {
+                } else if (opcode === op.CALL || opcode === op.CALL_EVAL) {
                     args = [];
                     var argumentRegisters = constants[code[pc + 4]];
                     index = 0;
@@ -894,7 +898,7 @@
                         } else args = [];
                     }
                     var destination = code[pc + 1];
-                    var directEval = code[pc + 3] === -2 &&
+                    var directEval = (opcode === op.CALL_EVAL || code[pc + 3] === -2) &&
                         callableValue && callableValue.directEval;
                     frame.pc = pc + 5;
                     var calleeContext = frame.context;

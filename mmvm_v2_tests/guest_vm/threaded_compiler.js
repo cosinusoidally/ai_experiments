@@ -194,7 +194,8 @@
              * newer property-reference timing. Use the common interpreter
              * until this optional backend lowers explicit reference ops. */
             if (opcode === op.PREPARE_PROPERTY_KEY || opcode === op.CHECK_PROPERTY_BASE ||
-                    opcode === op.HAS_ENUMERATION_KEY) return false;
+                    opcode === op.HAS_ENUMERATION_KEY || opcode === op.GET_NAME_RECEIVER ||
+                    opcode === op.CALL_EVAL) return false;
             if (opcode === op.PUSH_CATCH || opcode === op.PUSH_CATCH_SCOPE || opcode === op.POP_CATCH) return false;
             if (opcode === op.MAKE_FUNCTION && !program.astBody) return false;
             pc += width(opcode);

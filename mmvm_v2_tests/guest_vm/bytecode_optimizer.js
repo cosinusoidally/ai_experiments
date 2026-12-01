@@ -277,8 +277,8 @@
                 countRegisterOccurrence(occurrences, index, registerCount);
                 definitions[index] = (definitions[index] || 0) + 1;
             }
-            if (opcode === op.CALL || opcode === op.CONSTRUCT) {
-                var argumentsIndex = code[pc + (opcode === op.CALL ? 4 : 3)];
+            if (opcode === op.CALL || opcode === op.CALL_EVAL || opcode === op.CONSTRUCT) {
+                var argumentsIndex = code[pc + (opcode === op.CONSTRUCT ? 3 : 4)];
                 vector = op.constantAt(program, argumentsIndex);
                 for (index = 0; index < vector.length; index++) {
                     countRegisterOccurrence(occurrences, vector[index], registerCount);

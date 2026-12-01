@@ -65,8 +65,8 @@
             if (boundaries[pc]) block++;
             reads = op.SOURCE_OPERANDS[opcode];
             callCount = 0;
-            if (opcode === op.CALL || opcode === op.CONSTRUCT) {
-                var argumentConstant = code[pc + (opcode === op.CALL ? 4 : 3)];
+            if (opcode === op.CALL || opcode === op.CALL_EVAL || opcode === op.CONSTRUCT) {
+                var argumentConstant = code[pc + (opcode === op.CONSTRUCT ? 3 : 4)];
                 vector = op.constantAt(program, argumentConstant);
                 callCount = vector.length;
             }
@@ -174,8 +174,8 @@
                 code[pc + destination] =
                     metadata[register >>> PAGE_SHIFT][(register & PAGE_MASK) * ANALYSIS_WORDS + REGISTER_MAP];
             }
-            if (opcode === op.CALL || opcode === op.CONSTRUCT) {
-                var constantIndex = code[pc + (opcode === op.CALL ? 4 : 3)];
+            if (opcode === op.CALL || opcode === op.CALL_EVAL || opcode === op.CONSTRUCT) {
+                var constantIndex = code[pc + (opcode === op.CONSTRUCT ? 3 : 4)];
                 var flagPage = remappedVectors[constantIndex >>> PAGE_SHIFT];
                 var flagIndex = constantIndex & PAGE_MASK;
                 if (!flagPage[flagIndex]) {

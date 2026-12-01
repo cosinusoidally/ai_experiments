@@ -854,6 +854,41 @@
                 if (thisBindingCell === 0) setValueCellReference(getThisTarget, globalObject);
                 else copyValueCell(getThisTarget, thisBindingCell);
                 pc = pc + TWO_WORD_INSTRUCTION;
+            } else if (opcode === Bytecode.ENTER_WITH) {
+                var withSourceIndex = load32(bytecodeAddress + (pc + FIRST_OPERAND) * WORD_BYTES);
+                var withSource = bytecodeRegisterCellAddress(0, registerAddress, withSourceIndex);
+                if (valueCellTag(0, withSource) !== VALUE_TAG_REFERENCE) return unsupportedDiagnosticExitKernel(
+                    heapBase, state, frame, pc, opcode, initialBudget - budget);
+                var withObject = valueCellReference(0, withSource);
+                if (objectReferenceIsObjectKernel(heapBase, withObject) === 0) return unsupportedDiagnosticExitKernel(
+                    heapBase, state, frame, pc, opcode, initialBudget - budget);
+                var withEnvironment = allocateObjectEnvironmentKernel(heapBase, state, environment, withObject);
+                if (withEnvironment === 0) return unsupportedDiagnosticExitKernel(
+                    heapBase, state, frame, pc, opcode, initialBudget - budget);
+                environment = withEnvironment;
+                setFrameEnvironment(heapBase, frame, environment);
+                pc = pc + TWO_WORD_INSTRUCTION;
+            } else if (opcode === Bytecode.LEAVE_WITH) {
+                if (environment === 0) return unsupportedDiagnosticExitKernel(
+                    heapBase, state, frame, pc, opcode, initialBudget - budget);
+                environment = environmentParent(heapBase, environment);
+                setFrameEnvironment(heapBase, frame, environment);
+                pc = pc + 1;
+            } else if (opcode === Bytecode.GET_NAME_RECEIVER) {
+                var receiverTargetIndex = load32(bytecodeAddress + (pc + FIRST_OPERAND) * WORD_BYTES);
+                var receiverNameIndex = load32(bytecodeAddress + (pc + SECOND_OPERAND) * WORD_BYTES);
+                var receiverNameCell = constantCells + heapBase + receiverNameIndex * RecordLayout.VALUE_CELL_BYTES;
+                if (valueCellTag(0, receiverNameCell) !== VALUE_TAG_REFERENCE) return unsupportedDiagnosticExitKernel(
+                    heapBase, state, frame, pc, opcode, initialBudget - budget);
+                if (recordType(heapBase, valueCellReference(0, receiverNameCell)) !== RecordLayout.HEAP_TYPE_STRING) return unsupportedDiagnosticExitKernel(
+                    heapBase, state, frame, pc, opcode, initialBudget - budget);
+                var resolvedReceiver = namedCallReceiverKernel(heapBase, state, environment, receiverNameCell, stringSupport);
+                if (resolvedReceiver === RecordLayout.LEXICAL_LOOKUP_UNSUPPORTED) return unsupportedDiagnosticExitKernel(
+                    heapBase, state, frame, pc, opcode, initialBudget - budget);
+                var receiverDestination = bytecodeRegisterCellAddress(0, registerAddress, receiverTargetIndex);
+                if (resolvedReceiver === 0) setValueCellUndefined(receiverDestination);
+                else setValueCellReference(receiverDestination, resolvedReceiver);
+                pc = pc + THREE_WORD_INSTRUCTION;
             } else if (opcode === Bytecode.GET_GLOBAL || opcode === Bytecode.GET_NAME) {
                 var globalTargetIndex = load32(
                     bytecodeAddress + (pc + FIRST_OPERAND) * WORD_BYTES);
@@ -3252,7 +3287,7 @@
                 registerAddress = frameRegisterCellAddress(heapBase, frame, 0);
                 environment = frameEnvironment(heapBase, frame);
                 pc = frameSavedPC(heapBase, frame);
-            } else if (opcode === Bytecode.CALL || opcode === Bytecode.CONSTRUCT) {
+            } else if (opcode === Bytecode.CALL || opcode === Bytecode.CALL_EVAL || opcode === Bytecode.CONSTRUCT) {
                 var callOperation = 1;
                 if (opcode === Bytecode.CONSTRUCT) callOperation = 2;
                 setEngineCallRejectReason(
@@ -6771,7 +6806,7 @@
                 intrinsicArgumentsVector, intrinsicArgumentCount);
             if (intrinsicHandled === 2) {
                 var evalReceiverIndex = callReceiverIndex;
-                if (evalReceiverIndex === -2) {
+                if (evalReceiverIndex === -2 || opcode === Bytecode.CALL_EVAL) {
                     return unsupportedDiagnosticExitKernel(
                         heapBase, state, frame, pc, opcode, instructions);
                 }
@@ -19978,7 +20013,7 @@
          * republishes the tail before entry, so no wrapper-owned arena or
          * per-execution cursor has to survive a callback. */
         if (this.nativeFreeRegionsOwned ||
-                opcode === Bytecode.CALL || opcode === Bytecode.CONSTRUCT) {
+                opcode === Bytecode.CALL || opcode === Bytecode.CALL_EVAL || opcode === Bytecode.CONSTRUCT) {
             return false;
         }
         return this.needsLogicalHeapGrowth();
@@ -20181,7 +20216,7 @@
             }
             var callRejectReason = records.engineCallRejectReason(
                 this.stateAddress);
-            if (unsupportedOpcode === Bytecode.CALL && callRejectReason) {
+            if ((unsupportedOpcode === Bytecode.CALL || unsupportedOpcode === Bytecode.CALL_EVAL) && callRejectReason) {
                 this.callRejectCounts[callRejectReason] =
                     (this.callRejectCounts[callRejectReason] || 0) + 1;
             }
@@ -20542,7 +20577,7 @@
             this.fallbackCallArgumentLayouts[key] =
                 (this.fallbackCallArgumentLayouts[key] || 0) + 1;
         }
-        if (frame && frame.heapAddress && frame.code[pc] === Bytecode.CALL) {
+        if (frame && frame.heapAddress && (frame.code[pc] === Bytecode.CALL || frame.code[pc] === Bytecode.CALL_EVAL)) {
             var records = this.runtime.heapRecords;
             var programAddress = records.frameProgram(frame.heapAddress);
             var constants = records.executionProgramConstants(programAddress);

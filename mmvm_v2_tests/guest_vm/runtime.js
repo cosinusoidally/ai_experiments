@@ -949,6 +949,25 @@
         return this.getGlobal(context, name);
     };
 
+    Runtime.prototype.getBindingReceiver = function (environment, name) {
+        var current = environment;
+        while (current) {
+            var address = current.heapAddress;
+            var objectAddress = this.heapRecords.environmentObject(address);
+            if (objectAddress) {
+                var object = this.readHeapReference(objectAddress);
+                if (this.hasProperty(object, name)) {
+                    return this.linearHeap.flags(address) & HeapRecords.EnvironmentFlags.PROVIDE_THIS ?
+                        object : undefined;
+                }
+            }
+            var metadata = this.environmentMetadata["$" + address];
+            if (metadata && metadata.bindingSlots["$" + name] !== undefined) return undefined;
+            current = this.environmentParent(current);
+        }
+        return undefined;
+    };
+
     Runtime.prototype.setBinding = function (
             context, environment, name, value, strict) {
         var current = environment;
@@ -985,6 +1004,7 @@
         this.environmentMetadata["$" + environment.heapAddress] = {
             handle: environment, bindingSlots: {}
         };
+        this.linearHeap.setFlags(environment.heapAddress, HeapRecords.EnvironmentFlags.PROVIDE_THIS);
         return environment;
     };
 
@@ -1170,6 +1190,10 @@
                     var name = this.readHeapValue(this.heapRecords.vectorCellWithinLength(names, slot));
                     bindingSlots["$" + name] = slot;
                 }
+            } else if (this.heapRecords.environmentSlotCount(address) === 0) {
+                /* Native object environments have no declarative slots.
+                 * A caller's activation map must not be grafted onto them. */
+                bindingSlots = {};
             }
         }
         var handle = {heapAddress: address, ownerRuntime: this};
@@ -2266,7 +2290,7 @@
         while (pc < code.length) {
             var opcode = code[pc], width = Bytecode.WIDTHS[opcode];
             if (!width) return {};
-            if (opcode === Bytecode.CALL) argumentsOnly["$" + code[pc + 4]] = true;
+            if (opcode === Bytecode.CALL || opcode === Bytecode.CALL_EVAL) argumentsOnly["$" + code[pc + 4]] = true;
             else if (opcode === Bytecode.CONSTRUCT) argumentsOnly["$" + code[pc + 3]] = true;
             else if (opcode === Bytecode.CONST) ordinaryValues["$" + code[pc + 2]] = true;
             pc += width;

@@ -1338,10 +1338,27 @@
                 callee = this.loadReference(callReference);
                 receiver = callReference.object;
             } else {
-                callee = this.compileExpression(expression.callee,
-                                                expression.arguments);
-                if (expression.callee.type === "Identifier" &&
-                    expression.callee.name === "eval") receiver = -2;
+                var namedCall = expression.callee.type === "Identifier" ?
+                    this.referenceForName(expression.callee.name) : null;
+                if (namedCall && namedCall.kind === "dynamic") {
+                    /* Object-environment references supply their own implicit
+                     * this value. Capture it before Get or argument evaluation.
+                     * HasBinding itself cannot invoke user code in ES5.1. */
+                    receiver = this.allocate();
+                    this.emit(op.GET_NAME_RECEIVER, receiver, namedCall.name);
+                    callee = this.allocate();
+                    var declarativeCall = this.emit(op.JUMP_IF_FALSE, receiver, -1);
+                    this.emit(op.GET_PROPERTY_CONST, callee, receiver, namedCall.name);
+                    var resolvedCall = this.emit(op.JUMP, -1);
+                    this.patch(declarativeCall + 2, this.code.length);
+                    this.loadReference(namedCall, callee);
+                    this.patch(resolvedCall + 1, this.code.length);
+                } else {
+                    callee = this.compileExpression(expression.callee,
+                                                    expression.arguments);
+                    if (expression.callee.type === "Identifier" &&
+                        expression.callee.name === "eval") receiver = -2;
+                }
             }
             var values = [];
             var index = 0;
@@ -1351,7 +1368,9 @@
                 index++;
             }
             var callResult = this.allocate();
-            this.emit(op.CALL, callResult, callee, receiver,
+            var callOpcode = namedCall && namedCall.kind === "dynamic" &&
+                expression.callee.name === "eval" ? op.CALL_EVAL : op.CALL;
+            this.emit(callOpcode, callResult, callee, receiver,
                       this.argumentListConstant(values));
             return callResult;
         }

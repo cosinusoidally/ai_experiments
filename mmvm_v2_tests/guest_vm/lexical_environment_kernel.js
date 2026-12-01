@@ -42,22 +42,8 @@
                     }
                     bindingObject = objectPrototypeReferenceKernel(heapBase, bindingObject);
                 }
-                var count = environmentCount(heapBase, environment);
-                if (count > 0) {
-                    var program = environmentProgram(heapBase, environment);
-                    if (program === 0) return LEXICAL_LOOKUP_UNSUPPORTED;
-                    var names = programBindingNames(heapBase, program);
-                    if (names === 0 || vectorLength(heapBase, names) !== count) return LEXICAL_LOOKUP_UNSUPPORTED;
-                    var index = 0;
-                    while (index < count) {
-                        var keyCell = vectorCellAddress(heapBase, names, index);
-                        if (valueCellTag(0, keyCell) !== VALUE_TAG_REFERENCE) return LEXICAL_LOOKUP_UNSUPPORTED;
-                        if (stringKeysEqualKernel(heapBase, valueCellReference(0, keyCell), name) === 1) {
-                            return environmentCellAddress(heapBase, environment, index);
-                        }
-                        index = index + 1;
-                    }
-                }
+                var localCell = environmentNamedSlotCellKernel(heapBase, environment, name);
+                if (localCell !== 0) return localCell;
             }
             environment = environmentParent(heapBase, environment);
         }
@@ -71,12 +57,81 @@
         return 0;
     }
 
+    /* Declarative activation slots have one layout owner. Object-environment
+     * membership is deliberately separate: it uses HasProperty, not this map. */
+    function environmentNamedSlotCellKernel(heapBase, environment, name) {
+        var count = environmentCount(heapBase, environment);
+        if (count === 0) return 0;
+        var program = environmentProgram(heapBase, environment);
+        if (program === 0) return LEXICAL_LOOKUP_UNSUPPORTED;
+        var names = programBindingNames(heapBase, program);
+        if (names === 0 || vectorLength(heapBase, names) !== count) return LEXICAL_LOOKUP_UNSUPPORTED;
+        var index = 0;
+        while (index < count) {
+            var key = vectorCellAddress(heapBase, names, index);
+            if (valueCellTag(0, key) !== VALUE_TAG_REFERENCE) return LEXICAL_LOOKUP_UNSUPPORTED;
+            if (stringKeysEqualKernel(heapBase, valueCellReference(0, key), name) === 1) {
+                return environmentCellAddress(heapBase, environment, index);
+            }
+            index++;
+        }
+        return 0;
+    }
+
+    /* ImplicitThisValue belongs to the object environment, not whichever
+     * prototype owns the property. HasProperty does not invoke getters.
+     * Stop at declarative bindings too: they shadow outer with objects. */
+    function namedCallReceiverKernel(heapBase, state, environment, nameCell, stringSupport) {
+        var name = valueCellReference(0, nameCell);
+        var objectCell = engineScratchLeftAddress(heapBase, state);
+        var foundCell = engineScratchRightAddress(heapBase, state);
+        var lengthKey = valueCellReference(0, vectorCellAddress(heapBase, stringSupport,
+            RUNTIME_SUPPORT_ARGUMENTS_LENGTH_KEY));
+        while (environment !== 0) {
+            var object = environmentObjectKernel(heapBase, environment);
+            if (object !== 0) {
+                setValueCellReference(objectCell, object);
+                if (hasPropertyKernel(heapBase, state, foundCell, nameCell, objectCell,
+                        lengthKey, stringSupport) === 0) return LEXICAL_LOOKUP_UNSUPPORTED;
+                if (valueCellTag(0, foundCell) === VALUE_TAG_TRUE) {
+                    if ((recordFlags(heapBase, environment) & ENVIRONMENT_PROVIDE_THIS_FLAG) !== 0) return object;
+                    return 0;
+                }
+            }
+            var catchName = environmentBindingNameKernel(heapBase, environment);
+            if (catchName !== 0) {
+                if (stringKeysEqualKernel(heapBase, catchName, name) === 1) return 0;
+            } else {
+                var localCell = environmentNamedSlotCellKernel(heapBase, environment, name);
+                if (localCell === LEXICAL_LOOKUP_UNSUPPORTED) return LEXICAL_LOOKUP_UNSUPPORTED;
+                if (localCell !== 0) return 0;
+            }
+            environment = environmentParent(heapBase, environment);
+        }
+        return 0;
+    }
+
     function environmentObjectKernel(heapBase, environment) {
         if ((recordFlags(heapBase, environment) & (ENVIRONMENT_SINGLE_BINDING_FLAG |
                 ENVIRONMENT_DETACHED_ARGUMENTS_FLAG)) !== 0) {
             return 0;
         }
         return environmentScopeData(heapBase, environment);
+    }
+
+    function allocateObjectEnvironmentKernel(heapBase, state, parent, object) {
+        if (reserveNativeAllocationKernel(heapBase, state, ENVIRONMENT_FIXED_BYTES) === 0) return 0;
+        var environment = engineHeapBump(heapBase, state);
+        setRecordType(heapBase, environment, HEAP_TYPE_ENVIRONMENT);
+        setRecordSize(heapBase, environment, ENVIRONMENT_FIXED_BYTES);
+        setRecordMark(heapBase, environment, 0);
+        setRecordFlags(heapBase, environment, ENVIRONMENT_PROVIDE_THIS_FLAG);
+        setEnvironmentParent(heapBase, environment, parent);
+        setEnvironmentCount(heapBase, environment, 0);
+        setEnvironmentProgram(heapBase, environment, 0);
+        setEnvironmentScopeData(heapBase, environment, object);
+        setEngineHeapBump(heapBase, state, environment + ENVIRONMENT_FIXED_BYTES);
+        return environment;
     }
 
     /* The caller keeps name/initialValue reachable until publication. No
@@ -140,6 +195,9 @@
 
     var exports = {functions: {
         environmentThisCellKernel: environmentThisCellKernel,
+        namedCallReceiverKernel: namedCallReceiverKernel,
+        environmentNamedSlotCellKernel: environmentNamedSlotCellKernel,
+        allocateObjectEnvironmentKernel: allocateObjectEnvironmentKernel,
         resolveNamedBindingCellKernel: resolveNamedBindingCellKernel,
         argumentMappingDetachedKernel: argumentMappingDetachedKernel,
         detachArgumentMappingKernel: detachArgumentMappingKernel,

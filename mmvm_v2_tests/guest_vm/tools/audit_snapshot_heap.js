@@ -297,9 +297,9 @@
                 }
             }
             output("operands: " + operands.join(", "));
-            if (opcode === bytecodes.CALL || opcode === bytecodes.CONSTRUCT) {
+            if (opcode === bytecodes.CALL || opcode === bytecodes.CALL_EVAL || opcode === bytecodes.CONSTRUCT) {
                 var callConstants = records.programConstants(program);
-                var argumentIndex = operands[opcode === bytecodes.CALL ? 3 : 2];
+                var argumentIndex = operands[opcode === bytecodes.CONSTRUCT ? 2 : 3];
                 var argumentReference = inspectedHeap.recordType(callConstants) === Heap.Types.CONSTANT_POOL ?
                     records.constantPoolLow(callConstants, argumentIndex) :
                     cells.referenceAddressAt(records.vectorCell(callConstants, argumentIndex));
@@ -532,8 +532,8 @@
                 while (pc < words.length) {
                     var opcode = words[pc], width = bytecodeLayout.WIDTHS[opcode];
                     if (!width) break;
-                    if (opcode === bytecodeLayout.CALL || opcode === bytecodeLayout.CONSTRUCT) {
-                        var argumentIndex = words[pc + (opcode === bytecodeLayout.CALL ? 4 : 3)];
+                    if (opcode === bytecodeLayout.CALL || opcode === bytecodeLayout.CALL_EVAL || opcode === bytecodeLayout.CONSTRUCT) {
+                        var argumentIndex = words[pc + (opcode === bytecodeLayout.CONSTRUCT ? 3 : 4)];
                         if (poolTag(constants, argumentIndex) === Cells.Tags.REFERENCE) {
                             var argument = poolReference(constants, argumentIndex);
                             if (inspectedHeap.recordType(argument) === Heap.Types.ARRAY &&

@@ -35,11 +35,15 @@
                     throw new Error("invalid global name at bytecode " + pc);
                 }
                 requireRegister(program, code[pc + 2], pc);
-            } else if (opcode === op.GET_NAME || opcode === op.TYPEOF_NAME ||
+            } else if (opcode === op.GET_NAME || opcode === op.GET_NAME_RECEIVER || opcode === op.TYPEOF_NAME ||
                        opcode === op.DELETE_NAME) {
                 requireRegister(program, code[pc + 1], pc);
                 if (code[pc + 2] < 0 || code[pc + 2] >= program.constants.length) {
                     throw new Error("invalid name constant at bytecode " + pc);
+                }
+                if (opcode === op.GET_NAME_RECEIVER &&
+                        typeof (pagedConstants ? constants.get(code[pc + 2]) : constants[code[pc + 2]]) !== "string") {
+                    throw new Error("call reference name is not a string at bytecode " + pc);
                 }
             } else if (opcode === op.SET_NAME) {
                 if (code[pc + 1] < 0 || code[pc + 1] >= program.constants.length) {
@@ -124,7 +128,7 @@
             } else if (opcode === op.JUMP_IF_FALSE) {
                 requireRegister(program, code[pc + 1], pc);
                 jumps.push(code[pc + 2]);
-            } else if (opcode === op.CALL) {
+            } else if (opcode === op.CALL || opcode === op.CALL_EVAL) {
                 requireRegister(program, code[pc + 1], pc);
                 requireRegister(program, code[pc + 2], pc);
                 if (code[pc + 3] >= 0) requireRegister(program, code[pc + 3], pc);

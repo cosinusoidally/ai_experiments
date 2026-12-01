@@ -429,7 +429,7 @@
     /* Executable compatibility changes independently of the heap layout.
      * Bump when native kernel/backend semantics change: loaders deliberately
      * do not fingerprint current sources at startup. */
-    Records.NativeInterpreterContractVersion = 134;
+    Records.NativeInterpreterContractVersion = 135;
     Records.HeapSizePolicy = Heap.SizePolicy;
     Records.ProgramDebugLayout = ProgramDebugLayout;
     /* Ordinary-object header flags retain internal [[Class]] identity even
@@ -449,7 +449,7 @@
         Records.ObjectClassConstants["OBJECT_CLASS_" +
             Records.ObjectClassNames[objectClassIndex].toUpperCase()] = objectClassIndex++;
     }
-    Records.EnvironmentFlags = {SINGLE_BINDING: 1, DETACHED_ARGUMENTS: 2};
+    Records.EnvironmentFlags = {SINGLE_BINDING: 1, DETACHED_ARGUMENTS: 2, PROVIDE_THIS: 4};
     Records.HandlerFlags = {LEXICAL_BINDING: 1};
     Records.ArgumentsLayout = {UNMAPPED_ENVIRONMENT: 4294967295};
     Records.ArgumentsLayout.MAPPING_WORD_BITS = Heap.WORD_BYTES * 8;
@@ -548,6 +548,7 @@
         PROGRAM_REGISTER_TEMPLATE_EDGE: 8,
         LEXICAL_LOOKUP_UNSUPPORTED: -1,
         ENVIRONMENT_SINGLE_BINDING_FLAG: Records.EnvironmentFlags.SINGLE_BINDING,
+        ENVIRONMENT_PROVIDE_THIS_FLAG: Records.EnvironmentFlags.PROVIDE_THIS,
         ENVIRONMENT_DETACHED_ARGUMENTS_FLAG: Records.EnvironmentFlags.DETACHED_ARGUMENTS,
         HANDLER_LEXICAL_BINDING_FLAG: Records.HandlerFlags.LEXICAL_BINDING,
         ENVIRONMENT_FIXED_BYTES: Heap.HEADER_SIZE + ENVIRONMENT_CELLS,

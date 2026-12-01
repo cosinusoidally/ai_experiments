@@ -67,7 +67,9 @@
         DEFINE_DATA_PROPERTY: 65,
         CHECK_PROPERTY_BASE: 66,
         PREPARE_PROPERTY_KEY: 67,
-        HAS_ENUMERATION_KEY: 68
+        HAS_ENUMERATION_KEY: 68,
+        GET_NAME_RECEIVER: 69,
+        CALL_EVAL: 70
     };
 
     op.NAMES = [];
@@ -97,7 +99,7 @@
     layout(3, 1, [op.CONST, op.GET_GLOBAL, op.MOVE, op.NOT, op.NEGATE,
         op.POSITIVE, op.MAKE_FUNCTION, op.MAKE_ARRAY, op.BIT_NOT, op.TYPEOF,
         op.TYPEOF_GLOBAL, op.GET_KEYS, op.GET_NAME, op.TYPEOF_NAME, op.DELETE_NAME,
-        op.TO_INT32]);
+        op.TO_INT32, op.GET_NAME_RECEIVER]);
     layout(4, 0, [op.SET_PROPERTY, op.SET_LOCAL, op.SET_PROPERTY_CONST,
         op.DEFINE_GETTER, op.DEFINE_SETTER, op.DEFINE_DATA_PROPERTY]);
     layout(4, 1, [op.GET_PROPERTY, op.GET_LOCAL, op.GET_PROPERTY_CONST,
@@ -107,7 +109,7 @@
         op.BIT_OR, op.BIT_XOR, op.SHIFT_LEFT, op.SHIFT_RIGHT,
         op.SHIFT_UNSIGNED_RIGHT, op.MAKE_REGEXP, op.DELETE_PROPERTY, op.CONSTRUCT,
         op.ADD_INT32, op.SUBTRACT_INT32, op.PREPARE_PROPERTY_KEY, op.HAS_ENUMERATION_KEY]);
-    layout(5, 1, [op.CALL]);
+    layout(5, 1, [op.CALL, op.CALL_EVAL]);
 
     /* Explicit register reads. Constant indices, lexical slots, jump targets
      * and CALL argument-vector indices are not register operands. CALL and
@@ -123,7 +125,7 @@
         op.MAKE_OBJECT, op.MAKE_ARRAY, op.MAKE_REGEXP, op.GET_LOCAL,
         op.TYPEOF_GLOBAL, op.GET_NAME, op.TYPEOF_NAME, op.DELETE_NAME,
         op.JUMP, op.PUSH_CATCH, op.PUSH_CATCH_SCOPE, op.POP_CATCH,
-        op.LEAVE_WITH, op.INVALID_ASSIGNMENT]);
+        op.LEAVE_WITH, op.INVALID_ASSIGNMENT, op.GET_NAME_RECEIVER]);
     inputs([1], [op.RETURN, op.THROW, op.ENTER_WITH, op.JUMP_IF_FALSE, op.CHECK_PROPERTY_BASE]);
     inputs([2], [op.MOVE, op.NOT, op.NEGATE, op.POSITIVE, op.BIT_NOT,
         op.TYPEOF, op.GET_KEYS, op.TO_INT32, op.GET_PROPERTY_CONST,
@@ -133,7 +135,7 @@
         op.LESS, op.LESS_EQUAL, op.GREATER, op.GREATER_EQUAL,
         op.BIT_AND, op.BIT_OR, op.BIT_XOR, op.SHIFT_LEFT, op.SHIFT_RIGHT,
         op.SHIFT_UNSIGNED_RIGHT, op.IN, op.INSTANCEOF, op.ADD_INT32,
-        op.SUBTRACT_INT32, op.CALL, op.PREPARE_PROPERTY_KEY, op.HAS_ENUMERATION_KEY]);
+        op.SUBTRACT_INT32, op.CALL, op.CALL_EVAL, op.PREPARE_PROPERTY_KEY, op.HAS_ENUMERATION_KEY]);
     inputs([1, 2, 3], [op.SET_PROPERTY, op.DEFINE_GETTER, op.DEFINE_SETTER,
         op.DEFINE_DATA_PROPERTY]);
     inputs([1, 3], [op.SET_PROPERTY_CONST]);

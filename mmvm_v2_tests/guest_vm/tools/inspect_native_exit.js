@@ -153,15 +153,15 @@ function inspectExitWrapRun(originalRun) {
         inspectExitPrint(rightLabel + ": " + inspectExitCell(this.runtime,
             records.frameRegisterCell(result.frame, program.code[result.pc + rightOffset])));
     }
-    if (program && (result.opcode === inspectExitBytecode.CALL ||
+    if (program && (result.opcode === inspectExitBytecode.CALL || result.opcode === inspectExitBytecode.CALL_EVAL ||
                     result.opcode === inspectExitBytecode.CONSTRUCT)) {
         inspectExitPrint("callable: " + inspectExitCell(this.runtime,
             records.frameRegisterCell(result.frame, program.code[result.pc + 2])));
-        var receiverRegister = result.opcode === inspectExitBytecode.CALL ?
+        var receiverRegister = result.opcode !== inspectExitBytecode.CONSTRUCT ?
             program.code[result.pc + 3] : -1;
         if (receiverRegister >= 0) inspectExitPrint("receiver: " + inspectExitCell(this.runtime,
             records.frameRegisterCell(result.frame, receiverRegister)));
-        var argumentOffset = result.opcode === inspectExitBytecode.CALL ? 4 : 3;
+        var argumentOffset = result.opcode === inspectExitBytecode.CONSTRUCT ? 3 : 4;
         var argumentRegisters = program.constants[program.code[result.pc + argumentOffset]];
         var argumentIndex = 0;
         while (argumentRegisters && argumentIndex < argumentRegisters.length) {
