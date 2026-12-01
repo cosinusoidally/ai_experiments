@@ -140,3 +140,33 @@ self-hosted 82.83 s / 510648 KiB. These are unpaired observations. The earlier
 target-test Node image predates removing an ignored extra compiler argument;
 it is not byte-identical to these three final source-build receipts. Full
 final suites remain pending; focused results do not replace the full matrix.
+
+## Descriptor workload measurements (2026-12-01)
+
+The first dictionary-redefinition partition still exceeds the unchanged
+ten-second watchdog. A separate 60-second diagnostic completed in 13.51 s on
+the contract-140 image. This is not an acceptance pass at the default limit.
+Instruction instrumentation counted 175709013 guest instructions, 1987 native
+runs and 171 language fallback exits. Of those exits, 170 were Function.call
+from the JSON library's Boolean-unboxing probe and one was the test's load.
+Fifty embedding collections each took approximately 59--60 ms with about
+5.3 MiB live. Allocation and call setup therefore matter alongside dispatch;
+this is not evidence that one missing intrinsic explains the whole timeout.
+
+The existing single-threaded native profiler now accepts source-line metadata
+for the inner interpreter compiled by the ECMA harness. For example, run
+profile_native_vm.js with --direct-entry --executable --symbols pointing to a
+new ignored output file, an executable image, a bounded sampling duration,
+then guest_vm/tools/profile_ecma_entry.js --lines and the corpus-relative test
+name. --counts instead reports instruction/exit counts. The parent samples
+the actual inner code range, not the outer launch image. Source regions are
+sampling attribution, not exact statement accounting; debug line generation
+is optional and leaves normal suite execution unchanged. The canonical kernel
+source inventory includes program_storage_kernel.js so these helpers also
+have source provenance.
+
+A bounded 536-sample diagnostic attributed 36.6% to interpreter dispatch,
+13.2% to bytecode call setup, 6% to the own-property hint helper, 4.7% to frame
+template copying and 4.5% to hasProperty. These are diagnostic observations,
+not a new complete-suite result. The full acceptance matrix remains the
+contract-136 run until a fresh complete run has finished.

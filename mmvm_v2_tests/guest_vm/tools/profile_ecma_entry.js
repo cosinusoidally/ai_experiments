@@ -12,8 +12,11 @@
  */
 (function () {
     var fs = require("fs"), FFI = require("../host_ffi.js");
-    var args = process.argv.slice(2), countsOnly = args[0] === "--counts";
-    if (countsOnly) args.shift();
+    var args = process.argv.slice(2), countsOnly = false, sourceLines = false;
+    while (args[0] === "--counts" || args[0] === "--lines") {
+        if (args.shift() === "--counts") countsOnly = true;
+        else sourceLines = true;
+    }
     var selected = args[0];
     if (!selected || args.length !== 1) {
         throw new Error("expected one corpus-relative filename");
@@ -33,7 +36,11 @@
     }
     harnesses.push("ecma_tests_capture.js");
     console.log("ECMA profile: creating guest embedding");
-    var backend = require("../../ecma_tests_guest.js").create(fs, {profileNative: countsOnly});
+    var backend = require("../../ecma_tests_guest.js").create(fs, {
+        profileNative: countsOnly,
+        kernelSourceReader: sourceLines ? function (filename) {
+            return fs.readFileSync(filename, "utf8");
+        } : null});
     var ffi = new FFI(), buffer = 0;
     var free = ffi.resolve("free"), profil = ffi.resolve("profil");
     try {
@@ -69,8 +76,16 @@
                 symbols[name] = target.symbols[name];
             }
         }
+        var lines = [];
+        if (target.debug) {
+            for (var fn = 0; fn < target.debug.functions.length; fn++) {
+                var locations = target.debug.functions[fn].lines;
+                for (var row = 0; row < locations.length; row++) lines.push(locations[row]);
+            }
+            lines.sort(function (a, b) { return a.offset - b.offset; });
+        }
         console.log("NATIVE_PROFILE_SYMBOLS " + JSON.stringify({sourceHash: 0,
-            codeLength: target.length, symbols: symbols}));
+            codeLength: target.length, symbols: symbols, lines: lines}));
         if (ffi.call(profil, [buffer, bytes, target.pointer, 65536]) !== 0) {
             throw new Error("profil failed");
         }

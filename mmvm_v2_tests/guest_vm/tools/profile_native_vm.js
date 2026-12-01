@@ -104,6 +104,7 @@ function readStopped(address, length, attempt, warmup) {
 }
 function report(counters) {
     var functions = [], cases = [], name, index = 0, total = 0, offset;
+    var lines = metadata.lines || [], lineIndex = 0, lineSamples = {};
     for (name in metadata.symbols) {
         if (name.indexOf("kernel_function_") === 0 && !/_return$/.test(name)) {
             functions.push({name: name, offset: metadata.symbols[name], samples: 0});
@@ -118,6 +119,13 @@ function report(counters) {
     for (offset = 0; offset + 1 < counters.length; offset += 2) {
         while (index + 1 < functions.length && functions[index + 1].offset <= offset) index++;
         var count = counters.readUInt16LE(offset);
+        if (lines.length && offset >= lines[0].offset) {
+            while (lineIndex + 1 < lines.length && lines[lineIndex + 1].offset <= offset) lineIndex++;
+            var at = lines[lineIndex], lineKey = "$" + at.filename + ":" + at.line;
+            if (!lineSamples[lineKey]) lineSamples[lineKey] = {
+                location: at.filename + ":" + at.line, samples: 0};
+            lineSamples[lineKey].samples += count;
+        }
         if (functions.length) functions[index].samples += count;
         while (caseIndex + 1 < cases.length && cases[caseIndex + 1].offset <= offset) caseIndex++;
         if (functions.length && functions[index].name === "kernel_function_interpreterKernel" &&
@@ -136,6 +144,17 @@ function report(counters) {
         console.log((100 * item.samples / (total || 1)).toFixed(1) + "% " +
             (Bytecode.NAMES[opcode] || "unknown opcode") + " " + item.name);
     });
+    var hotLines = [];
+    for (name in lineSamples) {
+        if (Object.prototype.hasOwnProperty.call(lineSamples, name)) hotLines.push(lineSamples[name]);
+    }
+    if (hotLines.length) {
+        hotLines.sort(function (a, b) { return b.samples - a.samples; });
+        console.log("Kernel source-line regions (sampling, not exact statement accounting):");
+        hotLines.slice(0, 25).forEach(function (item) {
+            console.log((100 * item.samples / (total || 1)).toFixed(1) + "% " + item.location);
+        });
+    }
 }
 /* Also bound failure to reach the profiling entry (e.g. a loader regression). */
 var deadline = setTimeout(function () { child.kill("SIGKILL"); },

@@ -10,6 +10,7 @@ exports.create = function (fs, options) {
     }
     var vm = new GuestVM({rawFFI: true, nativeInterpreter: true, gcThreshold: 16384,
         profile: !!options.profileNative,
+        kernelSourceReader: options.kernelSourceReader || null,
         heapBytes: 8 * 1024 * 1024, maxHeapBytes: 128 * 1024 * 1024});
     vm.installStandardLibrary(function (filename) {
         return fs.readFileSync(filename, "utf8");
@@ -89,6 +90,7 @@ exports.create = function (fs, options) {
         nativeProfileTarget: function () {
             var native = vm.runtime.nativeInterpreter, result = native.nativeResult;
             return {pointer: result.pointer, length: result.length,
+                debug: result.debug || null,
                 symbols: result.symbols, nativeMs: native.nativeElapsedMs,
                 instructions: native.instructionCount, runs: native.runCount,
                 exits: native.unsupportedExitCount};
