@@ -235,6 +235,7 @@ exports.compileEvalExecutable = function (source, filename, inheritedStrict) {
     selfHostedVerify(program);
     var callable = adoptProgramDescriptor(program);
     callable.__guestVMEvalDeclarations = program.evalDeclarations || [];
+    callable.__guestVMEvalFunctionDeclarations = program.evalFunctionDeclarations || [];
     return callable;
 };
 
@@ -259,6 +260,7 @@ exports.compileIndirectEvalExecutable = function (source) {
     var callable = adoptProgramDescriptor(
         program, exports.compileIndirectEvalExecutable);
     callable.__guestVMGlobalDeclarations = program.globalDeclarations || [];
+    callable.__guestVMGlobalFunctionDeclarations = program.globalFunctionDeclarations || [];
     return callable;
 };
 

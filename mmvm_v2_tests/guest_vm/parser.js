@@ -108,13 +108,13 @@
         return this.advance(allowRegexp);
     };
 
-    Parser.prototype.expectIdentifier = function () {
+    Parser.prototype.expectIdentifier = function (allowRegexp) {
         if (this.current.kind !== "identifier") this.error("expected identifier");
         if (this.strict &&
             strictFutureReserved["$" + this.current.value] === 1) {
             this.error("reserved word is not an identifier in strict code");
         }
-        return this.advance(false);
+        return this.advance(!!allowRegexp);
     };
 
     Parser.prototype.expectIdentifierName = function () {
@@ -322,23 +322,25 @@
     };
 
     Parser.prototype.parseBreakStatement = function () {
-        this.advance(false);
-        var label = null;
-        if (this.current.kind === "identifier" && !this.current.lineBefore) {
-            label = this.expectIdentifier().value;
-        }
-        if (this.isPunctuator(";")) this.advance(true);
-        return {type: "BreakStatement", label: label};
+        return this.parseJumpStatement("BreakStatement");
     };
 
     Parser.prototype.parseContinueStatement = function () {
-        this.advance(false);
+        return this.parseJumpStatement("ContinueStatement");
+    };
+
+    Parser.prototype.parseJumpStatement = function (type) {
+        /* A restricted production can end before a regexp on the next
+         * line. The following token is never a division operand. */
+        this.advance(true);
         var label = null;
         if (this.current.kind === "identifier" && !this.current.lineBefore) {
-            label = this.expectIdentifier().value;
+            label = this.expectIdentifier(true).value;
         }
         if (this.isPunctuator(";")) this.advance(true);
-        return {type: "ContinueStatement", label: label};
+        else if (!this.current.lineBefore && !this.isPunctuator("}") &&
+                 this.current.kind !== "eof") this.error("expected ';'");
+        return {type: type, label: label};
     };
 
     Parser.prototype.parseDoWhileStatement = function () {

@@ -21,6 +21,20 @@
         this.source = source;
         this.index = 0;
         this.captureCount = 0;
+        /* Decimal escapes can refer forward to a later capture. Count group
+         * openings without parsing atoms twice; escaped/class parentheses
+         * are literals, and (?...) groups do not capture in ES5.1. */
+        this.totalCaptures = 0;
+        var inClass = false;
+        for (var index = 0; index < source.length; index++) {
+            var character = source.charAt(index);
+            if (character === "\\") index++;
+            else if (character === "[") inClass = true;
+            else if (character === "]") inClass = false;
+            else if (!inClass && character === "(" && source.charAt(index + 1) !== "?") {
+                this.totalCaptures++;
+            }
+        }
     }
 
     RegExpParser.prototype.peek = function () {
@@ -64,12 +78,27 @@
         var character = this.take();
         var code = character.charCodeAt(0);
         if (!inClass && decimal(code) && code !== 48) {
+            var afterFirstDigit = this.index;
             var reference = code - 48;
             while (decimal(this.source.charCodeAt(this.index))) {
                 reference = reference * 10 +
                     this.source.charCodeAt(this.index++) - 48;
             }
-            return {kind: "backref", capture: reference};
+            if (reference <= this.totalCaptures) return {kind: "backref", capture: reference};
+            /* Legacy decimal escapes outside the capture range are octal
+             * (or identity escapes for 8/9), not empty backreferences. */
+            this.index = afterFirstDigit;
+        }
+        if (code >= 48 && code <= 55) {
+            var value = code - 48;
+            var remaining = code <= 51 ? 2 : 1;
+            while (remaining-- > 0) {
+                var next = this.source.charCodeAt(this.index);
+                if (!(next >= 48 && next <= 55)) break;
+                value = value * 8 + next - 48;
+                this.index++;
+            }
+            return {kind: "literal", code: value};
         }
         if (character === "d" || character === "D" ||
             character === "w" || character === "W" ||

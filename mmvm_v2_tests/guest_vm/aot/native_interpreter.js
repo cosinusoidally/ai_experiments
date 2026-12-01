@@ -160,6 +160,7 @@
      * unlike observable exits this never returns to the embedder. */
     var NATIVE_INTERNAL_RESUME = 4;
     var PropertyInstructionResult = {COMPLETED: 1, FRAME_ENTERED: 2};
+    var GlobalDeclarationResult = {UNSUPPORTED: 0, COMPLETED: 1, RETRY_ALLOCATION: 2, REJECTED: 3};
     var OwnDataProbeResult = {NEEDS_FULL_LOOKUP: 0, COMPLETED: 1, OWN_ENTRY_ABSENT: 2};
     var OP_ADD_INT32 = Bytecode.ADD_INT32;
     var OP_SUBTRACT_INT32 = Bytecode.SUBTRACT_INT32;
@@ -294,6 +295,8 @@
     RuntimeSupportLayout.RESTRICTED_PROPERTY_MESSAGE = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.NULL_PROPERTY_MESSAGE = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.TO_OBJECT_NULL_MESSAGE = RuntimeSupportLayout.COUNT++;
+    RuntimeSupportLayout.GLOBAL_FUNCTION_DECLARATIONS_KEY = RuntimeSupportLayout.COUNT++;
+    RuntimeSupportLayout.GLOBAL_DECLARATION_MESSAGE = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.ARRAY_PUSH_GENERIC = RuntimeSupportLayout.COUNT++;
     var RUNTIME_SUPPORT_ARRAY_PUSH_GENERIC = RuntimeSupportLayout.ARRAY_PUSH_GENERIC;
     RuntimeSupportLayout.ARRAY_SLICE_GENERIC = RuntimeSupportLayout.COUNT++;
@@ -956,10 +959,19 @@
                     }
                 }
                 if (globalProperty === 0) {
-                    if (globalAccessor === 1) {
-                        return unsupportedExitKernel(
-                            heapBase, state, frame, pc, opcode, (initialBudget - budget));
-                    }
+                    if (globalAccessor === 1 ||
+                            namedPropertyOwnerKernel(heapBase, state, globalObject, globalKey) !== 0) {
+                        var globalReceiver = engineScratchRightAddress(heapBase, state);
+                        setValueCellReference(globalReceiver, globalObject);
+                        var globalGet = executeNamedPropertyGetKernel(heapBase, state, frame, pc, opcode,
+                            initialBudget - budget, globalReceiver, globalKeyCell,
+                            bytecodeRegisterCellAddress(0, registerAddress, globalTargetIndex),
+                            stringSupport, arrayLengthKey, arrayPrototype, OwnDataProbeResult.NEEDS_FULL_LOOKUP);
+                        if (globalGet === PropertyInstructionResult.FRAME_ENTERED) return resumeEnteredPropertyFrameKernel(
+                            heapBase, state, initialBudget - budget);
+                        if (globalGet !== PropertyInstructionResult.COMPLETED) return globalGet;
+                        pc = pc + THREE_WORD_INSTRUCTION;
+                    } else {
                     var missingGlobalDestination = registerAddress +
                         globalTargetIndex * RecordLayout.VALUE_CELL_BYTES;
                     var referenceErrorAllocated =
@@ -991,6 +1003,7 @@
                     registerAddress = frameRegisterCellAddress(heapBase, frame, 0);
                     environment = frameEnvironment(heapBase, frame);
                     pc = frameSavedPC(heapBase, frame);
+                    }
                 } else {
                     pc = pc + THREE_WORD_INSTRUCTION;
                 }
@@ -1020,34 +1033,29 @@
                 var setGlobalKey = load32(setGlobalKeyCell + RecordLayout.VALUE_CELL_LOW);
                 var setGlobalRecord = findCachedOwnObjectPropertyKernel(
                     heapBase, state, globalObject, setGlobalKey);
-                if (setGlobalRecord === 0) {
-                    if ((programFlags(heapBase, currentProgram) &
-                         PROGRAM_FLAG_STRICT) !== 0) {
-                        return unsupportedExitKernel(
-                            heapBase, state, frame, pc, opcode, (initialBudget - budget));
-                    }
-                    setGlobalRecord = appendOwnPropertyEntryKernel(
-                        heapBase, state, globalObject, setGlobalKey,
-                        DEFAULT_PROPERTY_ATTRIBUTES);
-                    if (setGlobalRecord === 0) {
-                        return unsupportedExitKernel(
-                            heapBase, state, frame, pc, opcode, (initialBudget - budget));
-                    }
+                var setGlobalDescriptor = 0;
+                var setGlobalAttributes = 0;
+                if (setGlobalRecord !== 0) {
+                    setGlobalDescriptor = ownPropertyEntryDescriptorKernel(heapBase, globalObject, setGlobalRecord);
+                    setGlobalAttributes = propertyDescriptorAttributes(0, setGlobalDescriptor);
                 }
-                var setGlobalDescriptor = ownPropertyEntryDescriptorKernel(
-                    heapBase, globalObject, setGlobalRecord);
-                if ((propertyDescriptorAttributes(0, setGlobalDescriptor) &
-                     PROPERTY_ATTRIBUTE_WRITABLE) === 0) {
-                    if ((programFlags(heapBase, currentProgram) &
-                         PROGRAM_FLAG_STRICT) !== 0) {
-                        return unsupportedExitKernel(
-                            heapBase, state, frame, pc, opcode, (initialBudget - budget));
-                    }
-                } else {
+                if ((setGlobalAttributes & (PROPERTY_ATTRIBUTE_WRITABLE |
+                        RecordLayout.PROPERTY_ATTRIBUTE_ACCESSOR)) === PROPERTY_ATTRIBUTE_WRITABLE) {
                     var setGlobalValue = propertyDescriptorValueCell(0, setGlobalDescriptor);
                     var setGlobalSource = registerAddress +
                         setGlobalSourceIndex * RecordLayout.VALUE_CELL_BYTES;
                     copyValueCell(setGlobalValue, setGlobalSource);
+                } else {
+                    /* A global binding is an object-environment reference.
+                     * Missing own entries can inherit setters/read-only data;
+                     * raw append would bypass [[CanPut]] and extensibility. */
+                    var globalSet = setNamedBindingKernel(heapBase, state, frame, pc, opcode,
+                        initialBudget - budget, 0, setGlobalKeyCell,
+                        bytecodeRegisterCellAddress(0, registerAddress, setGlobalSourceIndex),
+                        globalObject, stringSupport, arrayLengthKey, arrayPrototype);
+                    if (globalSet === PropertyInstructionResult.FRAME_ENTERED) return resumeEnteredPropertyFrameKernel(
+                        heapBase, state, initialBudget - budget);
+                    if (globalSet !== PropertyInstructionResult.COMPLETED) return globalSet;
                 }
                 pc = pc + THREE_WORD_INSTRUCTION;
             } else if (opcode === Bytecode.MOVE) {
@@ -4320,6 +4328,12 @@
                         heapBase, state, compiledEvalCallable,
                         frameContext(heapBase, nativeCallerFrame),
                         stringSupport);
+                if (evalDeclarationsInstantiated === GlobalDeclarationResult.REJECTED) {
+                    return typeErrorAtInstructionKernel(heapBase, state, nativeCallerFrame,
+                        frameSavedPC(heapBase, nativeCallerFrame) - FIVE_WORD_INSTRUCTION,
+                        Bytecode.CALL, instructions, stringSupport,
+                        RuntimeSupportLayout.GLOBAL_DECLARATION_MESSAGE);
+                }
                 if (evalDeclarationsInstantiated !== 1) {
                     return unsupportedDiagnosticExitKernel(
                         heapBase, state, frame, pc, Bytecode.RETURN,
@@ -4394,66 +4408,63 @@
         return 1;
     }
 
-    function instantiateGlobalDeclarationsKernel(
-            heapBase, state, callable, context, stringSupport) {
-        var declarationsKeyCell = vectorCellAddress(
-            heapBase, stringSupport,
-            RuntimeSupportLayout.GLOBAL_DECLARATIONS_KEY);
-        var declarationsKey = valueCellReference(
-            0, declarationsKeyCell);
-        var callableProperty = lastOwnPropertyEntryKernel(heapBase, callable);
-        var declarations = 0;
-        while (callableProperty !== 0) {
-            if (stringKeysEqualKernel(
-                    heapBase, ownPropertyEntryKeyKernel(heapBase, callable, callableProperty),
-                    declarationsKey) === 1) {
-                var declarationsCell = ownPropertyEntryValueCellKernel(heapBase, callable, callableProperty);
-                if (valueCellTag(0, declarationsCell) !==
-                        RecordLayout.VALUE_TAG_REFERENCE) return 0;
-                declarations = valueCellReference(0, declarationsCell);
-                callableProperty = 0;
-            } else {
-                callableProperty = previousOwnPropertyEntryKernel(heapBase, callable, callableProperty);
-            }
-        }
-        if (declarations === 0) return 0;
-        if (recordType(heapBase, declarations) !== RecordLayout.HEAP_TYPE_ARRAY) return 0;
-        var declarationVector = arrayElements(heapBase, declarations);
-        var declarationCount = vectorLength(
-            heapBase, declarationVector);
-        var globalObject = contextGlobal(heapBase, context);
-        var declarationIndex = 0;
-        while (declarationIndex < declarationCount) {
-            var declarationCell = vectorCellAddress(
-                heapBase, declarationVector, declarationIndex);
-            if (valueCellTag(0, declarationCell) !==
-                    RecordLayout.VALUE_TAG_REFERENCE) return 0;
-            var declarationName = valueCellReference(
-                0, declarationCell);
-            if (recordType(heapBase, declarationName) !==
-                    RecordLayout.HEAP_TYPE_STRING) return 0;
-            var existingProperty = lastOwnPropertyEntryKernel(heapBase, globalObject);
-            var propertyExists = 0;
-            while (existingProperty !== 0) {
-                if (stringKeysEqualKernel(
-                        heapBase,
-                        ownPropertyEntryKeyKernel(heapBase, globalObject, existingProperty),
-                        declarationName) === 1) {
-                    propertyExists = 1;
-                    existingProperty = 0;
-                } else {
-                    existingProperty = previousOwnPropertyEntryKernel(heapBase, globalObject, existingProperty);
+    function callableDeclarationListKernel(heapBase, state, callable, stringSupport, keyIndex) {
+        var key = valueCellReference(0, vectorCellAddress(heapBase, stringSupport, keyIndex));
+        var entry = findOwnPropertyEntryKernel(heapBase, state, callable, key);
+        if (entry === 0) return 0;
+        var cell = ownPropertyEntryValueCellKernel(heapBase, callable, entry);
+        if (valueCellTag(0, cell) !== VALUE_TAG_REFERENCE) return 0;
+        var list = valueCellReference(0, cell);
+        if (recordType(heapBase, list) !== RecordLayout.HEAP_TYPE_ARRAY) return 0;
+        return arrayElements(heapBase, list);
+    }
+
+    /* Function and var declarations share lookup/allocation, but only a
+     * function declaration reconfigures an existing configurable property.
+     * No [[Get]] or [[Set]] may run while instantiating these bindings. */
+    function instantiateGlobalDeclarationListKernel(heapBase, state, globalObject, names, functions) {
+        var count = vectorLength(heapBase, names);
+        var index = 0;
+        while (index < count) {
+            var cell = vectorCellAddress(heapBase, names, index);
+            if (valueCellTag(0, cell) !== VALUE_TAG_REFERENCE) return GlobalDeclarationResult.UNSUPPORTED;
+            var name = valueCellReference(0, cell);
+            if (recordType(heapBase, name) !== RecordLayout.HEAP_TYPE_STRING) return GlobalDeclarationResult.UNSUPPORTED;
+            var entry = findOwnPropertyEntryKernel(heapBase, state, globalObject, name);
+            if (entry === 0) {
+                if (objectIsExtensibleKernel(heapBase, globalObject) === 0) return GlobalDeclarationResult.REJECTED;
+                entry = appendOwnPropertyEntryKernel(heapBase, state, globalObject, name, DEFAULT_PROPERTY_ATTRIBUTES);
+                if (entry === 0) return GlobalDeclarationResult.RETRY_ALLOCATION;
+            } else if (functions !== 0) {
+                var attributes = ownPropertyEntryAttributesKernel(heapBase, globalObject, entry);
+                if ((attributes & PROPERTY_ATTRIBUTE_CONFIGURABLE) !== 0) {
+                    setOwnPropertyEntryAttributesKernel(heapBase, globalObject, entry, DEFAULT_PROPERTY_ATTRIBUTES);
+                    setOwnPropertyEntrySetterKernel(heapBase, globalObject, entry, 0);
+                    setValueCellUndefined(ownPropertyEntryValueCellKernel(heapBase, globalObject, entry));
+                } else if ((attributes & (RecordLayout.PROPERTY_ATTRIBUTE_ACCESSOR |
+                        PROPERTY_ATTRIBUTE_WRITABLE | PROPERTY_ATTRIBUTE_ENUMERABLE)) !==
+                        (PROPERTY_ATTRIBUTE_WRITABLE | PROPERTY_ATTRIBUTE_ENUMERABLE)) {
+                    return GlobalDeclarationResult.REJECTED;
                 }
             }
-            if (propertyExists === 0) {
-                var declarationProperty = appendOwnPropertyEntryKernel(
-                    heapBase, state, globalObject, declarationName,
-                    PROPERTY_ATTRIBUTE_WRITABLE | PROPERTY_ATTRIBUTE_ENUMERABLE);
-                if (declarationProperty === 0) return 2;
-            }
-            declarationIndex = declarationIndex + 1;
+            index++;
         }
-        return 1;
+        return GlobalDeclarationResult.COMPLETED;
+    }
+
+    function instantiateGlobalDeclarationsKernel(
+            heapBase, state, callable, context, stringSupport) {
+        var globalObject = contextGlobal(heapBase, context);
+        var functions = callableDeclarationListKernel(heapBase, state, callable, stringSupport,
+            RuntimeSupportLayout.GLOBAL_FUNCTION_DECLARATIONS_KEY);
+        if (functions !== 0) {
+            var result = instantiateGlobalDeclarationListKernel(heapBase, state, globalObject, functions, 1);
+            if (result !== GlobalDeclarationResult.COMPLETED) return result;
+        }
+        var variables = callableDeclarationListKernel(heapBase, state, callable, stringSupport,
+            RuntimeSupportLayout.GLOBAL_DECLARATIONS_KEY);
+        if (variables === 0) return GlobalDeclarationResult.UNSUPPORTED;
+        return instantiateGlobalDeclarationListKernel(heapBase, state, globalObject, variables, 0);
     }
 
     function bytecodeCallKernel(
@@ -18932,6 +18943,8 @@
             initializeDataPropertyKernel: initializeDataPropertyKernel,
             instantiateGlobalDeclarationsKernel:
                 instantiateGlobalDeclarationsKernel,
+            callableDeclarationListKernel: callableDeclarationListKernel,
+            instantiateGlobalDeclarationListKernel: instantiateGlobalDeclarationListKernel,
             initializeProgramVectorKernel: initializeProgramVectorKernel,
             initializeIntegerVectorKernel: initializeIntegerVectorKernel,
             integerVectorRecordBytesKernel: integerVectorRecordBytesKernel,
@@ -19213,6 +19226,7 @@
                     },
                     PropertyOperation: PropertyOperations.slots,
                     PropertyInstructionResult: PropertyInstructionResult,
+                    GlobalDeclarationResult: GlobalDeclarationResult,
                     OwnDataProbeResult: OwnDataProbeResult,
                     HeapSizePolicy: HeapSizePolicy,
                     DescriptorFields: PropertySemantics.namespaces.DescriptorFields,
@@ -19658,6 +19672,12 @@
             this.stringSupportAddress,
             RuntimeSupportLayout.GLOBAL_DECLARATIONS_KEY),
             runtime.internStringAddress("__guestVMGlobalDeclarations"));
+        runtime.valueCells.writeReferenceAt(runtime.heapRecords.vectorCell(
+            this.stringSupportAddress, RuntimeSupportLayout.GLOBAL_FUNCTION_DECLARATIONS_KEY),
+            runtime.internStringAddress("__guestVMGlobalFunctionDeclarations"));
+        runtime.valueCells.writeReferenceAt(runtime.heapRecords.vectorCell(
+            this.stringSupportAddress, RuntimeSupportLayout.GLOBAL_DECLARATION_MESSAGE),
+            runtime.internStringAddress("cannot instantiate global declaration"));
         runtime.valueCells.writeReferenceAt(runtime.heapRecords.vectorCell(
             this.stringSupportAddress,
             RuntimeSupportLayout.TYPE_ERROR_PROTOTYPE),

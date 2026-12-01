@@ -201,9 +201,13 @@
         }
         var declarations = [];
         collectFunctionDeclarations(program.body, declarations);
+        var globalFunctionDeclarations = [];
         var declarationIndex = 0;
         while (declarationIndex < declarations.length) {
             var declaration = declarations[declarationIndex++];
+            if (this.scopes.length === 0 || this.evalThis) {
+                globalFunctionDeclarations.push(declaration.name);
+            }
             this.currentLocation = declaration.location || program.location;
             var declaredFunction = this.allocate();
             var declarationProgram = this.compileFunction(declaration);
@@ -245,6 +249,7 @@
                                                 line: 1, column: 1},
                 sourceLocations: this.sourceLocations,
                 globalDeclarations: globalDeclarations,
+                globalFunctionDeclarations: globalFunctionDeclarations,
                 strict: !!program.strict}, this.bindingRegisterCount);
     };
 
@@ -1884,6 +1889,7 @@
         compiler.evalThis = true;
         var program = compiler.compile(ast, true);
         program.evalDeclarations = declarations;
+        program.evalFunctionDeclarations = program.globalFunctionDeclarations;
         return program;
     };
 

@@ -565,21 +565,11 @@
         return this.startProgram(this.compile(source, filename));
     };
 
-    JSContext.prototype.startProgram = function (program) {
+    JSContext.prototype.startProgram = function (program, configurableBindings) {
         if (this.destroyed) throw new Error("context has been destroyed");
         if (this.execution) throw new Error("context already has an active execution");
-        var declarationIndex = 0;
-        while (program.globalDeclarations &&
-               declarationIndex < program.globalDeclarations.length) {
-            var declarationName = program.globalDeclarations[declarationIndex++];
-            if (!this.runtime.hasOwnProperty(this.globalObject,
-                                             declarationName)) {
-                this.runtime.defineDataProperty(this.globalObject,
-                    declarationName, undefined,
-                    HeapRecords.Attributes.WRITABLE |
-                    HeapRecords.Attributes.ENUMERABLE);
-            }
-        }
+        this.runtime.declareGlobalBindings(this, program.globalDeclarations,
+            program.globalFunctionDeclarations, !!configurableBindings);
         this.execution = new Execution(program, this.runtime, this);
         return this.execution;
     };
@@ -638,7 +628,7 @@
 
     JSContext.prototype.runEval = function (source, filename) {
         return this.runExecutionToCompletion(
-            this.startProgram(this.compileEval(source, filename)));
+            this.startProgram(this.compileEval(source, filename), true));
     };
 
     JSContext.prototype.runExecutionToCompletion = function (execution) {

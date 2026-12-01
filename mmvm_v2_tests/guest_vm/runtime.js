@@ -1008,8 +1008,47 @@
         return environment;
     };
 
+    /* ES5.1 declaration instantiation is not ordinary assignment: function
+     * declarations can replace configurable accessors without invoking them,
+     * and inherited properties do not satisfy an own global var binding. */
+    Runtime.prototype.declareGlobalBindings = function (context, names, functions, configurable) {
+        var object = context.globalObject;
+        var attributes = HeapRecords.Attributes.WRITABLE | HeapRecords.Attributes.ENUMERABLE |
+            (configurable ? HeapRecords.Attributes.CONFIGURABLE : 0);
+        var index = 0;
+        while (functions && index < functions.length) {
+            var name = functions[index++];
+            var entry = this.heapRecords.findOwnPropertyEntry(object.heapAddress,
+                this.internStringAddress(name));
+            if (entry) {
+                var existing = this.heapRecords.ownPropertyEntryAttributes(object.heapAddress, entry);
+                if ((existing & HeapRecords.Attributes.CONFIGURABLE) === 0) {
+                    if ((existing & (HeapRecords.Attributes.ACCESSOR | HeapRecords.Attributes.WRITABLE |
+                            HeapRecords.Attributes.ENUMERABLE)) !==
+                            (HeapRecords.Attributes.WRITABLE | HeapRecords.Attributes.ENUMERABLE)) {
+                        throw new TypeError("cannot redeclare global function " + name);
+                    }
+                    continue;
+                }
+            } else if (!this.heapRecords.objectIsExtensible(object.heapAddress)) {
+                throw new TypeError("cannot declare a function on a non-extensible global object");
+            }
+            this.defineDataProperty(object, name, undefined, attributes);
+        }
+        index = 0;
+        while (names && index < names.length) {
+            name = names[index++];
+            if (!this.hasOwnProperty(object, name)) {
+                if (!this.heapRecords.objectIsExtensible(object.heapAddress)) {
+                    throw new TypeError("cannot declare a variable on a non-extensible global object");
+                }
+                this.defineDataProperty(object, name, undefined, attributes);
+            }
+        }
+    };
+
     Runtime.prototype.declareEvalBindings = function (context, environment,
-                                                       names) {
+                                                       names, functions) {
         var target = environment;
         /* Object environments belong to `with`; variable declarations pass
          * through them to the caller's variable environment. */
@@ -1019,15 +1058,7 @@
         }
         var index = 0;
         if (!target) {
-            while (index < names.length) {
-                var globalName = names[index++];
-                if (!this.hasProperty(context.globalObject, globalName)) {
-                    this.defineDataProperty(context.globalObject, globalName,
-                        undefined, HeapRecords.Attributes.WRITABLE |
-                        HeapRecords.Attributes.ENUMERABLE |
-                        HeapRecords.Attributes.CONFIGURABLE);
-                }
-            }
+            this.declareGlobalBindings(context, names, functions, true);
             return;
         }
         var bindingObjectAddress = this.heapRecords.environmentObject(
@@ -4540,7 +4571,7 @@
             context = this.contexts.length ? this.contexts[0] : null;
         }
         var globalObject = context ? context.globalObject : this.globalObject;
-        if (!this.hasOwnProperty(globalObject, name)) {
+        if (!this.hasProperty(globalObject, name)) {
             throw new ReferenceError(name + " is not defined");
         }
         return this.getProperty(globalObject, name);

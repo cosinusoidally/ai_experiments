@@ -938,6 +938,11 @@
                                         this.runtime.arrayToHost(
                                             guestDeclarations);
                                 }
+                                var guestFunctions = this.runtime.getProperty(compiledEval,
+                                    "__guestVMEvalFunctionDeclarations");
+                                if (guestFunctions && guestFunctions.guestType === "array") {
+                                    evalProgram.evalFunctionDeclarations = this.runtime.arrayToHost(guestFunctions);
+                                }
                             } else {
                                 evalProgram = frame.context.compileEval(
                                     args[0], "<eval>", !!frame.program.strict,
@@ -946,7 +951,7 @@
                             if (evalProgram.evalDeclarations) {
                                 this.runtime.declareEvalBindings(
                                     frame.context, frame.environment,
-                                    evalProgram.evalDeclarations);
+                                    evalProgram.evalDeclarations, evalProgram.evalFunctionDeclarations);
                             }
                             var evalReceiver = this.runtime.evalThisBinding(
                                 frame.context, frame.environment);
