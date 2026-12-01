@@ -1,5 +1,13 @@
 # Octane guest-VM bring-up and performance approach
 
+2026-12-01, with references / native named operations (contract 136):
+**15/15 quick correctness groups pass**, serial packaged Linux executable
+processes with the source snapshot pathname absent. Includes RegExp,
+Mandreel/latency, PdfJS, Gameboy, zlib and Typescript. No fresh stock scores
+are claimed. Receipts: ignored artifacts/with-final-octane-*.log. Full
+Test262 is 3292/3292; exact ECMA gains and the retained dictionary watchdog
+failure are recorded separately in ECMA_TESTS_STATUS.md.
+
 2026-12-01, call setup (`163fa22`, contract 134): **15/15 quick correctness
 groups pass**, in fresh serial executable processes, including Mandreel and
 latency, RegExp, PdfJS, Gameboy, zlib and Typescript. Stock Richards: **99.6**

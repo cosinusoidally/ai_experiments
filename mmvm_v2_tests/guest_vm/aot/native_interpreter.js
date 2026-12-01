@@ -293,6 +293,7 @@
     RuntimeSupportLayout.ARGUMENTS_KEY = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.RESTRICTED_PROPERTY_MESSAGE = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.NULL_PROPERTY_MESSAGE = RuntimeSupportLayout.COUNT++;
+    RuntimeSupportLayout.TO_OBJECT_NULL_MESSAGE = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.ARRAY_PUSH_GENERIC = RuntimeSupportLayout.COUNT++;
     var RUNTIME_SUPPORT_ARRAY_PUSH_GENERIC = RuntimeSupportLayout.ARRAY_PUSH_GENERIC;
     RuntimeSupportLayout.ARRAY_SLICE_GENERIC = RuntimeSupportLayout.COUNT++;
@@ -857,11 +858,20 @@
             } else if (opcode === Bytecode.ENTER_WITH) {
                 var withSourceIndex = load32(bytecodeAddress + (pc + FIRST_OPERAND) * WORD_BYTES);
                 var withSource = bytecodeRegisterCellAddress(0, registerAddress, withSourceIndex);
-                if (valueCellTag(0, withSource) !== VALUE_TAG_REFERENCE) return unsupportedDiagnosticExitKernel(
-                    heapBase, state, frame, pc, opcode, initialBudget - budget);
-                var withObject = valueCellReference(0, withSource);
-                if (objectReferenceIsObjectKernel(heapBase, withObject) === 0) return unsupportedDiagnosticExitKernel(
-                    heapBase, state, frame, pc, opcode, initialBudget - budget);
+                var withSourceTag = valueCellTag(0, withSource);
+                var withObject = 0;
+                if (withSourceTag === VALUE_TAG_REFERENCE &&
+                        objectReferenceIsObjectKernel(heapBase, valueCellReference(0, withSource)) !== 0) {
+                    withObject = valueCellReference(0, withSource);
+                } else {
+                    if (withSourceTag === VALUE_TAG_UNDEFINED || withSourceTag === VALUE_TAG_NULL) return typeErrorAtInstructionKernel(
+                        heapBase, state, frame, pc, opcode, initialBudget - budget,
+                        stringSupport, RuntimeSupportLayout.TO_OBJECT_NULL_MESSAGE);
+                    var withBox = engineScratchRightAddress(heapBase, state);
+                    if (boxPrimitiveKernel(heapBase, state, withBox, withSource, stringSupport) === 0) return unsupportedDiagnosticExitKernel(
+                        heapBase, state, frame, pc, opcode, initialBudget - budget);
+                    withObject = valueCellReference(0, withBox);
+                }
                 var withEnvironment = allocateObjectEnvironmentKernel(heapBase, state, environment, withObject);
                 if (withEnvironment === 0) return unsupportedDiagnosticExitKernel(
                     heapBase, state, frame, pc, opcode, initialBudget - budget);
@@ -882,7 +892,7 @@
                     heapBase, state, frame, pc, opcode, initialBudget - budget);
                 if (recordType(heapBase, valueCellReference(0, receiverNameCell)) !== RecordLayout.HEAP_TYPE_STRING) return unsupportedDiagnosticExitKernel(
                     heapBase, state, frame, pc, opcode, initialBudget - budget);
-                var resolvedReceiver = namedCallReceiverKernel(heapBase, state, environment, receiverNameCell, stringSupport);
+                var resolvedReceiver = namedBindingObjectKernel(heapBase, state, environment, receiverNameCell, stringSupport, 1);
                 if (resolvedReceiver === RecordLayout.LEXICAL_LOOKUP_UNSUPPORTED) return unsupportedDiagnosticExitKernel(
                     heapBase, state, frame, pc, opcode, initialBudget - budget);
                 var receiverDestination = bytecodeRegisterCellAddress(0, registerAddress, receiverTargetIndex);
@@ -904,14 +914,30 @@
                 var globalProperty = 0;
                 var namedBindingCell = 0;
                 if (opcode === Bytecode.GET_NAME) {
-                    namedBindingCell = resolveNamedBindingCellKernel(heapBase, state, environment, globalKey);
-                    if (namedBindingCell === RecordLayout.LEXICAL_LOOKUP_UNSUPPORTED) return unsupportedDiagnosticExitKernel(
+                    var bindingObject = namedBindingObjectKernel(heapBase, state, environment, globalKeyCell, stringSupport, 0);
+                    if (bindingObject === RecordLayout.LEXICAL_LOOKUP_UNSUPPORTED) return unsupportedDiagnosticExitKernel(
                         heapBase, state, frame, pc, opcode, initialBudget - budget);
+                    if (bindingObject !== 0) {
+                        var bindingObjectCell = engineScratchRightAddress(heapBase, state);
+                        setValueCellReference(bindingObjectCell, bindingObject);
+                        var bindingGet = executeNamedPropertyGetKernel(heapBase, state, frame, pc, opcode,
+                            initialBudget - budget, bindingObjectCell, globalKeyCell,
+                            bytecodeRegisterCellAddress(0, registerAddress, globalTargetIndex),
+                            stringSupport, arrayLengthKey, arrayPrototype, OwnDataProbeResult.NEEDS_FULL_LOOKUP);
+                        if (bindingGet === PropertyInstructionResult.FRAME_ENTERED) return resumeEnteredPropertyFrameKernel(
+                            heapBase, state, initialBudget - budget);
+                        if (bindingGet !== PropertyInstructionResult.COMPLETED) return bindingGet;
+                        globalProperty = PROPERTY_FOUND_SENTINEL;
+                    } else {
+                        namedBindingCell = resolveNamedBindingCellKernel(heapBase, state, environment, globalKey);
+                        if (namedBindingCell === RecordLayout.LEXICAL_LOOKUP_UNSUPPORTED) return unsupportedDiagnosticExitKernel(
+                            heapBase, state, frame, pc, opcode, initialBudget - budget);
+                    }
                 }
                 if (namedBindingCell !== 0) {
                     copyValueCell(bytecodeRegisterCellAddress(0, registerAddress, globalTargetIndex), namedBindingCell);
                     globalProperty = PROPERTY_FOUND_SENTINEL;
-                } else globalProperty = findCachedOwnObjectPropertyKernel(
+                } else if (globalProperty === 0) globalProperty = findCachedOwnObjectPropertyKernel(
                     heapBase, state, globalObject, globalKey);
                 var globalAccessor = 0;
                 if (globalProperty > 0) {
@@ -968,6 +994,18 @@
                 } else {
                     pc = pc + THREE_WORD_INSTRUCTION;
                 }
+            } else if (opcode === Bytecode.SET_NAME) {
+                var bindingSetNameIndex = load32(bytecodeAddress + (pc + FIRST_OPERAND) * WORD_BYTES);
+                var bindingSetSourceIndex = load32(bytecodeAddress + (pc + SECOND_OPERAND) * WORD_BYTES);
+                var bindingSetName = heapBase + constantCells + bindingSetNameIndex * RecordLayout.VALUE_CELL_BYTES;
+                var bindingSetSource = bytecodeRegisterCellAddress(0, registerAddress, bindingSetSourceIndex);
+                var bindingSetResult = setNamedBindingKernel(heapBase, state, frame, pc, opcode,
+                    initialBudget - budget, environment, bindingSetName, bindingSetSource,
+                    globalObject, stringSupport, arrayLengthKey, arrayPrototype);
+                if (bindingSetResult === PropertyInstructionResult.FRAME_ENTERED) return resumeEnteredPropertyFrameKernel(
+                    heapBase, state, initialBudget - budget);
+                if (bindingSetResult !== PropertyInstructionResult.COMPLETED) return bindingSetResult;
+                pc = pc + THREE_WORD_INSTRUCTION;
             } else if (opcode === Bytecode.SET_GLOBAL) {
                 var setGlobalConstantIndex = load32(
                     bytecodeAddress + (pc + FIRST_OPERAND) * WORD_BYTES);
@@ -1236,7 +1274,7 @@
                                     heapBase, state, frame, indexedDescriptorCell,
                                     arrayGetTarget, currentContext, stringSupport,
                                     arrayPrototype, bytecodeAddress, registerAddress, pc,
-                                    arrayGetObjectCell);
+                                    arrayGetObjectCell, FOUR_WORD_INSTRUCTION);
                                 if (indexedGetterEntered !== 1) {
                                     return unsupportedDiagnosticExitKernel(
                                         heapBase, state, frame, pc, opcode, initialBudget - budget);
@@ -1716,7 +1754,7 @@
                         frame, pc, opcode, initialBudget - budget, arraySetObjectCell,
                         arraySetKeyCell, instructionRegisterCellAddress(0, registerAddress,
                             Bytecode.SET_PROPERTY, THIRD_OPERAND, arraySetSourceIndex),
-                        stringSupport, arrayLengthKey, arrayPrototype);
+                        stringSupport, arrayLengthKey, arrayPrototype, InstructionWords.SET_PROPERTY);
                     if (sparseSetResult === PropertyInstructionResult.FRAME_ENTERED) {
                         return resumeEnteredPropertyFrameKernel(heapBase, state, initialBudget - budget);
                     }
@@ -1751,7 +1789,8 @@
                 } else {
                 var namedSetResult = executeNamedPropertySetKernel(heapBase, state, frame, pc, opcode,
                     initialBudget - budget, setPropertyObjectCell, setPropertyKeyCell,
-                    setPropertySourceCell, stringSupport, arrayLengthKey, arrayPrototype);
+                    setPropertySourceCell, stringSupport, arrayLengthKey, arrayPrototype,
+                    InstructionWords.SET_PROPERTY_CONST);
                 if (namedSetResult === PropertyInstructionResult.FRAME_ENTERED) {
                     return resumeEnteredPropertyFrameKernel(heapBase, state, initialBudget - budget);
                 }
@@ -3788,6 +3827,18 @@
                                              typeofSourceIndex),
                     stringSupport);
                 pc = pc + THREE_WORD_INSTRUCTION;
+            } else if (opcode === Bytecode.TYPEOF_NAME) {
+                var typeofNameTargetIndex = load32(bytecodeAddress + (pc + FIRST_OPERAND) * WORD_BYTES);
+                var typeofNameIndex = load32(bytecodeAddress + (pc + SECOND_OPERAND) * WORD_BYTES);
+                var typeofNameCell = heapBase + constantCells + typeofNameIndex * RecordLayout.VALUE_CELL_BYTES;
+                var typeofNameTarget = bytecodeRegisterCellAddress(0, registerAddress, typeofNameTargetIndex);
+                var typeofNameResult = typeofNamedBindingKernel(heapBase, state, frame, pc, opcode,
+                    initialBudget - budget, environment, typeofNameCell, typeofNameTarget,
+                    globalObject, stringSupport, arrayPrototype);
+                if (typeofNameResult === PropertyInstructionResult.FRAME_ENTERED) return resumeEnteredPropertyFrameKernel(
+                    heapBase, state, initialBudget - budget);
+                if (typeofNameResult !== PropertyInstructionResult.COMPLETED) return typeofNameResult;
+                pc = pc + THREE_WORD_INSTRUCTION;
             } else if (opcode === Bytecode.TYPEOF_GLOBAL) {
                 var typeofGlobalTargetIndex = load32(
                     bytecodeAddress +
@@ -3832,37 +3883,31 @@
                     return unsupportedExitKernel(
                         heapBase, state, frame, pc, opcode, (initialBudget - budget));
                 }
-                /* Static lexical bindings are compiled to the constant
-                 * false result and never reach DELETE_NAME. A dynamic
-                 * object environment (with/eval) still requires its full
-                 * environment-record lookup and therefore remains an
-                 * explicit semantic boundary. */
-                var deleteNameEnvironment = environment;
-                var deleteNameDynamicObject = 0;
-                while (deleteNameEnvironment !== 0) {
-                    if (environmentObjectKernel(
-                            heapBase, deleteNameEnvironment) !== 0) {
-                        deleteNameDynamicObject = 1;
-                        deleteNameEnvironment = 0;
-                    } else {
-                        deleteNameEnvironment = environmentParent(
-                            heapBase, deleteNameEnvironment);
-                    }
-                }
-                if (deleteNameDynamicObject !== 0) {
-                    return unsupportedExitKernel(
+                var deleteNameObject = namedBindingObjectKernel(heapBase, state, environment,
+                    deleteNameKeyCell, stringSupport, 0);
+                if (deleteNameObject === RecordLayout.LEXICAL_LOOKUP_UNSUPPORTED) return unsupportedExitKernel(
                         heapBase, state, frame, pc, opcode, (initialBudget - budget));
-                }
                 var deleteNameTarget = frameRegisterCellAddress(
                     heapBase, frame, deleteNameTargetIndex);
-                setValueCellReference(deleteNameTarget, globalObject);
-                var deleteNameResult = deletePropertyInstructionKernel(heapBase, state, frame, pc, opcode,
+                var deleteNameLocal = 0;
+                if (deleteNameObject === 0) {
+                    deleteNameLocal = resolveNamedBindingCellKernel(heapBase, state, environment, deleteNameKey);
+                    if (deleteNameLocal === RecordLayout.LEXICAL_LOOKUP_UNSUPPORTED) return unsupportedExitKernel(
+                        heapBase, state, frame, pc, opcode, initialBudget - budget);
+                    if (deleteNameLocal === 0) deleteNameObject = globalObject;
+                }
+                if (deleteNameLocal !== 0) {
+                    setValueCellFalse(deleteNameTarget);
+                } else {
+                    setValueCellReference(deleteNameTarget, deleteNameObject);
+                    var deleteNameResult = deletePropertyInstructionKernel(heapBase, state, frame, pc, opcode,
                         initialBudget - budget, stringSupport,
                         deleteNameTarget, deleteNameTarget,
                         deleteNameKeyCell,
                         programFlags(heapBase, currentProgram) &
                             PROGRAM_FLAG_STRICT, arrayLengthKey, arrayPrototype);
-                if (deleteNameResult !== PropertyDeleteResult.HANDLED) return deleteNameResult;
+                    if (deleteNameResult !== PropertyDeleteResult.HANDLED) return deleteNameResult;
+                }
                 pc = pc + THREE_WORD_INSTRUCTION;
             } else if (opcode === Bytecode.DELETE_PROPERTY) {
                 var deleteTargetIndex = load32(
@@ -5736,7 +5781,7 @@
      * and are never retained over a callback or allocation retry. */
     function executeNamedPropertySetKernel(heapBase, state, frame, pc, opcode,
             instructions, setPropertyObjectCell, setPropertyKeyCell, setPropertySourceCell,
-            stringSupport, arrayLengthKey, arrayPrototype) {
+            stringSupport, arrayLengthKey, arrayPrototype, instructionWords) {
         var currentProgram = frameProgram(heapBase, frame);
         var currentContext = frameContext(heapBase, frame);
         var registerAddress = frameRegisterCellAddress(heapBase, frame, 0);
@@ -5777,7 +5822,7 @@
         if (stringVirtualPropertyKindKernel(heapBase, setPropertyObject,
                 setPropertyNamedKey, stringSupport) !== 0) return rejectedPropertyWriteKernel(
             heapBase, state, frame, pc, opcode, instructions, stringSupport,
-            FOUR_WORD_INSTRUCTION, PropertyWriteAction.NON_WRITABLE);
+            instructionWords, PropertyWriteAction.NON_WRITABLE);
         /* Arguments objects share array storage but their length is
          * an ordinary property, not the virtual true-array length. */
         if (setPropertyObjectType === RecordLayout.HEAP_TYPE_ARRAY &&
@@ -5789,7 +5834,7 @@
                 if (assignedLengthEntry !== 0 && (ownPropertyEntryAttributesKernel(heapBase,
                         setPropertyObject, assignedLengthEntry) & PROPERTY_ATTRIBUTE_WRITABLE) === 0) return rejectedPropertyWriteKernel(
                     heapBase, state, frame, pc, opcode, instructions, stringSupport,
-                    FOUR_WORD_INSTRUCTION, PropertyWriteAction.NON_WRITABLE);
+                    instructionWords, PropertyWriteAction.NON_WRITABLE);
             }
             if (setArrayLengthKernel(heapBase, state, setPropertyObject,
                     setPropertySourceCell, arrayLengthKey) === 0) {
@@ -5799,7 +5844,7 @@
                 if (arrayLengthResult === 1) return PropertyInstructionResult.COMPLETED;
                 if (arrayLengthResult === DEFINE_PROPERTY_REJECTED) return rejectedPropertyWriteKernel(
                     heapBase, state, frame, pc, opcode, instructions, stringSupport,
-                    FOUR_WORD_INSTRUCTION, PropertyWriteAction.NON_WRITABLE);
+                    instructionWords, PropertyWriteAction.NON_WRITABLE);
                 return unsupportedExitKernel(heapBase, state, frame,
                     pc, opcode, instructions);
             }
@@ -5851,13 +5896,13 @@
                 if (sparseLengthEntry !== 0 && (ownPropertyEntryAttributesKernel(heapBase,
                         setPropertyObject, sparseLengthEntry) & PROPERTY_ATTRIBUTE_WRITABLE) === 0) return rejectedPropertyWriteKernel(
                     heapBase, state, frame, pc, opcode, instructions, stringSupport,
-                    FOUR_WORD_INSTRUCTION, PropertyWriteAction.NON_WRITABLE);
+                    instructionWords, PropertyWriteAction.NON_WRITABLE);
             }
             if (objectIsExtensibleKernel(heapBase, setPropertyObject) === 0) {
                     return rejectedPropertyWriteKernel(
                         heapBase, state, frame, pc, opcode,
                         instructions, stringSupport,
-                        FOUR_WORD_INSTRUCTION, PropertyWriteAction.NOT_EXTENSIBLE);
+                        instructionWords, PropertyWriteAction.NOT_EXTENSIBLE);
             }
             setPropertyRecord = appendOwnPropertyEntryKernel(
                 heapBase, state, setPropertyObject, setPropertyNamedKey,
@@ -5885,7 +5930,7 @@
                 heapBase, state, frame, setterCell, 0, CALL_OPERATION_CALL, CALL_DISCARD_RESULT,
                 currentContext, stringSupport, arrayPrototype,
                 bytecodeAddress, registerAddress, pc, framePC,
-                setPropertyObjectCell, FOUR_WORD_INSTRUCTION,
+                setPropertyObjectCell, instructionWords,
                 setterArgumentCell, 0);
             if (setPropertyAccessorEntered !== 1) {
                 return unsupportedDiagnosticExitKernel(
@@ -5894,7 +5939,7 @@
         } else if (setPropertyAction !== PropertyWriteAction.WRITE_DATA) {
             return rejectedPropertyWriteKernel(
                 heapBase, state, frame, pc, opcode, instructions,
-                stringSupport, FOUR_WORD_INSTRUCTION, setPropertyAction);
+                stringSupport, instructionWords, setPropertyAction);
         }
         if (setPropertyAccessorEntered === 1) return PropertyInstructionResult.FRAME_ENTERED;
             var setPropertyDestination = propertyDescriptorValueCell(0, setPropertyDescriptor);
@@ -6162,7 +6207,7 @@
                             propertyTargetCell, currentContext,
                             stringSupport, arrayPrototype,
                             bytecodeAddress, registerAddress, pc,
-                            propertyObjectCell);
+                            propertyObjectCell, opcodeInstructionWidthKernel(heapBase, opcode, stringSupport));
                         if (propertyAccessorEntered !== 1) {
                             return unsupportedDiagnosticExitKernel(
                                 heapBase, state, frame, pc, opcode,
@@ -6193,6 +6238,80 @@
         return 1;
     }
 
+    /* Opcode widths come from the same catalog as compiler/verifier layouts.
+     * Named environment operations are three words, not property ops' four. */
+    function opcodeInstructionWidthKernel(heapBase, opcode, stringSupport) {
+        var layout = valueCellReference(0, vectorCellAddress(heapBase, stringSupport,
+            RuntimeSupportLayout.BYTECODE_LAYOUT));
+        return valueCellInt32(0, vectorCellAddress(heapBase, layout,
+            opcode * BYTECODE_LAYOUT_STRIDE + BYTECODE_LAYOUT_WIDTH));
+    }
+
+    function setNamedBindingKernel(heapBase, state, frame, pc, opcode, instructions,
+            environment, nameCell, source, globalObject, stringSupport, lengthKey, arrayPrototype) {
+        if (valueCellTag(0, nameCell) !== VALUE_TAG_REFERENCE) return unsupportedExitKernel(
+            heapBase, state, frame, pc, opcode, instructions);
+        var name = valueCellReference(0, nameCell);
+        if (recordType(heapBase, name) !== RecordLayout.HEAP_TYPE_STRING) return unsupportedExitKernel(
+            heapBase, state, frame, pc, opcode, instructions);
+        var object = namedBindingObjectKernel(heapBase, state, environment, nameCell, stringSupport, 0);
+        if (object === RecordLayout.LEXICAL_LOOKUP_UNSUPPORTED) return unsupportedExitKernel(
+            heapBase, state, frame, pc, opcode, instructions);
+        if (object === 0) {
+            var cell = resolveNamedBindingCellKernel(heapBase, state, environment, name);
+            if (cell === RecordLayout.LEXICAL_LOOKUP_UNSUPPORTED) return unsupportedExitKernel(
+                heapBase, state, frame, pc, opcode, instructions);
+            if (cell !== 0) {
+                copyValueCell(cell, source);
+                return PropertyInstructionResult.COMPLETED;
+            }
+            object = globalObject;
+            if ((programFlags(heapBase, frameProgram(heapBase, frame)) & PROGRAM_FLAG_STRICT) !== 0 &&
+                    namedPropertyOwnerKernel(heapBase, state, object, name) === 0) {
+                var errorCell = engineScratchLeftAddress(heapBase, state);
+                if (allocateReferenceErrorKernel(heapBase, state, errorCell, name, stringSupport) === 0 ||
+                        unwindExceptionKernel(heapBase, state, frame, errorCell) === 0) return unsupportedExitKernel(
+                    heapBase, state, frame, pc, opcode, instructions);
+                setEngineInstructions(heapBase, state, instructions + 1);
+                setEngineExitReason(heapBase, state, NATIVE_INTERNAL_RESUME);
+                return NATIVE_INTERNAL_RESUME;
+            }
+        }
+        var receiver = engineScratchRightAddress(heapBase, state);
+        setValueCellReference(receiver, object);
+        return executeNamedPropertySetKernel(heapBase, state, frame, pc, opcode,
+            instructions, receiver, nameCell, source, stringSupport, lengthKey, arrayPrototype,
+            opcodeInstructionWidthKernel(heapBase, opcode, stringSupport));
+    }
+
+    function typeofNamedBindingKernel(heapBase, state, frame, pc, opcode, instructions,
+            environment, nameCell, target, globalObject, stringSupport, arrayPrototype) {
+        if (valueCellTag(0, nameCell) !== VALUE_TAG_REFERENCE) return unsupportedExitKernel(
+            heapBase, state, frame, pc, opcode, instructions);
+        var name = valueCellReference(0, nameCell);
+        if (recordType(heapBase, name) !== RecordLayout.HEAP_TYPE_STRING) return unsupportedExitKernel(
+            heapBase, state, frame, pc, opcode, instructions);
+        var object = namedBindingObjectKernel(heapBase, state, environment, nameCell, stringSupport, 0);
+        if (object === RecordLayout.LEXICAL_LOOKUP_UNSUPPORTED) return unsupportedExitKernel(
+            heapBase, state, frame, pc, opcode, instructions);
+        if (object === 0) {
+            var cell = resolveNamedBindingCellKernel(heapBase, state, environment, name);
+            if (cell === RecordLayout.LEXICAL_LOOKUP_UNSUPPORTED) return unsupportedExitKernel(
+                heapBase, state, frame, pc, opcode, instructions);
+            if (cell !== 0 || namedPropertyOwnerKernel(heapBase, state, globalObject, name) === 0) {
+                var converted = typeofValueKernel(heapBase, target, cell, stringSupport);
+                return PropertyInstructionResult.COMPLETED;
+            }
+            object = globalObject;
+        }
+        var receiver = engineScratchRightAddress(heapBase, state);
+        setValueCellReference(receiver, object);
+        if (enterPropertyOperationKernel(heapBase, state, frame, pc, PropertyOperation.TYPEOF,
+                target, receiver, nameCell, 0, stringSupport, arrayPrototype) === 0) return unsupportedExitKernel(
+            heapBase, state, frame, pc, opcode, instructions);
+        return PropertyInstructionResult.FRAME_ENTERED;
+    }
+
     /* Cold property continuations use normal traced guest activations. Their
      * caller owns the operand cells until entry completes. Reservation never
      * collects inline: failure retries the untouched opcode after collection.
@@ -6200,6 +6319,10 @@
      * execution can suspend; no untraced host array or retry marker is used. */
     function enterPropertyOperationKernel(heapBase, state, frame, pc, operation,
             targetCell, first, second, third, stringSupport, arrayPrototype) {
+        var code = executionBytecodeAddressKernel(heapBase, state, frameProgram(heapBase, frame), stringSupport);
+        if (code === 0) return 0;
+        var opcode = load32(code + pc * WORD_BYTES);
+        var instructionWords = opcodeInstructionWidthKernel(heapBase, opcode, stringSupport);
         var support = stringSupport;
         var operationsCell = vectorCellAddress(heapBase, support, RuntimeSupportLayout.PROPERTY_OPERATIONS);
         if (valueCellTag(0, operationsCell) !== RecordLayout.VALUE_TAG_REFERENCE) return 0;
@@ -6230,7 +6353,7 @@
         return bytecodeCallKernel(heapBase, state, frame, callable, 0,
             CALL_OPERATION_CALL, targetIndex, context, stringSupport, arrayPrototype,
             0, vectorCellAddress(heapBase, values, 0), pc, frame + FRAME_PC,
-            receiver, FOUR_WORD_INSTRUCTION, 0, descriptors);
+            receiver, instructionWords, 0, descriptors);
     }
 
     function resumeEnteredPropertyFrameKernel(heapBase, state, instructions) {
@@ -6244,13 +6367,13 @@
      * entry; a present getter creates a normal traced activation. */
     function enterPropertyGetterKernel(heapBase, state, frame, getter, targetCell,
             currentContext, stringSupport, arrayPrototype, bytecodeAddress,
-            registers, pc, receiver) {
+            registers, pc, receiver, instructionWords) {
         setEngineCallRejectReason(heapBase, state, CALL_REJECT_NONE);
         var targetIndex = divideI32(targetCell - frameRegisterCellAddress(heapBase, frame, 0),
             RecordLayout.VALUE_CELL_BYTES);
         return bytecodeCallKernel(heapBase, state, frame, getter, 0, CALL_OPERATION_CALL,
             targetIndex, currentContext, stringSupport, arrayPrototype, bytecodeAddress,
-            registers, pc, frame + FRAME_PC, receiver, FOUR_WORD_INSTRUCTION, 0, 0);
+            registers, pc, frame + FRAME_PC, receiver, instructionWords, 0, 0);
     }
 
     function intrinsicCallKernel(
@@ -18729,6 +18852,9 @@
             propertyKeyNeedsConversionKernel: propertyKeyNeedsConversionKernel,
             enterPropertyOperationKernel: enterPropertyOperationKernel,
             executeNamedPropertyGetKernel: executeNamedPropertyGetKernel,
+            opcodeInstructionWidthKernel: opcodeInstructionWidthKernel,
+            setNamedBindingKernel: setNamedBindingKernel,
+            typeofNamedBindingKernel: typeofNamedBindingKernel,
             tryOwnDataPropertyGetKernel: tryOwnDataPropertyGetKernel,
             tryOwnDataPropertySetKernel: tryOwnDataPropertySetKernel,
             executeNamedPropertySetKernel: executeNamedPropertySetKernel,
@@ -19081,6 +19207,10 @@
                 preparedSource: preparedKernelSource,
                 constantBindings: kernelConstants,
                 constantNamespaces: {
+                    InstructionWords: {
+                        SET_PROPERTY: Bytecode.WIDTHS[Bytecode.SET_PROPERTY],
+                        SET_PROPERTY_CONST: Bytecode.WIDTHS[Bytecode.SET_PROPERTY_CONST]
+                    },
                     PropertyOperation: PropertyOperations.slots,
                     PropertyInstructionResult: PropertyInstructionResult,
                     OwnDataProbeResult: OwnDataProbeResult,
@@ -19374,6 +19504,9 @@
         runtime.valueCells.writeReferenceAt(runtime.heapRecords.vectorCell(
             this.stringSupportAddress, RuntimeSupportLayout.NULL_PROPERTY_MESSAGE),
             runtime.internStringAddress("cannot read property of null or undefined"));
+        runtime.valueCells.writeReferenceAt(runtime.heapRecords.vectorCell(
+            this.stringSupportAddress, RuntimeSupportLayout.TO_OBJECT_NULL_MESSAGE),
+            runtime.internStringAddress("cannot convert null or undefined to object"));
         runtime.valueCells.writeReferenceAt(runtime.heapRecords.vectorCell(
             this.stringSupportAddress, RuntimeSupportLayout.WRITE_NO_SETTER_MESSAGE),
             runtime.internStringAddress("property has no setter"));

@@ -22,6 +22,14 @@ remove any escaping closure's binding cell.
 
 ## Execution-context this and eval
 
+Dynamic calls resolved through with object environments preserve their implicit
+receiver in an ordinary traced register before reading the callable or
+evaluating arguments. GET_NAME_RECEIVER and CALL_EVAL keep receiver selection
+separate from syntactic direct-eval eligibility. Named property operations
+reuse existing property continuations with catalog-derived instruction widths.
+See [with-references.md](with-references.md), including the remaining native-only
+direct-eval limitation; semantic guest support is not a new host-VM service.
+
 Ordinary function bodies resolve `this` to their dedicated activation slot.
 Global/eval bytecode also uses `GET_THIS`. From contract 131 that instruction
 finds the nearest enclosing function activation's `this` slot, skipping catch

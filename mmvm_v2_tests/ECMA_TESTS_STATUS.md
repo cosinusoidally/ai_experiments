@@ -2,6 +2,35 @@
 
 ## Current target: all Node-passing files except Date first
 
+### With references and native named operations, 2026-12-01
+
+- Contract 136, full serial UTC executable repeat: **1075 passed / 254 failed
+  (26 timeouts included) / four existing skips / zero unrun**. Process
+  **554.55 s / 529660 KiB**, versus 555.44 s / 529564 KiB at contract 134.
+  The exact raw column is `with_native_2026_12_01`.
+- Six gained files: `ecma/ExecutionContexts/10.1.4-10.js`,
+  `ecma/ExecutionContexts/10.2.2-2.js`, `ecma/GlobalObject/15.1.2.1-2.js`,
+  `ecma/Statements/12.10-1.js`, `ecma/Statements/12.10.js`, and
+  `ecma_2/Statements/try-006.js`. All six pass the retained Node reference.
+- One lost full-run pass: dictionary-redefinition partition 8 hit the unchanged
+  ten-second watchdog. The first candidate also timed out; both raw columns
+  retain the failure. Focused candidate partitions 7/8 pass in 8237.638 /
+  9540.832 ms. A fresh focused pre-change baseline partition 8 passes in
+  **9995.389 ms**. These observations show fragile watchdog headroom, not proof
+  that the full-run failure is resolved; retries do not replace matrix results.
+- Exact Node parity: **1041 common / 177 Node-only / 34 guest-only**.
+  Node-only includes 46 extension-directory files, 81 Date-directory files,
+  and **50 other files**. Unicode and extensions were not implemented here.
+- The architecture, scope ownership fix, native continuation widths and remaining
+  native-only direct-eval limitation are documented in
+  guest_vm/docs/with-references.md. Full Test262 passes **3292/3292** in
+  **327.74 s / 578756 KiB**, all fifteen Octane quick correctness groups pass,
+  and all seven standalone program plus eleven demo/server gates pass with
+  the source snapshot pathname absent. Node core passes 15 programs / 321
+  assertions. Bounded GC: 30 audits, 145271 edges, 254 property-index audits,
+  84 embedding collections, maximum bump 460168 under an 8 MiB cap, no
+  corruption detected. js_min core and build identity remain in progress.
+
 ### Call setup and program-owned register images, 2026-12-01
 
 - Contract 134, full serial UTC executable run: **1070 passed / 259 failed

@@ -30,7 +30,7 @@ prototype, global binding name or property shape. Changing those public
 properties cannot change `[[Class]]`. `Records.ObjectClassNames` is the
 authoritative native tag-string inventory; the runtime-support vector reserves
 its length dynamically. Adding class tags changes the native interpreter
-contract (currently 134), so old compiled snapshots cannot silently reuse an
+contract (currently 136), so old compiled snapshots cannot silently reuse an
 incompatible support-vector layout.
 
 `Heap` tracks the logical allocation limit, reserved maximum, bump, reusable
@@ -361,6 +361,14 @@ lookup, eval, with and arguments aliasing require environment-aware paths.
 Scope/name data is part of the traced graph, including binding-name vectors.
 `lexical_environment_kernel.js` implements native resolution; host metadata
 is not a substitute for a missing heap edge.
+
+With object environments have zero declarative slots and carry the named
+`EnvironmentFlags.PROVIDE_THIS` flag. Their scope-data edge owns the binding
+object; the parent edge retains the enclosing scope. Auxiliary objects for
+eval-added variables do not acquire that flag. Adopting a zero-slot native
+environment must not copy the caller's slot map onto it. See
+[dynamic references](with-references.md) for native lookup, implicit receivers
+and the distinction between the binding object and a property-owning prototype.
 
 A `FRAME` holds program, environment, caller, PC, return destination,
 register count, handler chain, context and inline tagged registers. A handler

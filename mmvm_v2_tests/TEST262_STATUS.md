@@ -1,5 +1,16 @@
 # Test262 status
 
+2026-12-01, with references / native named operations (contract 136):
+
+- Full serial UTC packaged executable: **3292/3292 passed**, zero failures,
+  timeouts or unrun, unchanged corpus/harness/limits.
+- Process **327.74 s / 578756 KiB**, harness **327106.177 ms**, summed tests
+  **310784.329 ms**. Preceding contract 134: 347.52 s / 578528 KiB.
+  These are unpaired observations, not a general speedup claim.
+- Raw receipt: ignored artifacts/with-final-test262.log/.time. Source snapshot
+  pathname absent during execution. ECMA gains six semantic passes but retains
+  a dictionary partition 8 watchdog loss; see ECMA_TESTS_STATUS.md.
+
 2026-12-01, call setup / program-owned register images (`163fa22`, contract 134):
 
 - Full serial UTC executable: **3292/3292 passed**, zero failures, timeouts,

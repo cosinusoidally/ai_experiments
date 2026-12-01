@@ -81,7 +81,7 @@
     /* ImplicitThisValue belongs to the object environment, not whichever
      * prototype owns the property. HasProperty does not invoke getters.
      * Stop at declarative bindings too: they shadow outer with objects. */
-    function namedCallReceiverKernel(heapBase, state, environment, nameCell, stringSupport) {
+    function namedBindingObjectKernel(heapBase, state, environment, nameCell, stringSupport, receiverOnly) {
         var name = valueCellReference(0, nameCell);
         var objectCell = engineScratchLeftAddress(heapBase, state);
         var foundCell = engineScratchRightAddress(heapBase, state);
@@ -94,7 +94,8 @@
                 if (hasPropertyKernel(heapBase, state, foundCell, nameCell, objectCell,
                         lengthKey, stringSupport) === 0) return LEXICAL_LOOKUP_UNSUPPORTED;
                 if (valueCellTag(0, foundCell) === VALUE_TAG_TRUE) {
-                    if ((recordFlags(heapBase, environment) & ENVIRONMENT_PROVIDE_THIS_FLAG) !== 0) return object;
+                    if (receiverOnly === 0 ||
+                            (recordFlags(heapBase, environment) & ENVIRONMENT_PROVIDE_THIS_FLAG) !== 0) return object;
                     return 0;
                 }
             }
@@ -195,7 +196,7 @@
 
     var exports = {functions: {
         environmentThisCellKernel: environmentThisCellKernel,
-        namedCallReceiverKernel: namedCallReceiverKernel,
+        namedBindingObjectKernel: namedBindingObjectKernel,
         environmentNamedSlotCellKernel: environmentNamedSlotCellKernel,
         allocateObjectEnvironmentKernel: allocateObjectEnvironmentKernel,
         resolveNamedBindingCellKernel: resolveNamedBindingCellKernel,
