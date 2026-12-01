@@ -2,6 +2,50 @@
 
 ## Current target: all Node-passing files except Date first
 
+### Builtin singleton class identity, 2026-12-01
+
+- Contract 133, complete serial UTC executable run: **1068 passed / 261
+  failed (27 timeouts included) / four existing skips / zero unrun**.
+  Process **586.39 s / 529584 KiB**, harness 586064.421 ms. Previous full
+  run: 565.31 s / 529560 KiB. These are unpaired observations.
+- Four gained files: `ecma/ObjectObjects/15.2.4.2.js` and
+  `ecma/String/15.5.4.7-2.js`, `15.5.4.8-1.js`, `15.5.4.9-1.js`.
+  Only the first passes the retained Node reference; the other three still
+  fail that control. This is not four Node-parity gains.
+- One full-run timeout loss: dictionary-redefinition-7-of-8. Serial focused
+  control/candidate repeats both pass: **9635.540 / 9734.271 ms** under the
+  unchanged ten-second watchdog. The old accepted observation was 8966.388
+  ms. Headroom remains fragile; the full-run failure is retained, not replaced
+  with the retry. Full matrix: **1034 common / 184 Node-only / 34 guest-only**.
+- Math and JSON now carry internal class flags, read by both portable and
+  native Object.prototype.toString. No inference from public names,
+  prototypes or constructors, no added per-object payload and no host
+  language callback. The string-support inventory reserves its size from
+  the shared class-name table. Date is unchanged; the Math assertions in
+  `15.5.4.6-2.js` pass but its existing Date-format assertion still fails.
+- `class_tags_2026_12_01` in ECMA_TEST_RESULTS.tsv preserves all 1333 raw
+  outcomes. Raw receipts: ignored artifacts/class-tags-ecma.*, plus
+  class-tags-control-dict7.log and class-tags-repeat-dict7.log.
+- Node core: 15 guest programs / 321 assertions, context and demo-path gates
+  pass. Seven standalone program gates (including bounded GC corruption
+  checks, frontend, raw FFI and demo8 I/O) pass with the source snapshot
+  pathname absent. All eleven demo/server gates also pass, including demo8
+  garage/free-drive paths, as do JSON 12/12 files (908 assertions).
+- Full Test262: **3292/3292**, zero fail/timeout/unrun; process **362.44 s /
+  578368 KiB**, harness 361700.884 ms. Previous 355.05 s / 578424 KiB.
+  Logs: ignored artifacts/class-tags-test262.*, class-tags-programs* and
+  class-tags-apps*. No C, demo or external corpus modifications.
+- Final Node/js_min/genuine-self-build snapshots are bit-identical:
+  **7949816 bytes**, SHA-256
+  `58e6c051ddd227f763faa6d0bdf780bb8c5b64c20e13b97aa5dd7a5641624608`.
+  Node **5.37 s / 330920 KiB**, js_min **97.04 s / 379904 KiB**,
+  self-build **90.30 s / 500860 KiB**. Previous observations were 5.81 s /
+  319588 KiB, 96.55 s / 383412 KiB, 87.73 s / 500900 KiB respectively.
+  The only source difference between the suite-tested image and final build
+  is comment wrapping; all **729821 native-code bytes** compare identical.
+  Octane's last complete quick-correctness receipt remains the preceding
+  checkpoint, not a newly claimed all-benchmark run for this change.
+
 ### Apply, calling contexts and free-index summaries, 2026-11-30
 
 - Contract 132, complete serial `TZ=UTC` executable run: **1065 passed /

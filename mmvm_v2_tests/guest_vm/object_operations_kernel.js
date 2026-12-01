@@ -291,8 +291,8 @@
         return 1;
     }
     /* ES5.1 [[Class]] is not inferred from an object's public prototype or
-     * constructor. Date/Error identity lives in object-record flags; wrapper
-     * primitives and Arguments already have dedicated internal storage. */
+     * constructor. Builtin singleton and Date/Error identity lives in object
+     * record flags; wrappers and Arguments have dedicated internal storage. */
     function objectClassIndexKernel(heapBase, receiver, stringSupport) {
         var tag = valueCellTag(0, receiver);
         if (tag === VALUE_TAG_UNDEFINED) return OBJECT_CLASS_UNDEFINED;
@@ -312,6 +312,8 @@
             var classFlags = recordFlags(heapBase, object);
             if ((classFlags & OBJECT_CLASS_DATE_FLAG) !== 0) return OBJECT_CLASS_DATE;
             if ((classFlags & OBJECT_CLASS_ERROR_FLAG) !== 0) return OBJECT_CLASS_ERROR;
+            if ((classFlags & OBJECT_CLASS_MATH_FLAG) !== 0) return OBJECT_CLASS_MATH;
+            if ((classFlags & OBJECT_CLASS_JSON_FLAG) !== 0) return OBJECT_CLASS_JSON;
             var wrapped = primitiveWrapperValueCellKernel(heapBase, object, stringSupport);
             if (wrapped !== 0) {
                 var wrappedTag = valueCellTag(0, wrapped);

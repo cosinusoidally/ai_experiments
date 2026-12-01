@@ -429,18 +429,20 @@
     /* Executable compatibility changes independently of the heap layout.
      * Bump when native kernel/backend semantics change: loaders deliberately
      * do not fingerprint current sources at startup. */
-    Records.NativeInterpreterContractVersion = 132;
+    Records.NativeInterpreterContractVersion = 133;
     Records.HeapSizePolicy = Heap.SizePolicy;
     Records.ProgramDebugLayout = ProgramDebugLayout;
     /* Ordinary-object header flags retain internal [[Class]] identity even
      * after a public prototype change. Other record kinds have their own
      * flag namespaces (strings, frames and property storage). */
-    Records.ObjectClassFlags = {DATE: 1, ERROR: 2, PRIMITIVE_WRAPPER: 4};
+    Records.ObjectClassFlags = {DATE: 1, ERROR: 2, PRIMITIVE_WRAPPER: 4,
+        MATH: 8, JSON: 16};
     /* Non-ordinary object records have no extensibility payload word. This
      * bit belongs only to their header namespace, never ordinary objects. */
     Records.ExoticObjectFlags = {NON_EXTENSIBLE: 0x40000000};
     Records.ObjectClassNames = ["Object", "Undefined", "Null", "Boolean",
-        "Number", "String", "Array", "Arguments", "Function", "RegExp", "Date", "Error"];
+        "Number", "String", "Array", "Arguments", "Function", "RegExp", "Date", "Error",
+        "Math", "JSON"];
     Records.ObjectClassConstants = {};
     var objectClassIndex = 0;
     while (objectClassIndex < Records.ObjectClassNames.length) {

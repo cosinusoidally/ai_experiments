@@ -1,5 +1,16 @@
 # Test262 status
 
+2026-12-01, Math/JSON internal class tags (contract 133):
+
+- Full serial UTC executable: **3292 executed / 3292 passed / zero failures,
+  timeouts, skips or unrun**. No corpus, harness or limit changes.
+- Process **362.44 s / 578368 KiB**, harness **361700.884 ms**, summed tests
+  **344579.632 ms**. Previous full observation: 355.05 s / 578424 KiB.
+  These are unpaired measurements, not a demonstrated CPU improvement.
+- Raw receipts: ignored artifacts/class-tags-test262.log and .time.
+  ECMA's raw full run and its fragile dictionary timeout/retry are recorded
+  separately in ECMA_TESTS_STATUS.md and the appended per-file matrix.
+
 2026-11-30, apply/context/free-index summary checkpoint (contract 132):
 
 - Full serial `TZ=UTC` executable run: **3292 executed / 3292 passed /

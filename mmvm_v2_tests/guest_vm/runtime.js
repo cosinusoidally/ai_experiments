@@ -418,6 +418,8 @@
         this.bufferSupport = new BufferSupport(this);
         this.typedArraySupport = new TypedArraySupport(this);
         this.jsonSupport = new JSONSupport(this);
+        this.linearHeap.setFlags(this.getGlobal("JSON").heapAddress,
+            HeapRecords.ObjectClassFlags.JSON);
         this.nativeInterpreter = options.nativeInterpreter ?
             new NativeInterpreter(this) : null;
         if (this.nativeInterpreter && this.datePrototype) {
@@ -3498,6 +3500,8 @@
                     var classFlags = runtime.linearHeap.flags(receiver.heapAddress);
                     if (classFlags & HeapRecords.ObjectClassFlags.DATE) return "[object Date]";
                     if (classFlags & HeapRecords.ObjectClassFlags.ERROR) return "[object Error]";
+                    if (classFlags & HeapRecords.ObjectClassFlags.MATH) return "[object Math]";
+                    if (classFlags & HeapRecords.ObjectClassFlags.JSON) return "[object JSON]";
                 }
                 if (boxedReceiver.found) {
                     if (typeof boxedReceiver.value === "string") {
@@ -4014,6 +4018,7 @@
         }
         this.setGlobal("Array", arrayConstructor);
         var math = this.makeObject();
+        this.linearHeap.setFlags(math.heapAddress, HeapRecords.ObjectClassFlags.MATH);
         function mathMethod(name, callback, intrinsicId) {
             runtime.defineBuiltinProperty(math, name,
                 runtime.makeNativeFunction("Math." + name, callback,

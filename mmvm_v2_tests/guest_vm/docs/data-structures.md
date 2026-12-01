@@ -21,6 +21,18 @@ flags (four 32-bit words). Allocations are 8-byte aligned and begin at offset
 specific to record kind. For example, string storage flags are not ordinary
 object `[[Class]]` bits or descriptor attributes.
 
+Ordinary-object class identity uses `Records.ObjectClassFlags`: Date, Error,
+primitive wrappers, and the Math/JSON singleton objects have named flags.
+Builtin installation sets the singleton flags before contexts receive those
+objects. Both portable `Object.prototype.toString` and the compiled
+`objectClassIndexKernel` read this metadata, never a public `constructor`,
+prototype, global binding name or property shape. Changing those public
+properties cannot change `[[Class]]`. `Records.ObjectClassNames` is the
+authoritative native tag-string inventory; the runtime-support vector reserves
+its length dynamically. Adding class tags changes the native interpreter
+contract (currently 133), so old compiled snapshots cannot silently reuse an
+incompatible support-vector layout.
+
 `Heap` tracks the logical allocation limit, reserved maximum, bump, reusable
 blocks and allocator-provider handoff. Runtime defaults are 64 MiB initially
 and 512 MiB maximum. Explicit `heapBytes` without `maxHeapBytes` makes the

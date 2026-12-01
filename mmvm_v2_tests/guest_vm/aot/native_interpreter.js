@@ -512,6 +512,8 @@
             NATIVE_APPLY_ARGUMENT_BASE: NATIVE_APPLY_ARGUMENT_BASE,
             OBJECT_CLASS_DATE_FLAG: HeapRecords.ObjectClassFlags.DATE,
             OBJECT_CLASS_ERROR_FLAG: HeapRecords.ObjectClassFlags.ERROR,
+            OBJECT_CLASS_MATH_FLAG: HeapRecords.ObjectClassFlags.MATH,
+            OBJECT_CLASS_JSON_FLAG: HeapRecords.ObjectClassFlags.JSON,
             OP_LAST: OP_LAST,
             PROFILE_OPCODES: profileOpcodes ? 1 : 0,
             ERROR_CONSTRUCTOR_PROTOTYPE_BASE: ERROR_CONSTRUCTOR_PROTOTYPE_BASE,
