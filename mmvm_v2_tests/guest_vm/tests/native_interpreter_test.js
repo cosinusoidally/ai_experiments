@@ -305,7 +305,7 @@
                     bindings: ["x", "arguments", "this"],
                     bindingSlots: {$x: 0, $arguments: 1, $this: 2},
                     parameters: [], parameterSlots: [], argumentsSlot: 1,
-                    thisSlot: 2, functionNameSlot: -1
+                    thisSlot: 2, selfBindingName: 0
                 };
                 if (localContext.runProgram(localProgram) !== 15) {
                     throw new Error("native lexical environment access mismatch");

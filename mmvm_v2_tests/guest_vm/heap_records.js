@@ -231,7 +231,7 @@
     var PROGRAM_REGISTER_COUNT = 20;
     var PROGRAM_ARGUMENTS_SLOT = 24;
     var PROGRAM_THIS_SLOT = 28;
-    var PROGRAM_FUNCTION_NAME_SLOT = 32;
+    var PROGRAM_SELF_BINDING_NAME = 32;
     var PROGRAM_METADATA = 36;
     var PROGRAM_FLAGS = 40;
     var PROGRAM_BINDING_COUNT = 44;
@@ -429,7 +429,7 @@
     /* Executable compatibility changes independently of the heap layout.
      * Bump when native kernel/backend semantics change: loaders deliberately
      * do not fingerprint current sources at startup. */
-    Records.NativeInterpreterContractVersion = 139;
+    Records.NativeInterpreterContractVersion = 140;
     Records.HeapSizePolicy = Heap.SizePolicy;
     Records.ProgramDebugLayout = ProgramDebugLayout;
     /* Ordinary-object header flags retain internal [[Class]] identity even
@@ -449,7 +449,7 @@
         Records.ObjectClassConstants["OBJECT_CLASS_" +
             Records.ObjectClassNames[objectClassIndex].toUpperCase()] = objectClassIndex++;
     }
-    Records.EnvironmentFlags = {SINGLE_BINDING: 1, DETACHED_ARGUMENTS: 2, PROVIDE_THIS: 4};
+    Records.EnvironmentFlags = {SINGLE_BINDING: 1, DETACHED_ARGUMENTS: 2, PROVIDE_THIS: 4, IMMUTABLE_BINDING: 8};
     Records.ContextFlags = {IMPLEMENTATION: 1};
     Records.HandlerFlags = {LEXICAL_BINDING: 1};
     Records.ArgumentsLayout = {UNMAPPED_ENVIRONMENT: 4294967295};
@@ -493,7 +493,7 @@
         PROGRAM_REGISTER_COUNT: Heap.HEADER_SIZE + PROGRAM_REGISTER_COUNT,
         PROGRAM_ARGUMENTS_SLOT: Heap.HEADER_SIZE + PROGRAM_ARGUMENTS_SLOT,
         PROGRAM_THIS_SLOT: Heap.HEADER_SIZE + PROGRAM_THIS_SLOT,
-        PROGRAM_FUNCTION_NAME_SLOT: Heap.HEADER_SIZE + PROGRAM_FUNCTION_NAME_SLOT,
+        PROGRAM_SELF_BINDING_NAME: Heap.HEADER_SIZE + PROGRAM_SELF_BINDING_NAME,
         PROGRAM_FLAGS: Heap.HEADER_SIZE + PROGRAM_FLAGS,
         PROGRAM_BINDING_COUNT: Heap.HEADER_SIZE + PROGRAM_BINDING_COUNT,
         PROGRAM_METADATA: Heap.HEADER_SIZE + PROGRAM_METADATA,
@@ -547,8 +547,10 @@
         PROGRAM_BINDING_NAMES_EDGE: 6,
         PROGRAM_DEBUG_EDGE: 7,
         PROGRAM_REGISTER_TEMPLATE_EDGE: 8,
+        PROGRAM_SELF_BINDING_NAME_EDGE: 9,
         LEXICAL_LOOKUP_UNSUPPORTED: -1,
         ENVIRONMENT_SINGLE_BINDING_FLAG: Records.EnvironmentFlags.SINGLE_BINDING,
+        ENVIRONMENT_IMMUTABLE_BINDING_FLAG: Records.EnvironmentFlags.IMMUTABLE_BINDING,
         CONTEXT_IMPLEMENTATION_FLAG: Records.ContextFlags.IMPLEMENTATION,
         ENVIRONMENT_PROVIDE_THIS_FLAG: Records.EnvironmentFlags.PROVIDE_THIS,
         ENVIRONMENT_DETACHED_ARGUMENTS_FLAG: Records.EnvironmentFlags.DETACHED_ARGUMENTS,
@@ -2804,7 +2806,7 @@
             layout.constantRegisters | 0, layout.bindingRegisters | 0,
             layout.parameterSlots | 0, layout.registerCount | 0,
             layout.argumentsSlot | 0, layout.thisSlot | 0,
-            layout.functionNameSlot | 0, layout.metadata | 0,
+            layout.selfBindingName | 0, layout.metadata | 0,
             layout.flags | 0, layout.bindingCount | 0,
             layout.source | 0, layout.bindingNames | 0,
             layout.debugReference | 0, 0];
@@ -2930,10 +2932,9 @@
         return value >= 2147483648 ? value - 4294967296 : value;
     };
 
-    Records.prototype.programFunctionNameSlot = function (program) {
-        var value = this.heap.readTrustedFieldU32(
-            program, PROGRAM_FUNCTION_NAME_SLOT, Heap.Types.PROGRAM);
-        return value >= 2147483648 ? value - 4294967296 : value;
+    Records.prototype.programSelfBindingName = function (program) {
+        return this.heap.readTrustedFieldU32(
+            program, PROGRAM_SELF_BINDING_NAME, Heap.Types.PROGRAM);
     };
 
     Records.prototype.allocateContext = function (globalObject) {
@@ -3842,6 +3843,7 @@
             reference(records.programSource(address));
             reference(records.programDebugReference(address));
             reference(records.programRegisterTemplate(address));
+            reference(records.programSelfBindingName(address));
         } else if (type === Heap.Types.CONTEXT) {
             reference(records.contextGlobal(address));
             reference(records.contextActiveFrame(address));

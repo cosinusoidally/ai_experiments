@@ -690,7 +690,7 @@
                     frame.pc = pc + 4;
                 } else if (opcode === op.SET_LOCAL) {
                     this.runtime.setEnvironmentSlot(frame.environment,
-                        code[pc + 1], code[pc + 2], registers[code[pc + 3]]);
+                        code[pc + 1], code[pc + 2], registers[code[pc + 3]], !!frame.program.strict);
                     frame.pc = pc + 4;
                 } else if (opcode === op.MOVE) {
                     /* Compiler temporaries and contiguous call arguments often

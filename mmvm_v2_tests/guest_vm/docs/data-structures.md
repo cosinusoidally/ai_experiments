@@ -30,7 +30,7 @@ prototype, global binding name or property shape. Changing those public
 properties cannot change `[[Class]]`. `Records.ObjectClassNames` is the
 authoritative native tag-string inventory; the runtime-support vector reserves
 its length dynamically. Adding class tags changes the native interpreter
-contract (currently 136), so old compiled snapshots cannot silently reuse an
+contract (currently 140), so old compiled snapshots cannot silently reuse an
 incompatible support-vector layout.
 
 `Heap` tracks the logical allocation limit, reserved maximum, bump, reusable
@@ -362,6 +362,15 @@ Scope/name data is part of the traced graph, including binding-name vectors.
 `lexical_environment_kernel.js` implements native resolution; host metadata
 is not a substitute for a missing heap edge.
 
+Named function expressions own a separate single-binding environment, flagged
+`SINGLE_BINDING | IMMUTABLE_BINDING`. Its cell refers to the callable, its
+scope-data edge to the interned name, and its parent to the creation scope.
+The callable closes over this environment; normal activations sit inside it.
+Parameters, var declarations and eval-added locals can therefore shadow the
+self-name without making that self-binding mutable. Strict writes to it throw
+TypeError; sloppy writes do nothing. Function declarations use their enclosing
+binding, not an additional self-binding in each activation.
+
 With object environments have zero declarative slots and carry the named
 `EnvironmentFlags.PROVIDE_THIS` flag. Their scope-data edge owns the binding
 object; the parent edge retains the enclosing scope. Auxiliary objects for
@@ -375,6 +384,12 @@ register count, handler chain, context and inline tagged registers. A handler
 records target/binding/continuation scope information. The context points to
 its published active frame. A native frame chain is executable state, not a
 debug-only copy of the portable `Execution.frames` array.
+
+The context's existing flags payload can mark an internal standard-library
+implementation context. Its closures retain that private lexical global.
+Context-sensitive eval/Function callbacks resolve the nearest application
+execution context instead of mistaking an implementation frame for the caller.
+The marker is not a new public JSContext option or an extra context allocation.
 
 ## Program storage
 
@@ -390,7 +405,11 @@ word to the traced register-initialization image; record size remains 80 bytes.
 Zero means not yet prepared. The image contains initial constants/undefined
 only, never mutable activation values. Program constant/mapping mutation
 invalidates it. See [call setup](call-setup-refactor.md) for ownership, GC and
-kernel bulk-copy semantics. Shell-policy
+kernel bulk-copy semantics. Contract 140 repurposes the former function-name
+activation-slot word into `PROGRAM_SELF_BINDING_NAME`, a traced STRING reference
+(zero when absent). Record size remains 80 bytes. Compiler descriptors expose
+the corresponding `selfBindingName` string/null, not the old functionNameSlot.
+Both collectors trace the new edge. Shell-policy
 compilation captures statement positions. Ordinary images retain filename and
 default position without enabling the larger statement map. This metadata is
 separate from function source, which remains available for `toString()`.

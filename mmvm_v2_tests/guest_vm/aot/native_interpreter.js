@@ -297,6 +297,7 @@
     RuntimeSupportLayout.TO_OBJECT_NULL_MESSAGE = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.GLOBAL_FUNCTION_DECLARATIONS_KEY = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.GLOBAL_DECLARATION_MESSAGE = RuntimeSupportLayout.COUNT++;
+    RuntimeSupportLayout.IMMUTABLE_BINDING_MESSAGE = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.ARRAY_PUSH_GENERIC = RuntimeSupportLayout.COUNT++;
     var RUNTIME_SUPPORT_ARRAY_PUSH_GENERIC = RuntimeSupportLayout.ARRAY_PUSH_GENERIC;
     RuntimeSupportLayout.ARRAY_SLICE_GENERIC = RuntimeSupportLayout.COUNT++;
@@ -3572,7 +3573,8 @@
                 var makeFunctionProgram = valueCellReference(
                     0, makeFunctionProgramCell);
                 var makeFunctionBytes = programCallableRecordBytesKernel(
-                    programFlags(heapBase, makeFunctionProgram) & PROGRAM_FLAG_STRICT);
+                    programFlags(heapBase, makeFunctionProgram) & PROGRAM_FLAG_STRICT,
+                    programSelfBindingName(heapBase, makeFunctionProgram));
                 if (reserveNativeAllocationKernel(
                         heapBase, state, makeFunctionBytes) === 0) {
                     return unsupportedExitKernel(
@@ -3591,8 +3593,9 @@
                     return unsupportedExitKernel(
                         heapBase, state, frame, pc, opcode, initialBudget - budget);
                 }
-                setFunctionClosure(heapBase, makeFunctionAddress,
-                                   environment);
+                if (programSelfBindingName(heapBase, makeFunctionProgram) !== 0) {
+                    setEnvironmentParent(heapBase, functionClosure(heapBase, makeFunctionAddress), environment);
+                } else setFunctionClosure(heapBase, makeFunctionAddress, environment);
                 setValueCellReference(frameRegisterCellAddress(
                     heapBase, frame, makeFunctionTargetIndex),
                     makeFunctionAddress);
@@ -4080,7 +4083,13 @@
                     return unsupportedExitKernel(
                         heapBase, state, frame, pc, opcode, (initialBudget - budget));
                 }
-                copyValueCell(setLocalBinding, setLocalSource);
+                if ((recordFlags(heapBase, environmentCellOwnerKernel(heapBase, setLocalBinding, setLocalSlot)) &
+                        RecordLayout.ENVIRONMENT_IMMUTABLE_BINDING_FLAG) !== 0) {
+                    if ((programFlags(heapBase, currentProgram) & PROGRAM_FLAG_STRICT) !== 0) {
+                        return typeErrorAtInstructionKernel(heapBase, state, frame, pc, opcode,
+                            initialBudget - budget, stringSupport, RuntimeSupportLayout.IMMUTABLE_BINDING_MESSAGE);
+                    }
+                } else copyValueCell(setLocalBinding, setLocalSource);
                 pc = pc + FOUR_WORD_INSTRUCTION;
             } else if (opcode === Bytecode.GET_PROPERTY_CONST) {
                 var constantGetObject = instructionRegisterCellAddress(0, registerAddress, Bytecode.GET_PROPERTY_CONST,
@@ -5304,23 +5313,6 @@
                         store32(thisTarget + RecordLayout.VALUE_CELL_AUX, 0);
                     }
                     }
-                    var functionNameSlot = programFunctionNameSlot(
-                        heapBase, calleeProgram);
-                    if (functionNameSlot >= 0) {
-                        var functionNameTarget = 0;
-                        if (calleeBindingRegisters === 0) {
-                            functionNameTarget = heapBase +
-                                calleeEnvironment + RecordLayout.ENVIRONMENT_CELLS +
-                                functionNameSlot * RecordLayout.VALUE_CELL_BYTES;
-                        } else {
-                            var functionNameRegister = integerVectorValue(heapBase,
-                                calleeBindingRegisters, functionNameSlot);
-                            functionNameTarget = heapBase + calleeFrame +
-                                RecordLayout.FRAME_REGISTERS + functionNameRegister *
-                                RecordLayout.VALUE_CELL_BYTES;
-                        }
-                        setValueCellReference(functionNameTarget, bytecodeCallable);
-                    }
                     var callerAdvance = explicitCallerAdvance;
                     if (callerAdvance === 0) {
                         callerAdvance = FIVE_WORD_INSTRUCTION;
@@ -6286,6 +6278,13 @@
             if (cell === RecordLayout.LEXICAL_LOOKUP_UNSUPPORTED) return unsupportedExitKernel(
                 heapBase, state, frame, pc, opcode, instructions);
             if (cell !== 0) {
+                if (immutableBindingCellKernel(heapBase, environment, cell) !== 0) {
+                    if ((programFlags(heapBase, frameProgram(heapBase, frame)) & PROGRAM_FLAG_STRICT) !== 0) {
+                        return typeErrorAtInstructionKernel(heapBase, state, frame, pc, opcode,
+                            instructions, stringSupport, RuntimeSupportLayout.IMMUTABLE_BINDING_MESSAGE);
+                    }
+                    return PropertyInstructionResult.COMPLETED;
+                }
                 copyValueCell(cell, source);
                 return PropertyInstructionResult.COMPLETED;
             }
@@ -12164,6 +12163,19 @@
      * bounds/ancestor checks while avoiding three unused call arguments and a
      * read/write branch on every local access. Accessors lower inline in both
      * backends, and the returned cell remains owned by its environment. */
+    function environmentCellOwnerKernel(heapBase, cell, slot) {
+        return cell - heapBase - RecordLayout.ENVIRONMENT_CELLS - slot * RecordLayout.VALUE_CELL_BYTES;
+    }
+
+    function immutableBindingCellKernel(heapBase, environment, cell) {
+        while (environment !== 0) {
+            if ((recordFlags(heapBase, environment) & RecordLayout.ENVIRONMENT_IMMUTABLE_BINDING_FLAG) !== 0 &&
+                    cell === environmentCellAddress(heapBase, environment, 0)) return 1;
+            environment = environmentParent(heapBase, environment);
+        }
+        return 0;
+    }
+
     function resolveLocalBindingCellKernel(heapBase, environment, depth, slot) {
         var resolvedEnvironment = environment;
         while (depth > 0) {
@@ -15978,9 +15990,10 @@
         return cached;
     }
 
-    function programCallableRecordBytesKernel(strict) {
+    function programCallableRecordBytesKernel(strict, selfBindingName) {
         var bytes = RecordLayout.PROGRAM_CALLABLE_RECORD_BYTES;
         if (strict !== 0) bytes = bytes + RecordLayout.RESTRICTED_FUNCTION_PROPERTY_BYTES;
+        if (selfBindingName !== 0) bytes = bytes + ENVIRONMENT_FIXED_BYTES + RecordLayout.VALUE_CELL_BYTES;
         return bytes;
     }
 
@@ -16058,6 +16071,23 @@
             setObjectPropertyHead(heapBase, callable, argumentsProperty);
             end = argumentsProperty + RecordLayout.PROPERTY_RECORD_BYTES;
         }
+        var selfName = programSelfBindingName(heapBase, program);
+        if (selfName !== 0) {
+            var selfEnvironment = end;
+            var selfBytes = ENVIRONMENT_FIXED_BYTES + RecordLayout.VALUE_CELL_BYTES;
+            setRecordType(heapBase, selfEnvironment, RecordLayout.HEAP_TYPE_ENVIRONMENT);
+            setRecordSize(heapBase, selfEnvironment, selfBytes);
+            setRecordMark(heapBase, selfEnvironment, 0);
+            setRecordFlags(heapBase, selfEnvironment,
+                RecordLayout.ENVIRONMENT_SINGLE_BINDING_FLAG | RecordLayout.ENVIRONMENT_IMMUTABLE_BINDING_FLAG);
+            setEnvironmentParent(heapBase, selfEnvironment, 0);
+            setEnvironmentProgram(heapBase, selfEnvironment, 0);
+            setEnvironmentCount(heapBase, selfEnvironment, 1);
+            setEnvironmentScopeData(heapBase, selfEnvironment, selfName);
+            setValueCellReference(environmentCellAddress(heapBase, selfEnvironment, 0), callable);
+            setFunctionClosure(heapBase, callable, selfEnvironment);
+            end = end + selfBytes;
+        }
         return end;
     }
 
@@ -16132,8 +16162,15 @@
             heapBase, state, argumentsVector, registerAddress, 5);
         var thisSlot = programIntArgumentKernel(
             heapBase, state, argumentsVector, registerAddress, 6);
-        var functionNameSlot = programIntArgumentKernel(
-            heapBase, state, argumentsVector, registerAddress, 7);
+        var selfBindingName = 0;
+        var selfNameCell = programArgumentCellKernel(heapBase, argumentsVector, registerAddress, 7);
+        if (selfNameCell === 0) return 0;
+        if (valueCellTag(0, selfNameCell) === VALUE_TAG_REFERENCE) {
+            selfBindingName = valueCellReference(0, selfNameCell);
+            if (recordType(heapBase, selfBindingName) !== RecordLayout.HEAP_TYPE_STRING) return 0;
+        } else if (valueCellTag(0, selfNameCell) !== VALUE_TAG_NULL &&
+                valueCellTag(0, selfNameCell) !== VALUE_TAG_UNDEFINED &&
+                !(valueCellTag(0, selfNameCell) === VALUE_TAG_INT32 && valueCellInt32(0, selfNameCell) === -1)) return 0;
         var usesArguments = programBooleanArgumentKernel(
             heapBase, argumentsVector, registerAddress, 8);
         var bindingCount = programIntArgumentKernel(
@@ -16184,7 +16221,6 @@
         if (bindingCount < 0) return 0;
         if (argumentsSlot === INVALID_PROGRAM_INTEGER) return 0;
         if (thisSlot === INVALID_PROGRAM_INTEGER) return 0;
-        if (functionNameSlot === INVALID_PROGRAM_INTEGER) return 0;
         if (usesArguments < 0) return 0;
         if (strictProgram < 0) return 0;
         if (evalProgram < 0) return 0;
@@ -16198,7 +16234,7 @@
         var bindingNamesBytes = 0;
         if (bindingNamesLength > 0) bindingNamesBytes =
             VECTOR_FIXED_BYTES + bindingNamesLength * RecordLayout.VALUE_CELL_BYTES;
-        var callableBytes = programCallableRecordBytesKernel(strictProgram);
+        var callableBytes = programCallableRecordBytesKernel(strictProgram, selfBindingName);
         var backedCode = 0;
         var backedConstants = 0;
         var externalBytes = 0;
@@ -16297,7 +16333,7 @@
         setProgramRegisterCount(heapBase, program, registerCount);
         setProgramArgumentsSlot(heapBase, program, argumentsSlot);
         setProgramThisSlot(heapBase, program, thisSlot);
-        setProgramFunctionNameSlot(heapBase, program, functionNameSlot);
+        setProgramSelfBindingName(heapBase, program, selfBindingName);
         setProgramMetadata(heapBase, program, 0);
         setProgramFlags(heapBase, program, usesArguments |
             strictProgram * 2 | evalProgram * 4);
@@ -17186,7 +17222,7 @@
         if (program === 0) return 0;
         if (recordType(heapBase, program) !== RecordLayout.HEAP_TYPE_PROGRAM) return 0;
         var functionAllocationBytes = programCallableRecordBytesKernel(
-            programFlags(heapBase, program) & PROGRAM_FLAG_STRICT);
+            programFlags(heapBase, program) & PROGRAM_FLAG_STRICT, programSelfBindingName(heapBase, program));
         if (reserveNativeAllocationKernel(
                 heapBase, state, functionAllocationBytes) === 0) return 2;
         var callable = engineHeapBump(heapBase, state);
@@ -18979,6 +19015,8 @@
             typedArrayMetadataGetKernel: typedArrayMetadataGetKernel,
             argumentsMappedCellKernel: argumentsMappedCellKernel,
             resolveLocalBindingCellKernel: resolveLocalBindingCellKernel,
+            environmentCellOwnerKernel: environmentCellOwnerKernel,
+            immutableBindingCellKernel: immutableBindingCellKernel,
             doubleCellToInt32Kernel: doubleCellToInt32Kernel,
             canonicalizeNumberCellKernel: canonicalizeNumberCellKernel,
             mathIntrinsicKernel: mathIntrinsicKernel,
@@ -19693,6 +19731,9 @@
         runtime.valueCells.writeReferenceAt(runtime.heapRecords.vectorCell(
             this.stringSupportAddress, RuntimeSupportLayout.GLOBAL_DECLARATION_MESSAGE),
             runtime.internStringAddress("cannot instantiate global declaration"));
+        runtime.valueCells.writeReferenceAt(runtime.heapRecords.vectorCell(
+            this.stringSupportAddress, RuntimeSupportLayout.IMMUTABLE_BINDING_MESSAGE),
+            runtime.internStringAddress("cannot assign an immutable function name"));
         runtime.valueCells.writeReferenceAt(runtime.heapRecords.vectorCell(
             this.stringSupportAddress,
             RuntimeSupportLayout.TYPE_ERROR_PROTOTYPE),

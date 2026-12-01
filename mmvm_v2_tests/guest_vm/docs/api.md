@@ -155,15 +155,21 @@ options of `VM` unless Runtime reads them.
   integration entry; normal guest eval should use the installed eval function.
 - `start(source, filename)` -> Execution, equivalent to compile then
   `startProgram`.
-- `startProgram(program)` -> Execution. Requires no active execution;
-  instantiates global declarations before entering the script.
+- `startProgram(program, configurableBindings)` -> Execution. Requires no active execution;
+  instantiates global declarations before entering the script. The optional
+  second argument defaults false (script bindings); true makes newly created
+  global bindings configurable, as used by `runEval`. Existing var bindings
+  retain their attributes; function declarations follow ES5.1 descriptor checks.
 - `startFunction(callable, receiver, args)` -> Execution. The callable must
   be a guest **bytecode function** from the same runtime; `args` is an
   embedding JS array of guest values/primitives. It honors the function's
   home context and closure. It is not an entry for a host callback handle.
 
 Program descriptors are internal-shaped, not immutable portable bytecode
-files. Do not edit their code/maps by hand or move registered programs to
+files. A named function expression's `selfBindingName` is a string/null; it
+replaces the former mutable activation-slot descriptor `functionNameSlot`.
+The runtime owns its immutable enclosing self environment. Do not edit
+descriptor code/maps by hand or move registered programs to
 another runtime. An unexecuted cached program is not kept alive merely
 because the embedder stores its descriptor. The current internal cache APIs
 are `jsRuntime.runtime.retainProgram(program)` and `releaseProgram(program)`;

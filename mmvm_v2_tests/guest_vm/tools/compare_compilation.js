@@ -40,7 +40,7 @@
     var own = Object.prototype.hasOwnProperty;
     var fields = ["code", "registerCount", "parameters", "locals",
         "bindings", "bindingSlots", "bindingRegisters", "parameterSlots", "argumentsSlot",
-        "thisSlot", "functionNameSlot", "usesArguments", "strict", "evalCode", "name",
+        "thisSlot", "selfBindingName", "usesArguments", "strict", "evalCode", "name",
         "source", "returnKind", "nonlocalBindings", "globalDeclarations", "evalDeclarations",
         "outerEnvironmentScopes"];
     function compare(left, right, path) {

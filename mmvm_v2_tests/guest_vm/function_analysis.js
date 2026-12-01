@@ -36,7 +36,6 @@
             usesArguments: false, environmentRequired: false, hasWith: false,
             returnKind: null, supported: true};
         var localNames = {}, names = {}, nestedNames = {}, invalidReturn = false;
-        if (expression.name) addName(result.locals, localNames, expression.name);
 
         function visitList(list) {
             var index = 0;

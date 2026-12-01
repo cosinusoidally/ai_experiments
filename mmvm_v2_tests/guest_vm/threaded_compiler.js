@@ -48,6 +48,13 @@
 
     ThreadedCompiler.prototype.compile = function (program) {
         if (!program) return null;
+        if (program.selfBindingName) return null;
+        var outer = program.outerEnvironmentScopes || [];
+        for (var scopeIndex = 0; scopeIndex < outer.length; scopeIndex++) {
+            for (var binding in outer[scopeIndex].bindings) {
+                if (outer[scopeIndex].bindings[binding].immutable) return null;
+            }
+        }
         var numeric = program.bindingRegisters &&
                       this.runtime.numericBytecodeBackend &&
                       this.runtime.numericBytecodeBackend.compile(program);
@@ -161,10 +168,6 @@
                 }
                 runtime.writeHeapValue(runtime.heapRecords.frameRegisterCell(frame,
                     program.bindingRegisters[program.thisSlot]), receiver);
-                if (program.functionNameSlot >= 0) {
-                    runtime.writeHeapValue(runtime.heapRecords.frameRegisterCell(frame,
-                        program.bindingRegisters[program.functionNameSlot]), callable);
-                }
                 compiled.fn(runtime.linearHeap.memory.nativeAddress(0), frame);
                 return runtime.readHeapValue(runtime.heapRecords.frameRegisterCell(
                     frame, compiled.returnRegister));
@@ -882,9 +885,6 @@
         }
         lines.push("r" + bindings[program.argumentsSlot] + "=runtime.arrayFrom(args);");
         lines.push("r" + bindings[program.thisSlot] + "=receiver;");
-        if (program.functionNameSlot >= 0) {
-            lines.push("r" + bindings[program.functionNameSlot] + "=callable;");
-        }
     }
 
     function StructuredEmitter(program, fastPlan, genericOnly) {
@@ -1050,9 +1050,6 @@
                        "[a0,a1,a2,a3,a4,a5,a6,a7].slice(0,argc));");
         }
         lines.push(this.slot(this.program.thisSlot) + "=receiver;");
-        if (this.program.functionNameSlot >= 0) {
-            lines.push(this.slot(this.program.functionNameSlot) + "=callable;");
-        }
         this.emitHoistedFunctions(lines, this.program.astBody);
         lines.push("runtime.compiledDepth++;");
         lines.push("try{");

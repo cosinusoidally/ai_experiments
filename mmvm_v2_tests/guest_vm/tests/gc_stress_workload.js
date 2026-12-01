@@ -31,6 +31,11 @@
             root.dictionary["field-" + index] = seed + index * 3;
         }
         root.read = function () { return root.values[1]; };
+        /* Retain the named expression's immutable scope and the activation
+         * it closes over, including the callable/scope cycle. */
+        root.readSelf = function retainedReader(identity) {
+            return identity ? retainedReader : root;
+        };
         root.readBound = (function (adjustment) {
             return this.seed + adjustment.delta;
         }).bind({seed: seed}, {delta: 3});
@@ -64,6 +69,7 @@
         if (root.self !== root || root.child.parent !== root ||
                 root.child.shared !== root.values ||
                 root.read() !== root.seed + 0.25 ||
+                root.readSelf(true) !== root.readSelf || root.readSelf(false) !== root ||
                 root.readBound() !== root.seed + 3 ||
                 root.readNamed() !== root.seed ||
                 root.readCaught().seed !== root.seed ||

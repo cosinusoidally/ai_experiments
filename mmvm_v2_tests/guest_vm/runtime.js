@@ -816,6 +816,13 @@
         callable.source = program.source || null;
         callable.homeContext = homeContext;
         this.functionMetadata["$" + callable.heapAddress] = callable;
+        if (program.selfBindingName) {
+            var selfEnvironment = this.makeCatchEnvironment(
+                closure ? closure.heapAddress : 0, program.selfBindingName, callable);
+            this.linearHeap.setFlags(selfEnvironment.heapAddress,
+                HeapRecords.EnvironmentFlags.SINGLE_BINDING | HeapRecords.EnvironmentFlags.IMMUTABLE_BINDING);
+            this.heapRecords.setFunctionClosure(callable.heapAddress, selfEnvironment.heapAddress);
+        }
         this.defineDataProperty(this.functionConstructionCallable, "length",
             program.parameters.length, 0);
         this.defineDataProperty(this.functionConstructionCallable, "prototype",
@@ -870,9 +877,6 @@
         }
         this.writeHeapValue(this.heapRecords.environmentCell(environment.heapAddress,
             program.thisSlot), receiver);
-        if (program.functionNameSlot >= 0) this.writeHeapValue(
-            this.heapRecords.environmentCell(environment.heapAddress,
-                program.functionNameSlot), callable);
         return environment;
     };
 
@@ -924,9 +928,6 @@
                 this.makeArgumentsObject(args, callable, !!program.strict);
         }
         registers[bindingRegisters[program.thisSlot]] = receiver;
-        if (program.functionNameSlot >= 0) {
-            registers[bindingRegisters[program.functionNameSlot]] = callable;
-        }
     };
 
     Runtime.prototype.getBinding = function (context, environment, name) {
@@ -983,6 +984,10 @@
             var metadata = this.environmentMetadata["$" + current.heapAddress];
             var slot = metadata ? metadata.bindingSlots["$" + name] : undefined;
             if (slot !== undefined) {
+                if (this.linearHeap.flags(current.heapAddress) & HeapRecords.EnvironmentFlags.IMMUTABLE_BINDING) {
+                    if (strict) throw new TypeError("cannot assign an immutable function name");
+                    return value;
+                }
                 this.writeHeapValue(this.heapRecords.environmentCell(
                     current.heapAddress, slot), value);
                 return value;
@@ -1163,7 +1168,7 @@
         return this.heapRecords.environmentCell(environment.heapAddress, slot);
     };
 
-    Runtime.prototype.setEnvironmentSlot = function (environment, depth, slot, value) {
+    Runtime.prototype.setEnvironmentSlot = function (environment, depth, slot, value, strict) {
         this.assertOwned(value);
         while (depth > 0) {
             environment = this.environmentParent(environment);
@@ -1172,6 +1177,10 @@
         if (!environment || slot < 0 ||
             slot >= this.heapRecords.environmentSlotCount(environment.heapAddress)) {
             throw new Error("invalid lexical environment slot");
+        }
+        if (this.linearHeap.flags(environment.heapAddress) & HeapRecords.EnvironmentFlags.IMMUTABLE_BINDING) {
+            if (strict) throw new TypeError("cannot assign an immutable function name");
+            return value;
         }
         this.writeHeapValue(
             this.heapRecords.environmentCell(environment.heapAddress, slot), value);
@@ -2265,8 +2274,7 @@
             argumentsSlot: program.argumentsSlot === undefined ?
                            -1 : program.argumentsSlot,
             thisSlot: program.thisSlot === undefined ? -1 : program.thisSlot,
-            functionNameSlot: program.functionNameSlot === undefined ?
-                              -1 : program.functionNameSlot,
+            selfBindingName: program.selfBindingName ? this.internStringAddress(program.selfBindingName) : 0,
             metadata: metadataId,
             flags: (program.usesArguments ? 1 : 0) |
                    (program.strict ? 2 : 0) |
@@ -2719,7 +2727,8 @@
             registerCount: records.programRegisterCount(address),
             argumentsSlot: records.programArgumentsSlot(address),
             thisSlot: records.programThisSlot(address),
-            functionNameSlot: records.programFunctionNameSlot(address),
+            selfBindingName: records.programSelfBindingName(address) ?
+                records.readString(records.programSelfBindingName(address)) : null,
             usesArguments: !!(records.programFlags(address) & 1),
             strict: !!(records.programFlags(address) & 2),
             evalCode: !!(records.programFlags(address) & 4),
@@ -4468,7 +4477,7 @@
                     registerCount: integer(args[4], "register count"),
                     argumentsSlot: integer(args[5], "arguments slot"),
                     thisSlot: integer(args[6], "this slot"),
-                    functionNameSlot: integer(args[7], "function-name slot"),
+                    selfBindingName: typeof args[7] === "string" ? args[7] : null,
                     usesArguments: !!args[8],
                     strict: !!args[10],
                     evalCode: !!args[11],
@@ -6053,8 +6062,8 @@
             result.argumentsSlot =
                 this.heapRecords.programArgumentsSlot(address);
             result.thisSlot = this.heapRecords.programThisSlot(address);
-            result.functionNameSlot =
-                this.heapRecords.programFunctionNameSlot(address);
+            result.selfBindingName =
+                this.heapRecords.programSelfBindingName(address);
         } else if (type === Heap.Types.NATIVE_FUNCTION ||
                    type === Heap.Types.BYTECODE_FUNCTION) {
             result.closure = this.heapRecords.functionClosure(address);

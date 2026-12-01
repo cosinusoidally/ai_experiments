@@ -105,3 +105,38 @@ Node core passes. The final context-field image passes eval-01 and both
 exhaustive indirect-eval files, three of three, in 17096 ms including setup.
 This demonstrates an eighth distinct focused Node-parity gain. Full final
 matrix, broad regression and cross-host build measurements are still pending.
+
+## Immutable named-expression environments (contract 140)
+
+Function declarations no longer manufacture a mutable self-name activation
+slot. Named function expressions instead capture a distinct immutable,
+single-binding environment between the activation and the creation scope.
+This preserves recursion and closure identity while allowing parameters, var
+declarations and direct-eval locals to shadow the name. Strict assignment
+throws TypeError; sloppy assignment leaves the binding intact. Named and
+slot-based writes apply the same environment mutability policy.
+
+The existing 80-byte PROGRAM record repurposes its old name-slot word into a
+traced name-string reference; descriptors expose selfBindingName string/null.
+Both collectors trace it. Native callable sizing/publication includes the
+single-binding environment before exposing the callable. Ordinary functions
+need no extra allocation, and no function activation writes a synthetic self
+slot. The optional structured compiler declines the affected immutable scopes
+rather than bypassing checks; normal bytecode execution supports them in both
+backends. See data-structures.md and api.md for the updated internal descriptor.
+
+The ninth distinct focused gain is strict/assign-to-callee-name.js. The target
+selection (also eval-01 and function-definition-eval) passes 3/3; ch13 passes
+230/230; Node core passes 15 programs / 321 assertions. All seven standalone
+program gates pass. The existing bounded GC workload now retains a named
+expression/callable/activation cycle; its repeat passes 30 audits / 149073
+edges / 254 property-index audits / 84 embedding collections, maximum bump
+455840 under the unchanged 8 MiB cap, with no detected corruption.
+
+Fresh Node/js_min/genuine-self-build snapshots are bit-identical, 8138504 bytes,
+SHA-256 924205f49c8e3da58d3f6265e455a02f927d00b3cf56744f2100cd0f2507ebe0.
+Observed builds: Node 5.15 s / 336492 KiB; js_min 98.90 s / 389360 KiB;
+self-hosted 82.83 s / 510648 KiB. These are unpaired observations. The earlier
+target-test Node image predates removing an ignored extra compiler argument;
+it is not byte-identical to these three final source-build receipts. Full
+final suites remain pending; focused results do not replace the full matrix.

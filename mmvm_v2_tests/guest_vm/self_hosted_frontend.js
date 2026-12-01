@@ -80,7 +80,7 @@ function adoptProgramDescriptor(program, contextAnchor, consumeLocations) {
             program.registerCount || 0,
             program.argumentsSlot === undefined ? -1 : program.argumentsSlot,
             program.thisSlot === undefined ? -1 : program.thisSlot,
-            program.functionNameSlot === undefined ? -1 : program.functionNameSlot,
+            program.selfBindingName || null,
             !!program.usesArguments,
             bindings.length,
             !!program.strict,

@@ -258,7 +258,14 @@
         /* Mutable/public ASTs keep fresh analyses. With-scoped binding
          * collection retains the existing conservative path as well. */
         if (analysis && (!analysis.supported || analysis.hasWith)) analysis = null;
-        var locals = analysis ? analysis.locals : collectLocals(expression.body, expression.name);
+        var locals = analysis ? analysis.locals : collectLocals(expression.body);
+        var selfBindingName = expression.type === "FunctionExpression" ? expression.name || null : null;
+        var outerScopes = this.scopes;
+        if (selfBindingName) {
+            var selfBindings = {};
+            selfBindings["$" + selfBindingName] = {kind: "environment", slot: 0, immutable: true};
+            outerScopes = [{bindings: selfBindings, createsEnvironment: true}].concat(outerScopes);
+        }
         var bindings = makeFunctionBindings(expression.parameters, locals);
         var bindingMap = makeBindingMap(bindings);
         var directEval = analysis ? analysis.directEval : containsDirectEval(expression.body);
@@ -280,7 +287,7 @@
         var useRegisters = (analysis ? analysisAllowsRegisters(analysis, bindingMap) :
             canUseRegisterBindings(expression.body, bindingMap)) &&
             (!!expression.strict || !usesArguments);
-        var nested = new Compiler(bindings, this.scopes, useRegisters,
+        var nested = new Compiler(bindings, outerScopes, useRegisters,
             {consumeAst: this.consumeAst, retainAst: this.retainAst,
              finishFunction: this.finishFunction,
              packedWords: this.packedWords,
@@ -320,8 +327,7 @@
                                                program.bindingSlots);
         program.argumentsSlot = argumentsSlot;
         program.thisSlot = program.bindingSlots.$this;
-        program.functionNameSlot = expression.name ?
-            program.bindingSlots["$" + expression.name] : -1;
+        program.selfBindingName = selfBindingName;
         program.usesArguments = usesArguments;
         program.name = expression.name || "";
         program.source = expression.source || null;
@@ -1476,7 +1482,7 @@
         throw new SyntaxError("unknown statement label " + name);
     }
 
-    function collectLocals(body, functionName) {
+    function collectLocals(body) {
         var names = {};
         var result = [];
         function add(name) {
@@ -1520,7 +1526,6 @@
                 }
             }
         }
-        add(functionName);
         visit(body);
         return result;
     }
@@ -1895,7 +1900,7 @@
 
     Compiler.compileStrictEval = function (ast, outerScopes, options) {
         var block = {type: "BlockStatement", body: ast.body};
-        var locals = collectLocals(block, null);
+        var locals = collectLocals(block);
         var bindings = locals.slice(0);
         var compiler = new Compiler(bindings, outerScopes, false, options);
         var program = compiler.compile(ast, true);
@@ -1907,7 +1912,7 @@
         program.parameterSlots = [];
         program.argumentsSlot = -1;
         program.thisSlot = -1;
-        program.functionNameSlot = -1;
+        program.selfBindingName = null;
         program.usesArguments = false;
         program.evalCode = true;
         return program;
