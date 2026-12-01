@@ -43,8 +43,9 @@
   319588 KiB, 96.55 s / 383412 KiB, 87.73 s / 500900 KiB respectively.
   The only source difference between the suite-tested image and final build
   is comment wrapping; all **729821 native-code bytes** compare identical.
-  Octane's last complete quick-correctness receipt remains the preceding
-  checkpoint, not a newly claimed all-benchmark run for this change.
+  Follow-up serial Octane quick correctness: **15/15 groups pass**, including
+  RegExp, Mandreel/latency, PdfJS, Gameboy, zlib and Typescript. Logs use
+  artifacts/class-tags-octane-*.log. These are not fresh stock scores.
 
 ### Apply, calling contexts and free-index summaries, 2026-11-30
 

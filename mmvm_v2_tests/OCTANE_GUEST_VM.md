@@ -1,5 +1,13 @@
 # Octane guest-VM bring-up and performance approach
 
+2026-12-01, builtin Math/JSON class tags (`9e038af`, contract 133):
+**15/15 quick correctness groups pass**, each in a fresh serial packaged
+Linux executable process. Includes RegExp, Mandreel/latency, PdfJS, Gameboy,
+zlib and Typescript. Logs: ignored artifacts/class-tags-octane-*.log.
+This is a correctness acceptance run, not new stock performance scores.
+Full Test262 remains 3292/3292; exact ECMA outcomes and timeout caveats are
+in ECMA_TESTS_STATUS.md. Node/js_min/genuine-self-build snapshots match.
+
 2026-11-30, apply/context/free-index summaries (`33943d1`, portable alignment
 `4823783`, contract 132): **15/15 quick correctness groups pass**, fresh serial
 processes through the packaged Linux executable. RegExp, PdfJS, Mandreel and
