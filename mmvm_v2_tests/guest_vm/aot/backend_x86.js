@@ -1716,12 +1716,8 @@
                  * so swaps and repeated argument references remain correct. */
                 var tailArguments = node.value.arguments;
                 var tailDebugStart = state.debug ? assembler.length : 0;
-                var tailIndex = tailArguments.length;
-                while (tailIndex > 0) {
-                    emitControlExpression(assembler, tailArguments[--tailIndex], state);
-                    assembler.pushEax();
-                }
-                tailIndex = 0;
+                emitCallArguments(assembler, tailArguments, state);
+                var tailIndex = 0;
                 while (tailIndex < tailArguments.length) {
                     assembler.popEax();
                     assembler.movEbpArgumentEax(tailIndex++);
@@ -2249,6 +2245,46 @@
         }
     }
 
+    function expressionMayCall(node) {
+        if (!node || typeof node !== "object") return false;
+        if (node.op === "const_i32" || node.op === "local_i32" || node.op === "arg_i32") return false;
+        if (node.op === "call_kernel_i32" || node.op === "inline_call_i32" ||
+                node.op === "call_native_i32" || node.op === "call_native_f64") return true;
+        var key;
+        for (key in node) {
+            if (key !== "debugLocation" && Object.prototype.hasOwnProperty.call(node, key) &&
+                    expressionMayCall(node[key])) return true;
+        }
+        return false;
+    }
+
+    /* cdecl orders stack slots, not evaluation. Calls inside operands can
+     * change memory read by another operand: preserve JS left-to-right
+     * evaluation even when no inlining occurs. Side-effect-free operands
+     * retain the compact reverse PUSH sequence. */
+    function emitCallArguments(assembler, args, state) {
+        var ordered = false, index = 0;
+        while (index < args.length) {
+            if (expressionMayCall(args[index++])) ordered = true;
+        }
+        if (ordered && args.length > 1) {
+            assembler.reserveStackWords(args.length);
+            index = 0;
+            while (index < args.length) {
+                if (state) emitControlExpression(assembler, args[index], state);
+                else emitExpression(assembler, args[index]);
+                assembler.storeEaxAtStack(index++ * WORD_BYTES);
+            }
+        } else {
+            index = args.length;
+            while (index > 0) {
+                if (state) emitControlExpression(assembler, args[--index], state);
+                else emitExpression(assembler, args[--index]);
+                assembler.pushEax();
+            }
+        }
+    }
+
     function emitControlExpression(assembler, node, state) {
         if (node.op === "const_i32") assembler.movEaxImmediate(node.value);
         else if (node.op === "inline_call_i32") {
@@ -2268,12 +2304,7 @@
             }
         }
         else if (node.op === "call_kernel_i32") {
-            var kernelArgumentIndex = node.arguments.length;
-            while (kernelArgumentIndex > 0) {
-                emitControlExpression(assembler,
-                    node.arguments[--kernelArgumentIndex], state);
-                assembler.pushEax();
-            }
+            emitCallArguments(assembler, node.arguments, state);
             assembler.callLabel("kernel_function_" + node.name);
             /* cdecl argument values are dead after the call. Discard them
              * without reloading every word into a scratch register. */
@@ -2286,15 +2317,9 @@
             var nativeCallEdx = borrowEdx(state);
             emitControlExpression(assembler, node.pointer, state);
             assembler.pushEax();
-            var nativeArgumentIndex = node.arguments.length;
-            while (nativeArgumentIndex > 0) {
-                emitControlExpression(assembler,
-                    node.arguments[--nativeArgumentIndex], state);
-                assembler.pushEax();
-            }
+            emitCallArguments(assembler, node.arguments, state);
             assembler.callDwordPtrEspDisplacement(node.arguments.length * 4);
-            nativeArgumentIndex = node.arguments.length + 1;
-            while (nativeArgumentIndex-- > 0) assembler.popEcx();
+            assembler.discardStackWords(node.arguments.length + 1);
             restoreBorrowedEdx(assembler, state, nativeCallEdx);
         }
         else if (node.op === "to_i32_f64") {
@@ -2519,15 +2544,9 @@
             var nativeCallEdx = borrowEdx(state);
             emitControlExpression(assembler, node.pointer, state);
             assembler.pushEax();
-            var nativeArgumentIndex = node.arguments.length;
-            while (nativeArgumentIndex > 0) {
-                emitControlExpression(assembler,
-                    node.arguments[--nativeArgumentIndex], state);
-                assembler.pushEax();
-            }
+            emitCallArguments(assembler, node.arguments, state);
             assembler.callDwordPtrEspDisplacement(node.arguments.length * 4);
-            nativeArgumentIndex = node.arguments.length + 1;
-            while (nativeArgumentIndex-- > 0) assembler.popEcx();
+            assembler.discardStackWords(node.arguments.length + 1);
             restoreBorrowedEdx(assembler, state, nativeCallEdx);
             return;
         }
@@ -2658,14 +2677,9 @@
         else if (node.op === "call_native_i32") {
             emitExpression(assembler, node.pointer);
             assembler.pushEax();
-            var nativeArgumentIndex = node.arguments.length;
-            while (nativeArgumentIndex > 0) {
-                emitExpression(assembler, node.arguments[--nativeArgumentIndex]);
-                assembler.pushEax();
-            }
+            emitCallArguments(assembler, node.arguments, null);
             assembler.callDwordPtrEspDisplacement(node.arguments.length * 4);
-            nativeArgumentIndex = node.arguments.length + 1;
-            while (nativeArgumentIndex-- > 0) assembler.popEcx();
+            assembler.discardStackWords(node.arguments.length + 1);
         }
         else if (node.op === "to_i32_f64" ||
                  node.op === "to_native_i32_f64") {
@@ -2718,14 +2732,9 @@
         if (node.op === "call_native_f64") {
             emitExpression(assembler, node.pointer);
             assembler.pushEax();
-            var nativeArgumentIndex = node.arguments.length;
-            while (nativeArgumentIndex > 0) {
-                emitExpression(assembler, node.arguments[--nativeArgumentIndex]);
-                assembler.pushEax();
-            }
+            emitCallArguments(assembler, node.arguments, null);
             assembler.callDwordPtrEspDisplacement(node.arguments.length * 4);
-            nativeArgumentIndex = node.arguments.length + 1;
-            while (nativeArgumentIndex-- > 0) assembler.popEcx();
+            assembler.discardStackWords(node.arguments.length + 1);
             return;
         }
         if (node.op === "log_f64") {

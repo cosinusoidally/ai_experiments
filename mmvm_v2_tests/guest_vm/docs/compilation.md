@@ -328,8 +328,15 @@ remaining budget, charged conservatively by their entire original bodies;
 replacing a call does not refund its old cost. An active-call set leaves
 recursive edges unexpanded. Original candidate bodies/local maps are captured
 before any caller is rewritten, so expansion is independent of graph order.
-Arguments must satisfy the existing simple-operand rule; assigned parameters
-and private locals receive fresh caller slots. Real function tail positions
+Computed arguments are evaluated once in source order into fresh caller
+slots; simple scalar operands can be substituted when the callee does not
+assign its parameter. Assigned parameters and private locals also receive
+fresh caller slots. Calls that remain out of line preserve the same
+left-to-right operand evaluation: cdecl controls stack layout, not expression
+evaluation order. When operands contain calls, the backend reserves argument
+slots and fills them in source order; effect-free operands retain the compact
+reverse-PUSH sequence. The assembler tracks both reserved and pushed words.
+Real function tail positions
 keep ordinary tail-call lowering. A return inside an inserted body targets
 its private inline label, not the native function's epilogue; its small
 forwarding call may therefore expand under the same remaining budget.

@@ -5,6 +5,7 @@
     var STACK_WORD_BYTES = 4;
     var INITIAL_NATIVE_BUFFER_BYTES = 64 * 1024;
     var MAX_NATIVE_BUFFER_BYTES = 0x7fffffff;
+    var MAX_STACK_WORD_COUNT = Math.floor(MAX_NATIVE_BUFFER_BYTES / STACK_WORD_BYTES);
     var REGISTER_CODES = {eax: 0, ecx: 1, edx: 2, ebx: 3,
                           esp: 4, ebp: 5, esi: 6, edi: 7};
     var ADDRESS_SCALES = {1: 0, 2: 1, 4: 2, 8: 3};
@@ -165,6 +166,10 @@
         if (this.macros) this.macros.push("mov_eax_ptr_" + base + "(" + displacement + ")");
         this.emitRegisterMemory(0x8b, "eax", base, displacement);
     };
+    Assembler.prototype.storeEaxAtStack = function (offset) {
+        if (this.macros) this.macros.push("store_eax_at_stack(" + offset + ")");
+        this.emitRegisterMemory(0x89, "eax", "esp", offset);
+    };
     Assembler.prototype.movzxEaxBytePtrRegisterDisplacement = function (base, displacement) {
         if (this.macros) this.macros.push("movzx_eax_byte_ptr_" + base + "(" + displacement + ")");
         this.emitByte(0x0f);
@@ -257,6 +262,13 @@
     Assembler.prototype.subEspImmediate = function (value) {
         if (this.macros) this.macros.push("sub_esp_i32(" + value + ")");
         this.emitBytes2(0x81, 0xec); this.word32(value);
+    };
+    Assembler.prototype.reserveStackWords = function (count) {
+        if (count < 0 || count !== Math.floor(count) || count > MAX_STACK_WORD_COUNT) {
+            throw new Error("invalid stack word reservation");
+        }
+        if (count) this.subEspImmediate(count * STACK_WORD_BYTES);
+        this.stackWords += count;
     };
     Assembler.prototype.addEspImmediate = function (value) {
         if (this.macros) this.macros.push("add_esp_i32(" + value + ")");
@@ -623,7 +635,8 @@
             this.word32(count);
         }
     };
-    /* Unlike temporary x87 storage, these words were tracked by pushEax. */
+    /* Unlike temporary x87 storage, these words were tracked by pushEax or
+     * reserveStackWords. */
     Assembler.prototype.discardStackWords = function (count) {
         this.releaseStackBytes(count * STACK_WORD_BYTES);
         this.stackWords -= count;

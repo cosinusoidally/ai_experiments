@@ -588,6 +588,9 @@
             var GraphLayout = {BIAS: 1};
             var LOCAL_WEIGHT = 2;
             function graphEntry(base, address, value, fourth, fifth) {
+                store32(base + address, 0);
+                var ordered = graphPair(graphStep(base, address), graphStep(base, address));
+                store32(base + address + 4, ordered);
                 var LOCAL_WEIGHT = 1;
                 LOCAL_WEIGHT = LOCAL_WEIGHT - 1;
                 var carried = fourth + value + LOCAL_WEIGHT;
@@ -619,9 +622,16 @@
                 store32(vectorCellAddress(base, address, 1), result);
                 return result;
             }
+            function graphStep(base, address) {
+                var value = load32(base + address) + 1;
+                store32(base + address, value);
+                return value;
+            }
+            function graphPair(left, right) { return left * 10 + right; }
             var preparedGraphSource = compiler.prepareSource(
                 graphEntry.toString() + "\n" + graphMiddle.toString() + "\n" +
-                graphForward.toString() + "\n" + graphLeaf.toString() + "\n" + graphSink.toString());
+                graphForward.toString() + "\n" + graphLeaf.toString() + "\n" + graphSink.toString() +
+                "\n" + graphStep.toString() + "\n" + graphPair.toString());
             /* Only explicit external bindings join the graph environment.
              * A name cannot denote both a scalar and a namespace there. */
             var rejectedGraphBinding = false;
@@ -638,22 +648,27 @@
             if (!rejectedGraphBinding) {
                 throw new Error("merged graph binding conflict was not rejected");
             }
-            var graphIR = compiler.compileGraph(graphEntry, {
+            var graphDependencies = {
                 graphMiddle: graphMiddle,
                 graphForward: graphForward,
                 graphLeaf: graphLeaf,
-                graphSink: graphSink
-            }, {preparedSource: preparedGraphSource,
+                graphSink: graphSink,
+                graphStep: graphStep,
+                graphPair: graphPair
+            };
+            var graphOptions = {preparedSource: preparedGraphSource,
                 constantNamespaces: {GraphLayout: GraphLayout}, constantBindings: {
                 VECTOR_CELLS: VECTOR_CELLS,
                 VALUE_CELL_BYTES: VALUE_CELL_BYTES,
                 LOCAL_WEIGHT: LOCAL_WEIGHT
-            }});
+            }};
+            var graphIR = compiler.compileGraph(graphEntry, graphDependencies, graphOptions);
             var graphJS = new JSBackend().compile(graphIR);
             var graphX86 = new X86Backend().compile(graphIR);
             var graphHeap = new Heap({heapBytes: 4096});
             try {
                 if (graphJS.fn(graphHeap.memory, 0, 64, 7, 11, 13) !== 121 ||
+                    graphHeap.memory.readU32(68) !== 12 ||
                     graphHeap.memory.readU32(104) !== 40 ||
                     graphHeap.memory.readU32(120) !== 7) {
                     throw new Error("JavaScript kernel function graph mismatch");
@@ -663,6 +678,7 @@
                     (graphX86.fn(graphHeap.memory.nativeAddress(0), 64, 9,
                                  11, 13) !== 133 ||
                      graphHeap.memory.readU32(104) !== 44 ||
+                     graphHeap.memory.readU32(68) !== 12 ||
                      graphHeap.memory.readU32(120) !== 9)) {
                     throw new Error("i386 kernel function graph mismatch");
                 }
@@ -689,8 +705,7 @@
             /* The same graph must preserve observable effects without the
              * optimizing policy; exercise calls/locals through both backends. */
             var unoptimizedGraph = compiler.compileGraph(graphEntry,
-                {graphMiddle: graphMiddle, graphForward: graphForward,
-                    graphLeaf: graphLeaf, graphSink: graphSink},
+                graphDependencies,
                 {optimization: "none", constantNamespaces: {GraphLayout: GraphLayout},
                     constantBindings: {VECTOR_CELLS: VECTOR_CELLS,
                         VALUE_CELL_BYTES: VALUE_CELL_BYTES, LOCAL_WEIGHT: LOCAL_WEIGHT}});
@@ -702,12 +717,15 @@
                 var unoptimizedExpected = graphJS.fn(unoptimizedHeap.memory,
                     0, 64, 9, 11, 13);
                 unoptimizedHeap.memory.writeU32(64, 0);
-                if (unoptimizedJS.fn(unoptimizedHeap.memory, 0, 64, 9, 11, 13) !== unoptimizedExpected) {
+                if (unoptimizedJS.fn(unoptimizedHeap.memory, 0, 64, 9, 11, 13) !== unoptimizedExpected ||
+                        unoptimizedHeap.memory.readU32(68) !== 12 ||
+                        unoptimizedX86.assembly.indexOf("store_eax_at_stack(") < 0) {
                     throw new Error("unoptimized JS graph differs");
                 }
                 unoptimizedHeap.memory.writeU32(64, 0);
-                if (unoptimizedX86.fn && unoptimizedX86.fn(
-                        unoptimizedHeap.memory.nativeAddress(0), 64, 9, 11, 13) !== unoptimizedExpected) {
+                if (unoptimizedX86.fn && (unoptimizedX86.fn(
+                        unoptimizedHeap.memory.nativeAddress(0), 64, 9, 11, 13) !== unoptimizedExpected ||
+                        unoptimizedHeap.memory.readU32(68) !== 12)) {
                     throw new Error("unoptimized native graph differs");
                 }
             } finally {

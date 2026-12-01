@@ -450,50 +450,48 @@
                         (inlineCandidate.nodes > expansion.remaining ||
                          expansion.active["$" + node.name])) inlineCandidate = null;
                 if (inlineCandidate) {
-                    var pureArguments = true, argumentIndex = 0;
+                    var argumentIndex = 0;
+                    statistics.callSites++;
+                    if (expansion) statistics.transitiveCallSites++;
+                    var parameterMap = [], localMap = [], bindings = [];
+                    var prefix = "$inline" + site++ + "$";
                     while (argumentIndex < node.arguments.length) {
-                        if (!simpleStoreOperand(node.arguments[argumentIndex++])) {
-                            pureArguments = false;
-                        }
+                        var argument = node.arguments[argumentIndex];
+                        /* Evaluate computed operands once, in source
+                         * order, before any callee code. Substituting a
+                         * load/call can duplicate it or move it past a
+                         * write in the body. Simple scalar operands are
+                         * safe to substitute unless the callee assigns
+                         * its parameter. */
+                        if (inlineCandidate.assigned[argumentIndex] || !simpleStoreOperand(argument)) {
+                            var parameterIndex = caller.locals.length;
+                            caller.locals.push(prefix + "arg" + argumentIndex);
+                            parameterMap[argumentIndex] = {op: "local_i32",
+                                index: parameterIndex, type: "i32"};
+                            bindings.push({op: "set_local", index: parameterIndex,
+                                value: argument});
+                        } else parameterMap[argumentIndex] = argument;
+                        argumentIndex++;
                     }
-                    if (pureArguments) {
-                        statistics.callSites++;
-                        if (expansion) statistics.transitiveCallSites++;
-                        var parameterMap = [], localMap = [], bindings = [];
-                        var prefix = "$inline" + site++ + "$";
-                        argumentIndex = 0;
-                        while (argumentIndex < node.arguments.length) {
-                            var argument = node.arguments[argumentIndex];
-                            if (inlineCandidate.assigned[argumentIndex]) {
-                                var parameterIndex = caller.locals.length;
-                                caller.locals.push(prefix + "arg" + argumentIndex);
-                                parameterMap[argumentIndex] = {op: "local_i32",
-                                    index: parameterIndex, type: "i32"};
-                                bindings.push({op: "set_local", index: parameterIndex,
-                                    value: argument});
-                            } else parameterMap[argumentIndex] = argument;
-                            argumentIndex++;
-                        }
-                        var localIndex = 0;
-                        while (localIndex < inlineCandidate.fn.locals.length) {
-                            localMap[localIndex] = caller.locals.length;
-                            caller.locals.push(prefix + inlineCandidate.fn.locals[localIndex++]);
-                        }
-                        /* Charge the whole original body conservatively;
-                         * retaining the replaced call's cost prevents small
-                         * wrappers from expanding a large dependency tree.
-                         * Each top-level site gets its own bounded budget. */
-                        var context = expansion || {
-                            remaining: MAX_INLINE_NODES, active: {}};
-                        context.remaining -= inlineCandidate.nodes;
-                        context.active["$" + node.name] = true;
-                        var body = rewrite(cloneInlineBody(inlineCandidate.fn.body,
-                            parameterMap, localMap), false, context);
-                        delete context.active["$" + node.name];
-                        return {op: "inline_call_i32", name: node.name,
-                            arguments: node.arguments, type: "i32", bindings: bindings,
-                            body: body};
+                    var localIndex = 0;
+                    while (localIndex < inlineCandidate.fn.locals.length) {
+                        localMap[localIndex] = caller.locals.length;
+                        caller.locals.push(prefix + inlineCandidate.fn.locals[localIndex++]);
                     }
+                    /* Charge the whole original body conservatively;
+                     * retaining the replaced call's cost prevents small
+                     * wrappers from expanding a large dependency tree.
+                     * Each top-level site gets its own bounded budget. */
+                    var context = expansion || {
+                        remaining: MAX_INLINE_NODES, active: {}};
+                    context.remaining -= inlineCandidate.nodes;
+                    context.active["$" + node.name] = true;
+                    var body = rewrite(cloneInlineBody(inlineCandidate.fn.body,
+                        parameterMap, localMap), false, context);
+                    delete context.active["$" + node.name];
+                    return {op: "inline_call_i32", name: node.name,
+                        arguments: node.arguments, type: "i32", bindings: bindings,
+                        body: body};
                 }
                 var result = null, key;
                 for (key in node) {
