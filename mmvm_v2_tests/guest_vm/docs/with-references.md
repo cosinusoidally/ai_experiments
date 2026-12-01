@@ -141,5 +141,13 @@ all seven standalone program gates and eleven demo/server gates pass with
 the source snapshot pathname absent. The bounded GC gate completes 30
 audits, 145271 checked edges, 254 property-index audits and 84 embedding
 collections, maximum bump 460168 under an 8 MiB cap, without corruption.
-Node core passes 15 programs / 321 assertions. js_min core and build-identity
-checks are the remaining acceptance work at this checkpoint.
+Node and js_min core both pass 15 programs / 321 assertions, plus shell
+command-line checks and three-context multiplexing. Node, js_min and genuine
+self-hosted builds produce bit-identical **8104496-byte** snapshots, SHA-256
+`544ef7210ba256a4008b04420f21dcae44f28aabdb4afcf0238f6a973371df1c`.
+Build observations: Node 5.29 s / 328888 KiB, js_min 100.42 s / 388456 KiB,
+self-hosted 82.91 s / 508968 KiB. Pre-change values: 5.36 s / 336316 KiB,
+97.20 s / 383728 KiB, and 83.80 s / 502844 KiB respectively. Snapshot growth
+is 43064 bytes (0.53%); js_min time grows about 3.3% in these unpaired runs,
+while Node and self-hosted time do not. No fresh Wine/WSH/mishmashvm run or
+full-stock Octane performance comparison is claimed by this checkpoint.

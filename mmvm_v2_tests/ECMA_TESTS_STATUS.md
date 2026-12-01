@@ -29,7 +29,17 @@
   the source snapshot pathname absent. Node core passes 15 programs / 321
   assertions. Bounded GC: 30 audits, 145271 edges, 254 property-index audits,
   84 embedding collections, maximum bump 460168 under an 8 MiB cap, no
-  corruption detected. js_min core and build identity remain in progress.
+  corruption detected. js_min core also passes 15 programs / 321 assertions,
+  shell command-line checks and context multiplexing.
+- Node/js_min/genuine-self-build snapshots are bit-identical: **8104496
+  bytes**, SHA-256
+  `544ef7210ba256a4008b04420f21dcae44f28aabdb4afcf0238f6a973371df1c`.
+  Growth: 43064 bytes (0.53%). Build observations: Node **5.29 s / 328888
+  KiB**, js_min **100.42 s / 388456 KiB**, self-hosted **82.91 s / 508968
+  KiB**, versus 5.36/97.20/83.80 s previously. The js_min observation is about
+  3.3% slower; Node/self-build are not slower. These are unpaired measurements,
+  not evidence of a general performance improvement. No fresh Wine, WSH,
+  mishmashvm or full-stock Octane run is claimed.
 
 ### Call setup and program-owned register images, 2026-12-01
 
