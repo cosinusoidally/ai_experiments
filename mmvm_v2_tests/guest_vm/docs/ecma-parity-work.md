@@ -1,5 +1,37 @@
 # Remaining historical ECMA Node parity work
 
+## Shared eval entry and forwarding correction (2026-12-02, contract 148)
+
+The full contract-147 ECMA run completes with 1086 pass / 243 fail (24
+timeouts) / four existing skips / zero unrun, exactly the preceding per-file
+pass set. It takes 563.84 s / 529600 KiB versus 528.82 s previously; higher
+descriptor times are being checked against a controlled preceding executable.
+After that run, a standalone probe confirms a forwarding bug: a bound eval
+resolved through with returns `number` for a caller-private name where indirect
+eval must return `undefined`.
+
+Contract 148 fixes call-origin handling and shares direct/indirect compiler
+entry and return continuations. Indirect eval no longer rewrites/replays the
+caller's function register. Explicit argument descriptors work for synthetic
+forwarding banks too. RETURN has a named resumed/exit protocol and its original
+hot argument interface; eval-only prototype data is kept in the support vector.
+The expanded existing standalone integration covers bind/call/apply forwarding
+and passes normally and under 124 native collections. Node core passes 15
+programs / 324 assertions. Final broader validation is pending; the completed
+contract-147 full run is retained, not represented as a contract-148 full run.
+
+The controlled dictionary-7 pair passes both versions: preceding executable
+8904.826 ms, contract 148 9343.051 ms. Profiled counterparts complete in
+10390.133 and 10470.972 ms respectively, with nearly identical instruction
+counts (98929260 / 98929225). Native execution is 5906.762 / 5801.719 ms;
+the slowdown is not attributed to a slower native dispatch loop. Ordinary
+collections increase from 32 to 34. The shared record visitor also allocates
+three nested helper closures per visited record; removing that avoidable
+collector allocation is the next general cleanup, not a benchmark shortcut.
+Receipts: artifacts/parity-native-eval148-{control-descriptor,new-descriptor,
+control-counts,new-counts} logs and available timing files. These diagnostic
+profile runs do not replace default-watchdog acceptance results.
+
 ## Native direct eval continuation (2026-12-02, contract 147)
 
 The native continuation is implemented; expanded standalone integration now

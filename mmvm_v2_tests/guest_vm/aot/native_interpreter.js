@@ -211,6 +211,7 @@
     var INTRINSIC_TRY_COPY_INT32_ARRAY = NativeIntrinsics.TRY_COPY_INT32_ARRAY;
     var FRAME_FLAG_FUNCTION_COMPILE = 4;
     var FRAME_FLAG_DIRECT_EVAL_COMPILE = 5;
+    var BYTECODE_RETURN_RESUMED = 1;
     var CALL_OPERATION_CALL = 1;
     var CALL_DISCARD_RESULT = -1;
     var CALL_OPERATION_CONSTRUCT = 2;
@@ -293,6 +294,7 @@
     RuntimeSupportLayout.EVAL_FILENAME = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.EVAL_DECLARATIONS_KEY = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.EVAL_FUNCTION_DECLARATIONS_KEY = RuntimeSupportLayout.COUNT++;
+    RuntimeSupportLayout.ARRAY_PROTOTYPE = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.STRICT_ARGUMENTS_THROWER = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.CALLER_KEY = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.ARGUMENTS_KEY = RuntimeSupportLayout.COUNT++;
@@ -486,6 +488,7 @@
             DIRECT_EVAL_FILENAME_ARGUMENT: 1,
             DIRECT_EVAL_STRICT_ARGUMENT: 2,
             DIRECT_EVAL_COMPILER_ARGUMENT_COUNT: 3,
+            INDIRECT_EVAL_COMPILER_ARGUMENT_COUNT: 1,
             INTRINSIC_RESULT_COMPLETE: 1,
             /* Separate from handled/allocation (1/2) and public exits (1..4). */
             INTRINSIC_RESULT_FRAME_ENTERED: 5,
@@ -591,6 +594,7 @@
             RuntimeSupportLayout.ASCII_STRING_BASE;
         bindings.FRAME_FLAG_FUNCTION_COMPILE = FRAME_FLAG_FUNCTION_COMPILE;
         bindings.FRAME_FLAG_DIRECT_EVAL_COMPILE = FRAME_FLAG_DIRECT_EVAL_COMPILE;
+        bindings.BYTECODE_RETURN_RESUMED = BYTECODE_RETURN_RESUMED;
         bindings.CALL_OPERATION_CALL = CALL_OPERATION_CALL;
         bindings.CALL_DISCARD_RESULT = CALL_DISCARD_RESULT;
         bindings.CALL_OPERATION_CONSTRUCT = CALL_OPERATION_CONSTRUCT;
@@ -3551,9 +3555,9 @@
                     (pc + FIRST_OPERAND) * WORD_BYTES);
                 var returnResult = returnFromBytecodeKernel(
                     heapBase, state, frame, registerAddress, returnIndex, pc,
-                    (initialBudget - budget), stringSupport, arrayPrototype);
-                if (returnResult === EXIT_RETURN || returnResult === EXIT_UNSUPPORTED ||
-                        returnResult === EXIT_ALLOCATION) return returnResult;
+                    (initialBudget - budget), stringSupport);
+                if (returnResult !== BYTECODE_RETURN_RESUMED &&
+                        returnResult !== NATIVE_INTERNAL_RESUME) return returnResult;
                 frame = engineCurrentFrame(heapBase, state);
                 currentContext = frameContext(heapBase, frame);
                 currentProgram = frameProgram(heapBase, frame);
@@ -4293,7 +4297,7 @@
 
     function returnFromBytecodeKernel(
             heapBase, state, frame, registerAddress, returnIndex, pc,
-            instructions, stringSupport, arrayPrototype) {
+            instructions, stringSupport) {
         var nativeCallerFrame = frameCaller(heapBase, frame);
         var returnedContext = frameContext(heapBase, frame);
         var nativeFrameFlags = recordFlags(heapBase, frame);
@@ -4322,13 +4326,16 @@
             var copyNativeReturn = 1;
             var resumeFrame = nativeCallerFrame;
             if (nativeReturnSlot < 0) copyNativeReturn = 0;
-            if (nativeFrameFlags === FRAME_FLAG_DIRECT_EVAL_COMPILE) {
+            if (nativeFrameFlags === FRAME_FLAG_DIRECT_EVAL_COMPILE ||
+                    nativeFrameFlags === FRAME_FLAG_INDIRECT_EVAL_COMPILE) {
                 /* The compiler result stays rooted in this frame until entry
                  * succeeds. Never replay eval by overwriting the caller's
                  * function register: it can alias an observable binding. */
-                var directEvalEntered = enterDirectEvalKernel(heapBase, state,
+                var direct = 0;
+                if (nativeFrameFlags === FRAME_FLAG_DIRECT_EVAL_COMPILE) direct = 1;
+                var directEvalEntered = enterCompiledEvalKernel(heapBase, state,
                     nativeCallerFrame, nativeReturnSource, nativeReturnSlot,
-                    stringSupport, arrayPrototype);
+                    stringSupport, direct);
                 if (directEvalEntered !== GlobalDeclarationResult.COMPLETED) {
                     if (directEvalEntered === GlobalDeclarationResult.REJECTED) {
                         return typeErrorAtInstructionKernel(heapBase, state, frame,
@@ -4356,56 +4363,7 @@
                 setFunctionHomeContext(heapBase, compiledFunction,
                     userExecutionContextKernel(heapBase, nativeCallerFrame));
             }
-            if (nativeFrameFlags === FRAME_FLAG_INDIRECT_EVAL_COMPILE) {
-                var compiledEvalValid = 0;
-                if (valueCellTag(0, nativeReturnSource) ===
-                        RecordLayout.VALUE_TAG_REFERENCE) {
-                    var compiledEvalCallable = valueCellReference(
-                        0, nativeReturnSource);
-                    if (recordType(heapBase, compiledEvalCallable) ===
-                            RecordLayout.HEAP_TYPE_BYTECODE_FUNCTION) {
-                        compiledEvalValid = 1;
-                    }
-                }
-                if (compiledEvalValid === 0) {
-                    return unsupportedDiagnosticExitKernel(
-                        heapBase, state, frame, pc, Bytecode.CALL, instructions);
-                }
-                /* The compiler itself lives in the bootstrap module context.
-                 * Indirect eval is global code in the caller's realm, not in
-                 * the compiler's implementation realm.  Re-home the adopted
-                 * callable before it is entered so application globals
-                 * resolve through the correct context. */
-                setFunctionHomeContext(
-                    heapBase, compiledEvalCallable,
-                    userExecutionContextKernel(heapBase, nativeCallerFrame));
-                var evalDeclarationsInstantiated =
-                    instantiateGlobalDeclarationsKernel(
-                        heapBase, state, compiledEvalCallable,
-                        userExecutionContextKernel(heapBase, nativeCallerFrame),
-                        stringSupport);
-                if (evalDeclarationsInstantiated === GlobalDeclarationResult.REJECTED) {
-                    return typeErrorAtInstructionKernel(heapBase, state, nativeCallerFrame,
-                        frameSavedPC(heapBase, nativeCallerFrame) - FIVE_WORD_INSTRUCTION,
-                        Bytecode.CALL, instructions, stringSupport,
-                        RuntimeSupportLayout.GLOBAL_DECLARATION_MESSAGE);
-                }
-                if (evalDeclarationsInstantiated !== 1) {
-                    return unsupportedDiagnosticExitKernel(
-                        heapBase, state, frame, pc, Bytecode.RETURN,
-                        instructions);
-                }
-                var evalCallerProgram = frameProgram(
-                    heapBase, nativeCallerFrame);
-                var evalCallerCode = programBytecode(heapBase, evalCallerProgram);
-                var evalCallPC = frameSavedPC(
-                    heapBase, nativeCallerFrame) - FIVE_WORD_INSTRUCTION;
-                var evalFunctionRegister = canonicalBytecodeWordKernel(
-                    heapBase, evalCallerCode, evalCallPC + SECOND_OPERAND);
-                nativeReturnTarget = heapBase + nativeCallerFrame +
-                    RecordLayout.FRAME_REGISTERS + evalFunctionRegister * RecordLayout.VALUE_CELL_BYTES;
-                setFramePC(heapBase, nativeCallerFrame, evalCallPC);
-            } else if (nativeFrameFlags === FRAME_FLAG_NATIVE_CONSTRUCT) {
+            if (nativeFrameFlags === FRAME_FLAG_NATIVE_CONSTRUCT) {
                 copyNativeReturn = 0;
                 if (valueCellTag(0, nativeReturnSource) ===
                     RecordLayout.VALUE_TAG_REFERENCE) {
@@ -4460,7 +4418,7 @@
         setFramePC(heapBase, frame, pc);
         return EXIT_RETURN;
         }
-        return 1;
+        return BYTECODE_RETURN_RESUMED;
     }
 
     function callableDeclarationListKernel(heapBase, state, callable, stringSupport, keyIndex) {
@@ -4580,8 +4538,8 @@
         return GlobalDeclarationResult.COMPLETED;
     }
 
-    function enterDirectEvalKernel(heapBase, state, caller, callableCell,
-            destination, stringSupport, arrayPrototype) {
+    function enterCompiledEvalKernel(heapBase, state, caller, callableCell,
+            destination, stringSupport, direct) {
         if (valueCellTag(0, callableCell) !== VALUE_TAG_REFERENCE) return GlobalDeclarationResult.UNSUPPORTED;
         var callable = valueCellReference(0, callableCell);
         if (recordType(heapBase, callable) !== RecordLayout.HEAP_TYPE_BYTECODE_FUNCTION) {
@@ -4591,10 +4549,18 @@
          * private realm; only indirect eval selects the application realm. */
         var context = frameContext(heapBase, caller);
         var environment = frameEnvironment(heapBase, caller);
+        if (direct === 0) {
+            context = userExecutionContextKernel(heapBase, caller);
+            environment = 0;
+        }
         var strict = programFlags(heapBase, functionMetadata(heapBase, callable)) & PROGRAM_FLAG_STRICT;
         setFunctionHomeContext(heapBase, callable, context);
         setFunctionClosure(heapBase, callable, environment);
-        if (strict === 0) {
+        if (direct === 0) {
+            var globalsDeclared = instantiateGlobalDeclarationsKernel(heapBase,
+                state, callable, context, stringSupport);
+            if (globalsDeclared !== GlobalDeclarationResult.COMPLETED) return globalsDeclared;
+        } else if (strict === 0) {
             var declared = instantiateDirectEvalDeclarationsKernel(heapBase, state,
                 callable, environment, context, stringSupport);
             if (declared !== GlobalDeclarationResult.COMPLETED) return declared;
@@ -4606,12 +4572,13 @@
         setValueCellUndefined(receiver);
         var entered = bytecodeCallKernel(heapBase, state, caller, callableCell,
             0, CALL_OPERATION_CALL, destination, context, stringSupport,
-            arrayPrototype, callerCode,
+            valueCellReference(0, vectorCellAddress(heapBase, stringSupport,
+                RuntimeSupportLayout.ARRAY_PROTOTYPE)), callerCode,
             frameRegisterCellAddress(heapBase, caller, 0),
             frameSavedPC(heapBase, caller) - FIVE_WORD_INSTRUCTION,
             caller + FRAME_PC, receiver, FIVE_WORD_INSTRUCTION, 0, 0);
         if (entered === 0) return GlobalDeclarationResult.RETRY_ALLOCATION;
-        if (strict === 0) {
+        if (direct !== 0 && strict === 0) {
             setFrameEnvironment(heapBase, engineCurrentFrame(heapBase, state), environment);
         }
         return GlobalDeclarationResult.COMPLETED;
@@ -5594,15 +5561,22 @@
 
     /* Compiler arguments use the same temporary value/descriptor protocol
      * as bound calls. No JS host argument array crosses this boundary. */
-    function compileDirectEvalKernel(heapBase, state, frame, argumentsVector,
+    function compileEvalKernel(heapBase, state, frame, argumentsVector,
             registers, targetIndex, context, stringSupport, arrayPrototype,
-            bytecodeAddress, pc) {
+            bytecodeAddress, pc, direct) {
+        var compilerIndex = RuntimeSupportLayout.INDIRECT_EVAL_COMPILER;
+        var count = INDIRECT_EVAL_COMPILER_ARGUMENT_COUNT;
+        var compilerFrameFlag = FRAME_FLAG_INDIRECT_EVAL_COMPILE;
+        if (direct !== 0) {
+            compilerIndex = RuntimeSupportLayout.EVAL_COMPILER;
+            count = DIRECT_EVAL_COMPILER_ARGUMENT_COUNT;
+            compilerFrameFlag = FRAME_FLAG_DIRECT_EVAL_COMPILE;
+        }
         var compiler = vectorCellAddress(heapBase, stringSupport,
-            RuntimeSupportLayout.EVAL_COMPILER);
+            compilerIndex);
         if (valueCellTag(0, compiler) !== VALUE_TAG_REFERENCE) return 0;
         if (recordType(heapBase, valueCellReference(0, compiler)) !==
                 RecordLayout.HEAP_TYPE_BYTECODE_FUNCTION) return 0;
-        var count = DIRECT_EVAL_COMPILER_ARGUMENT_COUNT;
         var valueCount = count + NATIVE_APPLY_ARGUMENT_BASE;
         var valueBytes = VECTOR_FIXED_BYTES + valueCount * RecordLayout.VALUE_CELL_BYTES;
         var descriptorBytes = VECTOR_FIXED_BYTES + count * RecordLayout.VALUE_CELL_BYTES;
@@ -5616,14 +5590,16 @@
         copyValueCell(vectorCellAddress(heapBase, values,
             NATIVE_APPLY_ARGUMENT_BASE + DIRECT_EVAL_SOURCE_ARGUMENT),
             programArgumentCellKernel(heapBase, argumentsVector, registers, 0));
-        copyValueCell(vectorCellAddress(heapBase, values,
-            NATIVE_APPLY_ARGUMENT_BASE + DIRECT_EVAL_FILENAME_ARGUMENT),
-            vectorCellAddress(heapBase, stringSupport, RuntimeSupportLayout.EVAL_FILENAME));
-        var strictCell = vectorCellAddress(heapBase, values,
-            NATIVE_APPLY_ARGUMENT_BASE + DIRECT_EVAL_STRICT_ARGUMENT);
-        if ((programFlags(heapBase, frameProgram(heapBase, frame)) & PROGRAM_FLAG_STRICT) !== 0) {
-            setValueCellTrue(strictCell);
-        } else setValueCellFalse(strictCell);
+        if (direct !== 0) {
+            copyValueCell(vectorCellAddress(heapBase, values,
+                NATIVE_APPLY_ARGUMENT_BASE + DIRECT_EVAL_FILENAME_ARGUMENT),
+                vectorCellAddress(heapBase, stringSupport, RuntimeSupportLayout.EVAL_FILENAME));
+            var strictCell = vectorCellAddress(heapBase, values,
+                NATIVE_APPLY_ARGUMENT_BASE + DIRECT_EVAL_STRICT_ARGUMENT);
+            if ((programFlags(heapBase, frameProgram(heapBase, frame)) & PROGRAM_FLAG_STRICT) !== 0) {
+                setValueCellTrue(strictCell);
+            } else setValueCellFalse(strictCell);
+        }
         var index = 0;
         while (index < count) {
             setValueCellInt32(vectorCellAddress(heapBase, descriptors, index),
@@ -5637,7 +5613,7 @@
             pc, frame + FRAME_PC, receiver, FIVE_WORD_INSTRUCTION, 0, descriptors);
         if (entered === 1) {
             setRecordFlags(heapBase, engineCurrentFrame(heapBase, state),
-                FRAME_FLAG_DIRECT_EVAL_COMPILE);
+                compilerFrameFlag);
         }
         return entered;
     }
@@ -7131,32 +7107,23 @@
                 heapBase, intrinsicTarget, registerAddress,
                 intrinsicArgumentsVector, intrinsicArgumentCount);
             if (intrinsicHandled === 2) {
-                var evalReceiverIndex = callReceiverIndex;
-                if (evalReceiverIndex === -2 || opcode === Bytecode.CALL_EVAL) {
-                    if (compileDirectEvalKernel(heapBase, state, frame,
-                            intrinsicArgumentsVector, registerAddress,
-                            callTargetIndex, currentContext, stringSupport,
-                            arrayPrototype, bytecodeAddress, pc) === 1) {
-                        return INTRINSIC_RESULT_FRAME_ENTERED;
+                var directEvalCall = 0;
+                /* Nonzero explicit targets belong to the internal forwarding
+                 * protocol (bind/call/apply), not the original syntactic call.
+                 * Keep its opcode for diagnostics without inheriting direct
+                 * eval eligibility through that forwarding boundary. */
+                if (explicitTargetCell === 0) {
+                    if (callReceiverIndex === -2 || opcode === Bytecode.CALL_EVAL) {
+                        directEvalCall = 1;
                     }
+                }
+                if (compileEvalKernel(heapBase, state, frame,
+                        intrinsicArgumentsVector, registerAddress,
+                        callTargetIndex, currentContext, stringSupport,
+                        arrayPrototype, bytecodeAddress, pc, directEvalCall) !== 1) {
                     return unsupportedDiagnosticExitKernel(
                         heapBase, state, frame, pc, opcode, instructions);
                 }
-                var indirectEvalCompilerCell = vectorCellAddress(
-                    heapBase, stringSupport,
-                    RuntimeSupportLayout.INDIRECT_EVAL_COMPILER);
-                var indirectEvalCompileEntered = bytecodeCallKernel(
-                    heapBase, state, frame, indirectEvalCompilerCell,
-                    callArgumentsCell, 1, callTargetIndex, currentContext,
-                    stringSupport, arrayPrototype, bytecodeAddress,
-                    registerAddress, pc, frame + FRAME_PC, 0, 0, 0, 0);
-                if (indirectEvalCompileEntered !== 1) {
-                    return unsupportedDiagnosticExitKernel(
-                        heapBase, state, frame, pc, opcode, instructions);
-                }
-                setRecordFlags(heapBase,
-                    engineCurrentFrame(heapBase, state),
-                    FRAME_FLAG_INDIRECT_EVAL_COMPILE);
                 return INTRINSIC_RESULT_FRAME_ENTERED;
             }
             if (intrinsicHandled === 0) {
@@ -19467,8 +19434,8 @@
             emptyEvalSourceKernel: emptyEvalSourceKernel,
             ensureArrayCapacityKernel: ensureArrayCapacityKernel,
             evalIntrinsicKernel: evalIntrinsicKernel,
-            compileDirectEvalKernel: compileDirectEvalKernel,
-            enterDirectEvalKernel: enterDirectEvalKernel,
+            compileEvalKernel: compileEvalKernel,
+            enterCompiledEvalKernel: enterCompiledEvalKernel,
             instantiateDirectEvalDeclarationsKernel: instantiateDirectEvalDeclarationsKernel,
             floorDivideDateIntegerKernel: floorDivideDateIntegerKernel,
             functionConstructorKernel: functionConstructorKernel,
@@ -20253,6 +20220,9 @@
         runtime.valueCells.writeReferenceAt(runtime.heapRecords.vectorCell(
             this.stringSupportAddress, RuntimeSupportLayout.EVAL_FILENAME),
             runtime.internStringAddress("<eval>"));
+        runtime.valueCells.writeReferenceAt(runtime.heapRecords.vectorCell(
+            this.stringSupportAddress, RuntimeSupportLayout.ARRAY_PROTOTYPE),
+            runtime.arrayPrototype.heapAddress);
         runtime.valueCells.writeReferenceAt(runtime.heapRecords.vectorCell(
             this.stringSupportAddress, RuntimeSupportLayout.EVAL_DECLARATIONS_KEY),
             runtime.internStringAddress("__guestVMEvalDeclarations"));

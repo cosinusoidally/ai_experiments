@@ -31,7 +31,7 @@ See [with-references.md](with-references.md). Semantic guest support is not a
 new host-VM service.
 
 From contract 147, nonempty direct eval enters the installed guest compiler
-through `compileDirectEvalKernel`. A temporary traced value vector supplies
+through `compileEvalKernel`. A temporary traced value vector supplies
 source, diagnostic filename and inherited strictness; a descriptor vector uses
 the existing bound-call argument protocol. The compiler runs as ordinary
 budgeted guest bytecode in a frame marked `FRAME_FLAG_DIRECT_EVAL_COMPILE`.
@@ -39,7 +39,7 @@ If no guest compiler is installed, embedded runtimes retain their existing
 portable compilation path; this change does not silently install a compiler
 or introduce a host callback.
 
-On compiler return, `enterDirectEvalKernel` attaches the caller's lexical
+On compiler return, `enterCompiledEvalKernel` attaches the caller's lexical
 environment and actual context to the fresh callable. Unlike indirect eval,
 direct eval must retain a private library caller's realm too. Sloppy eval
 instantiates declarations in the nearest variable environment and shares the
@@ -59,6 +59,22 @@ Exceptions unwind through compiler frames to the caller's handlers. Failed
 RETURN preparation exits are propagated to the execution driver rather than
 being ignored by dispatch. This preserves collection and instruction-budget
 boundaries throughout parsing, compilation, declaration setup and execution.
+
+Contract 148 uses that same compiler/entry continuation for indirect eval too,
+with its existing global-code compiler and an empty closure. The old indirect
+path that rewrote a function register and replayed the original call is gone.
+Both modes build explicit compiler argument descriptors, including forwarded
+calls whose temporary register bank is not the original caller's bank. The
+internal intrinsic-forwarding protocol supplies a nonzero explicit target cell;
+that boundary clears syntactic direct-eval eligibility. Thus a bound eval found
+through with remains indirect, while an actual intrinsic eval at that same
+source site is direct. The original opcode is retained for diagnostics. No
+benchmark pattern, source cache or new host API decides this distinction.
+
+The ordinary RETURN path uses an explicit resumed-versus-exit result protocol.
+Eval-only array-prototype support is a traced runtime-support binding instead
+of an extra argument on every ordinary return. These changes keep the cold
+compiler continuation from expanding the hot return interface.
 
 Eval declarations and a detached arguments bitmap can coexist in one function
 activation. They must not share the scope-data word: deleting or redefining an

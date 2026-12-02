@@ -200,6 +200,22 @@ function standaloneEvalArguments(value, detachFirst) {
 if (!standaloneEvalArguments(40, true) || !standaloneEvalArguments(40, false)) {
     throw new Error("eval bindings and detached arguments must have independent storage");
 }
+function standaloneForwardedEval() {
+    var privateForForwarding = 42;
+    var forwardedEval = standaloneIndirectEval.bind(null);
+    var indirectFromCall = Function.prototype.call.bind(standaloneIndirectEval, null);
+    with ({eval: forwardedEval}) {
+        if (eval("typeof privateForForwarding") !== "undefined") return false;
+    }
+    with ({eval: indirectFromCall}) {
+        if (eval("typeof privateForForwarding") !== "undefined") return false;
+    }
+    return standaloneIndirectEval.call(null, "typeof privateForForwarding") === "undefined" &&
+        standaloneIndirectEval.apply(null, ["typeof privateForForwarding"]) === "undefined";
+}
+if (!standaloneForwardedEval()) {
+    throw new Error("forwarded eval must not inherit syntactic direct-eval eligibility");
+}
 
 print("standalone integration: callbacks and typed views");
 var standaloneView = new Uint16Array(new ArrayBuffer(24), 4, 3);
