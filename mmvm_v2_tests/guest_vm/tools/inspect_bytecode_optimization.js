@@ -1,10 +1,14 @@
 /* Compile a source file without executing it, reporting optimization coverage.
  * Run from mmvm_v2_tests on Node, js_min, or the standalone guest shell:
  *   node guest_vm/tools/inspect_bytecode_optimization.js [--functions] file.js
+ *   node guest_vm/tools/inspect_bytecode_optimization.js --execution --functions file.js
  *   node guest_vm/tools/inspect_bytecode_optimization.js --instruction ADD 169 file.js
  * The instruction search reports candidates, not an execution trace.
  * Use /dev/stdin to inspect source extracted by another trusted JS tool.
  * This inspects current compiler source, not a snapshot's embedded compiler.
+ * --execution uses the shared native-JSContext compiler policy, including
+ * unique virtual temporaries before optimization. The default public policy
+ * remains available for existing instruction-PC investigations.
  */
 (function (shellArguments) {
     var nodeHost = typeof module !== "undefined" && module.exports;
@@ -32,9 +36,10 @@
         readSource = read;
         report = print;
     }
-    var detailed = false, traceErrors = false;
-    while (args[0] === "--functions" || args[0] === "--trace-errors") {
+    var detailed = false, traceErrors = false, executionPolicy = false;
+    while (args[0] === "--functions" || args[0] === "--trace-errors" || args[0] === "--execution") {
         if (args[0] === "--functions") detailed = true;
+        else if (args[0] === "--execution") executionPolicy = true;
         else traceErrors = true;
         args = args.slice(1);
     }
@@ -84,9 +89,11 @@
         args = args.slice(3);
     }
     if (args.length !== 1) throw new Error(
-        "expected [--functions] [--trace-errors] [--instruction OPCODE PC] source-file");
+        "expected [--execution] [--functions] [--trace-errors] [--instruction OPCODE PC] source-file");
     var totals = {programs: 0, analyzed: 0, stateLimited: 0, workLimited: 0,
-                  fused: 0, redundant: 0, conversions: 0};
+                  fused: 0, redundant: 0, conversions: 0,
+                  registers: 0, registersBeforePacking: 0, handlerPrograms: 0,
+                  handlerRegisters: 0};
     function describe(record) {
         var fields = [], name;
         for (name in record) {
@@ -105,20 +112,39 @@
                     location.column : "<unknown>"));
         }
         var stats = program.optimizationStats || {};
+        var handlers = 0, packingBarriers = 0;
+        for (var pc = 0; pc < program.code.length; pc += Bytecode.WIDTHS[opcode]) {
+            var opcode = program.code[pc];
+            if (opcode === Bytecode.PUSH_CATCH || opcode === Bytecode.PUSH_CATCH_SCOPE) handlers++;
+            if (opcode === Bytecode.PUSH_CATCH || opcode === Bytecode.PUSH_CATCH_SCOPE ||
+                    opcode === Bytecode.POP_CATCH || opcode === Bytecode.ENTER_WITH ||
+                    opcode === Bytecode.LEAVE_WITH) packingBarriers++;
+        }
         totals.programs++;
+        totals.registers += program.registerCount;
+        totals.registersBeforePacking += stats.registersBeforePacking || program.registerCount;
+        if (handlers) {
+            totals.handlerPrograms++;
+            totals.handlerRegisters += program.registerCount;
+        }
         if (stats.int32AnalysisBlocks) totals.analyzed++;
         if (stats.int32AnalysisStateBudgetExceeded) totals.stateLimited++;
         if (stats.int32AnalysisBudgetExceeded) totals.workLimited++;
         totals.fused += stats.fusedInt32Arithmetic || 0;
         totals.redundant += stats.redundantInt32Conversions || 0;
         totals.conversions += stats.unaryInt32Conversions || 0;
-        if (detailed) report((program.name || "<script/anonymous>") + " " + describe(stats));
+        if (detailed) report((program.name || "<script/anonymous>") +
+            " registers=" + program.registerCount + " handlers=" + handlers +
+            " packingBarriers=" + packingBarriers + " " + describe(stats));
         return program;
     }
     var started = new Date().getTime();
-    var ast = new Parser(readSource(args[0]), args[0]).parseProgram();
-    inspect(new Compiler(null, null, null, {consumeAst: true,
-        finishFunction: inspect}).compile(ast));
+    var ast = new Parser(readSource(args[0]), args[0], executionPolicy ?
+        {compactLiterals: true, shareIdentifiers: true} : undefined).parseProgram();
+    var compilerOptions = executionPolicy ?
+        Compiler.executionOptions({reuseStatementTemps: false, finishFunction: inspect}) :
+        {consumeAst: true, finishFunction: inspect};
+    inspect(new Compiler(null, null, null, compilerOptions).compile(ast));
     report("optimization totals " + describe(totals));
     report("parse/compile ms " + (new Date().getTime() - started));
 }(typeof arguments !== "undefined" ? arguments : []));

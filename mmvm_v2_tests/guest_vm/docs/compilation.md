@@ -553,3 +553,20 @@ native contract version is explicit as
 the standalone file format is independently versioned. Do not assume a source
 fingerprint at launch will detect every incompatible image: loading currently
 uses version/mode checks rather than source re-fingerprinting.
+
+### Inspecting execution-policy register pressure
+
+`guest_vm/tools/inspect_bytecode_optimization.js --execution --functions FILE`
+uses `Compiler.executionOptions` with unique virtual temporaries before
+optimization, matching native JSContext compilation. Its default public policy
+is unchanged for existing instruction-PC investigations. Reports include final
+register counts, packing reductions and exception/dynamic-scope barriers, plus
+the existing numeric-optimization statistics. It compiles but never executes
+the input file. The tool runs on Node, js_min and the standalone guest shell;
+normal VM execution pays no instrumentation cost.
+
+For the unchanged external defineProperty-setup.js corpus helper, all three
+hosts agree: 70 programs, 1321 final registers versus 2053 before packing;
+seven handler-bearing programs account for 607 final registers. The largest
+descriptor routine retains 242 registers. These are static capacity counts,
+not execution frequencies or proof that frame copying dominates CPU time.

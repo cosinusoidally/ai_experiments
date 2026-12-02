@@ -1,5 +1,20 @@
 # Test262 status
 
+2026-12-02, lazy private tails / balanced-block fast case (contract 145):
+
+- Full serial source-absent executable: **3292/3292 passed**, zero failures,
+  timeouts or unrun. No corpus, harness or limit changes.
+- Process **355.11 s / 578772 KiB**, harness **354440.077 ms**, summed tests
+  **336445.538 ms**. Contract 143: 374.09 s / 578724 KiB; preceding contract
+  141: 393.82 s / 578568 KiB. About 9.8% less elapsed time than contract 141,
+  with essentially unchanged RSS; these are unpaired measurements.
+- Receipt: ignored `artifacts/parity-direct-test262.log` and `.time`.
+  Node/js_min/genuine-self snapshots are bit-identical, SHA-256
+  `b136b5bf2eccaa6a2fd11b02e472531f1284663626d51edb3a7e51114f5b4f79`.
+  Full ECMA preserves the two replacement gains but loses the borderline
+  dictionary partition 8 watchdog pass; see ECMA_TESTS_STATUS.md. That raw
+  failure is not replaced by a retry or hidden by this Test262 result.
+
 2026-12-02, immutable string blocks (contract 143):
 
 - Full serial source-absent executable: **3292/3292 passed**, zero failures,

@@ -28,8 +28,12 @@
   485872 KiB**. See the implementation work log for control provenance and
   the intermediate 6.5% self-build regression fixed by the balanced-block case.
 - Both-backend bounded GC passes; contract-144 both-host core and contract-145
-  Node core pass. Final Test262, remaining Octane and application gates are in
-  progress. Do not present earlier contract-143 full passes as those results.
+  Node core pass. Final Test262 **3292/3292**, all fifteen Octane quick groups,
+  all seven program gates and all eleven demo/server gates pass. The actual
+  source snapshot pathname was absent for those executable checks. Those
+  checks do not erase the dictionary watchdog result or imply stock Octane
+  scores. Receipts: `artifacts/parity-direct-{test262,octane-*,programs,apps}*`;
+  RegExp's separate memory-gate receipt is `parity-direct-RegExp.*`.
 
 ### Immutable string blocks, complete run, 2026-12-02
 

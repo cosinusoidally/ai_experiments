@@ -9,6 +9,8 @@
  *
  * The entry can also execute under js_min via guest_runner.js --vm-native.
  * Sampling terminates the process; no PASS is inferred from an incomplete test.
+ * --counts reports execution/allocator timings periodically without adopting
+ * guest frame metadata. It is diagnostic, not the runner's watchdog acceptance.
  */
 (function () {
     var fs = require("fs"), FFI = require("../host_ffi.js");
@@ -38,6 +40,7 @@
     console.log("ECMA profile: creating guest embedding");
     var backend = require("../../ecma_tests_guest.js").create(fs, {
         profileNative: countsOnly,
+        reportNativeProgress: countsOnly,
         kernelSourceReader: sourceLines ? function (filename) {
             return fs.readFileSync(filename, "utf8");
         } : null});

@@ -532,3 +532,51 @@ with no lost passes. Node overlap 1052 common / 166 Node-only / 34 guest-only.
 No limits, skips or corpus files changed. Snapshot pathname absent. The
 dictionary case still needs headroom; a retry will not replace its raw result.
 Full Test262 and the remaining final regression gates are running serially.
+
+Final contract-145 gates completed: full Test262 3292/3292 in 355.11 s /
+578772 KiB; all fifteen Octane quick groups; all seven program gates; all
+eleven demo/server gates. Source snapshot absent. RegExp was not unnecessarily
+repeated in the fourteen-group follow-up. No fresh stock Octane scores are
+claimed. Receipts: artifacts/parity-direct-{test262,octane-*,programs,apps}*.
+The dictionary partition 8 raw watchdog failure remains outstanding.
+
+### Next bottleneck measurements, not yet implementation
+
+The bytecode optimization inspector now has an explicit --execution policy
+and reports register capacities and packing barriers. Node/js_min/standalone
+all agree for the unchanged descriptor helper: 70 programs, 1321 registers
+versus 2053 before packing; seven handler programs retain 607 registers,
+including 242 in the main descriptor routine. This is not proof that frame
+copying dominates. Receipts: artifacts/parity-descriptor-registers-*.log.
+
+The existing native counter entry now reports periodic timings without frame
+adoption, so introspection itself does not create a second metadata workload.
+A diagnostic partition-8 completion takes 10874.973 ms with profiling enabled:
+117387475 instructions, 1347 native runs, 130 fallback exits; native time
+6403.464 ms. Allocator acquisition totals 194.552 ms, too little to justify
+prioritizing handoff sorting for this case. Ordinary GC occurs 36 times, with
+late collections about 60 ms each. This unbounded diagnostic completion does
+not replace the default-watchdog failure. Receipt:
+artifacts/parity-descriptor-native-counts.log.
+
+A correctly targeted five-second native CPU window collects 326 samples:
+30.1% interpreterKernel, 22.7% bytecodeCallKernel, 5.2% cached-own-property
+lookup, 4.9% HasProperty, 4.3% property-entry hints, 3.7% property Get and
+3.7% returnFromBytecodeKernel. Linear packed-property scanning is only 0.9%,
+so speculative global hash-threshold tuning is not the next optimization.
+Source-line sampling within call setup is running before choosing a change.
+Receipt: artifacts/parity-descriptor-native-profile.log; generated symbols
+are kept only in ignored artifacts. No production VM code changed for these
+diagnostics. Two default-mode smoke files still pass with no progress logging.
+
+The independent source-line window collects 426 native samples and confirms
+call setup (23.5%) as the largest helper outside the dispatch loop (35.9%).
+The register-template copy helper accounts for about 5.6% of native samples,
+so register packing is not presumed to explain the entire call cost. Ordinary
+packed-property scanning is 0.5%; globally lowering hash thresholds would
+target a small fraction while risking per-object memory growth. Source-line
+attribution near optimized dispatch labels is approximate, not a claim that
+GC stress was active. Receipt: artifacts/parity-descriptor-lines.log and its
+ignored symbol sidecar. The next step is to inspect the remaining large-formal
+test's active phase and then choose a general call/compilation improvement;
+no benchmark-specific replacement or source cache is planned.

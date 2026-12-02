@@ -32,6 +32,23 @@ exports.create = function (fs, options) {
             message: "cooperative wall-clock limit exhausted", filename: filename,
             line: 0, column: 0, instructions: instructions};
     }
+    function progressDescription(execution) {
+        var native = vm.runtime.nativeInterpreter;
+        var line = "  progress: instructions=" + execution.totalInstructions +
+            " collections=" + vm.runtime.collectionCount +
+            " heap=" + vm.runtime.linearHeap.bump +
+            " native_runs=" + native.runCount +
+            " fallback_exits=" + native.unsupportedExitCount +
+            " allocation_exits=" + native.allocationExitCount;
+        if (options.profileNative) {
+            line += " native_ms=" + native.nativeElapsedMs +
+                " entry_ms=" + native.runElapsedMs +
+                " sync_ms=" + native.synchronizationElapsedMs +
+                " allocator_acquire_ms=" + native.allocatorAcquireElapsedMs +
+                " allocator_rebuild_ms=" + native.freeIndexRebuildElapsedMs;
+        }
+        return line;
+    }
     if (options.sampleFunctions) {
         embedding.test262Sample = function (execution) {
             var frames = vm.inspectNativeFrames(1);
@@ -45,14 +62,18 @@ exports.create = function (fs, options) {
             var now = new Date().getTime();
             if (now - sampleReported >= 5000) {
                 sampleReported = now;
-                var native = vm.runtime.nativeInterpreter;
-                console.log("  progress: instructions=" + execution.totalInstructions +
-                    " collections=" + vm.runtime.collectionCount +
-                    " heap=" + vm.runtime.linearHeap.bump +
-                    " native_runs=" + native.runCount +
-                    " fallback_exits=" + native.unsupportedExitCount +
-                    " allocation_exits=" + native.allocationExitCount +
+                console.log(progressDescription(execution) +
                     " pc=" + frame.pc + " source=" + frame.sourcePreview.replace(/[\r\n]+/g, " "));
+            }
+        };
+    } else if (options.reportNativeProgress) {
+        /* Timing-only sampling must not adopt/inspect guest program metadata
+         * on every slice: doing so can itself distort the work being profiled. */
+        embedding.test262Sample = function (execution) {
+            var now = new Date().getTime();
+            if (now - sampleReported >= 5000) {
+                sampleReported = now;
+                console.log(progressDescription(execution));
             }
         };
     }

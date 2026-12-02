@@ -1,5 +1,19 @@
 # Octane guest-VM bring-up and performance approach
 
+2026-12-02, lazy string tails / balanced-block joins (contract 145):
+**15/15 quick correctness groups pass**, serial standalone Linux processes,
+with the source snapshot pathname absent. RegExp ran separately as the memory
+acceptance gate; the other fourteen groups ran once afterward, including
+Mandreel/latency, PdfJS, Gameboy, Box2D, zlib and Typescript. No fresh stock
+scores are claimed. RegExp quick: **64.19 s / 185856 KiB**, fresh retained
+control **68.86 s / 187392 KiB**. The intermediate 334336-KiB regression was
+found and fixed before this final gate. Receipts: ignored
+artifacts/parity-direct-RegExp.* and parity-direct-octane-*.
+All seven program gates and eleven demo/server gates pass. Full Test262:
+3292/3292. Full ECMA: 1086 pass / 243 fail / four existing skips; the borderline
+dictionary partition 8 watchdog pass was lost and is explicitly retained as
+an outstanding performance issue, not hidden by a retry. See ECMA_TESTS_STATUS.md.
+
 2026-12-02, replacement templates / checked string builders (`5fc7c04`):
 **15/15 quick correctness groups pass** on the final standalone Linux image,
 source snapshot pathname absent. RegExp, CodeLoad, PdfJS, Typescript and zlib
