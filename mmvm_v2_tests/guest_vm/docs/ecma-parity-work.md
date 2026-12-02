@@ -19,6 +19,15 @@ comparison before attributing that difference to any particular change.
 Receipts: artifacts/parity-visitor148-{descriptor,gc-node-control,gc-node-paired,
 programs,apps} logs and available timing files.
 
+The follow-up Node control loads the preceding contract-147 native interpreter
+in memory from git 9c9c246, with the current record layout (unchanged between
+147 and 148) and the same workload. It also passes all audits, in 26759 ms.
+Thus the later Node workload timings do not show a slowdown attributable to
+the new kernel or visitor; the earlier 20111-ms unpaired observation is not
+representative of this later measurement window. This control does not add
+a production path or dependency. Receipt:
+artifacts/parity-visitor148-gc-node-kernel147-control.log.
+
 ## Shared eval entry and forwarding correction (2026-12-02, contract 148)
 
 The full contract-147 ECMA run completes with 1086 pass / 243 fail (24
