@@ -228,12 +228,13 @@
         this.runtime.assertOwned(callable);
         if (!callable) throw new TypeError("value is not callable");
         if (callable.guestType === "bytecodeFunction") {
+            var calleeContext = this.runtime.functionHomeContext(callable, context);
             receiver = this.runtime.normalizeCallReceiver(
-                callable.homeContext || context, receiver,
+                calleeContext, receiver,
                 !!callable.program.strict);
             var compiled = this.compile(callable.program);
             if (compiled) {
-                return compiled(this.runtime, callable.homeContext || context,
+                return compiled(this.runtime, calleeContext,
                                 receiver, args, this.runtime.functionClosure(callable), callable);
             }
             if (!this.fallback) throw new Error("compiled call needs interpreter fallback");
@@ -245,22 +246,25 @@
 
     ThreadedCompiler.prototype.callFixed = function (callable, receiver, context,
             count, a0, a1, a2, a3, a4, a5, a6, a7) {
+        var calleeContext;
         if (!this.runtime.profileOpcodeCounts && callable &&
             callable.threadedCompiler === this &&
             callable.threadedFunction) {
+            calleeContext = this.runtime.functionHomeContext(callable, context);
             receiver = this.runtime.normalizeCallReceiver(
-                callable.homeContext || context, receiver,
+                calleeContext, receiver,
                 !!callable.program.strict);
             return callable.threadedFunction(this.runtime,
-                callable.homeContext || context, receiver, null,
+                calleeContext, receiver, null,
                 this.runtime.functionClosure(callable),
                 callable, count, a0, a1, a2, a3, a4, a5, a6, a7);
         }
         this.runtime.assertOwned(callable);
         if (!callable) throw new TypeError("value is not callable");
         if (callable.guestType === "bytecodeFunction") {
+            calleeContext = this.runtime.functionHomeContext(callable, context);
             receiver = this.runtime.normalizeCallReceiver(
-                callable.homeContext || context, receiver,
+                calleeContext, receiver,
                 !!callable.program.strict);
             var compiled = this.compile(callable.program);
             if (compiled) {
@@ -269,7 +273,7 @@
                 if (this.runtime.profileOpcodeCounts) {
                     var started = new Date().getTime();
                     try {
-                        return compiled(this.runtime, callable.homeContext || context,
+                        return compiled(this.runtime, calleeContext,
                                         receiver, null, this.runtime.functionClosure(callable), callable,
                                         count, a0, a1, a2, a3, a4, a5, a6, a7);
                     } finally {
@@ -277,7 +281,7 @@
                                            new Date().getTime() - started);
                     }
                 }
-                return compiled(this.runtime, callable.homeContext || context,
+                return compiled(this.runtime, calleeContext,
                                 receiver, null, this.runtime.functionClosure(callable), callable,
                                 count, a0, a1, a2, a3, a4, a5, a6, a7);
             }
@@ -350,7 +354,7 @@
             if (argumentCount > 7) args[7] = a7;
         }
         return this.fallback(callable, receiver, args,
-                             callable.homeContext || null);
+                             this.runtime.functionHomeContext(callable, null));
     };
 
     ThreadedCompiler.prototype.construct = function (callable, args, context) {
@@ -378,7 +382,7 @@
             try {
                 result = this.fallback(callable,
                     this.constructionReceivers[constructionIndex], args,
-                    callable.homeContext || context);
+                    this.runtime.functionHomeContext(callable, context));
                 return result && result.guestType ? result :
                        this.constructionReceivers[constructionIndex];
             } finally {
@@ -1501,18 +1505,13 @@
             if (name === "poke32" || name === "poke8" ||
                 name === "peek32" || name === "peek8") return name + "(" + args + ")";
             if (node.arguments.length <= 8) {
-                var callTemporary = "c" + this.callIndex++;
                 var directArgs = args ? "," + args : "";
-                var directCall = "((" + callTemporary + "=" + this.identifier(name) + ")," +
-                       callTemporary + "&&" + callTemporary +
-                       ".threadedCompiler===hc?" + callTemporary +
-                       ".threadedFunction(runtime," + callTemporary +
-                       ".homeContext||context,undefined,null," + callTemporary +
-                       "?runtime.functionClosure(" + callTemporary + "):null," + callTemporary + "," + node.arguments.length +
-                       directArgs + "):" +
-                       "hc.callFixed(" + callTemporary +
+                /* The cached callFixed entry owns realm recovery and receiver
+                 * normalization too. A generated direct-call shortcut cannot
+                 * retain an embedding handle after its context is destroyed. */
+                var directCall = "hc.callFixed(" + this.identifier(name) +
                        ",undefined,context," + node.arguments.length +
-                       directArgs + "))";
+                       directArgs + ")";
                 return isSafeIntrinsicName(name) ? directCall :
                        this.reloadAfter(directCall);
             }

@@ -357,6 +357,8 @@
         loadLibrary("guest_vm/indexed_view_policy.js");
         loadLibrary("guest_vm/object_runtime.js");
         var stringPrimitives = runtime.makeObject();
+        runtime.defineDataProperty(stringPrimitives, "maximumLength",
+            HeapRecords.KernelConstants.MAX_STRING_CODE_UNITS, 0);
         var stringPrimitiveNames = ["charAt", "charCodeAt", "indexOf", "lastIndexOf",
             "substring", "substr", "toLowerCase", "toUpperCase"];
         for (var stringIndex = 0; stringIndex < stringPrimitiveNames.length; stringIndex++) {

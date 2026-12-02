@@ -98,6 +98,32 @@ The RegExp String methods use these same conversion functions and strict
 receivers. Locale case variants retain the existing default case policy;
 no Intl implementation is introduced.
 
+## Replacement construction and length bounds
+
+String.replace converts a non-callable replacement once per call, including
+when no match exists. Callable replacements are still invoked per match.
+The guest implementation uses the captured private indexOf primitive to check
+for substitution markers once; templates without `$` can be reused directly
+for every match. Neither this check nor plain-search positioning depends on
+a subsequently overwritten public String.prototype.indexOf method.
+
+The shared private String-operations table owns concatStrings. Its inputs are
+already primitive strings; it checks their combined logical length before
+using ordinary concatenation. String.concat and replacement construction use
+this operation. The maximum comes from the named
+HeapRecords.KernelConstants.MAX_STRING_CODE_UNITS constant via the temporary
+primitive setup table, not from copied limits in each library. Length fields
+and kernel arithmetic are signed i32, so this is a logical representability
+bound, distinct from a flat backing's byte size or a runtime's heap budget.
+An impossible expansion throws a captured RangeError, not an integer wrap or
+an unhandled interpreter opcode exit. Large representable output may continue
+sharing balanced rope segments.
+
+This does not yet unify overflow/error handling in every native operator or
+flat-allocation fast path. Direct ADD and the native replacement allocator
+remain follow-up audit targets; do not infer full giant-string support from
+these two corrected resource tests.
+
 Split treats empty input and terminal empty matches according to ES5 and uses
 a private matcher so separator lastIndex is unchanged. Replacement accepts
 valid two-digit capture references with leading zero and uses captured Call/

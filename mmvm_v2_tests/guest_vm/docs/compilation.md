@@ -537,11 +537,19 @@ They do not replace the native bytecode interpreter used by a standalone
 image. Likewise, the Demo8 NativeCompiler is application code; its API and
 rasterizer are not public GuestVM entry points.
 
+Structured calls use Runtime.functionHomeContext before receiver normalization,
+including cached calls, construction and interpreter fallback. Generated fixed
+arity calls enter the cached callFixed helper instead of duplicating a direct
+call shortcut with stale homeContext fields. A function can retain its heap
+realm after the embedding context handle has been destroyed; the shared resolver
+recovers a borrowed handle without changing globals or adding a collector root.
+
 ## Compatibility discipline
 
 Changing bytecode metadata, native assumptions, intrinsic IDs, record layouts,
 assembler behavior or snapshot representation can break old images. The
-native contract version in `heap_records.js` is explicit and currently 98;
+native contract version is explicit as
+`Records.NativeInterpreterContractVersion` in `heap_records.js`;
 the standalone file format is independently versioned. Do not assume a source
 fingerprint at launch will detect every incompatible image: loading currently
 uses version/mode checks rather than source re-fingerprinting.

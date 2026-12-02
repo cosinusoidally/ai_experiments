@@ -8,6 +8,11 @@
     var string = __guestObjectPrimitives.propertyKey;
     var number = Number, floor = Math.floor, ceil = Math.ceil;
     var typeError = TypeError;
+    var rangeError = RangeError, maximumLength = primitives.maximumLength;
+    function concatStrings(left, right) {
+        if (right.length > maximumLength - left.length) throw new rangeError("invalid string length");
+        return left + right;
+    }
     function toString(value) {
         if (typeof value === "string") return value;
         return string(value);
@@ -31,7 +36,8 @@
         return result < 0 ? 0 : result > length ? length : result;
     }
     this.__guestStringOperations = {receiver: receiver, call: call, toString: toString,
-        toNumber: toNumber, toInteger: integer};
+        toNumber: toNumber, toInteger: integer, indexOfPrimitive: primitives.indexOf,
+        concatStrings: concatStrings};
     this.__guestStringCharAt = function (value) {
         "use strict";
         var text = receiver(this), index = integer(value);
@@ -93,7 +99,7 @@
     this.__guestStringConcat = function () {
         "use strict";
         var result = receiver(this), index = 0;
-        while (index < arguments.length) result += string(arguments[index++]);
+        while (index < arguments.length) result = concatStrings(result, string(arguments[index++]));
         return result;
     };
 }());

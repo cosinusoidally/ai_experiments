@@ -97,7 +97,7 @@ All booleans default false unless stated otherwise.
 | `rawFFI` | Expose raw FFI/memory globals. Unsafe; real native execution unavailable on ordinary Node. |
 | `rawFFIBridge` | Explicit bridge used when installing raw FFI. Node snapshot builds supply the deferred-symbol bridge; it is not general libc emulation. |
 | `profile` | Opcode/function/native profile accounting. |
-| `traceExceptions` | Additional exception diagnostics. |
+| `traceExceptions` | Additional exception diagnostics, including function/context identity and the underlying stack when available. |
 | `forbidHostCalls` | Reject explicit host-mode CALL/CONSTRUCT with HostCallError. Does not reject every portable semantic fallback. |
 | `logHostCalls` | Log those explicit embedding transitions, names/locations/value kinds. Not a trace of every FFI operation or native exit. |
 | `verifyNativeHeap` | Additional native-heap/frame/free-index verification; diagnostic overhead. |

@@ -264,3 +264,58 @@ allocation size, and check replacement-expansion overflow before constructing
 an impossible result. Large repeated output should not require copying every
 shared segment into a giant flat backing. This is a general string-construction
 problem, not grounds to recognize a benchmark input or change its expectations.
+
+## Shared replacement templates and checked builders (2026-12-02)
+
+Both remaining large replacement resource targets now pass the unchanged
+watchdog: regress-617935 in 1016.912 ms and replace-math in 985.077 ms. A
+145-file String/RegExp selection reports 130 pass / 13 fail / two existing
+skips / zero unrun, one timeout included, 51608.645 ms total. Exact comparison
+with compiler_policy_2026_12_02 gains those two files and loses no passes.
+The full matrix remains the preceding 1084/245 run, not an inferred 1086 total.
+
+The first issue was repeated interpreted work, not an intrinsically enormous
+backing requirement: an 8192-character literal template was scanned and rebuilt
+for each of 32769 matches. Replacement conversion and the substitution-marker
+check now occur once. Literal templates reuse their immutable string; callable
+replacements still run once per match. The private String-operations table
+captures the search primitive, independent of public prototype replacement.
+
+The second issue was expansion overflow. Matching the 1 MiB input alone took
+974.503 ms, so replacing the matcher was not the necessary fix. The shared
+concatStrings builder validates logical UTF-16 length using the named heap
+policy constant before concatenating. It is used by String.concat and replace
+construction and throws ordinary captured RangeError. This permits the large
+representable shared result but rejects an unrepresentable expansion without
+native opcode failure. Native ADD/flat-allocation failure handling remains a
+follow-up audit; this is not a claim of comprehensive giant-string support.
+
+A cross-host conversion check also exposed the optional structured compiler's
+cached-homeContext shortcut. It passed a destroyed embedding handle instead of
+using Runtime.functionHomeContext. All structured entries now use the common
+realm/receiver path, including generated fixed-arity calls, without extra realm
+roots or OS threads. Existing opt-in traceExceptions output now includes the
+function, context identity/state and underlying stack, which identified the
+actual call path. No fallback-context substitutions or suppressed errors were
+used to make the conversion pass.
+
+Both Node/js_min complete core drivers pass after that repair (15 programs /
+321 assertions each, shell/demo argument and multiplexing checks). The final
+checked-builder source additionally passes Node core and fresh Node/standalone/
+js_min observable conversion checks: once-only conversion, conversion with no
+match, public indexOf replacement immunity, and String.concat. The two source
+changes are standard guest library code, not host semantic implementations.
+
+RegExp, CodeLoad, PdfJS, Typescript and zlib quick correctness groups pass.
+Observed candidate process times/RSS: 64.60 s / 187392 KiB, 2.21 s / 73344 KiB,
+14.74 s / 148432 KiB, 31.17 s / 332236 KiB and 33.55 s / 100864 KiB respectively.
+A retained-image RegExp quick control is 64.97 s / 189312 KiB. This one serial
+observation shows no large regression, not a statistically established speedup.
+The two focused suites and five Octane groups are not a second full Test262,
+ECMA or stock-score run. The actual source snapshot pathname was absent for
+the final focused and Octane executable checks.
+
+The native interpreter section remains 803548 bytes, SHA-256
+b1b4411dcdeaa6a44c47fa3ead2d14f2f52f45d14128f770f7f7af7159219748,
+identical to the previous complete-suite image. Fresh cross-host snapshot-build
+identity/performance for this follow-up is pending.

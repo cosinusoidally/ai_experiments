@@ -2,6 +2,31 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### Further focused String gains, 2026-12-02
+
+- Two additional Node-passing resource files now pass under the unchanged
+  ten-second watchdog: `ecma_5/RegExp/regress-617935.js` (**1016.912 ms**) and
+  `ecma_5/String/replace-math.js` (**985.077 ms**).
+- The 145-file String/RegExp selection reports **130 pass / 13 fail / two
+  existing skips / zero unrun**, one timeout included in failures, **51608.645
+  ms** overall. Exact comparison with the last full matrix: **two gained
+  passes / zero lost passes**. The actual source snapshot pathname was absent
+  for this final focused executable run and the following Octane checks.
+- This is a focused follow-up, **not a new complete-suite total**. The raw full
+  matrix column below stays unchanged at 1084/245; no retry results are mixed
+  into it. A complete follow-up run will be recorded as a separate column.
+- Replacement strings are normalized once and literal templates shared across
+  matches. Checked builders throw a catchable RangeError for unrepresentable
+  expansion, without flattening a large representable shared rope. The
+  structured compiler now shares realm/receiver resolution instead of using
+  destroyed cached embedding handles. See guest_vm/docs/regexp-and-string.md
+  and guest_vm/docs/ecma-parity-work.md for implementation and test provenance.
+- Both core hosts pass after the context repair; the final checked-builder
+  follow-up passes Node core and fresh js_min observable conversion checks.
+  RegExp, CodeLoad, PdfJS, Typescript and zlib quick groups pass. The native
+  interpreter machine-code section is byte-identical to the complete-suite
+  checkpoint; this is not a new native interpreter dispatch optimization.
+
 ### Global/eval ownership and shared execution compilation, 2026-12-02
 
 - Contract 141, full serial UTC executable: **1084 passed / 245 failed

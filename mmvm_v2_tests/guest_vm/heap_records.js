@@ -569,6 +569,9 @@
         MAX_ARRAY_INDEX_DECIMAL_QUOTIENT: Math.floor((4294967295 - 1) / 10),
         MAX_ARRAY_INDEX_DECIMAL_REMAINDER: (4294967295 - 1) % 10,
         MAX_VECTOR_LENGTH: MAX_VECTOR_LENGTH,
+        /* Logical UTF-16 length, independent of a flat backing allocation.
+         * Rope length fields and kernel arithmetic use signed i32 values. */
+        MAX_STRING_CODE_UNITS: 2147483647,
         PROPERTY_RECORD_SNAPSHOT_PIN: PROPERTY_RECORD_SNAPSHOT_PIN,
         PROPERTY_STORAGE_EPOCH_MASK: PROPERTY_STORAGE_EPOCH_MASK,
         PROPERTY_DESCRIPTOR_KEY: PROPERTY_DESCRIPTOR_KEY,

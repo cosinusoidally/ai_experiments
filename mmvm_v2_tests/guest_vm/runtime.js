@@ -887,7 +887,9 @@
          * object for null/undefined and box primitive receivers. */
         if (receiver === null || receiver === undefined) {
             if (!context || !context.globalObject) {
-                throw new Error("call receiver normalization needs a JSContext");
+                throw new Error("call receiver normalization needs a live JSContext" +
+                    " (context " + (context ? context.heapAddress : "none") +
+                    ", destroyed " + (context ? !!context.destroyed : false) + ")");
             }
             return context.globalObject;
         }
@@ -4658,6 +4660,9 @@
             (error.guestFilename || frame.program.filename || "<guest>") +
             ":" + (error.guestLine || 1) + ":" +
             (error.guestColumn || 1);
+        line += " function=" + (frame.program.name || "<script>") +
+            " context=" + (frame.context ? frame.context.heapAddress : "none") +
+            " destroyed=" + !!(frame.context && frame.context.destroyed);
         var bindings = frame.program.bindings || [];
         var bindingSlots = frame.program.bindingSlots || {};
         var index = 0;
@@ -4688,6 +4693,7 @@
                 line += " " + name + "=<unavailable>";
             }
         }
+        if (error.stack) line += "\n" + error.stack;
         if (typeof print === "function") print(line);
         else if (typeof console !== "undefined" && console.log) console.log(line);
     };

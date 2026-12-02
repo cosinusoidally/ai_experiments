@@ -13,6 +13,8 @@
     var convertString = __guestStringOperations.toString;
     var convertNumber = __guestStringOperations.toNumber;
     var convertInteger = __guestStringOperations.toInteger;
+    var primitiveIndexOf = __guestStringOperations.indexOfPrimitive;
+    var concatStrings = __guestStringOperations.concatStrings;
     var makeRegExp = __guestRegExpPrimitive;
     var RegExpConstructor = RegExp;
     var TypeErrorConstructor = TypeError;
@@ -1105,26 +1107,26 @@
         while (index < template.length) {
             var character = template.charAt(index++);
             if (character !== "$" || index >= template.length) {
-                output += character;
+                output = concatStrings(output, character);
                 continue;
             }
             var marker = template.charAt(index);
             if (marker === "$") {
-                output += "$";
+                output = concatStrings(output, "$");
                 index++;
             } else if (marker === "&") {
-                output += match[0];
+                output = concatStrings(output, match[0]);
                 index++;
             } else if (marker === "`") {
-                output += input.substring(0, match.index);
+                output = concatStrings(output, input.substring(0, match.index));
                 index++;
             } else if (marker === "'") {
-                output += input.substring(match.index + match[0].length);
+                output = concatStrings(output, input.substring(match.index + match[0].length));
                 index++;
             } else {
                 var first = marker.charCodeAt(0) - 48;
                 if (first < 0 || first > 9) {
-                    output += "$";
+                    output = concatStrings(output, "$");
                     continue;
                 }
                 var capture = first;
@@ -1140,10 +1142,10 @@
                 }
                 if (capture > 0 && capture < match.length) {
                     if (match[capture] !== undefined) {
-                        output += match[capture];
+                        output = concatStrings(output, match[capture]);
                     }
                     index += consumed;
-                } else output += "$";
+                } else output = concatStrings(output, "$");
             }
         }
         return output;
@@ -1164,16 +1166,24 @@
     var guestStringReplace = function (searchValue, replacement) {
         "use strict";
         var input = stringReceiver(this);
-        if (!isRegExp(searchValue)) {
-            var searchText = convertString(searchValue);
-            var position = input.indexOf(searchText);
+        var regexpSearch = isRegExp(searchValue);
+        var searchText = regexpSearch ? null : convertString(searchValue);
+        /* A non-callable replacement is converted once, even with no match.
+         * A literal template is immutable and can be shared by every match;
+         * rescanning/copying it per match makes long replacements quadratic
+         * in interpreted work rather than in the unavoidable output length. */
+        var callableReplacement = typeof replacement === "function";
+        if (!callableReplacement) replacement = convertString(replacement);
+        var expandReplacement = callableReplacement || call(primitiveIndexOf, replacement, "$", 0) >= 0;
+        if (!regexpSearch) {
+            var position = call(primitiveIndexOf, input, searchText, 0);
             if (position < 0) return input;
             var plainMatch = [searchText];
             plainMatch.index = position;
             plainMatch.input = input;
-            return input.substring(0, position) +
-                replacementFor(replacement, plainMatch, input) +
-                input.substring(position + searchText.length);
+            return concatStrings(concatStrings(input.substring(0, position),
+                expandReplacement ? replacementFor(replacement, plainMatch, input) : replacement),
+                input.substring(position + searchText.length));
         }
         var regexp = searchValue;
         var global = !!regexp.global;
@@ -1182,14 +1192,15 @@
         var sourcePosition = 0;
         var match;
         while ((match = execute(regexp, input)) !== null) {
-            output += input.substring(sourcePosition, match.index);
-            output += replacementFor(replacement, match, input);
+            output = concatStrings(output, input.substring(sourcePosition, match.index));
+            output = concatStrings(output,
+                expandReplacement ? replacementFor(replacement, match, input) : replacement);
             sourcePosition = match.index + match[0].length;
             if (!global) break;
             if (advanceEmptyMatch(regexp, match, input.length)) break;
         }
         if (global) regexp.lastIndex = 0;
-        return output + input.substring(sourcePosition);
+        return concatStrings(output, input.substring(sourcePosition));
     };
 
     function splitLimit(value) {
