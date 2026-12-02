@@ -36,6 +36,19 @@ field alias before testing a final layout, not recorded as a passed run.
 Receipts: artifacts/parity-native-eval147-{core,integration,stress-integration,
 alias-control,gc-node,gc-standalone,ecma-focused}.log.
 
+The final js_min core run also passes all 15 programs / 324 assertions.
+Node, js_min and genuine self-hosted builds produce identical 8157400-byte
+snapshots, SHA-256
+434a097a2f1e4ebef77270938ddb8b70566ce845ad08e06612872976092ba238.
+The source snapshot pathname is absent during standalone validation. js_min
+build: 96.31 s / 324608 KiB; self-hosted build: 87.46 s / 485844 KiB. Previous
+scope checkpoint: 104.40 s / 316528 KiB and 87.63 s / 485764 KiB respectively.
+These are unpaired build timings, not a speedup claim. Snapshot growth is
+37448 bytes (about 0.46%); the per-environment eight-byte cost is explicit in
+data-structures.md. Receipts: artifacts/parity-native-eval147-{jsmin-core,
+jsmin-build,self} logs and build timing files. Full suites are running once,
+serially, against this frozen implementation.
+
 A standalone contract-145 executable rejects a direct eval inside a function
 with unsupported opcode 70. The nested ECMA runtime can instead leave native
 execution and use the portable evaluator. Passing nested tests therefore does
