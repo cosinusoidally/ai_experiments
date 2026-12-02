@@ -8,6 +8,14 @@
         __guestVMGCStress() : 0;
     if (typeof __guestVMGCStress === "function") __guestVMGCStress(50000);
 
+    /* Keep immutable versions of a repeatedly extended string across the
+     * same collections as buffers, closures and property storage. */
+    var retainedText = "", textVersions = [];
+    for (var textPart = 0; textPart < 4096; textPart++) {
+        if ((textPart & 1023) === 0) textVersions.push(retainedText);
+        retainedText += "ab";
+    }
+
     function bytePattern(seed, index) { return (seed * 17 + index * 13) & 255; }
     function makeGraph(seed) {
         var bytes = Buffer.alloc(bufferBytes), index = 0;
@@ -66,6 +74,18 @@
         return root;
     }
     function checkGraph(root) {
+        if (retainedText.length !== 8192 || retainedText.charAt(8191) !== "b" ||
+                retainedText.substring(2047, 2051) !== "baba") {
+            throw new Error("GC stress: corrupt retained string construction");
+        }
+        for (var version = 0; version < textVersions.length; version++) {
+            var oldText = textVersions[version];
+            if (oldText.length !== version * 2048 ||
+                    (oldText.length && (oldText.charAt(0) !== "a" ||
+                        oldText.charAt(oldText.length - 1) !== "b"))) {
+                throw new Error("GC stress: string append mutated an immutable alias");
+            }
+        }
         if (root.self !== root || root.child.parent !== root ||
                 root.child.shared !== root.values ||
                 root.read() !== root.seed + 0.25 ||
@@ -207,6 +227,8 @@
     referenceKey = null;
     slots = null;
     largeView = null;
+    retainedText = null;
+    textVersions = null;
     if (typeof __gcStressCheckpoint === "function") __gcStressCheckpoint(rounds);
     var collections = typeof __guestVMGCStress === "function" ?
         __guestVMGCStress() - initialCollections : 0;

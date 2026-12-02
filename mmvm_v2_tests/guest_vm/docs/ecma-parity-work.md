@@ -363,3 +363,40 @@ immutable alias semantics and aggregate allocation reservation. Do not add
 a JSON-specific parser shortcut before resolving this general construction
 and metadata pressure. Heap-level confirmation and post-change timings are
 still pending; no performance improvement is claimed from the reproduction.
+
+Heap-level confirmation reproduces depth 141 at 20000 units. The uncommitted contract-142
+candidate uses a proper persistent spine join with local balancing, plus a
+bounded short-append leaf. The same heap-level experiment produces depth 10.
+This is an architecture/invariant correction, not a JSON input special case.
+Aliases retain their old contents, and aggregate reservation covers temporary
+join nodes before any allocation occurs. The existing 8 MiB GC stress workload
+now retains long-string versions alongside its object/buffer/closure graphs;
+its auditor checks the rope and append-frontier invariants through named
+record accessors. Node/JS-backend stress passes 30 audits / 155554 edges / 254
+property-index audits / 81 embedding collections, maximum observed bump
+3678296. This is an expanded workload, not a like-for-like memory comparison
+with the preceding stress receipt. Its i386 structural stress also passed, but
+the large replacement test regressed past the watchdog: strict AVL path copying
+on every long append allocated too many transient nodes. That candidate was
+not committed.
+
+The contract-143 candidate instead uses immutable rank-ordered forests of AVL
+blocks and bounded append tails (see data-structures.md). Repeated equal-rank
+appends merge with binary carries; general right operands normalize before
+joining. All allocations are preflighted as one transaction. The source-absent
+executable passes regress-617935 in 776.072 ms (committed baseline 1016.912 ms)
+and replace-math in 1025.316 ms (baseline 985.077 ms). These are individual
+observations, not a suite-wide speedup claim. The huge JSON test still times
+out at the unchanged 10-second watchdog. Receipt:
+artifacts/parity-forest-targets.log. Full-suite and structural validation are
+pending; the raw acceptance matrix is intentionally unchanged.
+
+2026-12-02 checkpoint: the source-absent i386 executable passes the expanded
+8 MiB structural workload: 30 audits, 155500 edges, 254 property-index audits,
+85 embedding collections, maximum observed bump 558696 bytes; workload/check
+time 23289.964 ms (runtime construction 13879.952 ms). Receipt:
+artifacts/parity-forest-gc.log. Both Node and js_min core suites pass all 15
+programs / 321 assertions, including kernel graph/native interpreter checks,
+command-line paths and three-context multiplexing:
+artifacts/parity-forest-core.log. The full ECMA acceptance run is in progress;
+broader application, Octane, Test262 and cross-host build checks remain pending.

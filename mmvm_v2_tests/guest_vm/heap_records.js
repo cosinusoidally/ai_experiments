@@ -150,6 +150,11 @@
     var VECTOR_BACKED_FLAG = 2;
     var STRING_SLICE_FLAG = 4;
     var STRING_KEY_HASH_FLAG = 8;
+    /* Refinements of ROPE, not additional GC edges or backing layouts.
+     * FOREST orders balanced blocks by decreasing depth. APPEND adds a
+     * bounded copy-on-append tail to a block or forest. */
+    var STRING_FOREST_FLAG = 16;
+    var STRING_APPEND_FLAG = 32;
     var STRING_HASH_OFFSET_BASIS = StringHash.offsetBasis;
     var STRING_HASH_PRIME = StringHash.prime;
     var STRING_SLICE_BACKING = 8;
@@ -429,7 +434,7 @@
     /* Executable compatibility changes independently of the heap layout.
      * Bump when native kernel/backend semantics change: loaders deliberately
      * do not fingerprint current sources at startup. */
-    Records.NativeInterpreterContractVersion = 141;
+    Records.NativeInterpreterContractVersion = 143;
     Records.HeapSizePolicy = Heap.SizePolicy;
     Records.ProgramDebugLayout = ProgramDebugLayout;
     /* Ordinary-object header flags retain internal [[Class]] identity even
@@ -572,6 +577,8 @@
         /* Logical UTF-16 length, independent of a flat backing allocation.
          * Rope length fields and kernel arithmetic use signed i32 values. */
         MAX_STRING_CODE_UNITS: 2147483647,
+        STRING_CONCAT_LEAF_CODE_UNITS: 64,
+        RECORD_ALIGNMENT: Heap.RECORD_ALIGNMENT,
         PROPERTY_RECORD_SNAPSHOT_PIN: PROPERTY_RECORD_SNAPSHOT_PIN,
         PROPERTY_STORAGE_EPOCH_MASK: PROPERTY_STORAGE_EPOCH_MASK,
         PROPERTY_DESCRIPTOR_KEY: PROPERTY_DESCRIPTOR_KEY,
@@ -813,6 +820,8 @@
         VECTOR_SHARED_METADATA_FLAG: VECTOR_SHARED_METADATA_FLAG,
         STRING_SLICE_FLAG: STRING_SLICE_FLAG,
         STRING_KEY_HASH_FLAG: STRING_KEY_HASH_FLAG,
+        STRING_FOREST_FLAG: STRING_FOREST_FLAG,
+        STRING_APPEND_FLAG: STRING_APPEND_FLAG,
         STRING_HASH_OFFSET_BASIS: STRING_HASH_OFFSET_BASIS,
         STRING_HASH_PRIME: STRING_HASH_PRIME,
         STRING_SLICE_BACKING: Heap.HEADER_SIZE + STRING_SLICE_BACKING,

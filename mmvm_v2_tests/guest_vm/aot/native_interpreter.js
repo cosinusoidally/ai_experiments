@@ -14175,13 +14175,18 @@
         return rope;
     }
 
+    function flatStringAllocationBytesKernel(length) {
+        return (STRING_CHARS + length * 2 + RecordLayout.RECORD_ALIGNMENT - 1) &
+            -RecordLayout.RECORD_ALIGNMENT;
+    }
+
     function allocateFlatStringConcatenationKernel(
             heapBase, state, left, right) {
         var leftLength = stringLength(heapBase, left);
         var rightLength = stringLength(heapBase, right);
         var length = leftLength + rightLength;
         if (length < leftLength) return 0;
-        var bytes = (STRING_CHARS + length * 2 + 7) & -8;
+        var bytes = flatStringAllocationBytesKernel(length);
         if (reserveNativeAllocationKernel(heapBase, state, bytes) === 0) {
             return 0;
         }
@@ -14212,18 +14217,10 @@
         return result;
     }
 
-    /* Join two immutable strings into an AVL-style rope. Sequential `+=`
-     * construction therefore shares old data and retains logarithmic
-     * character lookup without changing JavaScript string alias semantics. */
-    function concatenateStringsKernel(heapBase, state, left, right) {
-        var leftLength = stringLength(heapBase, left);
-        var rightLength = stringLength(heapBase, right);
-        if (leftLength === 0) return right;
-        if (rightLength === 0) return left;
-        if (leftLength + rightLength <= 64) {
-            return allocateFlatStringConcatenationKernel(
-                heapBase, state, left, right);
-        }
+    /* Rebalance already balanced children after one spine join. Their height
+     * difference is at most two. A rotation alone is not a general join of
+     * trees with arbitrarily different heights. */
+    function balanceStringTreesKernel(heapBase, state, left, right) {
         var leftDepth = stringTreeDepthKernel(heapBase, left);
         var rightDepth = stringTreeDepthKernel(heapBase, right);
         if (leftDepth > rightDepth + 1) {
@@ -14285,6 +14282,211 @@
                 heapBase, state, rotatedLeft, rotatedRight);
         }
         return allocateStringRopeKernel(heapBase, state, left, right);
+    }
+
+    function joinBalancedStringTreesKernel(heapBase, state, left, right) {
+        var leftDepth = stringTreeDepthKernel(heapBase, left);
+        var rightDepth = stringTreeDepthKernel(heapBase, right);
+        if (leftDepth > rightDepth + 1) {
+            var joinedRight = joinBalancedStringTreesKernel(heapBase, state,
+                stringRopeRight(heapBase, left), right);
+            if (joinedRight === 0) return 0;
+            return balanceStringTreesKernel(heapBase, state,
+                stringRopeLeft(heapBase, left), joinedRight);
+        }
+        if (rightDepth > leftDepth + 1) {
+            var joinedLeft = joinBalancedStringTreesKernel(heapBase, state,
+                left, stringRopeLeft(heapBase, right));
+            if (joinedLeft === 0) return 0;
+            return balanceStringTreesKernel(heapBase, state,
+                joinedLeft, stringRopeRight(heapBase, right));
+        }
+        return allocateStringRopeKernel(heapBase, state, left, right);
+    }
+
+    /* At most three replacement nodes per rebalance, plus the joining node.
+     * Reserving the whole transaction avoids repeatedly failing its last
+     * allocation when collection can reclaim only the discarded prefix. */
+    function stringJoinRecordBoundKernel(depthDifference) {
+        if (depthDifference < 0) depthDifference = -depthDifference;
+        if (depthDifference <= 1) return 1;
+        var recordsPerRebalance = 3;
+        return 1 + recordsPerRebalance * (depthDifference - 1);
+    }
+
+    /* A forest is a sequence of balanced blocks, largest rank first. Appending
+     * carries equal/smaller ranks just like a binary counter: repeated appends
+     * do not copy the entire search path. An APPEND root additionally holds a
+     * short, copy-on-append tail. Neither operation mutates an older string. */
+    function allocateStringSequenceKernel(heapBase, state, left, right, mode) {
+        var result = allocateStringRopeKernel(heapBase, state, left, right);
+        if (result !== 0) setRecordFlags(heapBase, result, RecordLayout.STRING_ROPE_FLAG | mode);
+        return result;
+    }
+
+    function appendStringBlockKernel(heapBase, state, prefix, block) {
+        while (prefix !== 0) {
+            var tail = prefix;
+            var before = 0;
+            if ((recordFlags(heapBase, prefix) & RecordLayout.STRING_FOREST_FLAG) !== 0) {
+                tail = stringRopeRight(heapBase, prefix);
+                before = stringRopeLeft(heapBase, prefix);
+            }
+            if (stringTreeDepthKernel(heapBase, tail) > stringTreeDepthKernel(heapBase, block)) {
+                return allocateStringSequenceKernel(heapBase, state, prefix, block,
+                    RecordLayout.STRING_FOREST_FLAG);
+            }
+            block = joinBalancedStringTreesKernel(heapBase, state, tail, block);
+            if (block === 0) return 0;
+            prefix = before;
+        }
+        return block;
+    }
+
+    function stringAppendRecordBoundKernel(heapBase, prefix, depthUpper) {
+        var records = 0;
+        while (prefix !== 0) {
+            var tail = prefix;
+            var before = 0;
+            if ((recordFlags(heapBase, prefix) & RecordLayout.STRING_FOREST_FLAG) !== 0) {
+                tail = stringRopeRight(heapBase, prefix);
+                before = stringRopeLeft(heapBase, prefix);
+            }
+            var depth = stringTreeDepthKernel(heapBase, tail);
+            if (depth > depthUpper) return records + 1;
+            records = records + stringJoinRecordBoundKernel(depthUpper - depth);
+            depthUpper = depthUpper + 1;
+            prefix = before;
+        }
+        return records;
+    }
+
+    /* Interval arithmetic bounds normalization before allocating anything.
+     * Named wrappers select record count or depth; the shared traversal has
+     * ordinary JS truth-value semantics, not compiler-special parameters. */
+    function stringNormalizationBoundKernel(heapBase, string, wantDepth) {
+        if ((recordFlags(heapBase, string) &
+                (RecordLayout.STRING_FOREST_FLAG | RecordLayout.STRING_APPEND_FLAG)) === 0) {
+            if (wantDepth) return stringTreeDepthKernel(heapBase, string);
+            return 0;
+        }
+        var suffix = stringRopeRight(heapBase, string);
+        var prefix = stringRopeLeft(heapBase, string);
+        var minimum = stringTreeDepthKernel(heapBase, suffix);
+        var maximum = minimum;
+        var records = 0;
+        while (prefix !== 0) {
+            var block = prefix;
+            var before = 0;
+            if ((recordFlags(heapBase, prefix) & RecordLayout.STRING_FOREST_FLAG) !== 0) {
+                block = stringRopeRight(heapBase, prefix);
+                before = stringRopeLeft(heapBase, prefix);
+            }
+            var depth = stringTreeDepthKernel(heapBase, block);
+            var lowDifference = depth - minimum;
+            if (lowDifference < 0) lowDifference = -lowDifference;
+            var highDifference = depth - maximum;
+            if (highDifference < 0) highDifference = -highDifference;
+            if (highDifference > lowDifference) lowDifference = highDifference;
+            records = records + stringJoinRecordBoundKernel(lowDifference);
+            if (depth > minimum) minimum = depth;
+            if (depth > maximum) maximum = depth;
+            maximum = maximum + 1;
+            prefix = before;
+        }
+        if (wantDepth) return maximum;
+        return records;
+    }
+
+    function stringNormalizationRecordBoundKernel(heapBase, string) {
+        return stringNormalizationBoundKernel(heapBase, string, 0);
+    }
+
+    function stringNormalizedDepthBoundKernel(heapBase, string) {
+        return stringNormalizationBoundKernel(heapBase, string, 1);
+    }
+
+    function normalizeStringTreeKernel(heapBase, state, string) {
+        if ((recordFlags(heapBase, string) &
+                (RecordLayout.STRING_FOREST_FLAG | RecordLayout.STRING_APPEND_FLAG)) === 0) return string;
+        var result = stringRopeRight(heapBase, string);
+        var prefix = stringRopeLeft(heapBase, string);
+        while (prefix !== 0) {
+            var block = prefix;
+            var before = 0;
+            if ((recordFlags(heapBase, prefix) & RecordLayout.STRING_FOREST_FLAG) !== 0) {
+                block = stringRopeRight(heapBase, prefix);
+                before = stringRopeLeft(heapBase, prefix);
+            }
+            result = joinBalancedStringTreesKernel(heapBase, state, block, result);
+            if (result === 0) return 0;
+            prefix = before;
+        }
+        return result;
+    }
+
+    function concatenateStringsKernel(heapBase, state, left, right) {
+        var leftLength = stringLength(heapBase, left);
+        var rightLength = stringLength(heapBase, right);
+        if (leftLength === 0) return right;
+        if (rightLength === 0) return left;
+        if (rightLength > RecordLayout.MAX_STRING_CODE_UNITS - leftLength) return 0;
+        if (leftLength + rightLength <= RecordLayout.STRING_CONCAT_LEAF_CODE_UNITS) {
+            return allocateFlatStringConcatenationKernel(heapBase, state, left, right);
+        }
+        if (rightLength <= RecordLayout.STRING_CONCAT_LEAF_CODE_UNITS &&
+                (recordFlags(heapBase, left) & RecordLayout.STRING_APPEND_FLAG) !== 0) {
+            var tail = stringRopeRight(heapBase, left);
+            var tailLength = stringLength(heapBase, tail);
+            if (tailLength <= RecordLayout.STRING_CONCAT_LEAF_CODE_UNITS - rightLength) {
+                var appendBytes = flatStringAllocationBytesKernel(tailLength + rightLength) +
+                    RecordLayout.STRING_ROPE_RECORD_BYTES;
+                if (reserveNativeAllocationKernel(heapBase, state, appendBytes) === 0) return 0;
+                var appended = allocateFlatStringConcatenationKernel(heapBase, state, tail, right);
+                if (appended === 0) return 0;
+                return allocateStringSequenceKernel(heapBase, state, stringRopeLeft(heapBase, left), appended,
+                    RecordLayout.STRING_APPEND_FLAG);
+            }
+        }
+        var prefix = left;
+        var oldTail = 0;
+        if ((recordFlags(heapBase, left) & RecordLayout.STRING_APPEND_FLAG) !== 0) {
+            prefix = stringRopeLeft(heapBase, left);
+            oldTail = stringRopeRight(heapBase, left);
+        }
+        var rightBound = stringNormalizationRecordBoundKernel(heapBase, right);
+        var rightDepth = stringNormalizedDepthBoundKernel(heapBase, right);
+        var bound = rightBound;
+        if (rightLength <= RecordLayout.STRING_CONCAT_LEAF_CODE_UNITS) {
+            if (oldTail !== 0) bound = bound + stringAppendRecordBoundKernel(heapBase, prefix,
+                stringTreeDepthKernel(heapBase, oldTail));
+            bound = bound + 1;
+        } else {
+            if (oldTail !== 0) {
+                /* A flat append tail has depth zero. Normalization never
+                 * increases the input's maximum block depth beyond this bound. */
+                bound = bound + stringJoinRecordBoundKernel(rightDepth);
+                rightDepth = rightDepth + 1;
+            }
+            bound = bound + stringAppendRecordBoundKernel(heapBase, prefix, rightDepth);
+        }
+        if (reserveNativeAllocationKernel(heapBase, state,
+                bound * RecordLayout.STRING_ROPE_RECORD_BYTES) === 0) return 0;
+        right = normalizeStringTreeKernel(heapBase, state, right);
+        if (right === 0) return 0;
+        if (rightLength <= RecordLayout.STRING_CONCAT_LEAF_CODE_UNITS) {
+            if (oldTail !== 0) {
+                prefix = appendStringBlockKernel(heapBase, state, prefix, oldTail);
+                if (prefix === 0) return 0;
+            }
+            return allocateStringSequenceKernel(heapBase, state, prefix, right,
+                RecordLayout.STRING_APPEND_FLAG);
+        }
+        if (oldTail !== 0) {
+            right = joinBalancedStringTreesKernel(heapBase, state, oldTail, right);
+            if (right === 0) return 0;
+        }
+        return appendStringBlockKernel(heapBase, state, prefix, right);
     }
 
     function primitiveWrapperValueCellKernel(
@@ -18979,6 +19181,17 @@
             clearAbsentValueCellsKernel: clearAbsentValueCellsKernel,
             setArrayLengthKernel: setArrayLengthKernel,
             concatenateStringsKernel: concatenateStringsKernel,
+            balanceStringTreesKernel: balanceStringTreesKernel,
+            joinBalancedStringTreesKernel: joinBalancedStringTreesKernel,
+            stringJoinRecordBoundKernel: stringJoinRecordBoundKernel,
+            allocateStringSequenceKernel: allocateStringSequenceKernel,
+            appendStringBlockKernel: appendStringBlockKernel,
+            stringAppendRecordBoundKernel: stringAppendRecordBoundKernel,
+            stringNormalizationBoundKernel: stringNormalizationBoundKernel,
+            stringNormalizationRecordBoundKernel: stringNormalizationRecordBoundKernel,
+            stringNormalizedDepthBoundKernel: stringNormalizedDepthBoundKernel,
+            normalizeStringTreeKernel: normalizeStringTreeKernel,
+            flatStringAllocationBytesKernel: flatStringAllocationBytesKernel,
             heapMarkKernel: heapMarkKernel,
             heapSweepKernel: heapSweepKernel,
             initializeProgramCallableKernel: initializeProgramCallableKernel,

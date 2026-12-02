@@ -269,6 +269,28 @@ when every code unit fits a byte, otherwise UTF-16LE; unpaired surrogates are
 preserved. Ropes hold left/right/depth; slices hold backing/start/length.
 Length and indexing remain UTF-16 code-unit operations in every layout.
 Slices normalize nested views to avoid repeated backing-chain traversal.
+
+Contract 143 uses three immutable rope shapes, with the same left/right/depth
+record layout. An ordinary rope is an AVL-balanced block whose children are
+balanced blocks. STRING_FOREST_FLAG marks a sequence of balanced blocks: its
+left child is the preceding sequence (or one block), its right child is a block,
+and block heights strictly decrease from left to right. STRING_APPEND_FLAG
+marks a sequence plus a short right-hand tail, at most
+STRING_CONCAT_LEAF_CODE_UNITS units. A short append copies only that bounded
+tail. When full, the tail enters the forest. Equal or smaller preceding ranks
+merge like binary-counter carries, avoiding a persistent search-path copy on
+every append. Old versions are never modified. General right operands normalize
+to a balanced block through proper recursive AVL spine joins; rotations receive
+balanced children. Arbitrary joins can require multiple spine joins; this is not
+a claim of constant-time concatenation for all input shapes.
+
+Concatenation preflights its complete allocation transaction. A spine join has
+one base node and at most three replacement nodes per rebalance; normalization
+and final joining share an upper-bound reservation. Tail coalescing reserves
+its exact flat-leaf plus rope size. Failure leaves the original operands intact
+for retry, rather than repeatedly consuming the available space on a discarded
+partial result. The existing structural GC workload checks cached lengths,
+depths, child balance, append bounds and retained immutable string versions.
 The named KernelConstants.MAX_STRING_CODE_UNITS limit describes signed-i32
 logical length, not the size of a backing allocation. Guest checked builders
 use that shared policy before concatenation; native overflow/allocation paths

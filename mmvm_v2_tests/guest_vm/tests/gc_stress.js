@@ -39,6 +39,34 @@
     var audits = 0, edges = 0, indexAudits = 0, maximumBump = 0;
     var started = new Date().getTime();
 
+    function auditRope(records, address) {
+        var left = records.stringRopeLeft(address), right = records.stringRopeRight(address);
+        var leftDepth = records.stringRopeDepth(left), rightDepth = records.stringRopeDepth(right);
+        if (records.stringLength(address) !== records.stringLength(left) + records.stringLength(right) ||
+                records.stringRopeDepth(address) !== 1 + Math.max(leftDepth, rightDepth)) {
+            throw new Error("GC stress: corrupt string tree header/frontier at " + address);
+        }
+        var constants = RecordLayouts.KernelConstants;
+        var modes = constants.STRING_FOREST_FLAG | constants.STRING_APPEND_FLAG;
+        var flags = records.heap.flags(address);
+        var leftFlags = records.heap.flags(left), rightFlags = records.heap.flags(right);
+        if (rightFlags & modes) throw new Error("GC stress: non-block string tail at " + address);
+        if (flags & constants.STRING_APPEND_FLAG) {
+            if ((leftFlags & constants.STRING_APPEND_FLAG) ||
+                    records.stringLength(right) > constants.STRING_CONCAT_LEAF_CODE_UNITS) {
+                throw new Error("GC stress: invalid string append frontier at " + address);
+            }
+        } else if (flags & constants.STRING_FOREST_FLAG) {
+            var lastBlock = left;
+            if (leftFlags & constants.STRING_FOREST_FLAG) lastBlock = records.stringRopeRight(left);
+            if ((leftFlags & constants.STRING_APPEND_FLAG) || records.stringRopeDepth(lastBlock) <= rightDepth) {
+                throw new Error("GC stress: unordered string forest at " + address);
+            }
+        } else if ((leftFlags & modes) || Math.abs(leftDepth - rightDepth) > 1) {
+            throw new Error("GC stress: unbalanced string block at " + address);
+        }
+    }
+
     function checkEngineLinks() {
         var heap = vm.runtime.linearHeap, records = vm.runtime.heapRecords;
         var engine = vm.runtime.nativeInterpreter;
@@ -153,6 +181,7 @@
                     }
                     edges++;
                 });
+                if (live.type === Heap.Types.STRING && records.stringIsRope(position)) auditRope(records, position);
                 if (live.type === Heap.Types.PROPERTY_INDEX) {
                     var occupied = 0, bucket = 0;
                     while (bucket < records.propertyIndexCapacity(position)) {
