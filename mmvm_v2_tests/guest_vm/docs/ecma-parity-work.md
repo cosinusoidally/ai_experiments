@@ -1,5 +1,24 @@
 # Remaining historical ECMA Node parity work
 
+## Stateless record traversal cleanup (2026-12-02)
+
+The shared record visitor's three per-record local helpers are now stateless
+module helpers. Its callback API, edge filtering and traversal order are
+unchanged; no shared mutable traversal context is introduced. Node core and
+normal/aggressive standalone integration pass. All seven standalone program
+gates and eleven demo/server gates pass with the source snapshot absent.
+
+Dictionary-7 takes 8814.197 ms versus 9343.051 ms before this cleanup and
+8904.826 ms on the preceding scope executable. Process 26.76 s / 293528 KiB;
+these are individual controlled-case results, not a suite-wide speedup claim.
+A same-kernel Node GC comparison restoring only the preceding visitor method
+reports 26571 ms old / 26664 ms new (effectively equal); both complete 30
+audits, 160061 edges and 254 property-index audits under the same 8 MiB cap.
+The earlier unpaired 20111-ms contract-147 Node run needs a separate kernel
+comparison before attributing that difference to any particular change.
+Receipts: artifacts/parity-visitor148-{descriptor,gc-node-control,gc-node-paired,
+programs,apps} logs and available timing files.
+
 ## Shared eval entry and forwarding correction (2026-12-02, contract 148)
 
 The full contract-147 ECMA run completes with 1086 pass / 243 fail (24

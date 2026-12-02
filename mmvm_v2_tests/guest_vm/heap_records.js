@@ -3771,150 +3771,155 @@
     /* Enumerate the authoritative outgoing guest-heap edges of one record.
      * Layout knowledge stays in this accessor module; collectors and heap
      * inspectors never duplicate offsets. */
+    /* Stateless traversal helpers: visiting a record must not allocate a
+     * fresh helper closure/activation graph for the collector to reclaim. */
+    function visitHeapReference(visit, target) {
+        if (target) visit(target);
+    }
+
+    function visitHeapCell(records, visit, cellAddress) {
+        if (records.cells.tagAt(cellAddress) === ValueCells.Tags.REFERENCE) {
+            visitHeapReference(visit, records.cells.referenceAddressAt(cellAddress));
+        }
+    }
+
+    function visitHeapObjectEdges(records, visit, address) {
+        visitHeapReference(visit, records.objectPrototype(address));
+        visitHeapReference(visit, records.objectPropertyHead(address));
+    }
+
     Records.prototype.visitReferences = function (address, visit) {
         var records = this;
         var type = this.heap.recordType(address);
-        function reference(target) {
-            if (target) visit(target);
-        }
-        function cell(cellAddress) {
-            if (records.cells.tagAt(cellAddress) === ValueCells.Tags.REFERENCE) {
-                reference(records.cells.referenceAddressAt(cellAddress));
-            }
-        }
-        function objectEdges() {
-            reference(records.objectPrototype(address));
-            reference(records.objectPropertyHead(address));
-        }
         if (type === Heap.Types.OBJECT) {
-            objectEdges();
-            reference(records.objectPropertyIndex(address));
+            visitHeapObjectEdges(records, visit, address);
+            visitHeapReference(visit, records.objectPropertyIndex(address));
         } else if (type === Heap.Types.ARRAY) {
-            objectEdges();
-            reference(records.arrayElements(address));
+            visitHeapObjectEdges(records, visit, address);
+            visitHeapReference(visit, records.arrayElements(address));
             var argumentsEnvironment = records.arrayReserved(address);
             if (argumentsEnvironment && argumentsEnvironment !== 4294967295) {
-                reference(argumentsEnvironment);
+                visitHeapReference(visit, argumentsEnvironment);
             }
         } else if (type === Heap.Types.NATIVE_FUNCTION ||
                    type === Heap.Types.BYTECODE_FUNCTION) {
-            objectEdges();
-            reference(records.functionClosure(address));
+            visitHeapObjectEdges(records, visit, address);
+            visitHeapReference(visit, records.functionClosure(address));
             if (type === Heap.Types.BYTECODE_FUNCTION) {
-                reference(records.functionMetadata(address));
+                visitHeapReference(visit, records.functionMetadata(address));
             }
-            reference(records.functionHomeContext(address));
+            visitHeapReference(visit, records.functionHomeContext(address));
             if (type === Heap.Types.NATIVE_FUNCTION) {
-                reference(records.functionGCNext(address));
+                visitHeapReference(visit, records.functionGCNext(address));
             }
         } else if (type === Heap.Types.ENVIRONMENT) {
-            reference(records.environmentParent(address));
-            reference(records.environmentProgram(address));
-            reference(records.environmentScopeData(address));
-            reference(records.environmentArgumentMap(address));
+            visitHeapReference(visit, records.environmentParent(address));
+            visitHeapReference(visit, records.environmentProgram(address));
+            visitHeapReference(visit, records.environmentScopeData(address));
+            visitHeapReference(visit, records.environmentArgumentMap(address));
             var environmentIndex = 0;
             while (environmentIndex < records.environmentSlotCount(address)) {
-                cell(records.environmentCell(address, environmentIndex++));
+                visitHeapCell(records, visit, records.environmentCell(address, environmentIndex++));
             }
         } else if (type === Heap.Types.PROPERTY_STORAGE) {
-            reference(records.propertyStorageHashIndex(address));
+            visitHeapReference(visit, records.propertyStorageHashIndex(address));
             var propertyEntry = 1;
             while (propertyEntry <= records.propertyStorageLength(address)) {
                 var entryKey = records.propertyStorageKey(address, propertyEntry);
                 if (entryKey) {
-                    reference(entryKey);
-                    reference(records.propertyStorageSetter(address, propertyEntry));
-                    cell(records.propertyStorageValueCell(address, propertyEntry));
+                    visitHeapReference(visit, entryKey);
+                    visitHeapReference(visit, records.propertyStorageSetter(address, propertyEntry));
+                    visitHeapCell(records, visit, records.propertyStorageValueCell(address, propertyEntry));
                 }
                 propertyEntry++;
             }
         } else if (type === Heap.Types.PROPERTY) {
-            reference(records.propertyNext(address));
-            reference(records.propertyKey(address));
-            cell(records.propertyValueCell(address));
+            visitHeapReference(visit, records.propertyNext(address));
+            visitHeapReference(visit, records.propertyKey(address));
+            visitHeapCell(records, visit, records.propertyValueCell(address));
             if (records.propertyAttributes(address) & ATTR_ACCESSOR) {
-                reference(records.propertySetter(address));
+                visitHeapReference(visit, records.propertySetter(address));
             }
         } else if (type === Heap.Types.STRING &&
                    records.stringIsRope(address)) {
-            reference(records.stringRopeLeft(address));
-            reference(records.stringRopeRight(address));
+            visitHeapReference(visit, records.stringRopeLeft(address));
+            visitHeapReference(visit, records.stringRopeRight(address));
         } else if (type === Heap.Types.STRING &&
                    records.stringIsSlice(address)) {
-            reference(records.stringSliceBacking(address));
+            visitHeapReference(visit, records.stringSliceBacking(address));
         } else if (type === Heap.Types.REGEXP) {
-            reference(this.heap.readTrustedFieldU32(
+            visitHeapReference(visit, this.heap.readTrustedFieldU32(
                 address, REGEXP_PATTERN, Heap.Types.REGEXP));
-            reference(this.heap.readTrustedFieldU32(
+            visitHeapReference(visit, this.heap.readTrustedFieldU32(
                 address, REGEXP_FLAGS, Heap.Types.REGEXP));
-            objectEdges();
+            visitHeapObjectEdges(records, visit, address);
         } else if (type === Heap.Types.BUFFER_VIEW) {
-            reference(records.bufferViewBacking(address));
-            reference(this.heap.readTrustedFieldU32(
+            visitHeapReference(visit, records.bufferViewBacking(address));
+            visitHeapReference(visit, this.heap.readTrustedFieldU32(
                 address, BUFFER_VIEW_PROTOTYPE, Heap.Types.BUFFER_VIEW));
-            reference(records.objectPropertyHead(address));
+            visitHeapReference(visit, records.objectPropertyHead(address));
         } else if (type === Heap.Types.BUFFER_BACKING) {
-            reference(records.bufferBackingMetadata(address));
+            visitHeapReference(visit, records.bufferBackingMetadata(address));
         } else if (type === Heap.Types.ROOT_SLOT) {
-            cell(this.heap.trustedPayloadAddress(address, 0));
-            reference(records.rootSlotNext(address));
+            visitHeapCell(records, visit, this.heap.trustedPayloadAddress(address, 0));
+            visitHeapReference(visit, records.rootSlotNext(address));
         } else if (type === Heap.Types.VALUE_VECTOR) {
-            if (this.heap.flags(address) & VECTOR_BACKED_FLAG) reference(records.vectorBacking(address));
+            if (this.heap.flags(address) & VECTOR_BACKED_FLAG) visitHeapReference(visit, records.vectorBacking(address));
             var vectorIndex = 0;
             while (vectorIndex < records.vectorLength(address)) {
-                cell(records.vectorCell(address, vectorIndex++));
+                visitHeapCell(records, visit, records.vectorCell(address, vectorIndex++));
             }
         } else if (type === Heap.Types.INTEGER_VECTOR) {
-            reference(records.integerVectorExecutionCache(address));
+            visitHeapReference(visit, records.integerVectorExecutionCache(address));
         } else if (type === Heap.Types.CONSTANT_POOL) {
             var cachedConstants = records.constantPoolExecutionCache(address);
-            if (cachedConstants) reference(cachedConstants);
+            if (cachedConstants) visitHeapReference(visit, cachedConstants);
             else {
                 for (var constantIndex = 0; constantIndex < records.constantPoolLength(address); constantIndex++) {
                     if (records.constantPoolTag(address, constantIndex) === ValueCells.Tags.REFERENCE) {
-                        reference(records.constantPoolLow(address, constantIndex));
+                        visitHeapReference(visit, records.constantPoolLow(address, constantIndex));
                     }
                 }
             }
         } else if (type === Heap.Types.FRAME) {
-            reference(records.frameProgram(address));
-            reference(records.frameEnvironment(address));
-            reference(records.frameCaller(address));
-            reference(records.frameHandler(address));
-            reference(records.frameContext(address));
+            visitHeapReference(visit, records.frameProgram(address));
+            visitHeapReference(visit, records.frameEnvironment(address));
+            visitHeapReference(visit, records.frameCaller(address));
+            visitHeapReference(visit, records.frameHandler(address));
+            visitHeapReference(visit, records.frameContext(address));
             var registerIndex = 0;
             while (registerIndex < records.frameRegisterCount(address)) {
-                cell(records.frameRegisterCell(address, registerIndex++));
+                visitHeapCell(records, visit, records.frameRegisterCell(address, registerIndex++));
             }
         } else if (type === Heap.Types.BYTECODE) {
-            reference(records.bytecodeExecutionCache(address));
-            if ((this.heap.flags(address) & BYTECODE_STORAGE_FLAG_MASK) === BYTECODE_BACKED_FLAG) reference(records.bytecodeBacking(address));
+            visitHeapReference(visit, records.bytecodeExecutionCache(address));
+            if ((this.heap.flags(address) & BYTECODE_STORAGE_FLAG_MASK) === BYTECODE_BACKED_FLAG) visitHeapReference(visit, records.bytecodeBacking(address));
         } else if (type === Heap.Types.PROGRAM) {
-            reference(records.programBytecode(address));
-            reference(records.programConstants(address));
-            reference(records.programConstantRegisters(address));
-            reference(records.programBindingRegisters(address));
-            reference(records.programBindingNames(address));
-            reference(records.programParameterSlots(address));
-            reference(records.programSource(address));
-            reference(records.programDebugReference(address));
-            reference(records.programRegisterTemplate(address));
-            reference(records.programSelfBindingName(address));
+            visitHeapReference(visit, records.programBytecode(address));
+            visitHeapReference(visit, records.programConstants(address));
+            visitHeapReference(visit, records.programConstantRegisters(address));
+            visitHeapReference(visit, records.programBindingRegisters(address));
+            visitHeapReference(visit, records.programBindingNames(address));
+            visitHeapReference(visit, records.programParameterSlots(address));
+            visitHeapReference(visit, records.programSource(address));
+            visitHeapReference(visit, records.programDebugReference(address));
+            visitHeapReference(visit, records.programRegisterTemplate(address));
+            visitHeapReference(visit, records.programSelfBindingName(address));
         } else if (type === Heap.Types.CONTEXT) {
-            reference(records.contextGlobal(address));
-            reference(records.contextActiveFrame(address));
-            reference(records.contextNext(address));
+            visitHeapReference(visit, records.contextGlobal(address));
+            visitHeapReference(visit, records.contextActiveFrame(address));
+            visitHeapReference(visit, records.contextNext(address));
         } else if (type === Heap.Types.HANDLER) {
-            reference(this.heap.readTrustedFieldU32(
+            visitHeapReference(visit, this.heap.readTrustedFieldU32(
                 address, HANDLER_NEXT, Heap.Types.HANDLER));
-            reference(records.handlerEnvironment(address));
+            visitHeapReference(visit, records.handlerEnvironment(address));
         } else if (type === Heap.Types.ENGINE_STATE) {
-            reference(records.engineCurrentFrame(address));
-            reference(records.enginePlatformServices(address));
-            reference(records.engineGCRoot(address));
-            reference(records.engineGCContextHead(address));
-            reference(records.engineGCNativeFunctionHead(address));
-            reference(records.engineGCRootSlotHead(address));
+            visitHeapReference(visit, records.engineCurrentFrame(address));
+            visitHeapReference(visit, records.enginePlatformServices(address));
+            visitHeapReference(visit, records.engineGCRoot(address));
+            visitHeapReference(visit, records.engineGCContextHead(address));
+            visitHeapReference(visit, records.engineGCNativeFunctionHead(address));
+            visitHeapReference(visit, records.engineGCRootSlotHead(address));
         }
     };
 

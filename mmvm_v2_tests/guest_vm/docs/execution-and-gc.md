@@ -1,5 +1,16 @@
 # Execution, boundaries and garbage collection
 
+## Shared record visitor
+
+`HeapRecords.visitReferences(address, visit)` keeps layout knowledge in the
+record accessor layer for ordinary tracing, snapshot preparation and auditing.
+Its reference, tagged-cell and object-edge helpers are stateless module-level
+functions with explicit arguments. A record visit no longer constructs three
+helper closures and their captured activation. Zero references are still
+filtered and visitation order is unchanged. The supplied callback remains
+call-local; there is no mutable global visitor or reentrancy restriction.
+The compiled collector continues to use the same named field accessors.
+
 ## Activation registers and exception scopes
 
 The compiled interpreter prepares a program-owned register-initialization
