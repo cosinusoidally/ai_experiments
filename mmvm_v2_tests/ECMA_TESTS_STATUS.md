@@ -2,6 +2,25 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### Eval declaration storage checkpoint, 2026-12-02
+
+- Fixed declarative overlays inheriting Object.prototype. Expression-only
+  eval and redeclarations of existing slots no longer allocate an overlay;
+  native-created environments recover their slots from their program layout.
+- Node and js_min core suites each pass 15 programs / 324 assertions. A
+  controlled run with the preceding declaration helper fails the new existing
+  integration assertion: expected the global toString, got `[object Undefined]`.
+- Fresh standalone executable, source snapshot absent: 34 pass / one existing
+  failure / zero timeouts over all 35 selected eval/global/strict-arguments
+  files. Every file matches its last complete-run status. The existing failure
+  requires SpiderMonkey's `newGlobal`, not a new ES5.1 regression. No external
+  test, skip policy or timeout changed.
+- This is a focused check, not a new whole-suite denominator. The complete
+  1086 / 243 / four-skip result below remains the latest full measurement.
+  Standalone direct eval inside functions is still an implementation gap;
+  its native continuation plan is in guest_vm/docs/ecma-parity-work.md.
+- Receipts: artifacts/parity-eval-scope-{core,jsmin,ecma,old-control}.log.
+
 ### Private append tails, complete run, 2026-12-02
 
 - Contract 145, full serial UTC source-absent executable: **1086 pass /

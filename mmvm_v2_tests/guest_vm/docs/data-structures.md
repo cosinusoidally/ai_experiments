@@ -442,6 +442,15 @@ environment must not copy the caller's slot map onto it. See
 [dynamic references](with-references.md) for native lookup, implicit receivers
 and the distinction between the binding object and a property-owning prototype.
 
+Eval declaration overlays are prototype-free ordinary objects used solely as
+declarative storage. Declaration instantiation skips existing activation slots;
+the binding-name vector of the environment's program is authoritative even
+when no portable metadata cache has been materialized. The overlay is allocated
+lazily for the first genuinely new binding, never for expression-only eval or
+an eval that merely redeclares existing slots. Lookup must not accidentally
+expose Object.prototype through this storage. This does not change `with`,
+whose object environment intentionally performs inherited property lookup.
+
 A `FRAME` holds program, environment, caller, PC, return destination,
 register count, handler chain, context and inline tagged registers. A handler
 records target/binding/continuation scope information. The context points to

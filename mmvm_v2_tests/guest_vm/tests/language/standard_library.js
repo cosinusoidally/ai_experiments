@@ -28,6 +28,23 @@ assertEqual(dynamicAdd(19, 23), 42,
 assertEqual(new Function("return 7;")(), 7,
             "Function constructor is constructible");
 assertEqual(eval("010"), 8, "non-strict legacy octal literal");
+var savedEvalToString = this.toString;
+this.toString = function () { return "global eval receiver"; };
+function evalDeclarationScope() {
+    var local = 40;
+    eval("local += 1");
+    var expressionReceiver = eval("toString()");
+    eval("var added = 1; var local;");
+    return [expressionReceiver, eval("toString()"), local + added];
+}
+var evalDeclarationResult = evalDeclarationScope();
+assertEqual(evalDeclarationResult[0], "global eval receiver",
+            "expression eval does not introduce prototype bindings");
+assertEqual(evalDeclarationResult[1], "global eval receiver",
+            "eval declaration storage has no object prototype");
+assertEqual(evalDeclarationResult[2], 42,
+            "eval declarations preserve caller slots and add local bindings");
+this.toString = savedEvalToString;
 var indirectEvalFunction = eval;
 indirectEvalFunction("var indirectEvalGlobal = 6 * 7;");
 assertEqual(indirectEvalGlobal, 42, "indirect eval executes as global code");

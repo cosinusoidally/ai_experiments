@@ -1056,6 +1056,10 @@
 
     Runtime.prototype.declareEvalBindings = function (context, environment,
                                                        names, functions) {
+        /* An expression-only eval must not manufacture a scope object.
+         * Besides wasting an allocation, an ordinary object here would make
+         * Object.prototype properties look like lexical bindings. */
+        if (!names || names.length === 0) return;
         var target = environment;
         /* Object environments belong to `with`; variable declarations pass
          * through them to the caller's variable environment. */
@@ -1071,18 +1075,23 @@
         var bindingObjectAddress = this.heapRecords.environmentObject(
             target.heapAddress);
         var bindingObject = bindingObjectAddress ?
-            this.readHeapReference(bindingObjectAddress) : this.makeObject();
-        if (!bindingObjectAddress) {
-            this.heapRecords.setEnvironmentObject(target.heapAddress,
-                                                   bindingObject.heapAddress);
-        }
-        var metadata = this.environmentMetadata["$" + target.heapAddress];
+            this.readHeapReference(bindingObjectAddress) : null;
+        /* Native-created activations need not yet have a portable metadata
+         * cache. Recover the authoritative program binding layout before
+         * deciding that eval introduced a new binding. */
+        var metadata = this.adoptEnvironment(target.heapAddress, {});
         while (index < names.length) {
             var name = names[index++];
-            var existingSlot = metadata ?
-                metadata.bindingSlots["$" + name] : undefined;
-            if (existingSlot === undefined &&
-                !this.hasOwnProperty(bindingObject, name)) {
+            var existingSlot = metadata.bindingSlots["$" + name];
+            if (existingSlot !== undefined) continue;
+            if (!bindingObject) {
+                /* This is declarative storage, not a `with` environment:
+                 * inherited Object.prototype names must never participate. */
+                bindingObject = this.makeObjectWithPrototype(null);
+                this.heapRecords.setEnvironmentObject(target.heapAddress,
+                    bindingObject.heapAddress);
+            }
+            if (!this.hasOwnProperty(bindingObject, name)) {
                 this.defineDataProperty(bindingObject, name, undefined,
                     HeapRecords.Attributes.WRITABLE |
                     HeapRecords.Attributes.ENUMERABLE |

@@ -1,5 +1,31 @@
 # Remaining historical ECMA Node parity work
 
+## Native direct eval continuation (2026-12-02, in progress)
+
+A standalone contract-145 executable rejects a direct eval inside a function
+with unsupported opcode 70. The nested ECMA runtime can instead leave native
+execution and use the portable evaluator. Passing nested tests therefore does
+not establish standalone direct-eval completeness.
+
+The intended native path uses the already installed guest eval compiler, not
+a host parser or a source cache. A distinct compiler-continuation frame must
+retain the caller's lexical environment, strictness, destination and realm.
+After compilation it must instantiate sloppy declarations in the caller's
+variable environment and enter the result directly; strict eval instead owns
+its declaration environment. Compiler exceptions must unwind transparently.
+Do not replay the call by replacing its function register: that register can
+alias a live caller binding. Allocation retries must preserve both the compiler
+result and the original caller frame until entry succeeds.
+
+Before introducing that continuation, declaration storage needs the same
+invariants in the existing evaluator: no object for an expression-only eval,
+no Object.prototype on a declarative overlay, and program-derived slot lookup
+for native-created activations whose portable metadata is not yet adopted.
+These are shared correctness requirements, not an eval benchmark shortcut.
+An existing standard-library integration workload covers inherited-name
+visibility, preservation of caller slots and creation of eval-local variables.
+Native continuation implementation and standalone validation remain pending.
+
 ## Scope and measurement (2026-12-01)
 
 The target is the exact Node-passing file set in ECMA_TEST_RESULTS.tsv, not
