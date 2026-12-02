@@ -1,5 +1,30 @@
 # Remaining historical ECMA Node parity work
 
+## Complete contract-148 gates (2026-12-02)
+
+Final full ECMA: 1086 pass / 243 fail (24 timeouts) / four existing skips /
+zero unrun, with zero individual status changes versus contract 147. Harness
+541157.436 ms; process 541.44 s / 529620 KiB. Full Test262: 3292/3292,
+364.82 s / 578864 KiB. All 15 Octane quick groups, seven program gates and
+eleven demo/server gates pass, as does normal js_runner snapshot loading of
+the expanded standalone integration. Executable tests have no source snapshot
+at the original pathname. Corpus, harnesses, skips and watchdogs are unchanged.
+
+Node/js_min core each pass 15 programs / 324 assertions. Their builds and the
+genuine self-hosted build produce identical 8157976-byte snapshots, SHA-256
+be1a2dc59aed6f141506424ee1eb1659478d7c9ae5891cb58332637e2bf3da6c.
+js_min build: 105.38 s / 325460 KiB; genuine self-build: 92.06 s / 485832 KiB.
+The preceding 96.31 / 87.46-second build results were unpaired; current build
+timings and the 95.10-second Mandreel quick are not claimed as improvements.
+The existing loader was compiled unchanged because its ignored executable was
+absent; no C source or js_min binary was changed.
+
+RegExp quick correctness passes but peak RSS is 374400 KiB versus the earlier
+185856 KiB gate. Controlled retained-executable runs are in progress to locate
+that increase; it is an outstanding memory concern, not hidden by broad passes.
+Receipts: artifacts/parity-visitor148-{ecma-full,test262,jsmin-core,jsmin-build,
+self,loader-integration,octane-*,programs,apps} logs and available timing files.
+
 ## Stateless record traversal cleanup (2026-12-02)
 
 The shared record visitor's three per-record local helpers are now stateless

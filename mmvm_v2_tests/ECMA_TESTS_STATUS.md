@@ -2,6 +2,28 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### Shared eval / stateless traversal, complete run, 2026-12-02
+
+- Contract 148, full serial UTC source-absent executable: **1086 pass /
+  243 fail (24 timeouts included) / four existing skips / zero unrun**.
+  All 1333 individual statuses match contract 147: zero gained or lost passes.
+  Raw column: `stateless_visitor_2026_12_02`. Node overlap remains
+  **1052 common / 166 Node-only / 34 guest-only**.
+- Harness **541157.436 ms**; process **541.44 s / 529620 KiB**. Intermediate
+  contract 147: 563.84 s / 529600 KiB; earlier contract 145: 528.82 s /
+  529568 KiB. The intermediate slowdown is largely recovered, not described
+  as a new suite-wide speedup over contract 145. The dictionary-8 raw watchdog
+  failure remains; dictionary-7 passes in 8979.579 ms.
+- Full Test262 remains 3292/3292. All 15 Octane quick groups, seven program
+  gates and eleven demo/server gates pass. Source snapshot pathname is absent
+  for executable checks, and the normal js_runner loader also passes expanded
+  language integration. RegExp quick RSS is an open controlled investigation;
+  correctness results do not clear that memory concern. No corpus, harness,
+  skip policy or timeout changed.
+- Receipts: artifacts/parity-visitor148-ecma-full.log and .time; see
+  guest_vm/docs/ecma-parity-work.md for paired performance controls and build
+  identities. No generated binaries or source snapshots are checked in.
+
 ### Native eval and environment storage checkpoint, 2026-12-02
 
 - Complete contract-147 UTC run: **1086 pass / 243 fail (24 timeouts
