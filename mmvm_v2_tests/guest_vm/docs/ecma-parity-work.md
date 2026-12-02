@@ -521,3 +521,14 @@ checks; RegExp quick 64.19 s / 185856 KiB versus fresh retained control
 No stock-score claim. The preceding full js_min core receipt is contract 144;
 contract 145 changes only the ordinary balanced-block join fast case and will
 also receive a fresh js_min identity build and full executable acceptance.
+
+Final js_min build: 97.30 s / 316684 KiB, byte-identical with Node and genuine
+self-build. The full contract-145 UTC ECMA run reports 1086 pass / 243 fail
+(24 timeouts) / four existing skips / zero unrun; 528.82 s / 529568 KiB.
+Raw column private_tails_2026_12_02. Compared with contract 143, the only lost
+pass is the borderline dictionary partition 8 watchdog; there are no other
+pass changes. Compared with contract 141, the two replacement gains remain,
+with no lost passes. Node overlap 1052 common / 166 Node-only / 34 guest-only.
+No limits, skips or corpus files changed. Snapshot pathname absent. The
+dictionary case still needs headroom; a retry will not replace its raw result.
+Full Test262 and the remaining final regression gates are running serially.

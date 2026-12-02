@@ -2,6 +2,35 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### Private append tails, complete run, 2026-12-02
+
+- Contract 145, full serial UTC source-absent executable: **1086 pass /
+  243 fail (24 timeouts included) / four existing skips / zero unrun**.
+  Raw column: `private_tails_2026_12_02`. All 1333 selected files retain
+  individual statuses; no retries replace raw outcomes.
+- Versus contract 143: **one lost watchdog pass, no other pass changes**.
+  `ecma_5/Object/15.2.3.6-dictionary-redefinition-8-of-8.js`, previously
+  9924.806 ms, now reaches the 10-second watchdog. Partition 7 still passes
+  in 8387.206 ms. This is not hidden as a successful retry; more performance
+  margin is needed before calling that resource case resolved.
+- Both replacement resource gains remain passing. Versus contract 141,
+  that is two gained passes and no lost passes. Exact Node overlap:
+  **1052 common / 166 Node-only / 34 guest-only**.
+- Harness **528528.392 ms**; process **528.82 s / 529568 KiB peak RSS**.
+  Preceding full run: 529.55 s / 530204 KiB, effectively unchanged.
+  Corpus, skips and watchdog remain unchanged. Receipts:
+  `artifacts/parity-direct-ecma.log` and `.time`.
+- Lazy, geometrically grown private tails fix the intermediate RegExp memory
+  regression while preserving immutable old versions. RegExp quick passes in
+  **64.19 s / 185856 KiB**, fresh retained control **68.86 s / 187392 KiB**.
+  Node/self/js_min snapshots are bit-identical. Node build **5.45 s /
+  328528 KiB**; js_min **97.30 s / 316684 KiB**; genuine self **80.10 s /
+  485872 KiB**. See the implementation work log for control provenance and
+  the intermediate 6.5% self-build regression fixed by the balanced-block case.
+- Both-backend bounded GC passes; contract-144 both-host core and contract-145
+  Node core pass. Final Test262, remaining Octane and application gates are in
+  progress. Do not present earlier contract-143 full passes as those results.
+
 ### Immutable string blocks, complete run, 2026-12-02
 
 - Contract 143, full serial UTC executable run: **1087 pass / 242 fail
