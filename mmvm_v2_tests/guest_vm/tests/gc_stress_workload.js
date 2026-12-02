@@ -8,6 +8,17 @@
         __guestVMGCStress() : 0;
     if (typeof __guestVMGCStress === "function") __guestVMGCStress(50000);
 
+    /* Two evals at setup, not a repeated compilation workload. Keep both
+     * declaration-order variants alive through the ordinary graph audits. */
+    function makeEvalArguments(seed, detachFirst) {
+        if (detachFirst) delete arguments[0];
+        eval("var evalAdded = 2;");
+        if (!detachFirst) delete arguments[0];
+        return {args: arguments, read: function () { return seed + evalAdded; }};
+    }
+    var evalArgumentsBefore = makeEvalArguments(40, true);
+    var evalArgumentsAfter = makeEvalArguments(40, false);
+
     /* Keep immutable versions of a repeatedly extended string across the
      * same collections as buffers, closures and property storage. */
     var retainedText = "", textVersions = [], branchedText = "", textKeys = {};
@@ -160,6 +171,11 @@
         }
     }
     for (var round = 0; round < rounds; round++) {
+        evalArgumentsBefore.args[0] = round;
+        evalArgumentsAfter.args[0] = round;
+        if (evalArgumentsBefore.read() !== 42 || evalArgumentsAfter.read() !== 42) {
+            throw new Error("GC stress: eval bindings or detached arguments mapping was lost");
+        }
         /* Exercise separately owned large data, shared views, zeroing on
          * replacement and collection of old backings without a large live
          * set. Only the small view retains each ArrayBuffer. */
@@ -231,6 +247,8 @@
     referenceProbe = null;
     referenceKey = null;
     slots = null;
+    evalArgumentsBefore = null;
+    evalArgumentsAfter = null;
     largeView = null;
     retainedText = null;
     textVersions = null;

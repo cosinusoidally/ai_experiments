@@ -144,6 +144,63 @@ if (standaloneIndirectEval("'use strict'; var standaloneStrictPrivate = 7; stand
     throw new Error("strict indirect eval completion or declaration isolation is incorrect");
 }
 
+print("standalone integration: direct eval continuations");
+function standaloneDirectEval(value) {
+    var originalEval = eval;
+    eval("var introduced = 2; var value; function addIntroduced(n) { return n + introduced; }");
+    var completion = eval("addIntroduced(value)");
+    var nested = eval("eval('value + introduced')");
+    var receiver = eval("this");
+    var syntaxCaught = false, runtimeCaught = false;
+    try { eval("var broken = ;"); }
+    catch (syntaxError) { syntaxCaught = syntaxError instanceof SyntaxError; }
+    try { eval("throw new Error('eval continuation');"); }
+    catch (runtimeError) { runtimeCaught = runtimeError.message === "eval continuation"; }
+    return completion === 42 && nested === 42 && receiver === this &&
+        value === 40 && eval === originalEval && syntaxCaught && runtimeCaught;
+}
+function standaloneStrictDirectEval(value) {
+    "use strict";
+    var completion = eval("var privateValue = 2; value + privateValue;");
+    return completion === 42 && typeof privateValue === "undefined" &&
+        eval("this") === undefined;
+}
+function standaloneScopedDirectEval() {
+    var scope = {value: 40};
+    var answer = 0;
+    with (scope) {
+        try { throw 2; }
+        catch (extra) { answer = eval("var added = extra; value + added;"); }
+    }
+    return answer === 42 && added === 2 && !scope.hasOwnProperty("added");
+}
+if (!standaloneDirectEval.call({marker: 1}, 40) ||
+        !standaloneStrictDirectEval(40) || !standaloneScopedDirectEval()) {
+    throw new Error("native direct eval scope/completion/unwinding is incorrect");
+}
+function standaloneEvalClosure(value, strict) {
+    return strict ? eval("'use strict'; var privateValue = value; (function () { return ++privateValue; });") :
+        eval("(function () { return ++value; })");
+}
+var standaloneSloppyClosure = standaloneEvalClosure(40, false);
+var standaloneStrictClosure = standaloneEvalClosure(40, true);
+if (standaloneSloppyClosure() !== 41 || standaloneSloppyClosure() !== 42 ||
+        standaloneStrictClosure() !== 41 || standaloneStrictClosure() !== 42 ||
+        eval("var standaloneEvalGlobal = 40; standaloneEvalGlobal += 2;") !== 42 ||
+        standaloneEvalGlobal !== 42) {
+    throw new Error("native direct eval closure lifetime or global declaration is incorrect");
+}
+function standaloneEvalArguments(value, detachFirst) {
+    if (detachFirst) delete arguments[0];
+    eval("var added = 2;");
+    if (!detachFirst) delete arguments[0];
+    arguments[0] = 99;
+    return eval("value + added") === 42 && value === 40 && arguments[0] === 99;
+}
+if (!standaloneEvalArguments(40, true) || !standaloneEvalArguments(40, false)) {
+    throw new Error("eval bindings and detached arguments must have independent storage");
+}
+
 print("standalone integration: callbacks and typed views");
 var standaloneView = new Uint16Array(new ArrayBuffer(24), 4, 3);
 var standaloneViewByteKey = "byte" + "Length";

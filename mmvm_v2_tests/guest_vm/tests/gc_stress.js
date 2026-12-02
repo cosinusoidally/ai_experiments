@@ -163,11 +163,14 @@
                                 records.environmentObject(position)) {
                             throw new Error("GC stress: invalid catch environment at " + position);
                         }
-                    } else if (scopeFlags & RecordLayouts.EnvironmentFlags.DETACHED_ARGUMENTS) {
-                        if (boundaries["$" + scopeData] !== Heap.Types.INTEGER_VECTOR + 1 ||
-                                records.environmentObject(position)) {
+                    }
+                    var argumentMap = records.environmentArgumentMap(position);
+                    if (scopeFlags & RecordLayouts.EnvironmentFlags.DETACHED_ARGUMENTS) {
+                        if (boundaries["$" + argumentMap] !== Heap.Types.INTEGER_VECTOR + 1) {
                             throw new Error("GC stress: invalid arguments-map environment at " + position);
                         }
+                    } else if (argumentMap) {
+                        throw new Error("GC stress: unflagged arguments-map environment at " + position);
                     }
                 }
                 if (live.type === Heap.Types.OBJECT) {

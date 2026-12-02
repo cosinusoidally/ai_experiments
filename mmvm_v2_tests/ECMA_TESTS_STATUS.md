@@ -2,6 +2,23 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### Native eval and environment storage checkpoint, 2026-12-02
+
+- Contract 147 implements standalone direct eval through the installed guest
+  compiler and native bytecode continuations. No host parser or source cache
+  is introduced. Strict/sloppy scope, declarations, escaping closures, with/
+  catch and compiler/runtime exception unwinding pass normal integration and
+  the same integration under 124 native stress collections.
+- Fixed a separate storage alias between eval bindings and detached arguments.
+  The bitmap now has its own traced environment field. Both operation orders
+  remain live through the bounded GC workload; both hosts pass 30 structural
+  audits under an 8 MiB guest heap cap.
+- Focused unchanged ECMA selection: 34 pass / one existing newGlobal failure /
+  zero timeouts over 35 files, 20034.242 ms. No new corpus pass is claimed.
+  Node core passes 15 programs / 324 assertions. Broader regression and build
+  checks are in progress; the complete contract-145 measurement below remains
+  the latest full denominator until a new full run finishes.
+
 ### Eval declaration storage checkpoint, 2026-12-02
 
 - Fixed declarative overlays inheriting Object.prototype. Expression-only
@@ -17,8 +34,9 @@
   test, skip policy or timeout changed.
 - This is a focused check, not a new whole-suite denominator. The complete
   1086 / 243 / four-skip result below remains the latest full measurement.
-  Standalone direct eval inside functions is still an implementation gap;
-  its native continuation plan is in guest_vm/docs/ecma-parity-work.md.
+  At this earlier checkpoint, standalone direct eval inside functions was
+  still an implementation gap; the contract-147 continuation above addresses
+  it. The plan and chronological receipts are in guest_vm/docs/ecma-parity-work.md.
 - Receipts: artifacts/parity-eval-scope-{core,jsmin,ecma,old-control}.log.
 
 ### Private append tails, complete run, 2026-12-02

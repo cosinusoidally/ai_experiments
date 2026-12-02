@@ -1,6 +1,40 @@
 # Remaining historical ECMA Node parity work
 
-## Native direct eval continuation (2026-12-02, in progress)
+## Native direct eval continuation (2026-12-02, contract 147)
+
+The native continuation is implemented; expanded standalone integration now
+passes normal execution and aggressive GC (124 native collections). It covers
+local/global declarations, strict inherited parsing and declaration isolation,
+nested eval, caller this, preserved eval bindings, with/catch chains, escaping
+strict/sloppy closures and syntax/runtime exception unwinding. The earlier
+`function f(x) { return eval("x + 1"); } print(f(41));` failure prints 42.
+No host parser, new FFI service or source cache is involved. Cross-host build
+identity and broader regression gates are being checked before acceptance.
+
+Implementation details are in execution-and-gc.md. The initial diagnosis and
+prerequisite measurements below are historical contract-145 results.
+
+The continuation audit also found a scope-data alias: detached arguments and
+eval-added bindings used the same environment word. The preceding executable
+reproduces it with `eval("var added = 2"); delete arguments[0];` followed by
+an eval read of added, which throws ReferenceError. The fixed layout uses a
+separate traced arguments-map edge, not a fallback or a combined tagged union.
+Normal standalone integration covers both mutation orders, and bounded GC
+graphs retain the bitmap and eval bindings together across collections. The
+contract is 147 because the physical environment layout has changed.
+
+Focused contract-147 checks pass: Node core (15 programs / 324 assertions),
+normal standalone language integration, and the same integration with 124
+native stress collections. Both bounded GC runs pass 30 structural audits,
+160031 edges and 254 property-index audits under an 8 MiB cap. Node workload
+time is 20111 ms, maximum bump 3632752; standalone workload time is
+24242.913 ms, maximum bump 521736, with 86 embedding collections. The unchanged
+35-file eval/global/strict-arguments selection retains 34 passes and the one
+existing newGlobal failure, zero timeouts, in 20034.242 ms. Broader validation
+is pending; the earlier contract-146 js_min batch was cancelled to fix the
+field alias before testing a final layout, not recorded as a passed run.
+Receipts: artifacts/parity-native-eval147-{core,integration,stress-integration,
+alias-control,gc-node,gc-standalone,ecma-focused}.log.
 
 A standalone contract-145 executable rejects a direct eval inside a function
 with unsupported opcode 70. The nested ECMA runtime can instead leave native
@@ -24,7 +58,8 @@ for native-created activations whose portable metadata is not yet adopted.
 These are shared correctness requirements, not an eval benchmark shortcut.
 An existing standard-library integration workload covers inherited-name
 visibility, preservation of caller slots and creation of eval-local variables.
-Native continuation implementation and standalone validation remain pending.
+At that prerequisite checkpoint, native continuation implementation and
+standalone validation were still pending; contract 147 above follows that plan.
 
 The declaration-storage prerequisite is checked in as 82925bc. Both core
 hosts pass 15 programs / 324 assertions. A controlled run with the preceding

@@ -1063,8 +1063,10 @@
         var target = environment;
         /* Object environments belong to `with`; variable declarations pass
          * through them to the caller's variable environment. */
-        while (target && !this.heapRecords.environmentProgram(
-                target.heapAddress)) {
+        while (target) {
+            var owner = this.heapRecords.environmentProgram(target.heapAddress);
+            if (owner && (this.heapRecords.programThisSlot(owner) >= 0 ||
+                    (this.heapRecords.programFlags(owner) & HeapRecords.ProgramFlags.EVAL_CODE))) break;
             target = this.environmentParent(target);
         }
         var index = 0;
@@ -2000,7 +2002,7 @@
 
     Runtime.prototype.argumentMappingDetached = function (environment, index) {
         if (!(this.linearHeap.flags(environment) & HeapRecords.EnvironmentFlags.DETACHED_ARGUMENTS)) return false;
-        var map = this.heapRecords.environmentScopeData(environment);
+        var map = this.heapRecords.environmentArgumentMap(environment);
         var bits = HeapRecords.ArgumentsLayout.MAPPING_WORD_BITS;
         var word = Math.floor(index / bits);
         return word < this.heapRecords.integerVectorLength(map) &&
@@ -2015,7 +2017,7 @@
         var count = this.heapRecords.integerVectorLength(this.heapRecords.programParameterSlots(program));
         if (index >= count) return;
         var flags = this.linearHeap.flags(environment);
-        var map = this.heapRecords.environmentScopeData(environment);
+        var map = this.heapRecords.environmentArgumentMap(environment);
         var bits = HeapRecords.ArgumentsLayout.MAPPING_WORD_BITS;
         if (!(flags & HeapRecords.EnvironmentFlags.DETACHED_ARGUMENTS)) {
             var arrayRoot = this.retain(array);
@@ -2023,7 +2025,7 @@
                 var words = Math.ceil(count / bits);
                 map = this.heapRecords.allocateIntegerVector(words);
                 for (var word = 0; word < words; word++) this.heapRecords.setIntegerVectorValue(map, word, 0);
-                this.heapRecords.setEnvironmentScopeData(environment, map);
+                this.heapRecords.setEnvironmentArgumentMap(environment, map);
                 this.linearHeap.setFlags(environment, flags | HeapRecords.EnvironmentFlags.DETACHED_ARGUMENTS);
             } finally {
                 this.release(arrayRoot);
@@ -2287,9 +2289,9 @@
             thisSlot: program.thisSlot === undefined ? -1 : program.thisSlot,
             selfBindingName: program.selfBindingName ? this.internStringAddress(program.selfBindingName) : 0,
             metadata: metadataId,
-            flags: (program.usesArguments ? 1 : 0) |
-                   (program.strict ? 2 : 0) |
-                   (program.evalCode ? 4 : 0),
+            flags: (program.usesArguments ? HeapRecords.ProgramFlags.USES_ARGUMENTS : 0) |
+                   (program.strict ? HeapRecords.ProgramFlags.STRICT : 0) |
+                   (program.evalCode ? HeapRecords.ProgramFlags.EVAL_CODE : 0),
             bindingCount: program.bindings ? program.bindings.length : 0,
             source: sourceAddress,
             debugReference: program.heapDebugReference || 0
@@ -2740,9 +2742,9 @@
             thisSlot: records.programThisSlot(address),
             selfBindingName: records.programSelfBindingName(address) ?
                 records.readString(records.programSelfBindingName(address)) : null,
-            usesArguments: !!(records.programFlags(address) & 1),
-            strict: !!(records.programFlags(address) & 2),
-            evalCode: !!(records.programFlags(address) & 4),
+            usesArguments: !!(records.programFlags(address) & HeapRecords.ProgramFlags.USES_ARGUMENTS),
+            strict: !!(records.programFlags(address) & HeapRecords.ProgramFlags.STRICT),
+            evalCode: !!(records.programFlags(address) & HeapRecords.ProgramFlags.EVAL_CODE),
             globalDeclarations: [],
             filename: "<guest-heap-program>",
             name: "",

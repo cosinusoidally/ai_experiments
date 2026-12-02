@@ -27,8 +27,48 @@ receiver in an ordinary traced register before reading the callable or
 evaluating arguments. GET_NAME_RECEIVER and CALL_EVAL keep receiver selection
 separate from syntactic direct-eval eligibility. Named property operations
 reuse existing property continuations with catalog-derived instruction widths.
-See [with-references.md](with-references.md), including the remaining native-only
-direct-eval limitation; semantic guest support is not a new host-VM service.
+See [with-references.md](with-references.md). Semantic guest support is not a
+new host-VM service.
+
+From contract 147, nonempty direct eval enters the installed guest compiler
+through `compileDirectEvalKernel`. A temporary traced value vector supplies
+source, diagnostic filename and inherited strictness; a descriptor vector uses
+the existing bound-call argument protocol. The compiler runs as ordinary
+budgeted guest bytecode in a frame marked `FRAME_FLAG_DIRECT_EVAL_COMPILE`.
+If no guest compiler is installed, embedded runtimes retain their existing
+portable compilation path; this change does not silently install a compiler
+or introduce a host callback.
+
+On compiler return, `enterDirectEvalKernel` attaches the caller's lexical
+environment and actual context to the fresh callable. Unlike indirect eval,
+direct eval must retain a private library caller's realm too. Sloppy eval
+instantiates declarations in the nearest variable environment and shares the
+caller's lexical chain. Catch/with/name-only scopes and adopted top-level
+script stubs are not variable environments; strict eval owns its declaration
+environment, even if it has no bindings. Global declarations reuse the normal
+descriptor-aware instantiation helpers. Local additions use lazy prototype-free
+storage and never replace existing activation slots.
+
+The compiler frame roots the returned callable until eval entry succeeds.
+Each declaration insertion is published before the next allocation, so an
+allocation retry can repeat declaration instantiation safely. Entry calls the
+normal bytecode-frame helper directly, without replaying CALL or overwriting
+its function register. The compiler frame is then retired and the active-frame
+chain resumes at the new eval frame, whose result targets the original caller.
+Exceptions unwind through compiler frames to the caller's handlers. Failed
+RETURN preparation exits are propagated to the execution driver rather than
+being ignored by dispatch. This preserves collection and instruction-budget
+boundaries throughout parsing, compilation, declaration setup and execution.
+
+Eval declarations and a detached arguments bitmap can coexist in one function
+activation. They must not share the scope-data word: deleting or redefining an
+arguments element must not erase local declarations, nor can eval turn a bitmap
+into an object. Contract 147 gives the bitmap its own `environmentArgumentMap`
+edge. Both collectors trace it; all native constructors initialize it and the
+alignment padding, including catch, with, self-name and ordinary activations.
+The existing DETACHED_ARGUMENTS flag now describes the bitmap only; it no
+longer suppresses lookup of an eval binding object. The bounded GC workload
+retains both mutation-order variants across its ordinary structural audits.
 
 Ordinary function bodies resolve `this` to their dedicated activation slot.
 Global/eval bytecode also uses `GET_THIS`. From contract 131 that instruction

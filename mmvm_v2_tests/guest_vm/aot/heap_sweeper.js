@@ -255,6 +255,8 @@
                         target = environmentProgram(heapBase, address);
                     } else if (referenceIndex === 2) {
                         target = environmentScopeData(heapBase, address);
+                    } else if (referenceIndex === 3) {
+                        target = environmentArgumentMap(heapBase, address);
                     } else if (itemIndex < itemCount) {
                         cellAddress = address + CollectorLayout.ENVIRONMENT_CELLS +
                                       itemIndex * CollectorLayout.VALUE_CELL_BYTES;

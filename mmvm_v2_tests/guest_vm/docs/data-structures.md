@@ -419,6 +419,13 @@ native-callback roots; a standalone image cannot invoke an arbitrary outer
 JS callback from such a record.
 
 `ENVIRONMENT` records hold parent, count, program/scope metadata and slots.
+From contract 147 the fixed record is 40 bytes including its 16-byte header:
+parent, slot count, program, scope data, detached-arguments map and zeroed
+alignment padding. Tagged binding cells follow. The separate map adds eight
+bytes per environment; no auxiliary record or additional allocation is needed
+for environments that never detach an argument. Both collectors trace scope
+data and the map independently. Use `environmentArgumentMap` accessors rather
+than interpreting scope data according to the DETACHED_ARGUMENTS flag.
 Register-backed bindings can avoid environments; closures, dynamic name
 lookup, eval, with and arguments aliasing require environment-aware paths.
 Scope/name data is part of the traced graph, including binding-name vectors.
@@ -450,6 +457,13 @@ lazily for the first genuinely new binding, never for expression-only eval or
 an eval that merely redeclares existing slots. Lookup must not accidentally
 expose Object.prototype through this storage. This does not change `with`,
 whose object environment intentionally performs inherited property lookup.
+
+`HeapRecords.ProgramFlags` defines USES_ARGUMENTS, STRICT and EVAL_CODE for
+adoption and native consumers. A function activation owns a this slot; strict
+eval has EVAL_CODE and owns its declarations without introducing a this slot.
+An adopted global script may have an empty implementation environment but has
+neither marker. Declaration-owner lookup must skip that stub rather than
+mistake it for a local variable environment.
 
 A `FRAME` holds program, environment, caller, PC, return destination,
 register count, handler chain, context and inline tagged registers. A handler

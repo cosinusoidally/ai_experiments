@@ -1,7 +1,7 @@
-/* Lexical environment lookup, execution-context this and catch scope. The
- * environment's scope-data reference is a binding-name string, not a with
- * object. Header flags distinguish the two uses without widening every
- * function environment. Both references are traced by the collector. */
+/* Lexical environment lookup, execution-context this and catch scope.
+ * Scope data owns a catch/self-name string or a with/eval binding object;
+ * flags distinguish those uses. Detached arguments have a separate traced
+ * bitmap edge, so modifying arguments cannot overwrite eval bindings. */
 (function (root) {
     /* `this` belongs to the nearest function activation, not to a with or
      * catch binding object. Eval shares that activation's already-normalized
@@ -113,8 +113,7 @@
     }
 
     function environmentObjectKernel(heapBase, environment) {
-        if ((recordFlags(heapBase, environment) & (ENVIRONMENT_SINGLE_BINDING_FLAG |
-                ENVIRONMENT_DETACHED_ARGUMENTS_FLAG)) !== 0) {
+        if ((recordFlags(heapBase, environment) & ENVIRONMENT_SINGLE_BINDING_FLAG) !== 0) {
             return 0;
         }
         return environmentScopeData(heapBase, environment);
@@ -131,6 +130,8 @@
         setEnvironmentCount(heapBase, environment, 0);
         setEnvironmentProgram(heapBase, environment, 0);
         setEnvironmentScopeData(heapBase, environment, object);
+        setEnvironmentArgumentMap(heapBase, environment, 0);
+        setEnvironmentPadding(heapBase, environment, 0);
         setEngineHeapBump(heapBase, state, environment + ENVIRONMENT_FIXED_BYTES);
         return environment;
     }
@@ -150,6 +151,8 @@
         setEnvironmentCount(heapBase, environment, 1);
         setEnvironmentProgram(heapBase, environment, 0);
         setEnvironmentScopeData(heapBase, environment, name);
+        setEnvironmentArgumentMap(heapBase, environment, 0);
+        setEnvironmentPadding(heapBase, environment, 0);
         copyValueCell(environmentCellAddress(heapBase, environment, 0), initialValue);
         setEngineHeapBump(heapBase, state, environment + bytes);
         return environment;
@@ -157,7 +160,7 @@
 
     function argumentMappingDetachedKernel(heapBase, environment, index) {
         if ((recordFlags(heapBase, environment) & ENVIRONMENT_DETACHED_ARGUMENTS_FLAG) === 0) return 0;
-        var map = environmentScopeData(heapBase, environment);
+        var map = environmentArgumentMap(heapBase, environment);
         var word = divideI32(index, ARGUMENT_MAPPING_WORD_BITS);
         if (word >= integerVectorLength(heapBase, map)) return 0;
         var bit = index % ARGUMENT_MAPPING_WORD_BITS;
@@ -176,7 +179,7 @@
         var count = integerVectorLength(heapBase, programParameterSlots(heapBase, program));
         if (index >= count) return 1;
         var flags = recordFlags(heapBase, environment);
-        var map = environmentScopeData(heapBase, environment);
+        var map = environmentArgumentMap(heapBase, environment);
         if ((flags & ENVIRONMENT_DETACHED_ARGUMENTS_FLAG) === 0) {
             var words = divideI32(count + ARGUMENT_MAPPING_WORD_BITS - 1, ARGUMENT_MAPPING_WORD_BITS);
             var bytes = integerVectorRecordBytesKernel(words);
@@ -184,7 +187,7 @@
             map = engineHeapBump(heapBase, state);
             var initializedBytes = initializeIntegerVectorKernel(heapBase, map, words, 0);
             setEngineHeapBump(heapBase, state, map + initializedBytes);
-            setEnvironmentScopeData(heapBase, environment, map);
+            setEnvironmentArgumentMap(heapBase, environment, map);
             setRecordFlags(heapBase, environment, flags | ENVIRONMENT_DETACHED_ARGUMENTS_FLAG);
         }
         var word = divideI32(index, ARGUMENT_MAPPING_WORD_BITS);

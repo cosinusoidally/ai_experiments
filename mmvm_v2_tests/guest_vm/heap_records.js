@@ -183,7 +183,11 @@
     var ENVIRONMENT_COUNT = 4;
     var ENVIRONMENT_PROGRAM = 8;
     var ENVIRONMENT_RESERVED = 12;
-    var ENVIRONMENT_CELLS = 16;
+    /* Scope data (catch name / with object / eval bindings) and an arguments
+     * detachment bitmap can coexist. They are independent traced edges. */
+    var ENVIRONMENT_ARGUMENT_MAP = 16;
+    var ENVIRONMENT_PADDING = 20;
+    var ENVIRONMENT_CELLS = 24;
 
     var FUNCTION_PROTOTYPE = 0;
     var FUNCTION_PROPERTIES = 4;
@@ -438,7 +442,8 @@
     /* Executable compatibility changes independently of the heap layout.
      * Bump when native kernel/backend semantics change: loaders deliberately
      * do not fingerprint current sources at startup. */
-    Records.NativeInterpreterContractVersion = 145;
+    Records.NativeInterpreterContractVersion = 147;
+    Records.ProgramFlags = {USES_ARGUMENTS: 1, STRICT: 2, EVAL_CODE: 4};
     Records.HeapSizePolicy = Heap.SizePolicy;
     Records.ProgramDebugLayout = ProgramDebugLayout;
     /* Ordinary-object header flags retain internal [[Class]] identity even
@@ -663,6 +668,8 @@
         ENVIRONMENT_COUNT: Heap.HEADER_SIZE + ENVIRONMENT_COUNT,
         ENVIRONMENT_PROGRAM: Heap.HEADER_SIZE + ENVIRONMENT_PROGRAM,
         ENVIRONMENT_RESERVED: Heap.HEADER_SIZE + ENVIRONMENT_RESERVED,
+        ENVIRONMENT_ARGUMENT_MAP: Heap.HEADER_SIZE + ENVIRONMENT_ARGUMENT_MAP,
+        ENVIRONMENT_PADDING: Heap.HEADER_SIZE + ENVIRONMENT_PADDING,
         ENVIRONMENT_CELLS: Heap.HEADER_SIZE + ENVIRONMENT_CELLS,
         HANDLER_RESERVED: Heap.HEADER_SIZE + HANDLER_RESERVED,
         REGEXP_PATTERN: Heap.HEADER_SIZE + REGEXP_PATTERN,
@@ -1896,9 +1903,19 @@
     };
 
     Records.prototype.environmentObject = function (environment) {
-        if (this.heap.flags(environment) & (Records.EnvironmentFlags.SINGLE_BINDING |
-                Records.EnvironmentFlags.DETACHED_ARGUMENTS)) return 0;
+        if (this.heap.flags(environment) & Records.EnvironmentFlags.SINGLE_BINDING) return 0;
         return this.environmentScopeData(environment);
+    };
+
+    Records.prototype.environmentArgumentMap = function (environment) {
+        return this.heap.readTrustedFieldU32(
+            environment, ENVIRONMENT_ARGUMENT_MAP, Heap.Types.ENVIRONMENT);
+    };
+
+    Records.prototype.setEnvironmentArgumentMap = function (environment, map) {
+        if (map) this.heap.requireRecord(map, Heap.Types.INTEGER_VECTOR);
+        this.heap.writeTrustedFieldU32(environment, ENVIRONMENT_ARGUMENT_MAP,
+            map || 0, Heap.Types.ENVIRONMENT);
     };
 
     Records.prototype.environmentBindingName = function (environment) {
@@ -3794,6 +3811,7 @@
             reference(records.environmentParent(address));
             reference(records.environmentProgram(address));
             reference(records.environmentScopeData(address));
+            reference(records.environmentArgumentMap(address));
             var environmentIndex = 0;
             while (environmentIndex < records.environmentSlotCount(address)) {
                 cell(records.environmentCell(address, environmentIndex++));
