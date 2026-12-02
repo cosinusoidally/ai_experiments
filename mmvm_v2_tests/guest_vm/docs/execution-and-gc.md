@@ -11,6 +11,28 @@ filtered and visitation order is unchanged. The supplied callback remains
 call-local; there is no mutable global visitor or reentrancy restriction.
 The compiled collector continues to use the same named field accessors.
 
+## Native allocation headroom
+
+After collection, the native allocator reuses interior free records first.
+Contract 149 counts those records toward the headroom budget:
+
+```
+desired free space = max(live bytes / 2, minimum headroom)
+interior free space = retained tail - first-record prefix - live bytes
+additional tail headroom = max(0, desired free space - interior free space)
+```
+
+The preceding policy added headroom derived from reclaimed bytes to the tail
+while also reusing those same reclaimed holes. This could inflate physical
+memory for a small stable live set and was sensitive to initial heap placement.
+The corrected policy never shrinks or discards existing mappings. It preserves
+the existing growth rule when live records occupy at least two thirds of the
+logical limit. If an instruction still cannot allocate a contiguous record
+immediately after collection, the no-progress retry grows the logical limit;
+fragmented free space therefore cannot trap the VM in endless collections.
+Maximum heap and external-buffer limits remain unchanged. Object addresses
+stay stable and growth accounting uses the ordinary named engine accessors.
+
 ## Activation registers and exception scopes
 
 The compiled interpreter prepares a program-owned register-initialization

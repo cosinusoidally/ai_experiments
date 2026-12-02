@@ -265,6 +265,13 @@
                 record({event: "stack", elapsedMs: Date.now() - started,
                     rssKiB: totalRSS, stack: stack, maximumDepth: stackDepth,
                     collections: records.engineGCCollections(engine),
+                    tailBump: records.engineNativeTailBump(engine),
+                    tailLimit: records.engineNativeTailLimit(engine),
+                    arenaBump: records.engineHeapBump(engine),
+                    arenaLimit: records.engineHeapLimit(engine),
+                    lastPostGCOccupiedBytes: records.engineGCLiveBytes(engine),
+                    trackedExternalBufferBytes: externalAccounting ?
+                        records.engineExternalBufferBytes(engine) : undefined,
                     truncated: !!stackFrame});
                 samples++;
                 return;

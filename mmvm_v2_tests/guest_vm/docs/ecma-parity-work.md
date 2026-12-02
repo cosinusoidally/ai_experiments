@@ -1,5 +1,34 @@
 # Remaining historical ECMA Node parity work
 
+## Native growth accounting correction (2026-12-02, contract 149)
+
+Retained RegExp controls pass: contract 147 69.53 s / 183808 KiB, pre-visitor
+contract 148 67.94 s / 184064 KiB. Cheap stack/GC sampling of the two 148
+images finds nearly identical post-GC live heaps (maximum 11203024 versus
+11211976 bytes), zero tracked external buffers, and no record-visitor frames.
+The pre-visitor image peaks at 184284 KiB / 178751720-byte tail, while the
+post-cleanup image peaks at 374516 KiB / 373523392-byte tail. Both retain about
+11.2 MB; changed image placement exposes an unstable growth policy rather than
+a doubled live graph. Samples perturb timing and are not stock scores.
+
+The collector reused reclaimed holes and also added half the reclaimed bytes
+as new tail headroom. Contract 149 counts interior reusable space toward the
+live-graph allocation budget instead of granting it twice. Mostly-live
+two-thirds growth and no-progress large/fragmented allocation retries remain.
+No compaction, moving pointers, page advice, heap-cap increase or benchmark
+special case is introduced. The existing profiler's stack-only mode now reads
+tail/arena limits, live bytes and external accounting without walking records.
+
+First normal RegExp acceptance: **68.53 s / 58624 KiB**, correctness passes,
+versus 68.63 s / 374400 KiB before the correction. This is a measured memory
+reduction with essentially unchanged elapsed time for that case; broader gates
+are pending. Node core (15 programs / 324 assertions), normal/aggressive
+standalone integration (124 native collections), and all seven program gates
+including bounded structural GC have also passed. Demo/server and remaining
+Octane gates are running serially. Receipts: artifacts/parity-memory147-RegExp.*, parity-memory148-*,
+and parity-growth149-RegExp.*. The preceding full 148 matrices are retained
+below and are not represented as full 149 runs.
+
 ## Complete contract-148 gates (2026-12-02)
 
 Final full ECMA: 1086 pass / 243 fail (24 timeouts) / four existing skips /

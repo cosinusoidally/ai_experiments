@@ -15717,7 +15717,7 @@
                 setEngineAllocationFailed(heapBase, state, 0);
                 collectionCanResume = 0;
             } else {
-                var collectionReclaimed = heapSweepKernel(
+                heapSweepKernel(
                     heapBase, collectionBump, collectionGeneration,
                     platformFreePointer(heapBase, platformServices));
                 var sweepingFinished = nativeCollectorClockKernel(
@@ -15766,27 +15766,26 @@
                     var pressureLimitGrowth = growNativeHeapLimitKernel(
                         heapBase, state);
                 }
-                /* Use adaptive allocation pressure after collection.
-                 * A high-churn program must receive useful allocation
-                 * headroom after paying for a complete mark/sweep; otherwise
-                 * it repeatedly scans the same mostly-live heap. Reclaimed
-                 * holes remain the allocator's first choice, so extending the
-                 * tail pressure bound does not discard reusable storage. */
-                var postCollectionHeadroom = collectionReclaimed >> 1;
-                /* A growing, mostly-live graph also needs headroom in
-                 * proportion to its tracing cost. Small fragmented holes
-                 * are not useful space for a growing contiguous vector;
-                 * reclaimed-byte headroom alone can otherwise cause a full
-                 * trace after each minimum-sized increment of the tail. */
-                var liveGraphHeadroom = collectionLiveBytes >> 1;
-                if (postCollectionHeadroom < liveGraphHeadroom) {
-                    postCollectionHeadroom = liveGraphHeadroom;
-                }
+                /* Budget headroom against the live graph, counting interior
+                 * free records toward that budget. Adding reclaimed bytes to
+                 * the tail as well as reusing those same holes grants space
+                 * twice and makes a small, stable live set inflate its heap.
+                 * rebuildNativeAllocator trims a free tail, so only retained
+                 * interior space is subtracted here. Fragmentation requiring
+                 * a larger contiguous record still uses the no-progress
+                 * allocation retry above; mostly-live growth is unchanged. */
+                var postCollectionHeadroom = collectionLiveBytes >> 1;
                 if (postCollectionHeadroom <
                         RecordLayout.GC_MINIMUM_HEADROOM_BYTES) {
                     postCollectionHeadroom =
                         RecordLayout.GC_MINIMUM_HEADROOM_BYTES;
                 }
+                var reusableInteriorBytes = engineNativeTailBump(heapBase, state) -
+                    RecordLayout.HEAP_FIRST_RECORD - collectionLiveBytes;
+                if (reusableInteriorBytes < 0) reusableInteriorBytes = 0;
+                if (postCollectionHeadroom > reusableInteriorBytes) {
+                    postCollectionHeadroom = postCollectionHeadroom - reusableInteriorBytes;
+                } else postCollectionHeadroom = 0;
                 var postCollectionLimit =
                     engineNativeTailBump(heapBase, state) +
                     postCollectionHeadroom;
