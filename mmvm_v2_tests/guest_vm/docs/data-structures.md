@@ -270,6 +270,14 @@ preserved. Ropes hold left/right/depth; slices hold backing/start/length.
 Length and indexing remain UTF-16 code-unit operations in every layout.
 Slices normalize nested views to avoid repeated backing-chain traversal.
 
+Records.readString traverses flat spans, slices and ropes with an explicit
+pending-span stack. Small values decode directly. Values of at least the
+existing 256-code-unit chunk size reuse one code-unit array and invoke
+fromCharCode once per chunk, then join the bounded chunks. This avoids a
+temporary one-character string per unit without applying an unbounded
+argument vector. It preserves UTF-16 units, including unpaired surrogates;
+this is a representation adapter, not Unicode normalization or interning.
+
 The portable runtime has one spelling-to-address index (`stringAddresses`)
 for atoms, computed strings and program sources, plus an address-to-decoded-text
 cache (`decodedStrings`). These are **not immortal roots**: collection prunes

@@ -32,7 +32,7 @@
 
     function analyze(expression) {
         if (own.call(expression, "guestFunctionAnalysis")) return expression.guestFunctionAnalysis;
-        var result = {locals: [], names: [], nestedNames: [], directEval: false,
+        var result = {locals: [], names: [], nestedNames: [], freeNames: [], directEval: false,
             usesArguments: false, environmentRequired: false, hasWith: false,
             returnKind: null, supported: true};
         var localNames = {}, names = {}, nestedNames = {}, invalidReturn = false;
@@ -56,12 +56,8 @@
                 if (!child.supported) result.supported = false;
                 if (child.environmentRequired) result.environmentRequired = true;
                 index = 0;
-                while (index < child.names.length) {
-                    addName(result.nestedNames, nestedNames, child.names[index++]);
-                }
-                index = 0;
-                while (index < child.nestedNames.length) {
-                    addName(result.nestedNames, nestedNames, child.nestedNames[index++]);
+                while (index < child.freeNames.length) {
+                    addName(result.nestedNames, nestedNames, child.freeNames[index++]);
                 }
                 return;
             }
@@ -147,6 +143,28 @@
         }
 
         visit(expression.body);
+        /* Only names escaping a child's own function scope can capture an
+         * enclosing activation. A child's parameters, var declarations and
+         * implicit arguments binding must not pin identically named parent
+         * locals. Dynamic eval/with still propagate environmentRequired.
+         * Catch scopes remain conservative: their names may appear free,
+         * which can retain a cell but cannot lose an escaping binding. */
+        var bound = {}, free = {}, index = 0;
+        while (index < expression.parameters.length) bound["$" + expression.parameters[index++]] = true;
+        index = 0;
+        while (index < result.locals.length) bound["$" + result.locals[index++]] = true;
+        bound.$arguments = true;
+        if (expression.type === "FunctionExpression" && expression.name) bound["$" + expression.name] = true;
+        index = 0;
+        while (index < result.names.length) {
+            var name = result.names[index++];
+            if (!bound["$" + name]) addName(result.freeNames, free, name);
+        }
+        index = 0;
+        while (index < result.nestedNames.length) {
+            name = result.nestedNames[index++];
+            if (!bound["$" + name]) addName(result.freeNames, free, name);
+        }
         if (invalidReturn) result.returnKind = null;
         expression.guestFunctionAnalysis = result;
         return result;

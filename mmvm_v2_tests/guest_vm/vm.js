@@ -150,7 +150,8 @@
                         throw new SyntaxError(
                             "invalid Function constructor source");
                     }
-                    var compiler = new Compiler();
+                    var compiler = new Compiler(null, null, false,
+                        executionCompilerOptions(semanticRuntime));
                     compiler.filename = "<Function>";
                     program = verify(
                         compiler.compileFunction(parsed.body[0]));
@@ -509,11 +510,20 @@
         }
     }
 
+    function executionCompilerOptions(runtime) {
+        /* Preserve distinct virtual definitions for the optimizer. The
+         * standalone packed frontend retains its bounded-temporary policy
+         * for generated sources; neither choice changes bytecode semantics. */
+        return runtime.nativeInterpreter && !runtime.threadedCompiler ?
+            Compiler.executionOptions({reuseStatementTemps: false}) : null;
+    }
+
     JSContext.prototype.compile = function (source, filename) {
         if (this.destroyed) throw new Error("context has been destroyed");
+        var options = executionCompilerOptions(this.runtime);
         var ast = new Parser(source, filename,
-            {compactLiterals: true}).parseProgram();
-        var program = verify(new Compiler().compile(ast));
+            {compactLiterals: true, shareIdentifiers: !!options}).parseProgram();
+        var program = verify(new Compiler(null, null, false, options).compile(ast));
         this.runtime.registerProgram(program);
         return program;
     };
@@ -522,8 +532,9 @@
                                                 callerProgram,
                                                 callerEnvironment) {
         if (this.destroyed) throw new Error("context has been destroyed");
+        var options = executionCompilerOptions(this.runtime);
         var ast = new Parser(source, filename,
-            {strict: !!strict, compactLiterals: true}).parseProgram();
+            {strict: !!strict, compactLiterals: true, shareIdentifiers: !!options}).parseProgram();
         /* Comment-only and otherwise empty eval sources are common in lexer
          * conformance workloads. Parsing must still happen for lexical errors,
          * but the resulting no-op program is immutable and independent of the
@@ -534,8 +545,8 @@
             var emptyProgram = this.jsRuntime.emptyEvalPrograms[emptyKind];
             if (!emptyProgram) {
                 emptyProgram = verify(ast.strict ?
-                    Compiler.compileStrictEval(ast, null) :
-                    Compiler.compileSloppyDirectEval(ast, null));
+                    Compiler.compileStrictEval(ast, null, options) :
+                    Compiler.compileSloppyDirectEval(ast, null, options));
                 this.runtime.retainProgram(emptyProgram);
                 this.jsRuntime.emptyEvalPrograms[emptyKind] = emptyProgram;
             }
@@ -549,9 +560,9 @@
                                  dynamic: true});
         }
         var program = verify(ast.strict ?
-            Compiler.compileStrictEval(ast, outerScopes) :
-            callerProgram ? Compiler.compileSloppyDirectEval(ast, outerScopes) :
-            new Compiler().compile(ast, true));
+            Compiler.compileStrictEval(ast, outerScopes, options) :
+            callerProgram ? Compiler.compileSloppyDirectEval(ast, outerScopes, options) :
+            new Compiler(null, null, false, options).compile(ast, true));
         this.runtime.registerProgram(program);
         return program;
     };

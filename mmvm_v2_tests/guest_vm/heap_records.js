@@ -429,7 +429,7 @@
     /* Executable compatibility changes independently of the heap layout.
      * Bump when native kernel/backend semantics change: loaders deliberately
      * do not fingerprint current sources at startup. */
-    Records.NativeInterpreterContractVersion = 140;
+    Records.NativeInterpreterContractVersion = 141;
     Records.HeapSizePolicy = Heap.SizePolicy;
     Records.ProgramDebugLayout = ProgramDebugLayout;
     /* Ordinary-object header flags retain internal [[Class]] identity even
@@ -1048,6 +1048,13 @@
         var length = this.stringLength(address);
         var start = 0, chunk = "", chunks = null, pending = null;
         if (!length) return chunk;
+        /* Short names keep the allocation-free decoder. Large values batch
+         * code units into one fromCharCode call per bounded chunk instead of
+         * constructing a temporary one-character string for every unit.
+         * Reuse the full array between chunks; only the final partial chunk
+         * changes its length. This also spans small rope leaves. */
+        var units = length >= STRING_DECODE_CHUNK_UNITS ? [] : null;
+        var unitCount = 0;
         /* Resolve immutable views once per span, not once per character.
          * The explicit stack handles slices crossing rope branches without
          * consuming the host call stack. Chunks bound concatenation work on
@@ -1087,17 +1094,23 @@
             while (characters < end) {
                 var code = this.heap.memory.readU8Trusted(characters++);
                 if (unitBytes === 2) code |= this.heap.memory.readU8Trusted(characters++) << 8;
-                chunk += String.fromCharCode(code);
-                if (chunk.length === STRING_DECODE_CHUNK_UNITS) {
-                    if (!chunks) chunks = [];
-                    chunks.push(chunk);
-                    chunk = "";
-                }
+                if (units) {
+                    units[unitCount++] = code;
+                    if (unitCount === STRING_DECODE_CHUNK_UNITS) {
+                        if (!chunks) chunks = [];
+                        chunks.push(String.fromCharCode.apply(null, units));
+                        unitCount = 0;
+                    }
+                } else chunk += String.fromCharCode(code);
             }
             if (!pending || !pending.length) break;
             length = pending.pop();
             start = pending.pop();
             address = pending.pop();
+        }
+        if (units && unitCount) {
+            units.length = unitCount;
+            chunk = String.fromCharCode.apply(null, units);
         }
         if (!chunks) return chunk;
         if (chunk.length) chunks.push(chunk);

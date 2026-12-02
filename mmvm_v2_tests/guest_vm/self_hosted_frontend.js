@@ -36,10 +36,8 @@ exports.compileAst = function (ast, consumeAst) {
  * the structured backend retain their default metadata behavior. Source text
  * is still retained exactly for Function.prototype.toString and diagnostics. */
 function nativeCompilerOptions(captureLocations, wordArena, finishFunction) {
-    return {consumeAst: true, captureLocations: captureLocations,
-        packedWords: true, pagedTables: !!wordArena, wordArena: wordArena || null,
-        captureHints: false, reuseStatementTemps: true,
-        finishFunction: finishFunction};
+    return SelfHostedCompiler.executionOptions({captureLocations: captureLocations,
+        packedWords: true, wordArena: wordArena, finishFunction: finishFunction});
 }
 
 exports.compile = function (source, filename, options) {

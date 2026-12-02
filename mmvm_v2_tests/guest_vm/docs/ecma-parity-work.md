@@ -170,3 +170,71 @@ A bounded 536-sample diagnostic attributed 36.6% to interpreter dispatch,
 template copying and 4.5% to hasProperty. These are diagnostic observations,
 not a new complete-suite result. The full acceptance matrix remains the
 contract-136 run until a fresh complete run has finished.
+
+## Kernel call correctness checkpoint (2026-12-01)
+
+Small kernel helpers now accept computed inline arguments, with once-only,
+left-to-right evaluation before entering the helper. The out-of-line i386
+calling convention preserves the same order. Its former reverse operand
+evaluation was not justified by cdecl's stack layout. Named assembler
+operations reserve/fill/discard argument slots; no instruction blobs were
+added. The existing multi-function integration workload checks observable
+mutation order in both optimized and unoptimized modes.
+
+Both Node and js_min core drivers pass 15 guest programs / 321 assertions,
+including the native multi-function compiler checks on i386. The complete
+js_min driver also passes shell, server/demo command-line and multiplexing
+checks. These checks do not substitute for interactive demo/GC or whole-suite
+acceptance. Compilation policy and bounded string decoding are still under
+broader validation, not claimed as a finished parity/performance fix.
+
+The contract-141 candidate's full Test262 run passes 3292/3292 with zero
+failures, timeouts or unrun tests, 393.82 s / 578568 KiB. This is slower than
+the earlier contract-137 receipt (335.67 s); contemporaneous retained-image
+control measurement is pending, so no performance non-regression claim is
+made yet. Four resource targets still time out at the default ten seconds:
+regress-444979, parse-mega-huge-array, dictionary partition 1 and replace-math.
+Under a separate 60-second diagnostic the candidate dictionary partition
+passes in 14.69 s; the fresh retained contract-140 control takes 15.25 s.
+These diagnostic passes do not replace raw default-watchdog failures.
+
+## Shared compilation and decoding checkpoint (2026-12-02)
+
+Native contexts now use the consuming execution compiler policy for script,
+eval and Function entry, without retaining syntax solely for the optional
+structured compiler. That backend and public AST callers keep their existing
+defaults. The same policy factory serves packed standalone adoption; virtual
+temporary reuse remains independently selectable. Context compilation keeps
+distinct virtual definitions for dataflow optimization. Function summaries
+propagate only child free names, not child-local shadowing, while preserving
+conservative eval/with/catch handling. Function source and locations remain
+available. Large heap-string decoding batches bounded code-unit arrays rather
+than allocating a one-character intermediate for every unit.
+
+Both core hosts, all seven program gates, all eleven demo/server gates and all
+fifteen Octane quick correctness groups pass. The application/program gates
+ran with the actual source snapshot pathname absent. These are bounded demo
+and correctness runs, not stock-duration Octane scores. The GC gate reports
+30 audits / 148537 edges / 254 property-index audits / 84 embedding collections,
+maximum observed bump 441664 under the unchanged 8 MiB cap.
+
+Final Node/js_min/genuine-self snapshots are bit-identical, 8074024 bytes,
+SHA-256 59a62d218f2a6e66ac2b6e59830ac9ec8e120dbf00c294e46df80c3642f65c5d.
+The kernel code grows from 736202 to 803548 bytes; the serialized heap shrinks
+from 7397128 to 7263016 bytes. Total size falls 64480 bytes. The final image
+also substitutes the existing WORD_BYTES name for four equivalent literals
+in backend argument offsets; broad execution receipts precede that purely
+symbolic cleanup, and cross-host builds include it.
+
+Build observations versus the contract-140 receipts:
+
+- Node: 9.91 s / 327496 KiB versus 5.15 s / 336492 KiB. This observation is
+  substantially slower; it followed a daemon restart and is not a paired
+  regression measurement. Do not describe it as a build speedup.
+- js_min: 105.39 s / 287640 KiB versus 98.90 s / 389360 KiB. Approximately
+  26% less peak RSS, with approximately 6.6% more elapsed time.
+- Genuine self-build: 83.55 s / 485556 KiB versus 82.83 s / 510648 KiB.
+  Approximately 5% less peak RSS and approximately 0.9% more elapsed time.
+
+Receipts are ignored artifacts/parity-final-{node,jsmin,self}*. The new full
+ECMA run is in progress; no additional full-run pass total is claimed yet.

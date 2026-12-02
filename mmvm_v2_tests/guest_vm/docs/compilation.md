@@ -5,6 +5,20 @@ contracts separate.
 
 ## Compiler source-location storage
 
+Compiler.executionOptions selects compiler-owned, consuming analysis without
+changing the public compiler's AST-retaining defaults. Native JSContext script,
+eval and Function compilation share this policy with the standalone frontend.
+Temporary reuse is a separate option: context compilation keeps distinct
+virtual definitions for dataflow optimization, while packed standalone
+adoption retains its bounded statement-temporary policy for generated source.
+Neither policy discards function source text or its diagnostic locations.
+
+Consuming function summaries distinguish free names from names bound by a
+function's own parameters, var/function declarations, implicit arguments and
+named-expression environment. Only free child names can capture parent
+bindings. Dynamic eval/with still force observable environments; catch names
+remain conservatively included rather than risking a lost closure cell.
+
 Public compiler descriptors retain their historical sparse `sourceLocations`
 array by default. `compactLocations: true` selects a compiler-owned ordered
 `Bytecode.SourceLocationTable`; `pagedTables: true` implies that choice for

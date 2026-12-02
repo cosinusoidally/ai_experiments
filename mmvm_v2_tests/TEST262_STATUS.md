@@ -1,5 +1,26 @@
 # Test262 status
 
+2026-12-02, compiler/call correctness candidate (contract 141):
+
+- Full serial UTC executable: **3292/3292 passed**, zero failures, timeouts
+  or unrun. Corpus, harness and limits unchanged. Receipt:
+  ignored artifacts/parity-free-names-test262.log/.time.
+- Process **393.82 s / 578568 KiB**, summed tests **369946.060 ms**.
+  This is slower than the preceding complete receipts; it is not recorded as
+  a speedup. The four exhaustive lexical tests take 73.39/76.62/79.08/74.49 s.
+- A fresh retained contract-140 executable repeats the first of those tests
+  in **70.95 s**, versus candidate **73.39 s**, approximately 3.4% slower for
+  the candidate. The earlier contract-137 receipt was 62.46 s for that test.
+  Current host conditions account for much, but not proven all, of the old
+  versus new difference. These are serial observations, not paired medians.
+- Node/js_min core and all seven standalone program gates pass. Bounded GC:
+  30 audits, 148537 edges, 254 property-index audits, 84 embedding collections,
+  maximum observed bump 441664 under an 8 MiB cap. All eleven demo/server
+  gates pass with the source snapshot pathname absent. All fifteen Octane
+  quick correctness groups pass. Node/js_min/genuine-self snapshots are
+  bit-identical; see the build receipts in guest_vm/docs/ecma-parity-work.md.
+  The new full ECMA run is pending; focused gains do not replace its matrix.
+
 2026-12-01, with references / native named operations (contract 136):
 
 - Full serial UTC packaged executable: **3292/3292 passed**, zero failures,

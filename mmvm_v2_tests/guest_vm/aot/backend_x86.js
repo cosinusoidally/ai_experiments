@@ -2318,7 +2318,7 @@
             emitControlExpression(assembler, node.pointer, state);
             assembler.pushEax();
             emitCallArguments(assembler, node.arguments, state);
-            assembler.callDwordPtrEspDisplacement(node.arguments.length * 4);
+            assembler.callDwordPtrEspDisplacement(node.arguments.length * WORD_BYTES);
             assembler.discardStackWords(node.arguments.length + 1);
             restoreBorrowedEdx(assembler, state, nativeCallEdx);
         }
@@ -2545,7 +2545,7 @@
             emitControlExpression(assembler, node.pointer, state);
             assembler.pushEax();
             emitCallArguments(assembler, node.arguments, state);
-            assembler.callDwordPtrEspDisplacement(node.arguments.length * 4);
+            assembler.callDwordPtrEspDisplacement(node.arguments.length * WORD_BYTES);
             assembler.discardStackWords(node.arguments.length + 1);
             restoreBorrowedEdx(assembler, state, nativeCallEdx);
             return;
@@ -2678,7 +2678,7 @@
             emitExpression(assembler, node.pointer);
             assembler.pushEax();
             emitCallArguments(assembler, node.arguments, null);
-            assembler.callDwordPtrEspDisplacement(node.arguments.length * 4);
+            assembler.callDwordPtrEspDisplacement(node.arguments.length * WORD_BYTES);
             assembler.discardStackWords(node.arguments.length + 1);
         }
         else if (node.op === "to_i32_f64" ||
@@ -2733,7 +2733,7 @@
             emitExpression(assembler, node.pointer);
             assembler.pushEax();
             emitCallArguments(assembler, node.arguments, null);
-            assembler.callDwordPtrEspDisplacement(node.arguments.length * 4);
+            assembler.callDwordPtrEspDisplacement(node.arguments.length * WORD_BYTES);
             assembler.discardStackWords(node.arguments.length + 1);
             return;
         }

@@ -1919,6 +1919,19 @@
     };
 
     Compiler.createWordArena = op.createWordArena;
+    /* Compiler-owned syntax used only for bytecode execution can be consumed.
+     * Public AST compilation and the optional structured compiler retain
+     * their existing default policy. Packed adoption is a representation
+     * choice. Statement reuse is independently selectable: consuming a tree
+     * does not require reusing virtual registers before optimization. */
+    Compiler.executionOptions = function (options) {
+        options = options || {};
+        return {consumeAst: true, captureLocations: options.captureLocations !== false,
+            compactLocations: true, captureHints: false,
+            reuseStatementTemps: options.reuseStatementTemps !== false,
+            packedWords: !!options.packedWords, pagedTables: !!options.wordArena,
+            wordArena: options.wordArena || null, finishFunction: options.finishFunction || null};
+    };
     Compiler.visitSourceLocations = op.visitSourceLocations;
     Compiler.constantAt = op.constantAt;
     Compiler.constantRegisterAt = function (program, index) {
