@@ -400,3 +400,13 @@ programs / 321 assertions, including kernel graph/native interpreter checks,
 command-line paths and three-context multiplexing:
 artifacts/parity-forest-core.log. The full ECMA acceptance run is in progress;
 broader application, Octane, Test262 and cross-host build checks remain pending.
+
+Full contract-143 UTC acceptance subsequently completed: 1087 pass / 242 fail
+(23 timeouts) / four existing skips / zero unrun, 529.55 s / 530204 KiB.
+Exact per-file comparison with contract 141: three gains, zero lost passes.
+Besides the two intervening replacement gains, dictionary partition 8 now
+passes. Raw column: string_forest_2026_12_02; receipt:
+artifacts/parity-forest-ecma.log/.time. Node overlap: 1053 common / 165 Node-only /
+34 guest-only. This is approximately 5.9% less full-run time with effectively
+unchanged peak RSS, not a claim that every test became faster or that the
+remaining non-Date/non-Unicode work is finished. Source snapshot absent.

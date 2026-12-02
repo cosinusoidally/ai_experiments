@@ -2,6 +2,36 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### Immutable string blocks, complete run, 2026-12-02
+
+- Contract 143, full serial UTC executable run: **1087 pass / 242 fail
+  (23 timeouts included) / four existing skips / zero unrun**. All 1333
+  selected files have raw statuses in `string_forest_2026_12_02` in
+  ECMA_TEST_RESULTS.tsv. The executable's actual source snapshot pathname
+  was absent throughout the run.
+- Exact comparison against `compiler_policy_2026_12_02`: **three gained
+  passes, zero lost passes**. Gains: `ecma_5/RegExp/regress-617935.js`,
+  `ecma_5/String/replace-math.js`, and
+  `ecma_5/Object/15.2.3.6-dictionary-redefinition-8-of-8.js`.
+  The first two were already passing in the intervening focused follow-up;
+  dictionary partition 8 is the additional gain in this full run.
+  Its **9924.806 ms** result is close to the 10-second watchdog, so it is
+  recorded as a raw pass, not as a robustly resolved performance problem.
+- Exact Node overlap: **1053 common / 165 Node-only / 34 guest-only**.
+  Date and Unicode remain postponed. This does not complete the requested
+  parity task; legacy extensions and resource-limit failures are distinguished
+  from missing standard ES5.1 semantics in the implementation work log.
+- Harness **528128.695 ms**; process **529.55 s / 530204 KiB peak RSS**,
+  versus **562.97 s / 529716 KiB** for the preceding complete run. About
+  5.9% less elapsed time, essentially unchanged peak RSS, single observations.
+  Neither watchdog nor skip policy changed. Receipts:
+  `artifacts/parity-forest-ecma.log` and `.time`.
+- Proper AVL block joining replaces the old unbounded-depth rotation scheme.
+  Rank-ordered immutable block forests avoid copying a search path on every
+  append; a bounded short tail coalesces small additions. The expanded 8 MiB
+  GC stress run and both host core suites pass. Broader follow-up validation
+  and cross-host snapshot identity checks are still in progress.
+
 ### Further focused String gains, 2026-12-02
 
 - Two additional Node-passing resource files now pass under the unchanged
