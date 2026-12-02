@@ -4,6 +4,20 @@
 
 ### Native eval and environment storage checkpoint, 2026-12-02
 
+- Complete contract-147 UTC run: **1086 pass / 243 fail (24 timeouts
+  included) / four existing skips / zero unrun**. Every individual status
+  matches contract 145; zero gained or lost passes. Raw column:
+  `native_eval_2026_12_02`. Node overlap remains 1052 common / 166 Node-only /
+  34 guest-only. No corpus, harness, skip or timeout changes.
+- Harness 563482.416 ms; process **563.84 s / 529600 KiB**. Previous full
+  process: 528.82 s / 529568 KiB. The higher timings, including heavy descriptor
+  cases, are not dismissed as noise; a controlled performance comparison is
+  pending. Receipts: artifacts/parity-native-eval147-ecma-full.log and .time.
+- Review after the run confirmed that bound eval resolved through with can
+  inherit the direct-call marker incorrectly. This standard-language forwarding
+  edge needs correction before final acceptance; it is not hidden by this
+  unchanged corpus pass set.
+
 - Contract 147 implements standalone direct eval through the installed guest
   compiler and native bytecode continuations. No host parser or source cache
   is introduced. Strict/sloppy scope, declarations, escaping closures, with/
@@ -16,8 +30,8 @@
 - Focused unchanged ECMA selection: 34 pass / one existing newGlobal failure /
   zero timeouts over 35 files, 20034.242 ms. No new corpus pass is claimed.
   Node core passes 15 programs / 324 assertions. Broader regression and build
-  checks are in progress; the complete contract-145 measurement below remains
-  the latest full denominator until a new full run finishes.
+  checks are in progress; the complete contract-147 denominator is recorded
+  above. The focused integration is not itself an extra corpus pass.
 
 ### Eval declaration storage checkpoint, 2026-12-02
 
