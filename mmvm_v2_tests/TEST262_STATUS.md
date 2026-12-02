@@ -1,5 +1,24 @@
 # Test262 status
 
+2026-12-02, shared eval continuations / stateless record traversal (contract 148):
+
+- Full serial source-absent executable: **3292/3292 passed**, zero failures,
+  timeouts or unrun. No corpus, harness or limit changes.
+- Process **364.82 s / 578864 KiB**, harness **364124.037 ms**, summed tests
+  **342590.953 ms**. Previous complete process: 355.11 s / 578772 KiB.
+  RSS is effectively unchanged; elapsed time is about 2.7% higher in these
+  unpaired runs. Controlled Node GC/kernel comparisons are recorded in
+  guest_vm/docs/ecma-parity-work.md rather than treating unpaired timings
+  as proof of a particular code-level regression or improvement.
+- Node/js_min core suites each pass 15 programs / 324 assertions. Expanded
+  standalone eval integration passes normally and with 124 native collections;
+  all seven program gates and eleven demo/server gates pass. Node, js_min and
+  genuine self-hosted builds produce identical 8157976-byte snapshots, SHA-256
+  `be1a2dc59aed6f141506424ee1eb1659478d7c9ae5891cb58332637e2bf3da6c`.
+- Receipt: ignored artifacts/parity-visitor148-test262.log and .time.
+  Octane correctness also passes, but its RegExp RSS increase remains under
+  investigation; this Test262 result does not clear that memory concern.
+
 2026-12-02, lazy private tails / balanced-block fast case (contract 145):
 
 - Full serial source-absent executable: **3292/3292 passed**, zero failures,

@@ -1,5 +1,35 @@
 # Octane guest-VM bring-up and performance approach
 
+2026-12-02, shared eval continuations / stateless record traversal (contract 148):
+**15/15 quick correctness groups pass**, serial standalone Linux processes,
+with the source snapshot pathname absent. No fresh stock scores are claimed.
+All seven program and eleven demo/server gates also pass. Full Test262:
+3292/3292. The following are quick-run process timings and peak RSS, not scores:
+
+| Group | Seconds | Peak RSS (KiB) |
+| --- | ---: | ---: |
+| Richards | 0.35 | 23296 |
+| DeltaBlue | 0.48 | 25984 |
+| Crypto | 1.49 | 34304 |
+| RayTrace | 0.78 | 56832 |
+| EarleyBoyer | 2.67 | 75008 |
+| RegExp | 68.63 | 374400 |
+| Splay | 2.03 | 228992 |
+| NavierStokes | 0.98 | 28032 |
+| PdfJS | 15.02 | 144824 |
+| Mandreel | 95.10 | 574964 |
+| Gameboy | 8.11 | 86144 |
+| CodeLoad | 2.30 | 73216 |
+| Box2D | 5.40 | 88832 |
+| zlib | 33.90 | 101248 |
+| Typescript | 32.18 | 333532 |
+
+RegExp's 374400-KiB peak is substantially above the preceding 185856-KiB
+acceptance run. It is an open memory regression pending controlled isolation,
+not excused by its correctness pass. Preceding Mandreel quick: 87.00 s /
+574932 KiB, so its elapsed difference also needs care; these are unpaired
+results. Receipts: ignored artifacts/parity-visitor148-octane-*.
+
 2026-12-02, lazy string tails / balanced-block joins (contract 145):
 **15/15 quick correctness groups pass**, serial standalone Linux processes,
 with the source snapshot pathname absent. RegExp ran separately as the memory
