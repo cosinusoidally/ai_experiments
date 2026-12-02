@@ -14538,8 +14538,20 @@
         if (leftLength + rightLength <= RecordLayout.STRING_FLAT_CONCAT_CODE_UNITS) {
             return allocateFlatStringConcatenationKernel(heapBase, state, left, right);
         }
+        var leftFlags = recordFlags(heapBase, left);
+        var sequenceFlags = RecordLayout.STRING_FOREST_FLAG | RecordLayout.STRING_APPEND_FLAG;
+        /* Ordinary blocks of adjacent ranks already satisfy AVL balance.
+         * Their join needs just one allocation, not forest normalization or
+         * an append-capacity transaction. Keep this common case direct. */
+        if ((leftFlags & sequenceFlags) === 0 &&
+                (recordFlags(heapBase, right) & sequenceFlags) === 0) {
+            var depthDifference = stringTreeDepthKernel(heapBase, left) - stringTreeDepthKernel(heapBase, right);
+            if (depthDifference >= -1 && depthDifference <= 1) {
+                return allocateStringRopeKernel(heapBase, state, left, right);
+            }
+        }
         if (rightLength <= RecordLayout.STRING_APPEND_TAIL_CODE_UNITS &&
-                (recordFlags(heapBase, left) & RecordLayout.STRING_APPEND_FLAG) !== 0) {
+                (leftFlags & RecordLayout.STRING_APPEND_FLAG) !== 0) {
             var tailLength = stringAppendTailLengthKernel(heapBase, left);
             if (tailLength <= RecordLayout.STRING_APPEND_TAIL_CODE_UNITS - rightLength) {
                 return extendStringAppendKernel(heapBase, state, left, right);
@@ -14547,7 +14559,7 @@
         }
         var prefix = left;
         var oldTail = 0;
-        if ((recordFlags(heapBase, left) & RecordLayout.STRING_APPEND_FLAG) !== 0) {
+        if ((leftFlags & RecordLayout.STRING_APPEND_FLAG) !== 0) {
             prefix = stringRopeLeft(heapBase, left);
             oldTail = stringRopeRight(heapBase, left);
         }

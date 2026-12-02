@@ -479,3 +479,45 @@ changes will be included in the upcoming three-host identity rebuild.
 Full contract-144 ECMA/Test262, remaining Octane groups, app gates and genuine
 self-build validation are pending. Contract-143 full totals above must not be
 relabeled as contract-144 acceptance.
+
+The fresh final cross-builds are bit-identical: 8118184 bytes, SHA-256
+bf456dea0a660d2da7bb2cd6e1c1dd931cdb47a0b1d510b3e51bd7e7d6d1458a.
+Node: 6.26 s / 321604 KiB; js_min: 105.24 s / 304108 KiB; genuine self-build:
+88.17 s / 485628 KiB. Corresponding earlier receipts: 5.84 s / 316184 KiB,
+96.87 s / 305252 KiB, 84.90 s / 485712 KiB. The raw timing differences are
+approximately +7.2%, +8.6% and +3.9%; do not label these as build speedups.
+The fresh retained RegExp control was also slower than its prior receipt,
+but that alone does not prove every difference is host variance. A retained
+interpreter control rebuilding these exact current sources is in progress.
+Node source snapshot pathname was absent before executable self-build.
+Receipts: artifacts/parity-builder-accepted-{node,jsmin,self}*.
+
+The retained interpreter rebuilds these same current sources in 82.82 s /
+485644 KiB and produces the same snapshot bytes. Thus the new interpreter's
+88.17-second self-build is approximately 6.5% slower in this fixed-source
+comparison; host variance is not assumed to explain it. Receipt:
+artifacts/parity-builder-control-self.log/.time. Contract-145 work restores
+the direct one-node join for ordinary balanced blocks with equal/adjacent
+ranks, bypassing unnecessary forest/capacity preflight on that common case.
+The full transaction path still handles sequence operands and unequal ranks.
+Its self-build and remaining validation are pending.
+
+Contract 145 Node/self snapshots match, SHA-256
+b136b5bf2eccaa6a2fd11b02e472531f1284663626d51edb3a7e51114f5b4f79.
+Genuine self-build: 80.10 s / 485872 KiB, down from 88.17 s / 485628 KiB
+for the intermediate builder. The retained interpreter's fixed-source control
+above built the preceding candidate (the small fast-case source change is
+not in that control), so 80.10 versus 82.82 seconds is not presented as an
+exact-input paired speedup. Both are below the previous 84.90-second receipt,
+with effectively unchanged peak RSS. Node build: 5.45 s / 328528 KiB.
+Both backend structural tests pass: 30 audits / 156288 edges / 254 index audits;
+Node 79 embedding collections / maximum bump 3626256, i386 86 / 514856, 8 MiB
+cap unchanged. Receipts: artifacts/parity-direct-{node,self,gc-node,gc-native}*.
+Node core and the RegExp memory gate are running serially before check-in.
+
+Those gates passed: Node core 15 programs / 321 assertions and CLI/context
+checks; RegExp quick 64.19 s / 185856 KiB versus fresh retained control
+68.86 s / 187392 KiB. Receipt: artifacts/parity-direct-{core-node,RegExp}*.
+No stock-score claim. The preceding full js_min core receipt is contract 144;
+contract 145 changes only the ordinary balanced-block join fast case and will
+also receive a fresh js_min identity build and full executable acceptance.

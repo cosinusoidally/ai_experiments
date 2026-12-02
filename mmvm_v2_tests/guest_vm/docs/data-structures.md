@@ -270,7 +270,7 @@ preserved. Ropes hold left/right/depth; slices hold backing/start/length.
 Length and indexing remain UTF-16 code-unit operations in every layout.
 Slices normalize nested views to avoid repeated backing-chain traversal.
 
-Contract 144 uses three immutable rope shapes, with the same left/right/depth
+Since contract 144, concatenation uses three immutable rope shapes, with the same left/right/depth
 record layout. An ordinary rope is an AVL-balanced block whose children are
 balanced blocks. STRING_FOREST_FLAG marks a sequence of balanced blocks: its
 left child is the preceding sequence (or one block), its right child is a block,
@@ -283,6 +283,11 @@ every append. Old versions are never modified. General right operands normalize
 to a balanced block through proper recursive AVL spine joins; rotations receive
 balanced children. Arbitrary joins can require multiple spine joins; this is not
 a claim of constant-time concatenation for all input shapes.
+
+Contract 145 keeps the ordinary balanced-block base case direct: blocks with
+equal/adjacent depths join in one allocation, without sequence normalization
+or append-capacity bookkeeping. This is the same AVL invariant, not an
+application-specific optimization or a different string semantic.
 
 An APPEND root's immutable length bounds its visible right-hand span:
 `stringRopeRightLength(root)` is `root.length - left.length`, not necessarily
