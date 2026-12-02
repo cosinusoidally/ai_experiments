@@ -1,5 +1,17 @@
 # Octane guest-VM bring-up and performance approach
 
+2026-12-02, replacement templates / checked string builders (`5fc7c04`):
+**15/15 quick correctness groups pass** on the final standalone Linux image,
+source snapshot pathname absent. RegExp, CodeLoad, PdfJS, Typescript and zlib
+ran first; the remaining ten groups ran after the fresh cross-host rebuild.
+The two snapshots are byte-identical, so those five groups were not repeated.
+Final snapshot SHA-256:
+`c2413acd721d568cc08b260c8eb00958b9188f5be8f2edb185e39cda076af716`.
+No fresh stock-duration scores are claimed. RegExp quick process time is
+64.60 s / 187392 KiB versus a retained-image 64.97 s / 189312 KiB, one serial
+observation rather than a statistical speedup result. Logs: ignored
+artifacts/parity-string-limits-octane-* and parity-string-final-octane-*.
+
 2026-12-02, shared execution compilation / kernel call order (contract 141):
 **15/15 quick correctness groups pass**, serial standalone Linux executable
 processes. Includes RegExp, Mandreel/latency, PdfJS, Gameboy, zlib and Typescript.

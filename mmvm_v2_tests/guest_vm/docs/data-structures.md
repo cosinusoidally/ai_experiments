@@ -269,6 +269,10 @@ when every code unit fits a byte, otherwise UTF-16LE; unpaired surrogates are
 preserved. Ropes hold left/right/depth; slices hold backing/start/length.
 Length and indexing remain UTF-16 code-unit operations in every layout.
 Slices normalize nested views to avoid repeated backing-chain traversal.
+The named KernelConstants.MAX_STRING_CODE_UNITS limit describes signed-i32
+logical length, not the size of a backing allocation. Guest checked builders
+use that shared policy before concatenation; native overflow/allocation paths
+still require the separate audit described in regexp-and-string.md.
 
 Records.readString traverses flat spans, slices and ropes with an explicit
 pending-span stack. Small values decode directly. Values of at least the

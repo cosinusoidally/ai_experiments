@@ -23,9 +23,16 @@
   and guest_vm/docs/ecma-parity-work.md for implementation and test provenance.
 - Both core hosts pass after the context repair; the final checked-builder
   follow-up passes Node core and fresh js_min observable conversion checks.
-  RegExp, CodeLoad, PdfJS, Typescript and zlib quick groups pass. The native
+  All fifteen Octane quick groups pass on the final byte-identical image;
+  the five relevant groups were not unnecessarily rerun. The native
   interpreter machine-code section is byte-identical to the complete-suite
   checkpoint; this is not a new native interpreter dispatch optimization.
+- Fresh Node/js_min/genuine-self snapshots are bit-identical, **8078504 bytes**,
+  SHA-256 `c2413acd721d568cc08b260c8eb00958b9188f5be8f2edb185e39cda076af716`.
+  Builds: **5.84 s / 316184 KiB**, **96.87 s / 305252 KiB**, **84.90 s /
+  485712 KiB** respectively. Final bounded GC, all seven program gates and
+  all eleven demo/server gates pass with the source snapshot pathname absent.
+  See the work log for exact scope and unpaired performance caveats.
 
 ### Global/eval ownership and shared execution compilation, 2026-12-02
 

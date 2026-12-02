@@ -303,8 +303,8 @@ Both Node/js_min complete core drivers pass after that repair (15 programs /
 321 assertions each, shell/demo argument and multiplexing checks). The final
 checked-builder source additionally passes Node core and fresh Node/standalone/
 js_min observable conversion checks: once-only conversion, conversion with no
-match, public indexOf replacement immunity, and String.concat. The two source
-changes are standard guest library code, not host semantic implementations.
+match, public indexOf replacement immunity, and String.concat. The replacement
+algorithms run as guest library code, not host semantic implementations.
 
 RegExp, CodeLoad, PdfJS, Typescript and zlib quick correctness groups pass.
 Observed candidate process times/RSS: 64.60 s / 187392 KiB, 2.21 s / 73344 KiB,
@@ -317,5 +317,49 @@ the final focused and Octane executable checks.
 
 The native interpreter section remains 803548 bytes, SHA-256
 b1b4411dcdeaa6a44c47fa3ead2d14f2f52f45d14128f770f7f7af7159219748,
-identical to the previous complete-suite image. Fresh cross-host snapshot-build
-identity/performance for this follow-up is pending.
+identical to the previous complete-suite image.
+
+Final Node/js_min/genuine-self snapshots are bit-identical, 8078504 bytes,
+SHA-256 c2413acd721d568cc08b260c8eb00958b9188f5be8f2edb185e39cda076af716.
+Build observations: Node 5.84 s / 316184 KiB; js_min 96.87 s / 305252 KiB;
+genuine self-build 84.90 s / 485712 KiB. Against the pre-work contract-140
+receipts this is approximately 22% less js_min peak RSS and 5% less self-build
+peak RSS. js_min elapsed time is slightly lower; self-build elapsed is about
+2.5% higher. These are unpaired observations, not a blanket speedup claim.
+The source snapshot pathname was absent before the self-build started.
+
+All seven standalone program gates and all eleven demo/server gates pass on
+that final executable, source snapshot pathname absent. Final bounded GC:
+30 audits / 148537 edges / 254 property-index audits / 84 embedding collections,
+maximum observed bump 441664 under the unchanged 8 MiB cap. Receipts:
+ignored artifacts/parity-string-final-{node,jsmin,self,programs,apps}*.
+
+The remaining ten Octane quick groups also pass, including Mandreel/latency,
+on the final rebuilt executable. Its snapshot is byte-identical to the image
+used for the five groups above; those five were not repeated. All fifteen
+current quick groups are therefore covered, not a new stock-score comparison.
+
+## Next bottleneck investigation: repeated string construction (2026-12-02)
+
+The unchanged parse-mega-huge-array test still fails its default watchdog.
+A separate 60-second sampled diagnostic also times out and remains at the
+main script PCs constructing its input, not in JSON.parse. It reports
+15.4 million instructions and seven collections before termination. This is
+diagnostic evidence, not a longer-limit acceptance pass.
+
+An inner-kernel eight-second profile collects only five samples, insufficient
+to rank its internal helpers. An initial outer profile accidentally measured
+the forking harness parent; discard that result. A direct-entry outer profile
+collects 792 samples, dominated by its interpreter/call/intrinsic/property
+handlers. The actual cost is largely embedding execution outside the inner
+kernel. The outer symbols were derived from a fresh kernel build and verified
+byte-for-byte against the snapshot before use; offsets were not guessed.
+
+The current concatenation algorithm also violates its documented AVL invariant:
+reproducing its joins for 10000 two-unit appends yields depth 141, 9549
+unbalanced nodes and a maximum child-depth gap of 138. The next change will
+correct persistent-tree joining and bound the short append leaf, retaining
+immutable alias semantics and aggregate allocation reservation. Do not add
+a JSON-specific parser shortcut before resolving this general construction
+and metadata pressure. Heap-level confirmation and post-change timings are
+still pending; no performance improvement is claimed from the reproduction.
