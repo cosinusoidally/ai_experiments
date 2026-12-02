@@ -1,6 +1,47 @@
 # Historical ECMA test bring-up
 
-## Current target: all Node-passing files except Date first
+## Current target: Node-passing files, with Date and Unicode postponed
+
+### Global/eval ownership and shared execution compilation, 2026-12-02
+
+- Contract 141, full serial UTC executable: **1084 passed / 245 failed
+  (26 timeouts included) / four existing skips / zero unrun**. All 1333
+  selected files have raw statuses in `compiler_policy_2026_12_02` in
+  ECMA_TEST_RESULTS.tsv. No retries replace full-run outcomes.
+- **Nine gained Node-passing files, zero lost passes** versus the retained
+  contract-136 `with_native_2026_12_01` column: octal-001,
+  adding-global-var-nonextensible-error, eval-01,
+  proto-property-change-writability-set, both exhaustive global indirect-eval
+  files, function-definition-eval, regress-bug632003 and assign-to-callee-name.
+  The matrix contains their full corpus-relative names.
+- Exact Node overlap: **1050 common / 168 Node-only / 34 guest-only**.
+  Node-only includes 81 Date-directory files, 46 extension-directory files
+  and 41 other files. The latter still includes Date assertions outside Date
+  directories and four Unicode files; directory filtering is not feature
+  classification. See guest_vm/docs/ecma-parity-work.md for scope and remaining
+  resource/legacy issues. The requested non-Date/non-Unicode parity work is
+  not complete.
+- Process **562.97 s / 529716 KiB**, harness **559522.520 ms**, versus
+  554.55 s / 529660 KiB at contract 136. Approximately 1.5% longer elapsed
+  with essentially unchanged peak RSS and nine more successful files.
+  This is an unpaired observation, not a claimed performance improvement.
+- Full Test262: **3292/3292 passed**, zero failures/timeouts/unrun;
+  **393.82 s / 578568 KiB**. See TEST262_STATUS.md for the slower timing and
+  retained-image lexical control. All fifteen Octane quick correctness groups
+  pass, including Mandreel; these are not fresh stock-duration scores.
+- Node/js_min core, all seven standalone program gates and all eleven
+  demo/server gates pass. Source snapshot pathname was absent for executable
+  application/program gates. Bounded GC: 30 audits / 148537 edges / 254
+  property-index audits / 84 embedding collections, maximum bump 441664
+  under an 8 MiB cap, no detected corruption.
+- Node/js_min/genuine-self snapshots are bit-identical, **8074024 bytes**,
+  SHA-256 `59a62d218f2a6e66ac2b6e59830ac9ec8e120dbf00c294e46df80c3642f65c5d`.
+  Build timing/RSS and code/heap size tradeoffs are recorded in
+  guest_vm/docs/ecma-parity-work.md. In particular, js_min build peak RSS
+  falls about 26%, but its observed elapsed time increases about 6.6%.
+  Final source builds include an equivalent WORD_BYTES spelling cleanup after
+  the broad candidate gates; the final executable performed this full ECMA run.
+  No new Wine/WSH/mishmashvm or stock-score run is claimed.
 
 ### With references and native named operations, 2026-12-01
 

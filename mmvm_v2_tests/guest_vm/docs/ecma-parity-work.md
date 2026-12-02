@@ -230,11 +230,37 @@ Build observations versus the contract-140 receipts:
 
 - Node: 9.91 s / 327496 KiB versus 5.15 s / 336492 KiB. This observation is
   substantially slower; it followed a daemon restart and is not a paired
-  regression measurement. Do not describe it as a build speedup.
+  regression measurement. A later same-source repeat is 5.68 s / 311996 KiB
+  and byte-identical to all three final snapshots. Keep both observations;
+  neither demonstrates a build speedup over the old 5.15-second receipt.
 - js_min: 105.39 s / 287640 KiB versus 98.90 s / 389360 KiB. Approximately
   26% less peak RSS, with approximately 6.6% more elapsed time.
 - Genuine self-build: 83.55 s / 485556 KiB versus 82.83 s / 510648 KiB.
   Approximately 5% less peak RSS and approximately 0.9% more elapsed time.
 
-Receipts are ignored artifacts/parity-final-{node,jsmin,self}*. The new full
-ECMA run is in progress; no additional full-run pass total is claimed yet.
+Receipts are ignored artifacts/parity-final-{node,jsmin,self}*.
+
+## Complete ECMA acceptance (2026-12-02)
+
+The final executable completes all 1333 selected files: 1084 pass / 245 fail
+(26 watchdogs included) / four existing skips / zero unrun, process 562.97 s /
+529716 KiB. Raw column: compiler_policy_2026_12_02. Exact comparison with the
+contract-136 column confirms the nine focused gains above and zero lost passes.
+Node overlap is 1050 common / 168 Node-only / 34 guest-only. The nine successful
+files do not complete the requested non-Date/non-Unicode parity task.
+
+Of the 168 Node-only files, 81 are in Date directories, 46 in extension
+directories, and 41 elsewhere. Eight of those 41 currently fail Date assertions
+and four are Unicode files. The other 29 contain legacy Function.arguments
+and RegExp.lastMatch introspection, conditional/with-scoped function declarations,
+implementation-defined exception text, two destructuring syntax files outside
+ES5.1, JSON ordering (followed by a Date assertion), and resource/watchdog cases.
+Do not count legacy/newer syntax as missing standard ES5.1 semantics or hide
+the non-Date bug in a mixed Date/other-feature file. All files remain executed;
+no new skips, corpus changes or watchdog relaxation were used.
+
+Next string-resource investigation: distinguish logical rope length from flat
+allocation size, and check replacement-expansion overflow before constructing
+an impossible result. Large repeated output should not require copying every
+shared segment into a giant flat backing. This is a general string-construction
+problem, not grounds to recognize a benchmark input or change its expectations.

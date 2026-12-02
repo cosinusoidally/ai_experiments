@@ -1,5 +1,15 @@
 # Octane guest-VM bring-up and performance approach
 
+2026-12-02, shared execution compilation / kernel call order (contract 141):
+**15/15 quick correctness groups pass**, serial standalone Linux executable
+processes. Includes RegExp, Mandreel/latency, PdfJS, Gameboy, zlib and Typescript.
+These are correctness runs, not fresh stock-duration scores or a performance
+non-regression claim. Receipts: ignored artifacts/parity-free-names-octane-*.log.
+Full Test262 is 3292/3292; full ECMA is 1084 pass / 245 fail / four existing
+skips, with nine gained Node-passing files and no lost passes. All demo/server
+and bounded GC gates pass. See ECMA_TESTS_STATUS.md for build/memory tradeoffs
+and the precise candidate/final-source provenance.
+
 2026-12-01, with references / native named operations (contract 136):
 **15/15 quick correctness groups pass**, serial packaged Linux executable
 processes with the source snapshot pathname absent. Includes RegExp,

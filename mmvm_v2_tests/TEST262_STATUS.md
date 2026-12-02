@@ -19,7 +19,8 @@
   gates pass with the source snapshot pathname absent. All fifteen Octane
   quick correctness groups pass. Node/js_min/genuine-self snapshots are
   bit-identical; see the build receipts in guest_vm/docs/ecma-parity-work.md.
-  The new full ECMA run is pending; focused gains do not replace its matrix.
+  The new full ECMA run is 1084 pass / 245 fail / four existing skips, nine
+  gained Node-passing files and zero lost passes; see ECMA_TESTS_STATUS.md.
 
 2026-12-01, with references / native named operations (contract 136):
 
