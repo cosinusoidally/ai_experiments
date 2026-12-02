@@ -45,9 +45,13 @@ exports.create = function (fs, options) {
             var now = new Date().getTime();
             if (now - sampleReported >= 5000) {
                 sampleReported = now;
+                var native = vm.runtime.nativeInterpreter;
                 console.log("  progress: instructions=" + execution.totalInstructions +
                     " collections=" + vm.runtime.collectionCount +
                     " heap=" + vm.runtime.linearHeap.bump +
+                    " native_runs=" + native.runCount +
+                    " fallback_exits=" + native.unsupportedExitCount +
+                    " allocation_exits=" + native.allocationExitCount +
                     " pc=" + frame.pc + " source=" + frame.sourcePreview.replace(/[\r\n]+/g, " "));
             }
         };

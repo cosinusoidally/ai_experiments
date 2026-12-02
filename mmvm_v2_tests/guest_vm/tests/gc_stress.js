@@ -42,18 +42,21 @@
     function auditRope(records, address) {
         var left = records.stringRopeLeft(address), right = records.stringRopeRight(address);
         var leftDepth = records.stringRopeDepth(left), rightDepth = records.stringRopeDepth(right);
-        if (records.stringLength(address) !== records.stringLength(left) + records.stringLength(right) ||
-                records.stringRopeDepth(address) !== 1 + Math.max(leftDepth, rightDepth)) {
-            throw new Error("GC stress: corrupt string tree header/frontier at " + address);
-        }
         var constants = RecordLayouts.KernelConstants;
         var modes = constants.STRING_FOREST_FLAG | constants.STRING_APPEND_FLAG;
         var flags = records.heap.flags(address);
         var leftFlags = records.heap.flags(left), rightFlags = records.heap.flags(right);
+        var tailLength = records.stringRopeRightLength(address);
+        if (records.stringRopeDepth(address) !== 1 + Math.max(leftDepth, rightDepth) ||
+                (flags & modes) === modes || tailLength <= 0 ||
+                tailLength > records.stringLength(right) ||
+                (!(flags & constants.STRING_APPEND_FLAG) && tailLength !== records.stringLength(right))) {
+            throw new Error("GC stress: corrupt string tree header/frontier at " + address);
+        }
         if (rightFlags & modes) throw new Error("GC stress: non-block string tail at " + address);
         if (flags & constants.STRING_APPEND_FLAG) {
             if ((leftFlags & constants.STRING_APPEND_FLAG) ||
-                    records.stringLength(right) > constants.STRING_CONCAT_LEAF_CODE_UNITS) {
+                    rightDepth !== 0 || records.stringLength(right) > constants.STRING_APPEND_TAIL_CODE_UNITS) {
                 throw new Error("GC stress: invalid string append frontier at " + address);
             }
         } else if (flags & constants.STRING_FOREST_FLAG) {

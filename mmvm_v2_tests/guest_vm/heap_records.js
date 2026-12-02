@@ -152,9 +152,13 @@
     var STRING_KEY_HASH_FLAG = 8;
     /* Refinements of ROPE, not additional GC edges or backing layouts.
      * FOREST orders balanced blocks by decreasing depth. APPEND adds a
-     * bounded copy-on-append tail to a block or forest. */
+     * length-bounded append tail to a block or forest. */
     var STRING_FOREST_FLAG = 16;
     var STRING_APPEND_FLAG = 32;
+    /* Internal flat storage only. Roots expose immutable bounded prefixes;
+     * a pristine backing may extend its written high-water mark, never
+     * overwrite it. Promotion freezes it before exposing the full value. */
+    var STRING_APPEND_BACKING_FLAG = 64;
     var STRING_HASH_OFFSET_BASIS = StringHash.offsetBasis;
     var STRING_HASH_PRIME = StringHash.prime;
     var STRING_SLICE_BACKING = 8;
@@ -434,7 +438,7 @@
     /* Executable compatibility changes independently of the heap layout.
      * Bump when native kernel/backend semantics change: loaders deliberately
      * do not fingerprint current sources at startup. */
-    Records.NativeInterpreterContractVersion = 143;
+    Records.NativeInterpreterContractVersion = 144;
     Records.HeapSizePolicy = Heap.SizePolicy;
     Records.ProgramDebugLayout = ProgramDebugLayout;
     /* Ordinary-object header flags retain internal [[Class]] identity even
@@ -577,7 +581,9 @@
         /* Logical UTF-16 length, independent of a flat backing allocation.
          * Rope length fields and kernel arithmetic use signed i32 values. */
         MAX_STRING_CODE_UNITS: 2147483647,
-        STRING_CONCAT_LEAF_CODE_UNITS: 64,
+        STRING_FLAT_CONCAT_CODE_UNITS: 64,
+        STRING_APPEND_TAIL_CODE_UNITS: 64,
+        STRING_INITIAL_APPEND_CODE_UNITS: 8,
         RECORD_ALIGNMENT: Heap.RECORD_ALIGNMENT,
         PROPERTY_RECORD_SNAPSHOT_PIN: PROPERTY_RECORD_SNAPSHOT_PIN,
         PROPERTY_STORAGE_EPOCH_MASK: PROPERTY_STORAGE_EPOCH_MASK,
@@ -822,6 +828,7 @@
         STRING_KEY_HASH_FLAG: STRING_KEY_HASH_FLAG,
         STRING_FOREST_FLAG: STRING_FOREST_FLAG,
         STRING_APPEND_FLAG: STRING_APPEND_FLAG,
+        STRING_APPEND_BACKING_FLAG: STRING_APPEND_BACKING_FLAG,
         STRING_HASH_OFFSET_BASIS: STRING_HASH_OFFSET_BASIS,
         STRING_HASH_PRIME: STRING_HASH_PRIME,
         STRING_SLICE_BACKING: Heap.HEADER_SIZE + STRING_SLICE_BACKING,
@@ -1015,6 +1022,12 @@
     Records.prototype.stringRopeRight = function (address) {
         return this.heap.readTrustedFieldU32(
             address, STRING_ROPE_RIGHT, Heap.Types.STRING);
+    };
+
+    /* APPEND roots expose only this prefix of their right backing. Its
+     * written high-water mark can grow, but this root's length never does. */
+    Records.prototype.stringRopeRightLength = function (address) {
+        return this.stringLength(address) - this.stringLength(this.stringRopeLeft(address));
     };
 
     Records.prototype.stringRopeDepth = function (address) {

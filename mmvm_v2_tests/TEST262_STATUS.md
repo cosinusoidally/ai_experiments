@@ -1,5 +1,21 @@
 # Test262 status
 
+2026-12-02, immutable string blocks (contract 143):
+
+- Full serial source-absent executable: **3292/3292 passed**, zero failures,
+  timeouts or unrun. Corpus, harness and execution limits unchanged.
+- Process **374.09 s / 578724 KiB**, harness **373419.341 ms**, summed tests
+  **351315.136 ms**. Previous complete run: 393.82 s / 578568 KiB.
+  About 5% less elapsed time and essentially unchanged RSS, unpaired runs.
+- The four exhaustive lexical tests take **69.812 / 70.854 / 76.479 /
+  71.437 seconds**, versus 73.39 / 76.62 / 79.08 / 74.49 previously.
+- Receipt: ignored `artifacts/parity-forest-test262.log` and `.time`.
+  Fresh final snapshot: 8104728 bytes, SHA-256
+  `95db8708f89bfb52c0ab246915c5d0c03ac71d914ad6b7bc79410290b49cef1d`.
+  Its kernel bytes match the full ECMA-tested image; intervening changes
+  were comments only. Full ECMA: 1087 pass / 242 fail / four existing skips,
+  three gains and zero lost passes. See ECMA_TESTS_STATUS.md.
+
 2026-12-02, compiler/call correctness candidate (contract 141):
 
 - Full serial UTC executable: **3292/3292 passed**, zero failures, timeouts

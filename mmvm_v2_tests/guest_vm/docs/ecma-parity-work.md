@@ -410,3 +410,72 @@ artifacts/parity-forest-ecma.log/.time. Node overlap: 1053 common / 165 Node-onl
 34 guest-only. This is approximately 5.9% less full-run time with effectively
 unchanged peak RSS, not a claim that every test became faster or that the
 remaining non-Date/non-Unicode work is finished. Source snapshot absent.
+
+Final comment-only rebuild: snapshot 8104728 bytes, SHA-256
+95db8708f89bfb52c0ab246915c5d0c03ac71d914ad6b7bc79410290b49cef1d;
+native kernel 808936 bytes, SHA-256
+d4f1af8a87bf638512666a6bcbcbc768db420a8f1e7f52f0cdf9663ac25f4c0f,
+identical kernel bytes to the ECMA-tested image. Node build 5.86 s / 330912 KiB
+(previous 5.84 s / 316184 KiB). Full Test262 passes 3292/3292 in 374.09 s /
+578724 KiB, compared with 393.82 s / 578568 KiB previously. Corpus, harness and
+limits unchanged. Source-absent final executable passes all seven program gates
+and all eleven demo/server gates, including demo8, net.js and node_web.js.
+Receipts: artifacts/parity-forest-{test262,programs,apps}*.
+
+## Follow-up: short-tail allocation volume (2026-12-02, in progress)
+
+All fifteen contract-143 Octane quick groups pass, but the RegExp memory gate
+caught a regression: 334336 KiB versus a fresh retained-image 187392 KiB
+(63.04 versus 68.86 seconds). Reducing the tail-copy budget to 16 units still
+used 258944 KiB in 68.71 seconds. Neither result is accepted as memory parity;
+no stock-score claim is made. Receipts: artifacts/parity-forest-octane-*,
+parity-forest-control-RegExp.*, parity-tail-RegExp.*.
+
+The contract-144 candidate eliminates repeated tail copies rather than tuning
+that threshold. APPEND roots retain an immutable total length and expose only
+the corresponding prefix of their right backing. A private UTF-16 backing
+has bounded capacity and a written high-water mark. It can append only when
+the old root sees that entire mark, and only while its flags indicate a
+pristine private backing. Branches from older roots copy at most one tail.
+Promotion freezes the backing, or creates a bounded slice for an older root.
+No existing character is overwritten. All readers already traverse bounded
+root ranges; the structural auditor explicitly checks these clipped frontiers.
+Unused backing capacity is zero-initialized for deterministic serialization.
+GC still follows the same two rope edges. The expanded existing stress workload
+branches an append while retaining the old version; both Node and i386 pass
+30 audits / 155020 edges under the 8 MiB cap. Performance/acceptance gates and
+cross-host snapshot identity remain pending; this candidate is not committed.
+
+The initial fixed-capacity grow-only candidate passes RegExp in 63.24 s /
+233472 KiB: better but still above the retained memory control. Lazy geometric
+capacity resolves that remaining waste: the first append borrows the immutable
+right operand, and only a subsequent append allocates/grows private storage.
+RegExp passes in 62.48 s / 183936 KiB, versus the fresh retained 68.86 s /
+187392 KiB. Receipt: artifacts/parity-lazy-tail-RegExp.log/.time. This is one
+serial comparison, not a stock-score or statistical speedup claim. The existing
+bounded stress workload also retains old partial tails as hashed property keys
+and branches an append before continuing the original string. Final candidate
+core/GC validation is running; full acceptance/build checks will follow.
+
+Final builder structural receipts: Node 30 audits / 155264 edges / 254 index
+audits / 79 embedding collections / maximum observed bump 3626792; i386 the
+same audits/edges/index checks, 86 embedding collections / maximum bump 471128.
+Both retain the 8 MiB cap. Workload/check times 24957 ms and 23232.149 ms;
+construction 1595 ms and 13527.780 ms. Receipts:
+artifacts/parity-builder-final-gc-{node,native}.log. The optional ECMA
+--sample-functions output now includes native run, fallback-exit and allocation-
+exit counters, without changing default execution. A huge-JSON diagnostic
+on contract 143 logged 6.3 million instructions / 91 native runs / zero
+language-fallback exits / nine allocation exits before its unchanged watchdog;
+this is not a completed-test pass or a native-versus-embedding CPU breakdown.
+
+Working checkpoint: both Node and js_min core suites pass all 15 programs /
+321 assertions and command-line/context checks. Final source-absent target
+run preserves regress-617935 (852.517 ms) and replace-math (1102.182 ms);
+huge JSON remains a default-watchdog timeout. Receipts:
+artifacts/parity-builder-final-{core,targets}.log. The final builder Node
+snapshot build measured 5.27 s / 330388 KiB; the earlier comment-only source
+changes will be included in the upcoming three-host identity rebuild.
+Full contract-144 ECMA/Test262, remaining Octane groups, app gates and genuine
+self-build validation are pending. Contract-143 full totals above must not be
+relabeled as contract-144 acceptance.

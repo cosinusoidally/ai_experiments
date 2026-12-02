@@ -270,27 +270,51 @@ preserved. Ropes hold left/right/depth; slices hold backing/start/length.
 Length and indexing remain UTF-16 code-unit operations in every layout.
 Slices normalize nested views to avoid repeated backing-chain traversal.
 
-Contract 143 uses three immutable rope shapes, with the same left/right/depth
+Contract 144 uses three immutable rope shapes, with the same left/right/depth
 record layout. An ordinary rope is an AVL-balanced block whose children are
 balanced blocks. STRING_FOREST_FLAG marks a sequence of balanced blocks: its
 left child is the preceding sequence (or one block), its right child is a block,
 and block heights strictly decrease from left to right. STRING_APPEND_FLAG
 marks a sequence plus a short right-hand tail, at most
-STRING_CONCAT_LEAF_CODE_UNITS units. A short append copies only that bounded
-tail. When full, the tail enters the forest. Equal or smaller preceding ranks
+STRING_APPEND_TAIL_CODE_UNITS units. When full, the tail enters the forest.
+Equal or smaller preceding ranks
 merge like binary-counter carries, avoiding a persistent search-path copy on
 every append. Old versions are never modified. General right operands normalize
 to a balanced block through proper recursive AVL spine joins; rotations receive
 balanced children. Arbitrary joins can require multiple spine joins; this is not
 a claim of constant-time concatenation for all input shapes.
 
+An APPEND root's immutable length bounds its visible right-hand span:
+`stringRopeRightLength(root)` is `root.length - left.length`, not necessarily
+the right backing's complete written length. Character walkers and span
+decoders start with the observable root's range and never read beyond it.
+The first append borrows its immutable right operand. Only another append
+allocates a private UTF-16 backing (STRING_APPEND_BACKING_FLAG), growing
+geometrically from STRING_INITIAL_APPEND_CODE_UNITS up to the tail bound.
+The backing's length is its written high-water mark; its capacity comes from
+the allocation size. A pristine private backing may write **only past** that
+mark, and only when the old root exposes the entire mark. Its previously
+written units never change. All unused capacity is initialized to zero.
+
+Thus appending another version needs only a new root, not a copied tail or
+an additional slice record. Old roots keep their original lengths and hashes.
+Branching from an older root, or appending after hashing/sharing/freezing a
+backing, takes a bounded copy instead. Promotion to an ordinary balanced block
+freezes a fully visible backing; a truncated older tail becomes a bounded
+slice. A private backing must never be exposed directly as an observable
+string before freezing. Snapshot backing sharing either replaces its record
+(disabling private append) or exposes only immutable slices into already
+written units. No special snapshot memory scan or GC edge type is required.
+
 Concatenation preflights its complete allocation transaction. A spine join has
 one base node and at most three replacement nodes per rebalance; normalization
-and final joining share an upper-bound reservation. Tail coalescing reserves
-its exact flat-leaf plus rope size. Failure leaves the original operands intact
+and final joining share an upper-bound reservation, including a possible
+tail slice. Tail extension reserves its exact backing (when needed) plus
+root size before writing. Failure leaves the original observable operands intact
 for retry, rather than repeatedly consuming the available space on a discarded
 partial result. The existing structural GC workload checks cached lengths,
-depths, child balance, append bounds and retained immutable string versions.
+depths, child balance, clipped append bounds and retained immutable string
+versions, including branches and hashed property keys across collections.
 The named KernelConstants.MAX_STRING_CODE_UNITS limit describes signed-i32
 logical length, not the size of a backing allocation. Guest checked builders
 use that shared policy before concatenation; native overflow/allocation paths

@@ -14176,7 +14176,7 @@
     }
 
     function flatStringAllocationBytesKernel(length) {
-        return (STRING_CHARS + length * 2 + RecordLayout.RECORD_ALIGNMENT - 1) &
+        return (STRING_CHARS + length * RecordLayout.STRING_CODE_UNIT_BYTES + RecordLayout.RECORD_ALIGNMENT - 1) &
             -RecordLayout.RECORD_ALIGNMENT;
     }
 
@@ -14317,11 +14317,108 @@
     /* A forest is a sequence of balanced blocks, largest rank first. Appending
      * carries equal/smaller ranks just like a binary counter: repeated appends
      * do not copy the entire search path. An APPEND root additionally holds a
-     * short, copy-on-append tail. Neither operation mutates an older string. */
+     * short, length-bounded tail. Neither operation mutates an older string. */
     function allocateStringSequenceKernel(heapBase, state, left, right, mode) {
         var result = allocateStringRopeKernel(heapBase, state, left, right);
         if (result !== 0) setRecordFlags(heapBase, result, RecordLayout.STRING_ROPE_FLAG | mode);
         return result;
+    }
+
+    function stringAppendTailLengthKernel(heapBase, string) {
+        return stringLength(heapBase, string) -
+            stringLength(heapBase, stringRopeLeft(heapBase, string));
+    }
+
+    function stringAppendTailRecordBoundKernel(heapBase, string) {
+        if (stringAppendTailLengthKernel(heapBase, string) ===
+                stringLength(heapBase, stringRopeRight(heapBase, string))) return 0;
+        return 1;
+    }
+
+    /* Promote only the root's visible prefix of its backing. A full visible
+     * backing can become an ordinary block once frozen. Older roots whose
+     * backing has since grown need an immutable length-bounded slice. */
+    function stringAppendTailKernel(heapBase, state, string) {
+        var backing = stringRopeRight(heapBase, string);
+        var length = stringAppendTailLengthKernel(heapBase, string);
+        if (length === stringLength(heapBase, backing)) {
+            var flags = recordFlags(heapBase, backing);
+            setRecordFlags(heapBase, backing, flags & ~RecordLayout.STRING_APPEND_BACKING_FLAG);
+            return backing;
+        }
+        return allocateStringSliceKernel(heapBase, state, backing, 0, length);
+    }
+
+    function stringAppendCapacityKernel(length) {
+        var capacity = RecordLayout.STRING_INITIAL_APPEND_CODE_UNITS;
+        while (capacity < length) capacity = capacity + capacity;
+        return capacity;
+    }
+
+    function allocateStringAppendBackingKernel(heapBase, state, source, sourceLength, right) {
+        var length = sourceLength + stringLength(heapBase, right);
+        var capacity = stringAppendCapacityKernel(length);
+        var bytes = flatStringAllocationBytesKernel(capacity);
+        if (reserveNativeAllocationKernel(heapBase, state, bytes) === 0) return 0;
+        var result = engineHeapBump(heapBase, state);
+        setRecordType(heapBase, result, RecordLayout.HEAP_TYPE_STRING);
+        setRecordSize(heapBase, result, bytes);
+        setRecordMark(heapBase, result, 0);
+        setRecordFlags(heapBase, result, RecordLayout.STRING_APPEND_BACKING_FLAG);
+        setStringLength(heapBase, result, length);
+        initializeUnhashedStringKernel(heapBase, result);
+        var index = 0;
+        while (index < capacity) {
+            var code = 0;
+            if (index < sourceLength) code = stringCharacterCodeUnit(heapBase, source, index);
+            else if (index < length) code = stringCharacterCodeUnit(heapBase, right, index - sourceLength);
+            /* Initialize unused capacity too: snapshots must not capture
+             * bytes left by an earlier allocation in the same free span. */
+            setStringCharacterByte(heapBase, result, index * RecordLayout.STRING_CODE_UNIT_BYTES, code & 255);
+            setStringCharacterByte(heapBase, result, index * RecordLayout.STRING_CODE_UNIT_BYTES + 1, (code >>> 8) & 255);
+            index = index + 1;
+        }
+        setEngineHeapBump(heapBase, state, result + bytes);
+        return result;
+    }
+
+    /* Private backings grow only past their written high-water mark. Every
+     * observable root has its own immutable length, so older values cannot
+     * see these writes. A branch from an older root copies at most one tail;
+     * frozen/hashed/shared representations also take that bounded copy path. */
+    function extendStringAppendKernel(heapBase, state, left, right) {
+        /* Most concatenations are one-off. Borrow their immutable right
+         * operand directly; allocate private capacity only on a later append. */
+        if ((recordFlags(heapBase, left) & RecordLayout.STRING_APPEND_FLAG) === 0) {
+            return allocateStringSequenceKernel(heapBase, state, left, right, RecordLayout.STRING_APPEND_FLAG);
+        }
+        var prefix = stringRopeLeft(heapBase, left);
+        var backing = stringRopeRight(heapBase, left);
+        var visibleLength = stringAppendTailLengthKernel(heapBase, left);
+        var canExtend = 0;
+        var needed = visibleLength + stringLength(heapBase, right);
+        if (recordFlags(heapBase, backing) === RecordLayout.STRING_APPEND_BACKING_FLAG &&
+                stringLength(heapBase, backing) === visibleLength &&
+                needed * RecordLayout.STRING_CODE_UNIT_BYTES <= recordSize(heapBase, backing) - STRING_CHARS) canExtend = 1;
+        var bytes = RecordLayout.STRING_ROPE_RECORD_BYTES;
+        if (canExtend === 0) bytes = bytes + flatStringAllocationBytesKernel(
+            stringAppendCapacityKernel(needed));
+        if (reserveNativeAllocationKernel(heapBase, state, bytes) === 0) return 0;
+        if (canExtend === 0) {
+            backing = allocateStringAppendBackingKernel(heapBase, state, backing, visibleLength, right);
+            if (backing === 0) return 0;
+        } else {
+            var index = 0;
+            var rightLength = stringLength(heapBase, right);
+            while (index < rightLength) {
+                var code = stringCharacterCodeUnit(heapBase, right, index);
+                setStringCharacterByte(heapBase, backing, (visibleLength + index) * RecordLayout.STRING_CODE_UNIT_BYTES, code & 255);
+                setStringCharacterByte(heapBase, backing, (visibleLength + index) * RecordLayout.STRING_CODE_UNIT_BYTES + 1, (code >>> 8) & 255);
+                index = index + 1;
+            }
+            setStringLength(heapBase, backing, visibleLength + rightLength);
+        }
+        return allocateStringSequenceKernel(heapBase, state, prefix, backing, RecordLayout.STRING_APPEND_FLAG);
     }
 
     function appendStringBlockKernel(heapBase, state, prefix, block) {
@@ -14375,6 +14472,9 @@
         var minimum = stringTreeDepthKernel(heapBase, suffix);
         var maximum = minimum;
         var records = 0;
+        if ((recordFlags(heapBase, string) & RecordLayout.STRING_APPEND_FLAG) !== 0) {
+            records = stringAppendTailRecordBoundKernel(heapBase, string);
+        }
         while (prefix !== 0) {
             var block = prefix;
             var before = 0;
@@ -14410,6 +14510,10 @@
         if ((recordFlags(heapBase, string) &
                 (RecordLayout.STRING_FOREST_FLAG | RecordLayout.STRING_APPEND_FLAG)) === 0) return string;
         var result = stringRopeRight(heapBase, string);
+        if ((recordFlags(heapBase, string) & RecordLayout.STRING_APPEND_FLAG) !== 0) {
+            result = stringAppendTailKernel(heapBase, state, string);
+            if (result === 0) return 0;
+        }
         var prefix = stringRopeLeft(heapBase, string);
         while (prefix !== 0) {
             var block = prefix;
@@ -14431,21 +14535,14 @@
         if (leftLength === 0) return right;
         if (rightLength === 0) return left;
         if (rightLength > RecordLayout.MAX_STRING_CODE_UNITS - leftLength) return 0;
-        if (leftLength + rightLength <= RecordLayout.STRING_CONCAT_LEAF_CODE_UNITS) {
+        if (leftLength + rightLength <= RecordLayout.STRING_FLAT_CONCAT_CODE_UNITS) {
             return allocateFlatStringConcatenationKernel(heapBase, state, left, right);
         }
-        if (rightLength <= RecordLayout.STRING_CONCAT_LEAF_CODE_UNITS &&
+        if (rightLength <= RecordLayout.STRING_APPEND_TAIL_CODE_UNITS &&
                 (recordFlags(heapBase, left) & RecordLayout.STRING_APPEND_FLAG) !== 0) {
-            var tail = stringRopeRight(heapBase, left);
-            var tailLength = stringLength(heapBase, tail);
-            if (tailLength <= RecordLayout.STRING_CONCAT_LEAF_CODE_UNITS - rightLength) {
-                var appendBytes = flatStringAllocationBytesKernel(tailLength + rightLength) +
-                    RecordLayout.STRING_ROPE_RECORD_BYTES;
-                if (reserveNativeAllocationKernel(heapBase, state, appendBytes) === 0) return 0;
-                var appended = allocateFlatStringConcatenationKernel(heapBase, state, tail, right);
-                if (appended === 0) return 0;
-                return allocateStringSequenceKernel(heapBase, state, stringRopeLeft(heapBase, left), appended,
-                    RecordLayout.STRING_APPEND_FLAG);
+            var tailLength = stringAppendTailLengthKernel(heapBase, left);
+            if (tailLength <= RecordLayout.STRING_APPEND_TAIL_CODE_UNITS - rightLength) {
+                return extendStringAppendKernel(heapBase, state, left, right);
             }
         }
         var prefix = left;
@@ -14457,7 +14554,8 @@
         var rightBound = stringNormalizationRecordBoundKernel(heapBase, right);
         var rightDepth = stringNormalizedDepthBoundKernel(heapBase, right);
         var bound = rightBound;
-        if (rightLength <= RecordLayout.STRING_CONCAT_LEAF_CODE_UNITS) {
+        if (oldTail !== 0) bound = bound + stringAppendTailRecordBoundKernel(heapBase, left);
+        if (rightLength <= RecordLayout.STRING_APPEND_TAIL_CODE_UNITS) {
             if (oldTail !== 0) bound = bound + stringAppendRecordBoundKernel(heapBase, prefix,
                 stringTreeDepthKernel(heapBase, oldTail));
             bound = bound + 1;
@@ -14474,13 +14572,16 @@
                 bound * RecordLayout.STRING_ROPE_RECORD_BYTES) === 0) return 0;
         right = normalizeStringTreeKernel(heapBase, state, right);
         if (right === 0) return 0;
-        if (rightLength <= RecordLayout.STRING_CONCAT_LEAF_CODE_UNITS) {
+        if (oldTail !== 0) {
+            oldTail = stringAppendTailKernel(heapBase, state, left);
+            if (oldTail === 0) return 0;
+        }
+        if (rightLength <= RecordLayout.STRING_APPEND_TAIL_CODE_UNITS) {
             if (oldTail !== 0) {
                 prefix = appendStringBlockKernel(heapBase, state, prefix, oldTail);
                 if (prefix === 0) return 0;
             }
-            return allocateStringSequenceKernel(heapBase, state, prefix, right,
-                RecordLayout.STRING_APPEND_FLAG);
+            return extendStringAppendKernel(heapBase, state, prefix, right);
         }
         if (oldTail !== 0) {
             right = joinBalancedStringTreesKernel(heapBase, state, oldTail, right);
@@ -19185,6 +19286,12 @@
             joinBalancedStringTreesKernel: joinBalancedStringTreesKernel,
             stringJoinRecordBoundKernel: stringJoinRecordBoundKernel,
             allocateStringSequenceKernel: allocateStringSequenceKernel,
+            stringAppendTailLengthKernel: stringAppendTailLengthKernel,
+            stringAppendTailRecordBoundKernel: stringAppendTailRecordBoundKernel,
+            stringAppendTailKernel: stringAppendTailKernel,
+            stringAppendCapacityKernel: stringAppendCapacityKernel,
+            allocateStringAppendBackingKernel: allocateStringAppendBackingKernel,
+            extendStringAppendKernel: extendStringAppendKernel,
             appendStringBlockKernel: appendStringBlockKernel,
             stringAppendRecordBoundKernel: stringAppendRecordBoundKernel,
             stringNormalizationBoundKernel: stringNormalizationBoundKernel,
