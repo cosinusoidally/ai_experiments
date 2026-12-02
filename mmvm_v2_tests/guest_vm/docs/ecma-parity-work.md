@@ -26,6 +26,33 @@ An existing standard-library integration workload covers inherited-name
 visibility, preservation of caller slots and creation of eval-local variables.
 Native continuation implementation and standalone validation remain pending.
 
+The declaration-storage prerequisite is checked in as 82925bc. Both core
+hosts pass 15 programs / 324 assertions. A controlled run with the preceding
+helper fails the new integration assertion (global toString versus
+`[object Undefined]`). The unchanged external eval/global/strict-arguments
+selection reports 34 pass / one preexisting newGlobal failure / zero timeouts
+in 21324.094 ms; all 35 individual statuses match the last full matrix.
+
+Node, js_min, genuine self-hosted build and a preceding-executable same-source
+control produce identical 8119952-byte snapshots, SHA-256
+85e60a29cdb504d0d98b4558f5d04e63569c6188ff0a2ddb2b7acc5768665229.
+The source snapshot pathname is absent during standalone execution. Updated
+self-build: 87.63 s / 485764 KiB; preceding executable compiling these same
+sources: 88.08 s / 485768 KiB. These paired results are effectively equal,
+not a claimed speedup. The earlier 80.10-second result was unpaired. The new
+js_min build takes 104.40 s / 316528 KiB; its preceding 97.30-second result
+was also unpaired, so no js_min build-speed improvement is claimed.
+
+The bounded standalone GC workload passes 24 rounds, 30 structural audits,
+156288 audited edges and 254 property-index audits, with 86 embedding
+collections and maximum bump 514856 bytes under an 8 MiB guest cap. Its
+workload/check phase takes 25467.745 ms. Octane CodeLoad quick correctness
+also passes. The whole Test262/Octane/demo matrix was not repeated for this
+focused prerequisite; the preceding complete contract-145 results remain
+the latest full measurements, not claims about a newly rerun full suite.
+Receipts: artifacts/parity-eval-scope-{core,jsmin,ecma,old-control,self,
+control-self,jsmin-build,gc,CodeLoad} logs and available timing files.
+
 ## Scope and measurement (2026-12-01)
 
 The target is the exact Node-passing file set in ECMA_TEST_RESULTS.tsv, not
