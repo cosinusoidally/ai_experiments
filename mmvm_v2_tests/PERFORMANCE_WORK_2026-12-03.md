@@ -1,0 +1,73 @@
+# Performance work and unaccepted candidate measurements, 2026-12-03
+
+The accepted implementation at the start of this work is contract 150,
+documented in FULL_VALIDATION_CONTRACT150_2026-12-03.md. Measurements below
+include experiments, **not an assertion that their implementations have
+passed acceptance**. The accepted ECMA matrix is not overwritten with a
+focused retry. External tests, demos, watchdogs and skip policies are unchanged.
+Heavy jobs run serially.
+
+## Full stock Mandreel: priority run
+
+After the in-progress full ECMA run finished, full stock Mandreel was the
+next job, before any other suite. No quick/deterministic-iteration override:
+
+- Candidate: program-owned binding index, shared dynamic-scope marker and
+  inline single-row source-location storage; existing inlining policy.
+- Exit status **0**, aggregate stock score **343**.
+- Mandreel subscore **145**, MandreelLatency **815**.
+- Stock benchmark mean **11628535.034179688 microseconds**.
+- Whole-process **125.12 seconds**, peak RSS **575020 KiB**.
+- Nearby earlier controls: contract-149 baseline aggregate **324**,
+  contract-150 implementation **310**. Historical recorded score **351** is
+  retained separately; do not treat it as a nearby paired control.
+- Receipts: ignored artifacts/ecma-inline-locations-priority-stock-Mandreel.log
+  and .time. The executable's source snapshot pathname was absent.
+
+This candidate is not yet accepted: its complete ECMA run has **1088 pass /
+241 fail (22 timeouts included) / four existing skips / zero unrun**,
+535.43 seconds / 381480 KiB. It loses two watchdog-sensitive passes versus
+contract 150: ecma/FunctionObjects/15.3.1.1-3.js and
+ecma_5/Object/15.2.3.6-dictionary-redefinition-8-of-8.js. No gains.
+Focused Function results of 9085.632 / 4847.792 / 4814.925 ms do not replace
+that full-run result. The lost-pass guard stopped subsequent suites.
+
+## Rejected dependency-ordered inlining experiment
+
+Preparing small callees before their wrappers, charging expanded rather
+than original body size, and preserving recursive calls passes Node core.
+Its snapshot shrinks to **8114776 bytes** from 8209712 bytes; Node source
+build takes **5.45 seconds / 311420 KiB**. Nevertheless, the full stock
+Mandreel run regresses to aggregate **313**, subscore **133**, latency **740**,
+**137.59 seconds / 575004 KiB**, exit zero. Dictionary partition 8 still
+times out in the focused checks. This compiler-policy experiment is removed;
+smaller generated code is not accepted as a substitute for runtime performance.
+Receipts: ignored artifacts/ecma-callee-first-*.
+
+## Earlier binding-index-only candidate
+
+The shared kernel lookup index removes linear declarative-name scans without
+caching activation cells or values. The existing bounded GC stress workload
+is extended to retain/mutate a larger lexical environment, and the program
+auditor validates integer-index capacity/slots. Core, seven program gates and
+standalone integration pass. Complete ECMA before inline source-location
+storage: **1089 pass / 240 fail (21 timeouts) / four skips / zero unrun**,
+521.68 seconds / 381352 KiB. Only the marginal Function watchdog pass is lost.
+This is also not accepted as a replacement for contract 150.
+
+## Current investigation
+
+Ordinary register-backed calls with a reusable frame currently pass through
+allocation planning even when they need no environment, arguments object or
+boxed receiver. The next candidate separates frame acquisition from a shared
+entry operation, so both reused and allocated frames retain one implementation
+of parameter transfer, receiver handling and frame publication. Argument-bank
+identity is explicit: builtin/apply calls can use synthetic banks, not the
+caller frame's inline registers. Existing integration tests caught and guided
+correction of that distinction before native performance testing.
+
+Implementation and documentation remain under investigation in the working
+tree. No candidate is accepted merely because Mandreel improves. Required
+gates include exact ECMA pass-set retention, full Test262, bounded GC and
+demo/server checks, Octane correctness, and byte-identical independent/self
+builds with source-build timing/RSS measurements.
