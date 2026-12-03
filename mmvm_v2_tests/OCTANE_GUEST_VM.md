@@ -1,5 +1,15 @@
 # Octane guest-VM bring-up and performance approach
 
+2026-12-03, reusable-space accounting (contract 149): **15/15 full stock
+suites pass**, including RegExp, Mandreel, zlib and Typescript. All processes
+exit zero with stock scores and unchanged workload/checks. The executable
+does not have its source snapshot at the original pathname. See the
+[complete score/time/RSS table](FULL_VALIDATION_2026-12-03.md#full-stock-octane-complete).
+RegExp: **2.89 / 568.64 s / 58880 KiB**; the contract-148 memory regression
+described below is fixed, not an outstanding current result. Some scores
+are lower than the November-29 sweep; the report keeps those observations
+visible and distinguishes them from newly paired controls.
+
 2026-12-02, shared eval continuations / stateless record traversal (contract 148):
 **15/15 quick correctness groups pass**, serial standalone Linux processes,
 with the source snapshot pathname absent. No fresh stock scores are claimed.

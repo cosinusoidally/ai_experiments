@@ -53,10 +53,46 @@ completes 30 audits, checks 160061 edges and 254 property indices under its
 Receipts: `artifacts/parity-growth149-{core,integration,stress-integration,
 programs,apps}*`, and `artifacts/recheck149-{test262,ecma}.{log,time}`.
 
+## Full stock Octane: complete
+
+**15/15 suites pass**, each in a fresh serial Linux executable process,
+with all stock warmup/iteration settings and correctness checks enabled.
+Every process exits zero and emits its aggregate score. No timeout, semantic
+exit, segmentation fault or `FAILED` result occurs. Source snapshot paths
+are absent. These are full stock measurements, not the earlier quick checks.
+
+The comparison is the last complete published contract-130 sweep
+(`e7779fe`, 2026-11-29), not a newly paired control. It spans several
+subsequent changes and host sessions. Keep lower scores visible rather than
+claiming universal performance neutrality. Higher scores are better.
+
+| Suite | Nov 29 score | Current score | Seconds | Peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: |
+| Richards | 96.1 | 87.4 | 3.46 | 24064 |
+| DeltaBlue | 95.5 | 99.2 | 4.50 | 58752 |
+| Crypto | 183 | 172 | 27.26 | 42368 |
+| RayTrace | 276 | 235 | 12.57 | 58624 |
+| EarleyBoyer | 474 | 469 | 26.26 | 58752 |
+| RegExp | 2.82 | 2.89 | 568.64 | 58880 |
+| Splay | 687 | 631 | 4.33 | 382976 |
+| NavierStokes | 246 | 251 | 11.11 | 28288 |
+| PdfJS | 769 | 892 | 17.79 | 132772 |
+| Mandreel | 344 | 351 | 121.97 | 574992 |
+| Gameboy | 822 | 881 | 15.92 | 83584 |
+| CodeLoad | 92.8 | 106 | 27.65 | 83456 |
+| Box2D | 407 | 408 | 14.41 | 58752 |
+| zlib | 574 | 547 | 280.01 | 60160 |
+| Typescript | 1406 | 1394 | 102.95 | 382892 |
+
+The current RegExp resident peak is 58880 KiB versus the contract-148 quick
+regression's 374400 KiB and the older full run's 533504 KiB. RayTrace's
+lower stock score needs a retained-image control before attributing it to
+the current growth correction. No benchmark-specific VM change is used.
+Receipts: ignored `artifacts/recheck149-stock-SUITE.{log,time}`.
+
 ## Remaining acceptance work
 
-At this checkpoint the full stock Octane sweep is in progress. Fresh js_min
-core/build, genuine self-hosted rebuild and clean Linux/Windows mishmashvm
-bootstraps remain pending. Their completion must be recorded before treating
-this document as final acceptance. All 15 quick Octane groups already pass;
-quick checks are not stock scores.
+Fresh js_min core/build, genuine self-hosted rebuild, the retained-image
+performance control and clean Linux/Windows mishmashvm bootstraps remain
+pending. Their completion must be recorded before treating this document
+as final acceptance.
