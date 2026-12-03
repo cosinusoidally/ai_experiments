@@ -960,18 +960,10 @@
         propertyIndexSlot: {field: "PROPERTY_INDEX_SLOTS", stride: "HEAP_WORD_BYTES"},
         /* The interpreter caches the payload offset, not its record header. */
         bytecodePayloadWord: {fieldValue: 0, strideValue: 4},
-        propertyCacheObject: {field: "ENGINE_PROPERTY_CACHE_OBJECT",
-                              stride: "PROPERTY_CACHE_ENTRY_BYTES"},
-        propertyCacheKey: {field: "ENGINE_PROPERTY_CACHE_KEY",
-                           stride: "PROPERTY_CACHE_ENTRY_BYTES"},
-        propertyCacheVersion: {field: "ENGINE_PROPERTY_CACHE_VERSION",
-                               stride: "PROPERTY_CACHE_ENTRY_BYTES"},
-        propertyCacheGeneration: {field: "ENGINE_PROPERTY_CACHE_GENERATION",
+        propertyCachePrimarySlot: {field: "ENGINE_PROPERTY_CACHE_PRIMARY_SLOT",
                                   stride: "PROPERTY_CACHE_ENTRY_BYTES"},
-        propertyCacheHead: {field: "ENGINE_PROPERTY_CACHE_HEAD",
-                            stride: "PROPERTY_CACHE_ENTRY_BYTES"},
-        propertyCacheProperty: {field: "ENGINE_PROPERTY_CACHE_PROPERTY",
-                                stride: "PROPERTY_CACHE_ENTRY_BYTES"}
+        propertyCacheSecondarySlot: {field: "ENGINE_PROPERTY_CACHE_SECONDARY_SLOT",
+                                    stride: "PROPERTY_CACHE_ENTRY_BYTES"}
     };
 
     var WRITE_INDEXED_FIELD_ACCESSORS = {
@@ -984,14 +976,8 @@
         setPropertyStorageSetterAt: READ_INDEXED_FIELD_ACCESSORS.propertyStorageSetterAt,
         setPropertyStoragePaddingAt: {field: "PROPERTY_STORAGE_PADDING", stride: "PROPERTY_STORAGE_ENTRY_BYTES"},
         setPropertyIndexSlot: READ_INDEXED_FIELD_ACCESSORS.propertyIndexSlot,
-        setPropertyCacheObject: READ_INDEXED_FIELD_ACCESSORS.propertyCacheObject,
-        setPropertyCacheKey: READ_INDEXED_FIELD_ACCESSORS.propertyCacheKey,
-        setPropertyCacheVersion: READ_INDEXED_FIELD_ACCESSORS.propertyCacheVersion,
-        setPropertyCacheGeneration:
-            READ_INDEXED_FIELD_ACCESSORS.propertyCacheGeneration,
-        setPropertyCacheHead: READ_INDEXED_FIELD_ACCESSORS.propertyCacheHead,
-        setPropertyCacheProperty:
-            READ_INDEXED_FIELD_ACCESSORS.propertyCacheProperty
+        setPropertyCachePrimarySlot: READ_INDEXED_FIELD_ACCESSORS.propertyCachePrimarySlot,
+        setPropertyCacheSecondarySlot: READ_INDEXED_FIELD_ACCESSORS.propertyCacheSecondarySlot
     };
 
     var FIELD_ADDRESS_ACCESSORS = {

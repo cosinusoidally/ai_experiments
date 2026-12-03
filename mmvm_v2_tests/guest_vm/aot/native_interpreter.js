@@ -15450,7 +15450,8 @@
     function clearNativePropertyCacheKernel(heapBase, state) {
         var cacheIndex = 0;
         while (cacheIndex < RecordLayout.PROPERTY_CACHE_ENTRY_COUNT) {
-            setPropertyCacheProperty(heapBase, state, cacheIndex, 0);
+            setPropertyCachePrimarySlot(heapBase, state, cacheIndex, 0);
+            setPropertyCacheSecondarySlot(heapBase, state, cacheIndex, 0);
             cacheIndex = cacheIndex + 1;
         }
         return 0;
@@ -15459,14 +15460,32 @@
     /* A collision, deletion, compaction, different layout or collection cannot
      * produce a false hit: check the current storage bounds and actual key.
      * Descriptor attributes and value are resolved afresh by the caller. */
-    function hintedOwnPropertyEntryKernel(heapBase, state, index, storage, key) {
+    function validOwnPropertySlotHintKernel(heapBase, entry, storage, key) {
         if (storage === 0) return 0;
-        var entry = propertyCacheProperty(heapBase, state, index);
         if (entry <= 0) return 0;
         if (entry > propertyStorageLength(heapBase, storage)) return 0;
         var storedKey = propertyStorageKeyAt(heapBase, storage, entry - 1);
         if (storedKey === key) return entry;
         if (storedKey !== 0 && stringKeysEqualKernel(heapBase, storedKey, key) === 1) return entry;
+        return 0;
+    }
+
+    function hintedOwnPropertyEntryKernel(heapBase, state, index, storage, key) {
+        var primary = propertyCachePrimarySlot(heapBase, state, index);
+        var property = validOwnPropertySlotHintKernel(heapBase, primary, storage, key);
+        if (property !== 0) return property;
+        /* A key commonly occupies different slots in different layouts.
+         * Keep a second validated hint rather than evicting each layout on
+         * every alternating access. Neither hint retains a heap reference. */
+        var secondary = propertyCacheSecondarySlot(heapBase, state, index);
+        if (secondary !== primary) {
+            property = validOwnPropertySlotHintKernel(heapBase, secondary, storage, key);
+            if (property !== 0) {
+                setPropertyCacheSecondarySlot(heapBase, state, index, primary);
+                setPropertyCachePrimarySlot(heapBase, state, index, property);
+                return property;
+            }
+        }
         return 0;
     }
 
@@ -15482,7 +15501,9 @@
         if (property !== 0) return property;
         property = indexedOwnObjectPropertyKernel(heapBase, state, object, key, hash);
         if (property !== 0) {
-            setPropertyCacheProperty(heapBase, state, index, property);
+            setPropertyCacheSecondarySlot(heapBase, state, index,
+                propertyCachePrimarySlot(heapBase, state, index));
+            setPropertyCachePrimarySlot(heapBase, state, index, property);
             return property;
         }
         return 0;
@@ -19445,6 +19466,7 @@
             clearNativePropertyCacheKernel: clearNativePropertyCacheKernel,
             findCachedOwnObjectPropertyKernel: findCachedOwnObjectPropertyKernel,
             hintedOwnPropertyEntryKernel: hintedOwnPropertyEntryKernel,
+            validOwnPropertySlotHintKernel: validOwnPropertySlotHintKernel,
             stringKeyHashKernel: stringKeyHashKernel,
             initializeUnhashedStringKernel: initializeUnhashedStringKernel,
             computeStringKeyHashKernel: computeStringKeyHashKernel,

@@ -304,14 +304,12 @@
     /* Contract 104 uses only the slot column: hints contain no references.
      * Preserve the former guard columns as reserved space in this cutover so
      * unrelated collector-state offsets do not move at the same time. */
-    var PROPERTY_CACHE_ENTRY_BYTES = 24;
+    /* Two recent insertion-order slots per key-hash bucket. These are hints,
+     * not object/key pointers: validate each against the current live table. */
+    var PROPERTY_CACHE_ENTRY_BYTES = 2 * Heap.WORD_BYTES;
     var PROPERTY_CACHE_ENTRY_COUNT = 256;
-    var ENGINE_PROPERTY_CACHE_OBJECT = ENGINE_PROPERTY_CACHE;
-    var ENGINE_PROPERTY_CACHE_KEY = ENGINE_PROPERTY_CACHE + 4;
-    var ENGINE_PROPERTY_CACHE_VERSION = ENGINE_PROPERTY_CACHE + 8;
-    var ENGINE_PROPERTY_CACHE_GENERATION = ENGINE_PROPERTY_CACHE + 12;
-    var ENGINE_PROPERTY_CACHE_HEAD = ENGINE_PROPERTY_CACHE + 16;
-    var ENGINE_PROPERTY_CACHE_PROPERTY = ENGINE_PROPERTY_CACHE + 20;
+    var ENGINE_PROPERTY_CACHE_PRIMARY_SLOT = ENGINE_PROPERTY_CACHE;
+    var ENGINE_PROPERTY_CACHE_SECONDARY_SLOT = ENGINE_PROPERTY_CACHE + Heap.WORD_BYTES;
     var ENGINE_GC_GENERATION = ENGINE_PROPERTY_CACHE +
         PROPERTY_CACHE_ENTRY_BYTES * PROPERTY_CACHE_ENTRY_COUNT;
     var ENGINE_GC_STACK_BASE = ENGINE_GC_GENERATION + 4;
@@ -442,7 +440,7 @@
     /* Executable compatibility changes independently of the heap layout.
      * Bump when native kernel/backend semantics change: loaders deliberately
      * do not fingerprint current sources at startup. */
-    Records.NativeInterpreterContractVersion = 149;
+    Records.NativeInterpreterContractVersion = 150;
     Records.ProgramFlags = {USES_ARGUMENTS: 1, STRICT: 2, EVAL_CODE: 4};
     Records.HeapSizePolicy = Heap.SizePolicy;
     Records.ProgramDebugLayout = ProgramDebugLayout;
@@ -776,12 +774,8 @@
         ENGINE_ALLOCATION_FAILED: ENGINE_ALLOCATION_FAILED,
         ENGINE_ALLOCATION_REQUEST_BYTES: ENGINE_ALLOCATION_REQUEST_BYTES,
         ENGINE_NATIVE_RETIRED_REGION: ENGINE_NATIVE_RETIRED_REGION,
-        ENGINE_PROPERTY_CACHE_OBJECT: ENGINE_PROPERTY_CACHE_OBJECT,
-        ENGINE_PROPERTY_CACHE_KEY: ENGINE_PROPERTY_CACHE_KEY,
-        ENGINE_PROPERTY_CACHE_VERSION: ENGINE_PROPERTY_CACHE_VERSION,
-        ENGINE_PROPERTY_CACHE_GENERATION: ENGINE_PROPERTY_CACHE_GENERATION,
-        ENGINE_PROPERTY_CACHE_HEAD: ENGINE_PROPERTY_CACHE_HEAD,
-        ENGINE_PROPERTY_CACHE_PROPERTY: ENGINE_PROPERTY_CACHE_PROPERTY,
+        ENGINE_PROPERTY_CACHE_PRIMARY_SLOT: ENGINE_PROPERTY_CACHE_PRIMARY_SLOT,
+        ENGINE_PROPERTY_CACHE_SECONDARY_SLOT: ENGINE_PROPERTY_CACHE_SECONDARY_SLOT,
         PROPERTY_CACHE_ENTRY_BYTES: PROPERTY_CACHE_ENTRY_BYTES,
         PROPERTY_CACHE_ENTRY_COUNT: PROPERTY_CACHE_ENTRY_COUNT,
         ENGINE_GC_GENERATION: ENGINE_GC_GENERATION,

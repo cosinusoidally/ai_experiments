@@ -120,14 +120,18 @@ UTF-16 code units avoids rehashing each lookup; split partial multiplication
 preserves the exact low 32 bits on the different JS hosts. String equality
 still handles distinct records with
 equal text. Optional indexes retain their owner/storage and epoch guards.
-The native property cache is different: it retains only a numeric one-based
-insertion-order slot, never an owner, key or storage pointer. A hint succeeds
+The native property cache is different: each key-hash bucket retains two
+recent numeric one-based insertion-order slots, never owner, key or storage
+pointers. A hint succeeds
 only when it is in bounds in the current object's storage and the current
 slot contains the actual requested key. Descriptor attributes/value are read
 afresh. Deletion, compaction, reuse and collisions therefore cannot turn stale
 hints into false hits. Missing properties and prototype chains are not cached.
-Native contract 104 reserves the previous guard columns; it does not repurpose
-them as GC roots. Explicit cache resets still occur at collection boundaries.
+Contract 150 removes the obsolete guard columns: 256 buckets of two 32-bit
+slots occupy 2048 bytes, 4096 fewer than the previous reservation. A secondary
+hit is promoted, so alternating layouts do not evict each other immediately.
+Explicit cache resets still occur at collection boundaries. Neither slot is
+a GC edge; actual key and descriptor storage are always authoritative.
 
 Portable Runtime also maintains derived handle-side `propertyEntries` caches.
 Those do not own semantic property state and must be guarded against heap-side

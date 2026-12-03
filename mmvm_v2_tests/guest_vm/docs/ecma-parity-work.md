@@ -1,5 +1,44 @@
 # Remaining historical ECMA Node parity work
 
+## Completion emission and property-slot hints (2026-12-03, contract 150)
+
+A leading expression statement necessarily supplies a completion on every
+normal path. The compiler no longer initializes that completion to undefined
+first, avoiding a dead store and an unused constant/register. Other leading
+statement forms retain initialization, including empty programs. This is
+ordinary completion semantics, not an eval-source shortcut or parse cache.
+
+The native property hint cache previously reserved six words per bucket but
+used only one slot. It now stores two recent numeric insertion-order slots
+in two words. Both candidates are checked against current live storage bounds
+and the exact requested key. Alternate-layout hits are promoted; misses still
+use ordinary lookup. No heap pointer, missing-property result, prototype chain
+or descriptor value is cached. Obsolete owner/key/epoch columns and their
+accessors are removed, saving 4096 bytes per engine. Native contract 150
+rejects incompatible old state layouts.
+
+Node core (15 programs / 324 assertions) and standalone integration pass.
+Focused default-watchdog results: large Function file 15.3.1.1-3 passes in
+9775.923 ms; dictionary partitions 7/8 pass in 8686.819/9724.322 ms. Partitions
+1/6 still time out. Full Test262: **3292/3292**, zero failures/timeouts/unrun,
+**330.73 s / 303164 KiB**, harness 330121.658 ms, summed tests 312126.268 ms.
+Full ECMA and remaining regression gates are in progress; no full-matrix gain
+count is inferred yet. Receipts: ignored artifacts/ecma-slot-hints-*.
+
+Two investigated directions are not enabled:
+
+- Loop-weighted native register selection passes core/integration but does
+  not improve the focused acceptance results and loses the marginal large
+  Function pass. The backend's existing policy remains unchanged. Receipts:
+  artifacts/ecma-loop-register-*. This is not a shipped tuning flag.
+- Installing the frontend in a new context of the same runtime is not enough
+  to isolate it: contexts currently share intrinsic prototypes. User changes
+  to Array/Object/Function prototypes must not poison compilation. A genuine
+  private intrinsic realm, or a separate compiler runtime with efficient
+  heap-to-heap program transfer, is needed before that approach can replace
+  the embedded compiler boundary safely. No experimental installation API,
+  source manifest, prototype swapping or new backend mode is retained.
+
 ## Direct-eval compiler scope policy (2026-12-03)
 
 The six dynamic-function targets split into four legacy `function.arguments`

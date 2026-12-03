@@ -221,8 +221,16 @@
         if (preserveCompletionValue) {
             this.completionRegister = this.allocate();
             this.compileStatement = this.compileStatementWithCompletion;
-            this.emit(op.MOVE, this.completionRegister,
-                      this.emitConstant(undefined));
+            /* A leading expression assigns a non-empty completion on every
+             * normal path; if it throws, no completion is returned. Do not
+             * first materialize an undefined constant/register which that
+             * assignment necessarily overwrites. Other leading statements
+             * may complete empty, so they still need the initial value. */
+            var firstStatement = program.body[0];
+            if (!firstStatement || firstStatement.type !== "ExpressionStatement") {
+                this.emit(op.MOVE, this.completionRegister,
+                          this.emitConstant(undefined));
+            }
         }
         while (index < program.body.length) {
             var statement = program.body[index];
