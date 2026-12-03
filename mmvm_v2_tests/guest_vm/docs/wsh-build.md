@@ -1,5 +1,14 @@
 # WSH build bring-up
 
+Fresh validation on **2026-12-03** at `27626f6` (contract 149): independent
+Microsoft cscript and Node source builds produce **bit-identical snapshots
+and Win32 executables**. The actual cscript source-build process peaks at
+**1,183,076 KiB RSS (1.128 GiB)**, with zero process/mapped swap observed;
+elapsed 11m01s. Packaging peaks at 58,988 KiB. See the
+[fresh memory and identity report](../WSH_BUILD_VALIDATION_2026-12-03.md)
+for exact hashes, scope and sampling methodology. This supersedes the older
+build-identity measurements below, not their separate application coverage.
+
 Fresh validation on **2026-11-29** at `6c9cb08`: full Microsoft WSH 5.7 source
 build and fresh Node build again produce bit-identical snapshots and separately
 packaged Windows executables. The WSH executable also passes a clean mishmashvm
