@@ -28,7 +28,11 @@ FunctionObjects/15.3.1.1-3.js, 15.3.2.1-3.js and 15.3.5-1.js. Exact Node
 overlap is 1056 common / 162 Node-only / 34 guest-only. Dictionary partition
 8 remains marginal at 9960.735 ms in this first complete run; the focused
 result does not replace it. Seven program gates and eleven demo/server gates
-also pass. Stock Octane and cross-host build verification are still pending.
+also pass. All fifteen stock Octane groups and js_min core tests pass.
+Node/js_min/genuine self-build snapshots are byte-identical. Historical
+benchmark score drops and build timings are retained alongside nearby controls
+in FULL_VALIDATION_CONTRACT150_2026-12-03.md; performance neutrality is not
+inferred just from correctness passes.
 Receipts: ignored artifacts/ecma-slot-hints-*; full outcomes are appended to
 ECMA_TEST_RESULTS.tsv, not inferred from the focused measurements.
 
@@ -45,6 +49,28 @@ Two investigated directions are not enabled:
   heap-to-heap program transfer, is needed before that approach can replace
   the embedded compiler boundary safely. No experimental installation API,
   source manifest, prototype swapping or new backend mode is retained.
+
+Remaining-file triage from the complete contract-150 receipts:
+
+- The large JSON array test is a watchdog failure, not an incorrect returned
+  array. It first performs over two million string appends, then parses over
+  two million elements. Phase attribution is needed before blaming the JSON
+  scanner alone. No reduced input or increased acceptance limit is used.
+- JSON/stringify.js currently fails on numeric-key enumeration ordering
+  (the guest preserves insertion order). This is not evidence of a missing
+  JSON grammar feature. ES5.1 leaves ordinary object enumeration order
+  unspecified; changing the VM-wide ordering policy needs separate care.
+- misc/builtin-methods-reject-null-undefined-this.js reaches the postponed
+  Date receiver checks; the reported failure is getTimezoneOffset accepting
+  null, not evidence that all listed Array/String methods fail.
+- Function/10.2.1.1.6.js uses a function declaration inside with. Its closure
+  assertions precede the failing block-declaration case; block-level function
+  declaration behaviour is outside the ES5.1 statement grammar. Do not turn
+  this into an undocumented compiler extension just to gain one corpus file.
+- Six dictionary partitions remain watchdog failures. The actual descriptor
+  operation is a small fraction of native samples; generic dispatch and
+  call setup remain the relevant performance work, not replacing the tests'
+  descriptor reference implementation.
 
 ## Direct-eval compiler scope policy (2026-12-03)
 
