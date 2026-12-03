@@ -163,6 +163,36 @@ are verified against the manifest; no fresh SpiderMonkey bootstrap is claimed.
 
 ## Final supplemental checks
 
-Ordinary-loader integration, Linux/Windows mishmashvm test(0) and a repeat
-js_min source build to check the higher observed RSS are still pending.
-The completed full-suite results above are not rerun unnecessarily.
+- The ordinary `artifacts/js_runner.exe` loader runs the fresh self-built
+  snapshot's expanded standalone language integration successfully. Receipt:
+  artifacts/recheck149-loader-integration.log.
+- Mishmashvm **test(0) passes on Linux and Windows/Wine**, using the newly
+  bootstrapped objects. Linux 7.30 s / 121600 KiB; Windows 8.62 s. Both
+  actually execute the C snippets, libc and setjmp/longjmp paths and finish
+  with `f1(): 0`, `Hello world 100`, `second`, `main`. Windows launcher RSS
+  is not treated as a process-tree measurement.
+- Initial test(0) attempts stopped during application setup because the
+  configured temporary directory had disappeared after reboot. Exit zero
+  was not accepted as a pass. The directory was recreated without changing
+  application source or configuration, and both tests were rerun. Those
+  rejected receipts remain separate as `*-test0-setup-failed.*`.
+- A second fresh js_min build takes **97.34 s / 394256 KiB** and produces
+  identical snapshot bytes. This confirms the roughly 385 MiB host-build
+  peak in this environment; it is not dismissed as a one-off sample. The
+  earlier 325460-KiB observation remains a lower historical result. This
+  validation does not establish the cause of that higher js_min peak or
+  claim that every memory metric improved. Self-hosted build, cscript build,
+  full language suites, Linux bootstrap and several stock benchmark peaks
+  are lower than their preceding observations.
+
+All planned acceptance runs are complete. No new correctness regression is
+found, no previously passing ECMA file is lost, all stock Octane suites pass,
+and the default-heap clean bootstraps are bit-consistent across platforms.
+No implementation patch was needed during this validation. No full suite was
+rerun unnecessarily: the extra runs were the explicit RayTrace control, the
+js_min peak-memory repeat and the rejected setup-only test(0) attempts.
+The existing 242 ECMA failures and four configured skips are not described
+as passing. Fresh interactive mishmashvm SDL tests and full Windows language
+suite repeats are not claimed; current graphical acceptance is the bounded
+Linux demo matrix recorded above. Runtime/performance observations retain
+their stated limits rather than a blanket no-regression assertion.

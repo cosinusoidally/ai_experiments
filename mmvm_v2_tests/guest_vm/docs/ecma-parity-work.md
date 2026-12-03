@@ -31,8 +31,11 @@ Mishmashvm tracked sources and the temporarily substituted shell are restored.
 Node/js_min core each pass 15 programs / 324 assertions. Normal/aggressive
 integration, seven program gates and eleven demo/server gates pass on the
 same image. See the [complete validation report](../../FULL_VALIDATION_2026-12-03.md)
-for score comparisons, receipts, memory caveats and remaining supplemental
-checks. No corpus, harness, skip, timeout, demo or C changes are needed.
+for score comparisons, receipts and memory caveats. Supplemental ordinary
+snapshot-loader integration and Linux/Windows mishmashvm test(0) pass. The
+js_min peak repeat is 97.34 s / 394256 KiB, confirming the higher build peak
+in this environment; its cause is not established by these validation runs.
+No corpus, harness, skip, timeout, demo or C changes are needed.
 
 ## Native growth accounting correction (2026-12-02, contract 149)
 

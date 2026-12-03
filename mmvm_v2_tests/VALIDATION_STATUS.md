@@ -1,5 +1,27 @@
 # Validation checkpoint, 2026-11-04
 
+Latest complete regression acceptance, **2026-12-03**, contract 149:
+
+- Full Test262 **3292/3292**, zero failures/timeouts/unrun.
+- Full historical ECMA **1087 pass / 242 fail (23 timeouts) / four existing
+  skips / zero unrun**: one gained pass, zero lost passes versus contract 148.
+  Exact matrix updated; Node overlap 1053 common / 165 Node-only / 34 guest-only.
+- **All 15 full stock Octane suites pass**, including RegExp and Mandreel.
+  Seven program gates, eleven bounded demo/server gates, normal/aggressive
+  integration and Node/js_min core (15 programs / 324 assertions) pass.
+- Fresh Node/cscript/js_min/genuine-self snapshots are bit-identical.
+  Independently Node/cscript-packaged Win32 executables are bit-identical.
+  Genuine self-build 86.06 s / 400252 KiB; js_min build 101.24 s / 394208 KiB,
+  repeat 97.34 s / 394256 KiB. The higher js_min peak versus the historical
+  325460-KiB result is recorded, not claimed fixed or memory-neutral.
+- Clean unchanged Linux/Windows-Wine mishmashvm bootstraps pass with default
+  heap, all eight outputs matching expected hashes and each other byte-for-byte.
+  Supplemental test(0) passes on both. Sources remain unchanged and original
+  shell restored. Cscript actual process peak is measured, not launcher VSS:
+  1183076 KiB with zero own swap during the source build.
+- See [complete results and qualifications](FULL_VALIDATION_2026-12-03.md).
+  Older records below are historical, not the current acceptance state.
+
 Mandreel loading regression fixed, 2026-11-15 (`6b89c2a`):
 
 - Compiler metadata now uses paged source-location boundaries rather than a
