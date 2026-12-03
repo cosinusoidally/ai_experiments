@@ -90,9 +90,26 @@ lower stock score needs a retained-image control before attributing it to
 the current growth correction. No benchmark-specific VM change is used.
 Receipts: ignored `artifacts/recheck149-stock-SUITE.{log,time}`.
 
+## Fresh js_min and self-hosting: complete
+
+- js_min core: **15 guest programs / 324 assertions**, plus tokenizer,
+  compiler, heap and embedding checks. **272.38 s / 292504 KiB**.
+- Fresh js_min source build: **101.24 s / 394208 KiB**, versus preceding
+  105.38 s / 325460 KiB. Time is lower, but the observed host-build resident
+  peak is higher by 68748 KiB; this is explicitly not a memory-neutral claim.
+- Genuine self-hosted source build through the ELF executable:
+  **86.06 s / 400252 KiB**, versus 92.06 s / 485832 KiB. It loads sources,
+  parses/lowers/assembles and prepares a new runtime, not a snapshot copy.
+- Both new snapshots compare byte-for-byte equal to the fresh Node and
+  cscript snapshots, SHA-256
+  `ee8d4787c476b8bb0d8a5b83cf3bb7cec122fb4081fca76ff696044c203ee9f4`.
+  Each is 8158016 bytes. Existing js_min is used with LD_LIBRARY_PATH;
+  it is not rebuilt.
+- Receipts: ignored artifacts/recheck149-jsmin-{core,build}.{log,time},
+  recheck149-self.{log,time}. Timings are individual unpaired observations.
+
 ## Remaining acceptance work
 
-Fresh js_min core/build, genuine self-hosted rebuild, the retained-image
-performance control and clean Linux/Windows mishmashvm bootstraps remain
-pending. Their completion must be recorded before treating this document
-as final acceptance.
+The retained-image performance control and clean Linux/Windows mishmashvm
+bootstraps remain pending. Their completion must be recorded before treating
+this document as final acceptance.
