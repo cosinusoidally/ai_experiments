@@ -50,6 +50,18 @@ Two investigated directions are not enabled:
   the embedded compiler boundary safely. No experimental installation API,
   source manifest, prototype swapping or new backend mode is retained.
 
+A further primary/secondary hint-helper split improves a nearby Mandreel
+score to 331 (accepted implementation 310, retained baseline 324), but fails
+the complete ECMA acceptance guard: 1088 pass / 241 fail, losing the large
+Function pass and dictionary partition 8 to watchdogs. No gains. The split
+is not retained, and no later candidate suites were run after that guard
+failed. Lowered-IR inspection did prove that the split inlined primary
+validation; that observation alone is insufficient to accept it. See the
+contract-150 validation report for complete measurements and remaining
+performance concerns. The next performance work must improve actual call/
+compilation throughput across these workloads, not select one benchmark's
+preferred inline layout or relax a watchdog.
+
 Remaining-file triage from the complete contract-150 receipts:
 
 - The large JSON array test is a watchdog failure, not an incorrect returned

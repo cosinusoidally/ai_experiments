@@ -65,8 +65,10 @@ drop does not reproduce in these nearby pairs; Box2D is mixed. These small
 controls do not by themselves clear the larger historical differences.
 A subsequent stock Typescript pair scores **1275 baseline / 1280 current**,
 112.29/111.80 seconds and 382904/382996 KiB RSS. Its historical 12.3% score
-drop does not reproduce in this nearby comparison. Mandreel remains under
-investigation. Paired receipts: artifacts/ecma-paired-* and
+drop does not reproduce in this nearby comparison. Mandreel baseline/current
+scores **324/310**, 128.83/134.44 seconds and 575132/574940 KiB RSS: a remaining
+4.3% score regression, not cleared by these other controls.
+Paired receipts: artifacts/ecma-paired-* and
 artifacts/ecma-heavy-control-*. Full-run receipts:
 artifacts/ecma-slot-hints-stock-SUITE.log and .time.
 
@@ -99,11 +101,29 @@ an interpreter-induced build slowdown; it does not erase the earlier historical
 timings or establish a universal speedup. Receipts:
 artifacts/ecma-build-control-{functions-base,slot-hints}.{log,time}.
 
-## Remaining gates at this checkpoint
+## Rejected follow-up: primary/secondary helper split
 
 Stock Octane, build identity and js_min core tests have finished.
-Retained-baseline build and heavy-benchmark controls remain in progress.
-This file does not yet claim their completion. Fresh cscript/Windows or
+Retained-baseline build and heavy-benchmark controls have finished. A follow-up
+candidate separated the secondary property-slot probe from the primary path:
+shared-IR inspection confirms primary validation now inlines into lookup,
+whereas previously both validations remained native calls. No heuristic,
+per-function inline override, benchmark detection or layout change is added.
+The candidate passed Node core and standalone integration and scored **331**
+on stock Mandreel, 131.34 seconds / 575056 KiB. However, its complete ECMA
+run produced **1088 pass / 241 fail (22 timeouts) / four skips / zero unrun**,
+538.86 seconds / 381344 KiB. Exact comparison lost two watchdog-sensitive
+passes: FunctionObjects/15.3.1.1-3.js and dictionary-redefinition-8-of-8.js.
+There were no gains. Dictionary partition 7 passed at 9873.379 ms, also
+slower than before. The automatic lost-pass guard stopped the follow-on
+candidate suites. This experiment is **not shipped**; the source matches the
+fully tested implementation b74d7ee. No successful retry replaces this result.
+Receipts: artifacts/ecma-split-hints-*. The Mandreel difference of the accepted
+implementation remains an open performance concern, not a resolved regression.
+
+## Remaining validation scope
+
+Fresh cscript/Windows or
 mishmashvm results for contract 150 have not been collected; the preceding
 contract-149 results are historical, not relabelled as current acceptance.
 
