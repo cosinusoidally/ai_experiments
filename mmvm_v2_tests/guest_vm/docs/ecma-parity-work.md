@@ -22,8 +22,15 @@ Focused default-watchdog results: large Function file 15.3.1.1-3 passes in
 9775.923 ms; dictionary partitions 7/8 pass in 8686.819/9724.322 ms. Partitions
 1/6 still time out. Full Test262: **3292/3292**, zero failures/timeouts/unrun,
 **330.73 s / 303164 KiB**, harness 330121.658 ms, summed tests 312126.268 ms.
-Full ECMA and remaining regression gates are in progress; no full-matrix gain
-count is inferred yet. Receipts: ignored artifacts/ecma-slot-hints-*.
+Full ECMA: **1090 pass / 239 fail (20 timeouts) / four existing skips /
+zero unrun**, **512.61 s / 381344 KiB**. Three gains and zero lost passes:
+FunctionObjects/15.3.1.1-3.js, 15.3.2.1-3.js and 15.3.5-1.js. Exact Node
+overlap is 1056 common / 162 Node-only / 34 guest-only. Dictionary partition
+8 remains marginal at 9960.735 ms in this first complete run; the focused
+result does not replace it. Seven program gates and eleven demo/server gates
+also pass. Stock Octane and cross-host build verification are still pending.
+Receipts: ignored artifacts/ecma-slot-hints-*; full outcomes are appended to
+ECMA_TEST_RESULTS.tsv, not inferred from the focused measurements.
 
 Two investigated directions are not enabled:
 
