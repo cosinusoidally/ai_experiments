@@ -85,10 +85,27 @@ claiming universal performance neutrality. Higher scores are better.
 | Typescript | 1406 | 1394 | 102.95 | 382892 |
 
 The current RegExp resident peak is 58880 KiB versus the contract-148 quick
-regression's 374400 KiB and the older full run's 533504 KiB. RayTrace's
-lower stock score needs a retained-image control before attributing it to
-the current growth correction. No benchmark-specific VM change is used.
+regression's 374400 KiB and the older full run's 533504 KiB. No
+benchmark-specific VM change is used.
 Receipts: ignored `artifacts/recheck149-stock-SUITE.{log,time}`.
+
+### Retained-image RayTrace control
+
+The lower first-sweep score was investigated with alternating fresh processes
+of the retained contract-148 executable and the current contract-149 image:
+
+| Image/run | Score | Seconds | Peak RSS KiB |
+| --- | ---: | ---: | ---: |
+| Previous, first | 243 | 11.29 | 293760 |
+| Current, first | 252 | 10.99 | 58752 |
+| Previous, second | 245 | 12.29 | 393344 |
+| Current, second | 255 | 10.86 | 58880 |
+
+This does not reproduce a RayTrace slowdown from the current correction;
+the current image is faster in both pairs and has a much lower resident
+peak. The initial score of 235 remains in the main sweep, not overwritten
+by the repeats. Neither image nor benchmark was edited for the controls.
+Receipts: ignored `artifacts/recheck149-raytrace-control-{old,new}-{first,second}.*`.
 
 ## Fresh js_min and self-hosting: complete
 
@@ -108,8 +125,44 @@ Receipts: ignored `artifacts/recheck149-stock-SUITE.{log,time}`.
 - Receipts: ignored artifacts/recheck149-jsmin-{core,build}.{log,time},
   recheck149-self.{log,time}. Timings are individual unpaired observations.
 
-## Remaining acceptance work
+## Clean mishmashvm bootstraps: complete
 
-The retained-image performance control and clean Linux/Windows mishmashvm
-bootstraps remain pending. Their completion must be recorded before treating
-this document as final acceptance.
+The clean Linux mishmashvm bootstrap has completed in **261.10 s /
+358892 KiB** using the default heap maximum. All eight generated objects
+match the expected manifest and preserved reference objects byte-for-byte;
+all four final checker lines are OK. Previous whole-bootstrap observation:
+258.72 s / 477032 KiB. This is approximately unchanged elapsed time and
+lower resident peak, not a fresh SpiderMonkey performance comparison.
+
+The clean **Windows/Wine bootstrap also passes**, in **266.95 s**, using the
+fresh cscript-produced Windows executable and the same default heap maximum.
+All eight outputs have the expected hashes and compare byte-for-byte equal
+to the clean Linux outputs. Both unmodified bootstrap scripts run in the
+original mishmashvm checkout, not a copied workspace. All existing generated
+objects are preserved before clearing outputs for each run.
+
+The batch script's hardcoded jsshell executable is temporarily replaced and
+then restored, with original SHA-256 independently checked afterward:
+`3222fb8bb907f4c04d6e25d57aca0253ab47b27f17314a81d4b85906b11c5a3c`.
+Mishmashvm tracked sources remain unchanged. The Windows executable's source
+snapshot is absent at its original pathname. Windows peak process-tree RSS
+was not independently measured; the Wine-launcher GNU time RSS is **not**
+reported as the bootstrap memory footprint. This is Wine validation, not a
+new physical Windows/XP test.
+
+Both ordinary and `.new` outputs match these established reference hashes:
+
+- `my_libc.o`: `0e8e02c852a11ebec585650d3c6fa5917fb51d7b66dd1d458d3e51680c660964`
+- `stubs.o`: `0cdb519efb42f22eba96bf90407e10b87868355e1d793d3a70271f09d47aa403`
+- `tcc_bin/libtcc1.o`: `59483d03266a9eadb84ceafaf4ed8a37e5a5231aaf773f296a7ca097679307b3`
+- `tcc_bin/tcc_boot3.o`: `b64ff3010f2de6eb50762169fc5309b66ef704924cfc21648e7b75f088af3365`
+
+Receipts and preserved objects: ignored artifacts/recheck149-mishmash/,
+including linux/windows logs, hashes and timings. The preserved references
+are verified against the manifest; no fresh SpiderMonkey bootstrap is claimed.
+
+## Final supplemental checks
+
+Ordinary-loader integration, Linux/Windows mishmashvm test(0) and a repeat
+js_min source build to check the higher observed RSS are still pending.
+The completed full-suite results above are not rerun unnecessarily.

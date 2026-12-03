@@ -1,5 +1,39 @@
 # Remaining historical ECMA Node parity work
 
+## Complete contract-149 acceptance (2026-12-03)
+
+Full Test262: **3292/3292**, no failures/timeouts/unrun, 373.26 s /
+303344 KiB. Full ECMA: **1087 pass / 242 fail (23 timeouts included) /
+four existing skips / zero unrun**, 515.59 s / 381348 KiB. Exact matrix:
+one gained pass (dictionary partition 8), zero lost passes versus contract
+148. Node overlap: 1053 common / 165 Node-only / 34 guest-only.
+
+All **15 full stock Octane suites pass**, not just quick checks. RegExp:
+2.89 / 568.64 s / 58880 KiB, resolving the preceding resident-growth concern.
+Alternating retained-148/current-149 RayTrace scores are 243/252 and 245/255;
+the current image is faster in both pairs with much lower RSS. The initial
+lower stock score remains recorded rather than replaced by those controls.
+
+Node, Microsoft cscript, js_min and genuine self-hosted builds produce
+identical 8158016-byte snapshots, SHA-256
+`ee8d4787c476b8bb0d8a5b83cf3bb7cec122fb4081fca76ff696044c203ee9f4`.
+js_min build 101.24 s / 394208 KiB; genuine self-build 86.06 s / 400252 KiB.
+The js_min build peak is higher than the prior observation and is not hidden
+by the self-hosted improvement. Cscript actual process peak: 1183076 KiB,
+zero own swap. Its independently packaged PE matches Node's byte-for-byte.
+
+Clean unmodified Linux and Windows/Wine mishmashvm bootstraps both pass
+with the default heap maximum: 261.10 / 266.95 seconds. All eight objects
+match the established hashes and each other byte-for-byte. Linux peak:
+358892 KiB. No Windows process-tree peak is inferred from launcher RSS.
+Mishmashvm tracked sources and the temporarily substituted shell are restored.
+
+Node/js_min core each pass 15 programs / 324 assertions. Normal/aggressive
+integration, seven program gates and eleven demo/server gates pass on the
+same image. See the [complete validation report](../../FULL_VALIDATION_2026-12-03.md)
+for score comparisons, receipts, memory caveats and remaining supplemental
+checks. No corpus, harness, skip, timeout, demo or C changes are needed.
+
 ## Native growth accounting correction (2026-12-02, contract 149)
 
 Retained RegExp controls pass: contract 147 69.53 s / 183808 KiB, pre-visitor

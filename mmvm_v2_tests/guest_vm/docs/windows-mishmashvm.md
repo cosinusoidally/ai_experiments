@@ -1,5 +1,15 @@
 # Windows mishmashvm compatibility
 
+Fresh contract-149 validation, **2026-12-03**: clean unmodified Linux and
+Windows/Wine bootstraps pass in 261.10 and 266.95 seconds using the default
+512 MiB maximum. All eight outputs match the established reference hashes
+and compare byte-for-byte between platforms. Windows uses the fresh
+cscript-built executable, itself identical to Node's packaging. The original
+jsshell executable is restored and its hash checked. See the
+[current full validation report](../../FULL_VALIDATION_2026-12-03.md).
+This is fresh bootstrap validation; the older interactive application results
+below are not represented as newly repeated graphical tests.
+
 Fresh validation on **2026-11-29** at `6c9cb08`: clean reference and current
 guest bootstraps pass on Linux and Windows/Wine; all eight generated objects
 have identical expected hashes. Tests 0/1/2/16 pass on both platforms, including
