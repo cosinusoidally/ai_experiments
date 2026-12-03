@@ -2,6 +2,23 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### Shared direct-eval policy and validated slot hints, 2026-12-03
+
+- Contract 150, full serial UTC executable: **1090 pass / 239 fail
+  (20 timeouts included) / four existing skips / zero unrun**. Three gained
+  passes, zero lost passes against contract 149. Exact per-file outcomes:
+  `eval_completion_hints_2026_12_03` in ECMA_TEST_RESULTS.tsv.
+- Node overlap: **1056 common / 162 Node-only / 34 guest-only**. Gains:
+  ecma/FunctionObjects/15.3.1.1-3.js, 15.3.2.1-3.js and 15.3.5-1.js.
+- Process **512.61 s / 381344 KiB**, harness **512335.958 ms**.
+  Dictionary partition 8 passes in 9960.735 ms, still marginal against the
+  unchanged 10-second watchdog. No retries substituted for full-run results.
+- Full Test262: 3292/3292. Seven program gates and eleven demo/server gates
+  pass. Stock Octane and cross-host build gates are still running; their
+  completion is not implied by this checkpoint. Executable checks use an
+  absent source snapshot pathname. Corpus and harness policy are unchanged.
+- Receipts: ignored artifacts/ecma-slot-hints-ecma-full.log and .time.
+
 ### Reusable-space accounting, complete run, 2026-12-03
 
 - Contract 149, full serial UTC executable: **1087 pass / 242 fail

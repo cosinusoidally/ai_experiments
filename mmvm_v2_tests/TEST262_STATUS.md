@@ -1,5 +1,16 @@
 # Test262 status
 
+2026-12-03, shared direct-eval policy / validated slot hints (contract 150):
+
+- Full serial source-absent executable: **3292/3292 passed**, zero failures,
+  timeouts or unrun. No corpus, harness or limit changes.
+- Process **330.73 s / 303164 KiB**, harness **330121.658 ms**, summed
+  tests **312126.268 ms**. Previous contract 149: 373.26 s / 303344 KiB.
+  These are unpaired complete-run measurements, not a universal speedup claim.
+- Receipts: ignored artifacts/ecma-slot-hints-test262.log and .time.
+  Full ECMA also gains three passes with none lost; remaining Octane and
+  build verification is tracked separately.
+
 2026-12-03, native reusable-space accounting (contract 149):
 
 - Full serial Linux executable: **3292/3292 passed**, zero failures,

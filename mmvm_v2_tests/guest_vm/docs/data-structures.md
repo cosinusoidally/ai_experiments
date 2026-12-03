@@ -30,7 +30,7 @@ prototype, global binding name or property shape. Changing those public
 properties cannot change `[[Class]]`. `Records.ObjectClassNames` is the
 authoritative native tag-string inventory; the runtime-support vector reserves
 its length dynamically. Adding class tags changes the native interpreter
-contract (currently 140), so old compiled snapshots cannot silently reuse an
+contract (currently 150), so old compiled snapshots cannot silently reuse an
 incompatible support-vector layout.
 
 `Heap` tracks the logical allocation limit, reserved maximum, bump, reusable
