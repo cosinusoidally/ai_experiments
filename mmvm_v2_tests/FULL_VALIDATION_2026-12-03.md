@@ -192,7 +192,46 @@ No implementation patch was needed during this validation. No full suite was
 rerun unnecessarily: the extra runs were the explicit RayTrace control, the
 js_min peak-memory repeat and the rejected setup-only test(0) attempts.
 The existing 242 ECMA failures and four configured skips are not described
-as passing. Fresh interactive mishmashvm SDL tests and full Windows language
-suite repeats are not claimed; current graphical acceptance is the bounded
-Linux demo matrix recorded above. Runtime/performance observations retain
+as passing. Fresh mishmashvm SDL tests 1/2 and full Windows language suite
+repeats are not claimed; test(16) is separately verified below. Current
+graphical acceptance also includes the bounded Linux demo matrix above.
+Runtime/performance observations retain
 their stated limits rather than a blanket no-regression assertion.
+
+## Mishmashvm test(16): Linux and Windows follow-up
+
+Both fresh contract-149 executables run the unchanged expression
+`-e 'load("mishmashvm.js");test(16)'` from the original mishmashvm directory,
+using the newly bootstrapped objects and default heap maximum. Source
+snapshots remain absent at their original paths. **PASS on Linux and
+Windows/Wine**; no VM or application source fix is needed.
+
+- The 640x360 Penguin Puzzle scene renders on both platforms. Window captures
+  were visually inspected: penguin, textured ice platforms and background
+  render correctly. Captures remain ignored artifacts, not checked-in assets.
+- Right/up, undo (`z`), reset (`r`) and `i` produce key-down/up events on both
+  platforms. Rendering continues after the previously troublesome `i` key.
+  Linux reports 33--35 FPS in observed samples; Windows reports continuing
+  frame-rate samples after input. These are interactive observations, not
+  controlled cross-platform performance benchmarks.
+- Linux normal WM_DELETE_WINDOW close exits **zero**; supervised run
+  **57.28 seconds / 184392 KiB peak RSS**. Duration includes startup,
+  capture and manual supervision, not just steady-state rendering.
+- The first Windows rendering/input run passes those checks, but closing
+  also terminates its supervising terminal process (status 143), leaving
+  no trustworthy process-exit receipt. It is not counted as a clean exit.
+  A second run isolates Wine with `setsid --wait`; another `i` key is sent,
+  the SDL window remains present eight seconds later, and ordinary WM_CLOSE
+  produces **exit zero**, supervised duration **52.04 seconds**. The Wine
+  launcher RSS is not presented as the application's memory footprint.
+- Linux input uses the existing X11 sender. Wine input uses ordinary user32
+  FindWindowA/SetForegroundWindow/MapVirtualKeyA/keybd_event calls, including
+  mapped scan codes, releases and extended-key flags for arrows. No callbacks,
+  application patches, emulation or additional dependencies are introduced.
+- Windows runs beside the existing jsshell DLLs. The temporarily replaced
+  `js.exe` is restored and its original hash checked afterward. Mishmashvm's
+  tracked worktree remains clean; no test process is left running.
+
+Receipts: ignored artifacts/recheck149-mishmash/linux-test16.*, Windows
+windows-test16* logs, input receipts and captures. Windows acceptance is Wine,
+not a newly run physical XP/Windows test or a long-duration endurance test.

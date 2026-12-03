@@ -16,7 +16,9 @@ Latest complete regression acceptance, **2026-12-03**, contract 149:
   325460-KiB result is recorded, not claimed fixed or memory-neutral.
 - Clean unchanged Linux/Windows-Wine mishmashvm bootstraps pass with default
   heap, all eight outputs matching expected hashes and each other byte-for-byte.
-  Supplemental test(0) passes on both. Sources remain unchanged and original
+  Supplemental tests **0 and 16 pass on both**, including test(16) rendering,
+  keyboard input and survival after `i`, with normal zero-exit closes.
+  Sources remain unchanged and original
   shell restored. Cscript actual process peak is measured, not launcher VSS:
   1183076 KiB with zero own swap during the source build.
 - See [complete results and qualifications](FULL_VALIDATION_2026-12-03.md).

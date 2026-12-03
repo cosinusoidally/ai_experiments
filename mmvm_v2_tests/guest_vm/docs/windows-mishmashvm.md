@@ -7,8 +7,12 @@ and compare byte-for-byte between platforms. Windows uses the fresh
 cscript-built executable, itself identical to Node's packaging. The original
 jsshell executable is restored and its hash checked. See the
 [current full validation report](../../FULL_VALIDATION_2026-12-03.md).
-This is fresh bootstrap validation; the older interactive application results
-below are not represented as newly repeated graphical tests.
+Follow-up test(16) also passes on both platforms, including rendering,
+right/up, undo/reset and the previously troublesome `i` key. Both platforms
+have normal zero-exit close receipts; the Windows repeat isolates its Wine
+session after the initial supervisor was terminated on close. See the report
+for the exact scope and receipts. Older SDL tests 1/2 below are not represented
+as newly repeated graphical tests.
 
 Fresh validation on **2026-11-29** at `6c9cb08`: clean reference and current
 guest bootstraps pass on Linux and Windows/Wine; all eight generated objects
