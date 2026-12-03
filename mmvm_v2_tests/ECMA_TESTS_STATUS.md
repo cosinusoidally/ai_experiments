@@ -2,6 +2,28 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### Reusable-space accounting, complete run, 2026-12-03
+
+- Contract 149, full serial UTC executable: **1087 pass / 242 fail
+  (23 timeouts included) / four existing skips / zero unrun**. All 1333
+  per-file outcomes are recorded in `growth_accounting_2026_12_03` in
+  ECMA_TEST_RESULTS.tsv. Compared with contract 148: one gained pass,
+  **zero lost passes**. Node overlap: **1053 common / 165 Node-only /
+  34 guest-only**; parity is not yet complete.
+- Gain: `ecma_5/Object/15.2.3.6-dictionary-redefinition-8-of-8.js`,
+  **9897.973 ms**. Partition 7 passes in **8478.609 ms**. Partition 8
+  remains close to the unchanged 10-second watchdog; no retry replaced
+  the first-run result.
+- Harness **513833.230 ms**; process **515.59 s / 381348 KiB**. Previous
+  full run: 541.44 s / 529620 KiB. These unpaired observations show lower
+  elapsed time and resident peak, not proof of a universal speedup.
+- Full Test262 passes 3292/3292. The seven program gates and eleven
+  demo/server gates also pass on this exact executable image. Stock Octane
+  and clean Linux/Windows mishmashvm bootstraps remain in progress.
+- Receipts: ignored artifacts/recheck149-ecma.log and .time. Source snapshot
+  pathname absent before this suite started; no corpus, harness, timeout,
+  instruction limit or skip-policy changes.
+
 ### Shared eval / stateless traversal, complete run, 2026-12-02
 
 - Contract 148, full serial UTC source-absent executable: **1086 pass /
