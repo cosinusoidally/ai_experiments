@@ -554,16 +554,11 @@
             }
             return emptyProgram;
         }
-        var outerScopes = Compiler.environmentScopesForProgram(callerProgram);
-        if (callerEnvironment && this.runtime.heapRecords.environmentObject(
-                callerEnvironment.heapAddress)) {
-            outerScopes = outerScopes || [];
-            outerScopes.unshift({bindings: {}, createsEnvironment: true,
-                                 dynamic: true});
-        }
-        var program = verify(ast.strict ?
-            Compiler.compileStrictEval(ast, outerScopes, options) :
-            callerProgram ? Compiler.compileSloppyDirectEval(ast, outerScopes, options) :
+        /* Preserve global/indirect execution's declaration policy. Direct
+         * eval resolves the actual caller environment at execution time,
+         * rather than manufacturing a compiler map of that activation. */
+        var program = verify(callerProgram ? Compiler.compileDirectEval(ast, options) :
+            ast.strict ? Compiler.compileStrictEval(ast, null, options) :
             new Compiler(null, null, false, options).compile(ast, true));
         this.runtime.registerProgram(program);
         return program;

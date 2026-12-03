@@ -222,14 +222,7 @@ exports.compileEvalExecutable = function (source, filename, inheritedStrict) {
     var ast = new SelfHostedParser(source, filename,
         {strict: !!inheritedStrict, compactLiterals: true,
          shareIdentifiers: true, captureLocations: false}).parseProgram();
-    var dynamicOuter = [
-        {bindings: {}, createsEnvironment: false, dynamic: true}
-    ];
-    var program = ast.strict ?
-        SelfHostedCompiler.compileStrictEval(ast, dynamicOuter,
-            nativeCompilerOptions(false)) :
-        SelfHostedCompiler.compileSloppyDirectEval(ast, null,
-            nativeCompilerOptions(false));
+    var program = SelfHostedCompiler.compileDirectEval(ast, nativeCompilerOptions(false));
     selfHostedVerify(program);
     var callable = adoptProgramDescriptor(program);
     callable.__guestVMEvalDeclarations = program.evalDeclarations || [];

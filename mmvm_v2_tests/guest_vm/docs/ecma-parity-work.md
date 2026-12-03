@@ -1,5 +1,39 @@
 # Remaining historical ECMA Node parity work
 
+## Direct-eval compiler scope policy (2026-12-03)
+
+The six dynamic-function targets split into four legacy `function.arguments`
+assertion failures and two watchdog failures. Construction/call assertions
+in the four legacy files already pass; inactive arguments is undefined rather
+than their expected null. These are not six independent constructor bugs.
+
+The 2000-parameter functions perform 4000 or 8000 direct evals. Read-only
+sampling of actual execution finds 44% of the selected outer-VM samples in
+`Compiler.environmentScopesForProgram`: each eval reconstructs all 2000
+caller binding descriptors, even though sloppy compilation immediately puts
+a dynamic lookup barrier ahead of that copied map. No parsed-program cache
+is introduced to hide this cost.
+
+`Compiler.compileDirectEval` now provides the same dynamic outer-scope policy
+to JSContext and the self-hosted frontend. Caller objects/catch bindings and
+earlier eval declarations remain execution-time environment-chain lookups.
+Strict eval owns its declared local scope and uses dynamic lookup outside it.
+The unused caller-map rebuilding helper is removed; the existing phase
+profiler measures the new common lowering entry. Native heap layout/contract
+is unchanged. Node core (15 programs / 324 assertions) and standalone
+integration pass. Default-watchdog constructor file 15.3.2.1-3 passes in
+5536.508 ms; the twice-invoked 15.3.1.1-3 still times out. A separate diagnostic
+with a longer watchdog completes it in 10293.344 ms; that is not a normal
+acceptance pass. Descriptor partition 1 still times out. Full Test262 passes
+**3292/3292**, zero failures/timeouts/unrun, **355.35 s / 303324 KiB**;
+harness 354650.520 ms, summed tests 332722.484 ms. The previous full run was
+373.26 s / 303344 KiB. No full-matrix gain count is inferred from this focused
+run. A separate completion-initialization change is being evaluated next;
+these full Test262 results apply to the scope-policy change alone.
+
+Receipts: ignored artifacts/ecma-functions-base-*, ecma-function-direct-stack*,
+ecma-eval-layout-{core,integration,focused,function-time,phases,test262}*.
+
 ## Complete contract-149 acceptance (2026-12-03)
 
 Full Test262: **3292/3292**, no failures/timeouts/unrun, 373.26 s /

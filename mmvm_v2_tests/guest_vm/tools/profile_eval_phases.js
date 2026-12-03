@@ -82,7 +82,7 @@
     method(Compiler, "compileSloppyDirectEval", lowering);
     method(Compiler, "compileStrictEval", lowering);
     method(Compiler.prototype, "compile", lowering);
-    method(Compiler, "environmentScopesForProgram", phase("caller_scopes"));
+    method(Compiler, "compileDirectEval", lowering);
     method(Runtime.prototype, "registerProgram", phase("register_program"));
     state.phases.push(state.verification);
     if (detail) {

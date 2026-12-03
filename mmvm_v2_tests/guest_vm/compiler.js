@@ -1864,19 +1864,18 @@
         }
     }
 
-    Compiler.environmentScopesForProgram = function (program) {
-        if (!program || !program.bindingSlots) return null;
-        var bindings = {};
-        var key;
-        for (key in program.bindingSlots) {
-            bindings[key] = {kind: "environment",
-                             slot: program.bindingSlots[key]};
-        }
-        var scopes = [{bindings: bindings, createsEnvironment: true}];
-        var outer = program.outerEnvironmentScopes || [];
-        var outerIndex = 0;
-        while (outerIndex < outer.length) scopes.push(outer[outerIndex++]);
-        return scopes;
+    Compiler.compileDirectEval = function (ast, options) {
+        /* Caller bindings belong to the live environment chain, including
+         * with/catch scopes and variables introduced by an earlier eval.
+         * A synthetic static copy is both expensive and unnecessary: sloppy
+         * eval already imposes a dynamic barrier, and strict eval only owns
+         * its newly declared locals. This is also the self-hosted front end's
+         * policy; do not rebuild an entire caller layout for each eval. */
+        var dynamicOuter = [
+            {bindings: {}, createsEnvironment: false, dynamic: true}
+        ];
+        return ast.strict ? Compiler.compileStrictEval(ast, dynamicOuter, options) :
+            Compiler.compileSloppyDirectEval(ast, null, options);
     };
 
     Compiler.compileSloppyDirectEval = function (ast, outerScopes, options) {
