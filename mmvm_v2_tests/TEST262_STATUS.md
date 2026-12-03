@@ -1,5 +1,21 @@
 # Test262 status
 
+2026-12-03, native reusable-space accounting (contract 149):
+
+- Full serial Linux executable: **3292/3292 passed**, zero failures,
+  timeouts or unrun. Corpus, harness and execution limits are unchanged.
+- Process **373.26 s / 303344 KiB**, harness **371220.629 ms**, summed
+  tests **333223.857 ms**. Contract 148: 364.82 s / 578864 KiB. Peak RSS
+  decreases by 47.6%; elapsed process time is 2.3% higher in these unpaired
+  observations, not represented as a speedup.
+- Executable image SHA-256:
+  `7cd8e25fe24a5658ac3c93798bb59cdd091b57a3703a28620532eafcb3460805`.
+  Source snapshot moved aside during the run, before completion. Subsequent
+  executable suites start with the source path already absent.
+- Receipts: ignored artifacts/recheck149-test262.log and .time. Full ECMA,
+  stock Octane, self-build and clean mishmashvm bootstraps are still pending;
+  this checkpoint does not claim their completion.
+
 2026-12-02, shared eval continuations / stateless record traversal (contract 148):
 
 - Full serial source-absent executable: **3292/3292 passed**, zero failures,
