@@ -162,6 +162,7 @@
     var PropertyInstructionResult = {COMPLETED: 1, FRAME_ENTERED: 2};
     var GlobalDeclarationResult = {UNSUPPORTED: 0, COMPLETED: 1, RETRY_ALLOCATION: 2, REJECTED: 3};
     var OwnDataProbeResult = {NEEDS_FULL_LOOKUP: 0, COMPLETED: 1, OWN_ENTRY_ABSENT: 2};
+    var CallArgumentMode = {REGISTERS: 0, VALUES: 1, SINGLE_CELL: 2, ARRAY: 3};
     var OP_ADD_INT32 = Bytecode.ADD_INT32;
     var OP_SUBTRACT_INT32 = Bytecode.SUBTRACT_INT32;
     var OP_TO_INT32 = Bytecode.TO_INT32;
@@ -3362,7 +3363,7 @@
                     bytecodeAddress +
                     (pc + SECOND_OPERAND) * WORD_BYTES);
                 var callArgumentsOperand = FOUR_WORD_INSTRUCTION;
-                if (callOperation === 2) {
+                if (callOperation === CALL_OPERATION_CONSTRUCT) {
                     callArgumentsOperand = THIRD_OPERAND;
                 }
                 var callArgumentsIndex = load32(
@@ -3468,7 +3469,7 @@
                                INTRINSIC_RESULT_COMPLETE) {
                         return unsupportedDiagnosticExitKernel(
                             heapBase, state, frame, pc, opcode, (initialBudget - budget));
-                    } else if (callOperation === 2) {
+                    } else if (callOperation === CALL_OPERATION_CONSTRUCT) {
                         pc = pc + FOUR_WORD_INSTRUCTION;
                     } else pc = pc + FIVE_WORD_INSTRUCTION;
                 }
@@ -4590,7 +4591,6 @@
             arrayPrototype, bytecodeAddress, registerAddress, pc, framePC,
             explicitReceiverCell, explicitCallerAdvance,
             explicitArgumentCell, explicitArgumentRegisters) {
-        var bytecodeCallHandled = 0;
         var bytecodeCallableCell = callFunctionCell;
         var bytecodeArgumentVector = 0;
         var bytecodeArgumentCount = 0;
@@ -4763,7 +4763,6 @@
             }
             if (recordType(heapBase, bytecodeCallable) ===
                 RecordLayout.HEAP_TYPE_BYTECODE_FUNCTION) {
-                var bytecodeCallValid = 1;
                 if (explicitReceiverCell !== 0) {
                     bytecodeThisSource = explicitReceiverCell;
                     bytecodeArgumentsAreValues = 1;
@@ -4789,9 +4788,9 @@
                 } else if (bytecodeApplyForwarding === 0) {
                     if (load32(callArgumentsCell) !==
                         RecordLayout.VALUE_TAG_REFERENCE) {
-                        bytecodeCallValid = 0;
                         setEngineCallRejectReason(
                             heapBase, state, CALL_REJECT_ARGUMENT_LIST);
+                        return 0;
                     }
                 }
                 var bytecodeArgumentRegisters = 0;
@@ -4801,14 +4800,24 @@
                 }
                 if (explicitReceiverCell === 0) {
                 if (bytecodeApplyForwarding === 0) {
-                    if (bytecodeCallValid === 1) {
                         bytecodeArgumentVector = argumentRegisterVectorKernel(
                             heapBase, state, bytecodeArgumentRegisters);
                         if (bytecodeArgumentVector === 0) return 0;
                         bytecodeArgumentCount = vectorLength(
                             heapBase, bytecodeArgumentVector);
-                    }
                 }
+                }
+                var argumentMode = CallArgumentMode.REGISTERS;
+                var argumentSource = bytecodeArgumentVector;
+                if (bytecodeArgumentsAreValues !== 0) {
+                    argumentMode = CallArgumentMode.VALUES;
+                    if (applyValuesArray !== 0) {
+                        argumentMode = CallArgumentMode.ARRAY;
+                        argumentSource = applyValuesArray;
+                    } else if (explicitArgumentCell !== 0) {
+                        argumentMode = CallArgumentMode.SINGLE_CELL;
+                        argumentSource = explicitArgumentCell;
+                    }
                 }
                 var calleeProgram = functionMetadata(
                     heapBase, bytecodeCallable);
@@ -4819,7 +4828,7 @@
                 var calleeStrictArguments = calleeProgramFlags & PROGRAM_FLAG_STRICT;
                 var receiverToNormalize = bytecodeThisSource;
                 var receiverNeedsBoxing = 0;
-                if (callOperation !== 2) {
+                if (callOperation !== CALL_OPERATION_CONSTRUCT) {
                     if (explicitReceiverCell !== 0) {
                         receiverToNormalize = explicitReceiverCell;
                     } else if (bytecodeApplyForwarding === 0) {
@@ -4868,6 +4877,30 @@
                     heapBase, calleeProgram);
                 var calleeFrameBytes = FRAME_FIXED_BYTES +
                     calleeRegisterCount * RecordLayout.VALUE_CELL_BYTES;
+                var calleeContext = functionHomeContext(heapBase, bytecodeCallable);
+                if (calleeContext === 0) calleeContext = currentContext;
+                var calleeFrameFlags = FRAME_FLAG_NATIVE_CALL;
+                var callerAdvance = explicitCallerAdvance;
+                if (callerAdvance === 0) callerAdvance = FIVE_WORD_INSTRUCTION;
+                if (callOperation === CALL_OPERATION_CONSTRUCT) {
+                    calleeFrameFlags = FRAME_FLAG_NATIVE_CONSTRUCT;
+                    if (explicitCallerAdvance === 0) callerAdvance = FOUR_WORD_INSTRUCTION;
+                }
+                /* Reuse needs no allocation planning for register-backed
+                 * ordinary calls without an arguments object or boxing.
+                 * Both acquisition routes use the same entry semantics. */
+                if (calleeBindingRegisters !== 0 && calleeNeedsArguments === 0 &&
+                        receiverNeedsBoxing === 0 && callOperation === CALL_OPERATION_CALL) {
+                    var cachedCallFrame = engineFreeFrame(heapBase, state);
+                    if (cachedCallFrame > 0 && recordSize(heapBase, cachedCallFrame) >= calleeFrameBytes) {
+                        setEngineFreeFrame(heapBase, state, frameProgram(heapBase, cachedCallFrame));
+                        return enterBytecodeFrameKernel(heapBase, state, frame, cachedCallFrame,
+                            calleeProgram, functionClosure(heapBase, bytecodeCallable), calleeContext,
+                            callTargetIndex, pc + callerAdvance, calleeFrameFlags,
+                            argumentSource, argumentMode, bytecodeArgumentOffset, bytecodeArgumentCount,
+                            registerAddress, receiverToNormalize, 0, 0);
+                    }
+                }
                 var calleeFrame = 0;
                 var calleeFrameReused = 0;
                 var constructedObject = 0;
@@ -4876,7 +4909,6 @@
                 var boxedReceiverStorage = 0;
                 var boxedReceiverPrototype = 0;
                 var bytecodeAllocationEnd = engineHeapBump(heapBase, state);
-                if (bytecodeCallValid === 1) {
                 if (receiverNeedsBoxing === 1) {
                     boxedReceiver = bytecodeAllocationEnd;
                     boxedReceiverStorage = boxedReceiver +
@@ -4904,7 +4936,7 @@
                         0, vectorCellAddress(heapBase, stringSupport,
                             boxedPrototypeIndex));
                 }
-                if (callOperation === 2) {
+                if (callOperation === CALL_OPERATION_CONSTRUCT) {
                     constructedObject = bytecodeAllocationEnd;
                     bytecodeAllocationEnd = bytecodeAllocationEnd +
                         OBJECT_RECORD_BYTES;
@@ -5038,7 +5070,7 @@
                         bytecodeAllocationStart;
                     bytecodeAllocationEnd = bytecodeAllocationEnd +
                                             bytecodeAllocationMove;
-                    if (callOperation === 2) {
+                    if (callOperation === CALL_OPERATION_CONSTRUCT) {
                         constructedObject = constructedObject +
                                             bytecodeAllocationMove;
                     }
@@ -5062,7 +5094,6 @@
                             bytecodeAllocationMove;
                     }
                 } else {
-                    bytecodeCallValid = 0;
                     /* Reservation may switch arenas before failing. Return
                      * the borrowed frame to its cache without publishing any
                      * of the call's proposed addresses. */
@@ -5073,360 +5104,258 @@
                     }
                     setEngineCallRejectReason(
                         heapBase, state, CALL_REJECT_HEAP_SPACE);
+                    return 0;
                 }
+                if (receiverNeedsBoxing === 1) {
+                    setRecordType(heapBase, boxedReceiver,
+                                  RecordLayout.HEAP_TYPE_OBJECT);
+                    setRecordSize(heapBase, boxedReceiver,
+                                  OBJECT_RECORD_BYTES);
+                    setRecordMark(heapBase, boxedReceiver, 0);
+                    setRecordFlags(heapBase, boxedReceiver, ObjectClassFlags.PRIMITIVE_WRAPPER);
+                    setObjectPrototype(heapBase, boxedReceiver,
+                                       boxedReceiverPrototype);
+                    initializeOwnPropertyStorageKernel(heapBase, boxedReceiver, boxedReceiverStorage, 1);
+                    setObjectExtensible(heapBase, boxedReceiver, 1);
+                    setObjectReserved(heapBase, boxedReceiver, 0);
+                    initializeOwnDataEntryKernel(heapBase, boxedReceiver, 1,
+                        vectorCellAddress(heapBase, stringSupport,
+                            RuntimeSupportLayout.PRIMITIVE_VALUE_KEY), 0, 0);
+                    copyValueCell(ownPropertyEntryValueCellKernel(
+                        heapBase, boxedReceiver, 1), receiverToNormalize);
                 }
-                if (bytecodeCallValid === 1) {
-                    if (receiverNeedsBoxing === 1) {
-                        setRecordType(heapBase, boxedReceiver,
-                                      RecordLayout.HEAP_TYPE_OBJECT);
-                        setRecordSize(heapBase, boxedReceiver,
-                                      OBJECT_RECORD_BYTES);
-                        setRecordMark(heapBase, boxedReceiver, 0);
-                        setRecordFlags(heapBase, boxedReceiver, ObjectClassFlags.PRIMITIVE_WRAPPER);
-                        setObjectPrototype(heapBase, boxedReceiver,
-                                           boxedReceiverPrototype);
-                        initializeOwnPropertyStorageKernel(heapBase, boxedReceiver, boxedReceiverStorage, 1);
-                        setObjectExtensible(heapBase, boxedReceiver, 1);
-                        setObjectReserved(heapBase, boxedReceiver, 0);
-                        initializeOwnDataEntryKernel(heapBase, boxedReceiver, 1,
-                            vectorCellAddress(heapBase, stringSupport,
-                                RuntimeSupportLayout.PRIMITIVE_VALUE_KEY), 0, 0);
-                        copyValueCell(ownPropertyEntryValueCellKernel(
-                            heapBase, boxedReceiver, 1), receiverToNormalize);
+                if (callOperation === CALL_OPERATION_CONSTRUCT) {
+                    setRecordType(heapBase, constructedObject,
+                                  RecordLayout.HEAP_TYPE_OBJECT);
+                    setRecordSize(heapBase, constructedObject,
+                                  OBJECT_RECORD_BYTES);
+                    setRecordMark(heapBase, constructedObject, 0);
+                    setRecordFlags(heapBase, constructedObject, 0);
+                    setObjectPrototype(heapBase, constructedObject,
+                                       constructedPrototype);
+                    setObjectPropertyHead(heapBase,
+                        constructedObject, 0);
+                    setObjectExtensible(heapBase,
+                        constructedObject, 1);
+                    setObjectReserved(heapBase,
+                        constructedObject, 0);
+                    var constructedTarget = frameRegisterCellAddress(
+                        heapBase, frame, callTargetIndex);
+                    setValueCellReference(constructedTarget, constructedObject);
+                }
+                if (calleeBindingRegisters === 0) {
+                    setRecordType(heapBase, calleeEnvironment,
+                                  RecordLayout.HEAP_TYPE_ENVIRONMENT);
+                    setRecordSize(heapBase, calleeEnvironment,
+                        RecordLayout.ENVIRONMENT_FIXED_BYTES +
+                        calleeBindingCount * RecordLayout.VALUE_CELL_BYTES);
+                    setRecordMark(heapBase, calleeEnvironment, 0);
+                    setRecordFlags(heapBase, calleeEnvironment, 0);
+                    setEnvironmentParent(heapBase,
+                        calleeEnvironment,
+                        functionClosure(heapBase,
+                                        bytecodeCallable));
+                    setEnvironmentCount(heapBase,
+                        calleeEnvironment, calleeBindingCount);
+                    setEnvironmentProgram(heapBase,
+                        calleeEnvironment, calleeProgram);
+                    setEnvironmentReserved(heapBase,
+                        calleeEnvironment, 0);
+                    setEnvironmentArgumentMap(heapBase, calleeEnvironment, 0);
+                    setEnvironmentPadding(heapBase, calleeEnvironment, 0);
+                    var clearEnvironmentSlot = 0;
+                    while (clearEnvironmentSlot <
+                           calleeBindingCount) {
+                        var clearEnvironmentCell = heapBase +
+                            calleeEnvironment + RecordLayout.ENVIRONMENT_CELLS +
+                            clearEnvironmentSlot * RecordLayout.VALUE_CELL_BYTES;
+                        store32(clearEnvironmentCell,
+                                VALUE_TAG_UNDEFINED);
+                        store32(clearEnvironmentCell + RecordLayout.VALUE_CELL_LOW,
+                                0);
+                        store32(clearEnvironmentCell + RecordLayout.VALUE_CELL_HIGH,
+                                0);
+                        store32(clearEnvironmentCell + RecordLayout.VALUE_CELL_AUX,
+                                0);
+                        clearEnvironmentSlot =
+                            clearEnvironmentSlot + 1;
                     }
-                    if (callOperation === 2) {
-                        setRecordType(heapBase, constructedObject,
-                                      RecordLayout.HEAP_TYPE_OBJECT);
-                        setRecordSize(heapBase, constructedObject,
-                                      OBJECT_RECORD_BYTES);
-                        setRecordMark(heapBase, constructedObject, 0);
-                        setRecordFlags(heapBase, constructedObject, 0);
-                        setObjectPrototype(heapBase, constructedObject,
-                                           constructedPrototype);
-                        setObjectPropertyHead(heapBase,
-                            constructedObject, 0);
-                        setObjectExtensible(heapBase,
-                            constructedObject, 1);
-                        setObjectReserved(heapBase,
-                            constructedObject, 0);
-                        var constructedTarget = frameRegisterCellAddress(
-                            heapBase, frame, callTargetIndex);
-                        setValueCellReference(constructedTarget, constructedObject);
-                    }
-                    if (calleeBindingRegisters === 0) {
-                        setRecordType(heapBase, calleeEnvironment,
-                                      RecordLayout.HEAP_TYPE_ENVIRONMENT);
-                        setRecordSize(heapBase, calleeEnvironment,
-                            RecordLayout.ENVIRONMENT_FIXED_BYTES +
-                            calleeBindingCount * RecordLayout.VALUE_CELL_BYTES);
-                        setRecordMark(heapBase, calleeEnvironment, 0);
-                        setRecordFlags(heapBase, calleeEnvironment, 0);
-                        setEnvironmentParent(heapBase,
-                            calleeEnvironment,
-                            functionClosure(heapBase,
-                                            bytecodeCallable));
-                        setEnvironmentCount(heapBase,
-                            calleeEnvironment, calleeBindingCount);
-                        setEnvironmentProgram(heapBase,
-                            calleeEnvironment, calleeProgram);
-                        setEnvironmentReserved(heapBase,
-                            calleeEnvironment, 0);
-                        setEnvironmentArgumentMap(heapBase, calleeEnvironment, 0);
-                        setEnvironmentPadding(heapBase, calleeEnvironment, 0);
-                        var clearEnvironmentSlot = 0;
-                        while (clearEnvironmentSlot <
-                               calleeBindingCount) {
-                            var clearEnvironmentCell = heapBase +
-                                calleeEnvironment + RecordLayout.ENVIRONMENT_CELLS +
-                                clearEnvironmentSlot * RecordLayout.VALUE_CELL_BYTES;
-                            store32(clearEnvironmentCell,
-                                    VALUE_TAG_UNDEFINED);
-                            store32(clearEnvironmentCell + RecordLayout.VALUE_CELL_LOW,
-                                    0);
-                            store32(clearEnvironmentCell + RecordLayout.VALUE_CELL_HIGH,
-                                    0);
-                            store32(clearEnvironmentCell + RecordLayout.VALUE_CELL_AUX,
-                                    0);
-                            clearEnvironmentSlot =
-                                clearEnvironmentSlot + 1;
-                        }
-                    }
-                    if (calleeNeedsArguments === 1) {
-                        setRecordType(heapBase, calleeArgumentsArray,
-                                      RecordLayout.HEAP_TYPE_ARRAY);
-                        setRecordSize(heapBase, calleeArgumentsArray,
-                                      ARRAY_RECORD_BYTES);
-                        setRecordMark(heapBase, calleeArgumentsArray, 0);
-                        setRecordFlags(heapBase, calleeArgumentsArray, 0);
-                        setArrayPrototype(heapBase,
-                            calleeArgumentsArray,
-                            valueCellReference(0, vectorCellAddress(
-                                heapBase, stringSupport,
-                                RuntimeSupportLayout.OBJECT_PROTOTYPE)));
-                        setArrayPropertyHead(heapBase,
-                            calleeArgumentsArray,
-                            calleeArgumentsVector + RecordLayout.VECTOR_CELLS +
-                            bytecodeArgumentCount * RecordLayout.VALUE_CELL_BYTES);
-                        setArrayElements(heapBase, calleeArgumentsArray,
-                                         calleeArgumentsVector);
-                        setArrayLength(heapBase, calleeArgumentsArray, bytecodeArgumentCount);
-                        setArrayHasIndexedDescriptors(heapBase, calleeArgumentsArray, 0);
-                        if (bytecodeArgumentCount > 0) setArrayHasIndexedDescriptors(heapBase, calleeArgumentsArray, 1);
-                        setArrayReserved(heapBase,
-                                         calleeArgumentsArray,
-                                         calleeEnvironment);
-                        if (calleeStrictArguments !== 0) {
-                            setArrayReserved(heapBase, calleeArgumentsArray,
-                                RecordLayout.ARGUMENTS_UNMAPPED_ENVIRONMENT);
-                        }
-                        setRecordType(heapBase, calleeArgumentsVector,
-                                      RecordLayout.HEAP_TYPE_VALUE_VECTOR);
-                        setRecordSize(heapBase, calleeArgumentsVector,
-                            RecordLayout.VECTOR_CELLS + bytecodeArgumentCount *
-                            RecordLayout.VALUE_CELL_BYTES);
-                        setRecordMark(heapBase, calleeArgumentsVector, 0);
-                        setRecordFlags(heapBase,
-                                       calleeArgumentsVector, 0);
-                        setVectorLength(heapBase,
-                                        calleeArgumentsVector,
-                                        bytecodeArgumentCount);
-                        setVectorCapacity(heapBase,
-                                          calleeArgumentsVector,
-                                          bytecodeArgumentCount);
-                        var copyArgumentIndex = 0;
-                        while (copyArgumentIndex <
-                               bytecodeArgumentCount) {
-                            var copiedArgumentSource = callArgumentSourceCellKernel(
-                                heapBase, state, bytecodeArgumentVector, bytecodeArgumentOffset,
-                                registerAddress, copyArgumentIndex, bytecodeArgumentsAreValues,
-                                explicitArgumentCell, applyValuesArray);
-                            var copiedArgumentTarget = heapBase +
-                                calleeArgumentsVector + RecordLayout.VECTOR_CELLS +
-                                copyArgumentIndex * RecordLayout.VALUE_CELL_BYTES;
-                            copyValueCell(copiedArgumentTarget, copiedArgumentSource);
-                            copyArgumentIndex = copyArgumentIndex + 1;
-                        }
-                        var calleeProperty = calleeArgumentsVector +
-                            RecordLayout.VECTOR_CELLS + bytecodeArgumentCount *
-                            RecordLayout.VALUE_CELL_BYTES;
-                        var lengthProperty = calleeProperty +
-                            RecordLayout.PROPERTY_RECORD_BYTES;
-                        var initializedCalleeProperty =
-                            initializeDataPropertyKernel(
-                                heapBase, calleeProperty, lengthProperty,
-                                vectorCellAddress(heapBase, stringSupport,
-                                    RuntimeSupportLayout.ARGUMENTS_CALLEE_KEY),
-                                PROPERTY_ATTRIBUTE_WRITABLE |
-                                    PROPERTY_ATTRIBUTE_CONFIGURABLE,
-                                RecordLayout.VALUE_TAG_REFERENCE, bytecodeCallable);
-                        var initializedLengthProperty =
-                            initializeDataPropertyKernel(
-                                heapBase, lengthProperty, 0,
-                                vectorCellAddress(heapBase, stringSupport,
-                                    RuntimeSupportLayout.ARGUMENTS_LENGTH_KEY),
-                                PROPERTY_ATTRIBUTE_WRITABLE |
-                                    PROPERTY_ATTRIBUTE_CONFIGURABLE,
-                                VALUE_TAG_INT32, 0);
-                        setValueCellInt32(propertyValueCellAddress(
-                            heapBase, lengthProperty), bytecodeArgumentCount);
-                        if (calleeStrictArguments !== 0) {
-                            var callerProperty = lengthProperty + RecordLayout.PROPERTY_RECORD_BYTES;
-                            var argumentsThrower = valueCellReference(0,
-                                vectorCellAddress(heapBase, stringSupport,
-                                    RuntimeSupportLayout.STRICT_ARGUMENTS_THROWER));
-                            initializedCalleeProperty = initializeRestrictedPropertyKernel(
-                                heapBase, calleeProperty, lengthProperty,
-                                vectorCellAddress(heapBase, stringSupport,
-                                    RuntimeSupportLayout.ARGUMENTS_CALLEE_KEY), argumentsThrower);
-                            initializedCalleeProperty = initializeRestrictedPropertyKernel(
-                                heapBase, callerProperty, calleeProperty,
-                                vectorCellAddress(heapBase, stringSupport,
-                                    RuntimeSupportLayout.CALLER_KEY), argumentsThrower);
-                            setArrayPropertyHead(heapBase, calleeArgumentsArray, callerProperty);
-                        }
-                    }
-                    setRecordType(heapBase, calleeFrame, RecordLayout.HEAP_TYPE_FRAME);
-                    if (calleeFrameReused === 0) {
-                        setRecordSize(
-                            heapBase, calleeFrame, calleeFrameBytes);
-                    }
-                    setRecordMark(heapBase, calleeFrame, 0);
-                    var calleeFrameFlags = FRAME_FLAG_NATIVE_CALL;
-                    if (callOperation === 2) {
-                        calleeFrameFlags = FRAME_FLAG_NATIVE_CONSTRUCT;
-                    }
-                    setRecordFlags(heapBase, calleeFrame, calleeFrameFlags);
-                    setFrameProgram(heapBase, calleeFrame, calleeProgram);
-                    setFrameEnvironment(
-                        heapBase, calleeFrame, calleeEnvironment);
-                    setFrameCaller(heapBase, calleeFrame, frame);
-                    setFramePC(heapBase, calleeFrame, 0);
-                    setFrameReturnSlot(
-                        heapBase, calleeFrame, callTargetIndex);
-                    setFrameRegisterCount(
-                        heapBase, calleeFrame, calleeRegisterCount);
-                    setFrameHandler(heapBase, calleeFrame, 0);
-                    var calleeContext = functionHomeContext(
-                        heapBase, bytecodeCallable);
-                    if (calleeContext === 0) calleeContext = currentContext;
-                    setFrameContext(heapBase, calleeFrame, calleeContext);
-                    setContextActiveFrame(
-                        heapBase, calleeContext, calleeFrame);
-                    copyProgramRegisterTemplateKernel(heapBase, calleeProgram,
-                        frameRegisterCellAddress(heapBase, calleeFrame, 0));
-                    var calleeParameterSlots = programParameterSlots(
-                        heapBase, calleeProgram);
-                    var calleeParameterCount = integerVectorLength(heapBase, calleeParameterSlots);
-                    var initializeParameter = 0;
-                    while (initializeParameter < calleeParameterCount) {
-                        var parameterSlot = integerVectorValue(heapBase,
-                            calleeParameterSlots, initializeParameter);
-                        var parameterTarget = 0;
-                        if (calleeBindingRegisters === 0) {
-                            parameterTarget = heapBase +
-                                calleeEnvironment + RecordLayout.ENVIRONMENT_CELLS +
-                                parameterSlot * RecordLayout.VALUE_CELL_BYTES;
-                        } else {
-                            var parameterRegister = integerVectorValue(heapBase,
-                                calleeBindingRegisters, parameterSlot);
-                            parameterTarget = heapBase + calleeFrame +
-                                RecordLayout.FRAME_REGISTERS + parameterRegister *
-                                RecordLayout.VALUE_CELL_BYTES;
-                        }
-                        if (initializeParameter < bytecodeArgumentCount) {
-                            var parameterSource = callArgumentSourceCellKernel(
-                                heapBase, state, bytecodeArgumentVector, bytecodeArgumentOffset,
-                                registerAddress, initializeParameter, bytecodeArgumentsAreValues,
-                                explicitArgumentCell, applyValuesArray);
-                            copyValueCell(parameterTarget, parameterSource);
-                        } else {
-                            setValueCellUndefined(parameterTarget);
-                        }
-                        initializeParameter = initializeParameter + 1;
-                    }
-                    var thisSlot = programThisSlot(
-                        heapBase, calleeProgram);
-                    if (thisSlot >= 0) {
-                    var thisTarget = 0;
-                    if (calleeBindingRegisters === 0) {
-                        if (calleeNeedsArguments === 1) {
-                            var argumentsSlot = programArgumentsSlot(
-                                heapBase, calleeProgram);
-                            var argumentsTarget = heapBase +
-                                calleeEnvironment + RecordLayout.ENVIRONMENT_CELLS +
-                                argumentsSlot * RecordLayout.VALUE_CELL_BYTES;
-                            store32(argumentsTarget,
-                                    RecordLayout.VALUE_TAG_REFERENCE);
-                            store32(argumentsTarget + RecordLayout.VALUE_CELL_LOW,
-                                    calleeArgumentsArray);
-                            store32(argumentsTarget + RecordLayout.VALUE_CELL_HIGH,
-                                    0);
-                            store32(argumentsTarget + RecordLayout.VALUE_CELL_AUX, 0);
-                        }
-                        thisTarget = heapBase + calleeEnvironment +
-                            RecordLayout.ENVIRONMENT_CELLS + thisSlot *
-                            RecordLayout.VALUE_CELL_BYTES;
-                    } else {
-                        if (calleeNeedsArguments === 1) {
-                            var registerArgumentsSlot =
-                                programArgumentsSlot(
-                                    heapBase, calleeProgram);
-                            var argumentsRegister = integerVectorValue(heapBase,
-                                calleeBindingRegisters, registerArgumentsSlot);
-                            var registerArgumentsTarget = heapBase +
-                                calleeFrame + RecordLayout.FRAME_REGISTERS +
-                                argumentsRegister * RecordLayout.VALUE_CELL_BYTES;
-                            store32(registerArgumentsTarget,
-                                    RecordLayout.VALUE_TAG_REFERENCE);
-                            store32(registerArgumentsTarget +
-                                    RecordLayout.VALUE_CELL_LOW,
-                                    calleeArgumentsArray);
-                            store32(registerArgumentsTarget +
-                                    RecordLayout.VALUE_CELL_HIGH, 0);
-                            store32(registerArgumentsTarget +
-                                    RecordLayout.VALUE_CELL_AUX, 0);
-                        }
-                        var thisRegister = integerVectorValue(heapBase,
-                            calleeBindingRegisters, thisSlot);
-                        thisTarget = heapBase + calleeFrame +
-                            RecordLayout.FRAME_REGISTERS + thisRegister *
-                            RecordLayout.VALUE_CELL_BYTES;
-                    }
-                    var receiverIndex = -1;
-                    var thisSource = bytecodeThisSource;
-                    var strictThisBinding = 0;
+                }
+                if (calleeNeedsArguments === 1) {
+                    setRecordType(heapBase, calleeArgumentsArray,
+                                  RecordLayout.HEAP_TYPE_ARRAY);
+                    setRecordSize(heapBase, calleeArgumentsArray,
+                                  ARRAY_RECORD_BYTES);
+                    setRecordMark(heapBase, calleeArgumentsArray, 0);
+                    setRecordFlags(heapBase, calleeArgumentsArray, 0);
+                    setArrayPrototype(heapBase,
+                        calleeArgumentsArray,
+                        valueCellReference(0, vectorCellAddress(
+                            heapBase, stringSupport,
+                            RuntimeSupportLayout.OBJECT_PROTOTYPE)));
+                    setArrayPropertyHead(heapBase,
+                        calleeArgumentsArray,
+                        calleeArgumentsVector + RecordLayout.VECTOR_CELLS +
+                        bytecodeArgumentCount * RecordLayout.VALUE_CELL_BYTES);
+                    setArrayElements(heapBase, calleeArgumentsArray,
+                                     calleeArgumentsVector);
+                    setArrayLength(heapBase, calleeArgumentsArray, bytecodeArgumentCount);
+                    setArrayHasIndexedDescriptors(heapBase, calleeArgumentsArray, 0);
+                    if (bytecodeArgumentCount > 0) setArrayHasIndexedDescriptors(heapBase, calleeArgumentsArray, 1);
+                    setArrayReserved(heapBase,
+                                     calleeArgumentsArray,
+                                     calleeEnvironment);
                     if (calleeStrictArguments !== 0) {
-                        strictThisBinding = 1;
+                        setArrayReserved(heapBase, calleeArgumentsArray,
+                            RecordLayout.ARGUMENTS_UNMAPPED_ENVIRONMENT);
                     }
-                    if (callOperation === 2) {
-                        thisSource = frameRegisterCellAddress(
-                            heapBase, frame, callTargetIndex);
-                    } else if (explicitReceiverCell !== 0) {
-                        thisSource = explicitReceiverCell;
-                    } else if (bytecodeApplyForwarding === 0) {
-                        receiverIndex = load32(
-                            bytecodeAddress +
-                            (pc + THIRD_OPERAND) * WORD_BYTES);
-                        if (receiverIndex >= 0) {
-                            thisSource = registerAddress +
-                                receiverIndex * RecordLayout.VALUE_CELL_BYTES;
-                        }
+                    setRecordType(heapBase, calleeArgumentsVector,
+                                  RecordLayout.HEAP_TYPE_VALUE_VECTOR);
+                    setRecordSize(heapBase, calleeArgumentsVector,
+                        RecordLayout.VECTOR_CELLS + bytecodeArgumentCount *
+                        RecordLayout.VALUE_CELL_BYTES);
+                    setRecordMark(heapBase, calleeArgumentsVector, 0);
+                    setRecordFlags(heapBase,
+                                   calleeArgumentsVector, 0);
+                    setVectorLength(heapBase,
+                                    calleeArgumentsVector,
+                                    bytecodeArgumentCount);
+                    setVectorCapacity(heapBase,
+                                      calleeArgumentsVector,
+                                      bytecodeArgumentCount);
+                    var copyArgumentIndex = 0;
+                    while (copyArgumentIndex <
+                           bytecodeArgumentCount) {
+                        var copiedArgumentSource = callArgumentSourceCellKernel(
+                            heapBase, state, argumentSource, argumentMode,
+                            bytecodeArgumentOffset, registerAddress, copyArgumentIndex);
+                        var copiedArgumentTarget = heapBase +
+                            calleeArgumentsVector + RecordLayout.VECTOR_CELLS +
+                            copyArgumentIndex * RecordLayout.VALUE_CELL_BYTES;
+                        copyValueCell(copiedArgumentTarget, copiedArgumentSource);
+                        copyArgumentIndex = copyArgumentIndex + 1;
                     }
-                    if (thisSource !== 0) {
-                        var thisSourceTag = load32(thisSource);
-                        var copyThisSource = 0;
-                        var thisBindingSet = 0;
-                        if (receiverNeedsBoxing === 1) {
-                            setValueCellReference(thisTarget, boxedReceiver);
-                            thisBindingSet = 1;
-                        } else if (strictThisBinding === 1) {
-                            copyThisSource = 1;
-                        } else if (thisSourceTag !== VALUE_TAG_UNDEFINED) {
-                            if (thisSourceTag !== VALUE_TAG_NULL) {
-                                copyThisSource = 1;
-                            }
-                        }
-                        if (copyThisSource === 1) {
-                            store32(thisTarget, thisSourceTag);
-                            store32(thisTarget + RecordLayout.VALUE_CELL_LOW,
-                                load32(thisSource + RecordLayout.VALUE_CELL_LOW));
-                            store32(thisTarget + RecordLayout.VALUE_CELL_HIGH,
-                                load32(thisSource + RecordLayout.VALUE_CELL_HIGH));
-                            store32(thisTarget + RecordLayout.VALUE_CELL_AUX,
-                                load32(thisSource + RecordLayout.VALUE_CELL_AUX));
-                        } else thisSource = 0;
-                        if (thisBindingSet === 1) thisSource = thisTarget;
+                    var calleeProperty = calleeArgumentsVector +
+                        RecordLayout.VECTOR_CELLS + bytecodeArgumentCount *
+                        RecordLayout.VALUE_CELL_BYTES;
+                    var lengthProperty = calleeProperty +
+                        RecordLayout.PROPERTY_RECORD_BYTES;
+                    var initializedCalleeProperty =
+                        initializeDataPropertyKernel(
+                            heapBase, calleeProperty, lengthProperty,
+                            vectorCellAddress(heapBase, stringSupport,
+                                RuntimeSupportLayout.ARGUMENTS_CALLEE_KEY),
+                            PROPERTY_ATTRIBUTE_WRITABLE |
+                                PROPERTY_ATTRIBUTE_CONFIGURABLE,
+                            RecordLayout.VALUE_TAG_REFERENCE, bytecodeCallable);
+                    var initializedLengthProperty =
+                        initializeDataPropertyKernel(
+                            heapBase, lengthProperty, 0,
+                            vectorCellAddress(heapBase, stringSupport,
+                                RuntimeSupportLayout.ARGUMENTS_LENGTH_KEY),
+                            PROPERTY_ATTRIBUTE_WRITABLE |
+                                PROPERTY_ATTRIBUTE_CONFIGURABLE,
+                            VALUE_TAG_INT32, 0);
+                    setValueCellInt32(propertyValueCellAddress(
+                        heapBase, lengthProperty), bytecodeArgumentCount);
+                    if (calleeStrictArguments !== 0) {
+                        var callerProperty = lengthProperty + RecordLayout.PROPERTY_RECORD_BYTES;
+                        var argumentsThrower = valueCellReference(0,
+                            vectorCellAddress(heapBase, stringSupport,
+                                RuntimeSupportLayout.STRICT_ARGUMENTS_THROWER));
+                        initializedCalleeProperty = initializeRestrictedPropertyKernel(
+                            heapBase, calleeProperty, lengthProperty,
+                            vectorCellAddress(heapBase, stringSupport,
+                                RuntimeSupportLayout.ARGUMENTS_CALLEE_KEY), argumentsThrower);
+                        initializedCalleeProperty = initializeRestrictedPropertyKernel(
+                            heapBase, callerProperty, calleeProperty,
+                            vectorCellAddress(heapBase, stringSupport,
+                                RuntimeSupportLayout.CALLER_KEY), argumentsThrower);
+                        setArrayPropertyHead(heapBase, calleeArgumentsArray, callerProperty);
                     }
-                    if (thisSource === 0) {
-                        if (strictThisBinding === 1) {
-                            store32(thisTarget, VALUE_TAG_UNDEFINED);
-                            store32(thisTarget + RecordLayout.VALUE_CELL_LOW, 0);
-                        } else {
-                            store32(thisTarget, RecordLayout.VALUE_TAG_REFERENCE);
-                            store32(thisTarget + RecordLayout.VALUE_CELL_LOW,
-                                contextGlobal(heapBase, calleeContext));
-                        }
-                        store32(thisTarget + RecordLayout.VALUE_CELL_HIGH, 0);
-                        store32(thisTarget + RecordLayout.VALUE_CELL_AUX, 0);
-                    }
-                    }
-                    var callerAdvance = explicitCallerAdvance;
-                    if (callerAdvance === 0) {
-                        callerAdvance = FIVE_WORD_INSTRUCTION;
-                        if (callOperation === 2) {
-                            callerAdvance = FOUR_WORD_INSTRUCTION;
-                        }
-                    }
-                    setFramePC(heapBase, frame, pc + callerAdvance);
-                    setEngineHeapBump(
-                        heapBase, state, bytecodeAllocationEnd);
-                    setEngineCurrentFrame(
-                        heapBase, state, calleeFrame);
-                    bytecodeCallHandled = 1;
                 }
+                if (calleeFrameReused === 0) {
+                    setRecordSize(
+                        heapBase, calleeFrame, calleeFrameBytes);
+                }
+                setEngineHeapBump(heapBase, state, bytecodeAllocationEnd);
+                if (callOperation === CALL_OPERATION_CONSTRUCT) {
+                    receiverToNormalize = frameRegisterCellAddress(heapBase, frame, callTargetIndex);
+                }
+                return enterBytecodeFrameKernel(heapBase, state, frame, calleeFrame,
+                    calleeProgram, calleeEnvironment, calleeContext,
+                    callTargetIndex, pc + callerAdvance, calleeFrameFlags,
+                    argumentSource, argumentMode, bytecodeArgumentOffset, bytecodeArgumentCount,
+                    registerAddress, receiverToNormalize, boxedReceiver, calleeArgumentsArray);
             }
         }
-        return bytecodeCallHandled;
+        return 0;
+    }
+
+    function callBindingCellKernel(heapBase, frame, environment, registers, slot) {
+        if (registers === 0) return environmentCellAddress(heapBase, environment, slot);
+        return frameRegisterCellAddress(heapBase, frame, integerVectorValue(heapBase, registers, slot));
+    }
+
+    /* One entry operation for both a borrowed cached frame and a freshly
+     * allocated frame. Sources are already validated and this phase cannot
+     * allocate, call guest code or collect. Publish the active frame last. */
+    function enterBytecodeFrameKernel(heapBase, state, caller, frame, program,
+            environment, context, destination, continuationPC, frameFlags,
+            source, sourceMode, sourceOffset, argumentCount, callerRegisters,
+            receiver, boxedReceiver, argumentsArray) {
+        /* Cached frames are FREE records until acquired. Restore their type
+         * before publishing them, just as for the allocating entry route. */
+        setRecordType(heapBase, frame, RecordLayout.HEAP_TYPE_FRAME);
+        setRecordMark(heapBase, frame, 0);
+        setRecordFlags(heapBase, frame, frameFlags);
+        setFrameProgram(heapBase, frame, program);
+        setFrameEnvironment(heapBase, frame, environment);
+        setFrameCaller(heapBase, frame, caller);
+        setFramePC(heapBase, frame, 0);
+        setFrameReturnSlot(heapBase, frame, destination);
+        setFrameRegisterCount(heapBase, frame, programRegisterCount(heapBase, program));
+        setFrameHandler(heapBase, frame, 0);
+        setFrameContext(heapBase, frame, context);
+        copyProgramRegisterTemplateKernel(heapBase, program,
+            frameRegisterCellAddress(heapBase, frame, 0));
+        var bindings = programBindingRegisters(heapBase, program);
+        var parameters = programParameterSlots(heapBase, program);
+        var parameterCount = integerVectorLength(heapBase, parameters);
+        var index = 0;
+        while (index < parameterCount) {
+            var target = callBindingCellKernel(heapBase, frame, environment, bindings,
+                integerVectorValue(heapBase, parameters, index));
+            if (index < argumentCount) {
+                var value = callArgumentSourceCellKernel(heapBase, state,
+                    source, sourceMode, sourceOffset, callerRegisters, index);
+                copyValueCell(target, value);
+            } else setValueCellUndefined(target);
+            index++;
+        }
+        var thisSlot = programThisSlot(heapBase, program);
+        if (thisSlot >= 0) {
+            if (argumentsArray !== 0) {
+                setValueCellReference(callBindingCellKernel(heapBase, frame, environment, bindings,
+                    programArgumentsSlot(heapBase, program)), argumentsArray);
+            }
+            var thisTarget = callBindingCellKernel(heapBase, frame, environment, bindings, thisSlot);
+            var strict = programFlags(heapBase, program) & PROGRAM_FLAG_STRICT;
+            if (boxedReceiver !== 0) setValueCellReference(thisTarget, boxedReceiver);
+            else if (receiver === 0) {
+                if (strict !== 0) setValueCellUndefined(thisTarget);
+                else setValueCellReference(thisTarget, contextGlobal(heapBase, context));
+            } else {
+                var tag = valueCellTag(0, receiver);
+                if (strict === 0 && (tag === VALUE_TAG_UNDEFINED || tag === VALUE_TAG_NULL)) {
+                    setValueCellReference(thisTarget, contextGlobal(heapBase, context));
+                } else copyValueCell(thisTarget, receiver);
+            }
+        }
+        setFramePC(heapBase, caller, continuationPC);
+        setContextActiveFrame(heapBase, context, frame);
+        setEngineCurrentFrame(heapBase, state, frame);
+        return 1;
     }
 
     /* [[BoundTargetFunction]], [[BoundThis]] and [[BoundArgs]] live together
@@ -5783,15 +5712,14 @@
     /* One source reader for parameters and observable arguments objects.
      * Values may come from caller registers, an explicit single cell, or a
      * validated array list (including mapped arguments and sparse data slots). */
-    function callArgumentSourceCellKernel(heapBase, state, vector, offset,
-            registers, index, values, singleCell, list) {
-        if (values === 0) {
-            var descriptor = vectorCellAddress(heapBase, vector, index + offset);
+    function callArgumentSourceCellKernel(heapBase, state, source, mode, offset, registers, index) {
+        if (mode === CallArgumentMode.REGISTERS) {
+            var descriptor = vectorCellAddress(heapBase, source, index + offset);
             return valueCellAddress(0, registers, valueCellInt32(0, descriptor));
         }
-        if (list !== 0) return simpleApplyElementCellKernel(heapBase, state, list, index);
-        if (singleCell !== 0) return singleCell;
-        return vectorCellAddress(heapBase, vector, index + offset);
+        if (mode === CallArgumentMode.ARRAY) return simpleApplyElementCellKernel(heapBase, state, source, index);
+        if (mode === CallArgumentMode.SINGLE_CELL) return source;
+        return vectorCellAddress(heapBase, source, index + offset);
     }
 
     function applyNativeIntrinsicKernel(heapBase, state, frame,
@@ -6612,7 +6540,7 @@
                 isErrorConstructor = 1;
             }
         }
-        if (callOperation === 2) {
+        if (callOperation === CALL_OPERATION_CONSTRUCT) {
             var constructible = isErrorConstructor;
             if (intrinsicId === NativeIntrinsics.DATE_CONSTRUCTOR) constructible = 1;
             else if (intrinsicId === NativeIntrinsics.BOUND_FUNCTION) constructible = 1;
@@ -6621,6 +6549,7 @@
             else if (intrinsicId === NativeIntrinsics.REGEXP_CONSTRUCTOR) constructible = 1;
             else if (intrinsicId === NativeIntrinsics.BUFFER_CONSTRUCTOR) constructible = 1;
             else if (intrinsicId === NativeIntrinsics.OBJECT_CONSTRUCTOR) constructible = 1;
+            else if (intrinsicId === NativeIntrinsics.BOOLEAN_CONSTRUCTOR) constructible = 1;
             else if (intrinsicId === NativeIntrinsics.ARRAY_BUFFER_CONSTRUCTOR) constructible = 1;
             else if (intrinsicId === NativeIntrinsics.UINT8_CLAMPED_ARRAY_CONSTRUCTOR) constructible = 1;
             if (intrinsicId >= INTRINSIC_FIRST_TYPED_ARRAY_CONSTRUCTOR) {
@@ -6634,7 +6563,7 @@
                     heapBase, state, CALL_REJECT_INTRINSIC_CALL_FORM);
             }
         }
-        if (callOperation === 1) {
+        if (callOperation === CALL_OPERATION_CALL) {
             if (intrinsicId === NativeIntrinsics.DATE_CONSTRUCTOR) {
                 intrinsicCallValid = 0;
                 setEngineCallRejectReason(
@@ -6777,7 +6706,7 @@
             intrinsicId <= NativeIntrinsics.LAST_ERROR_CONSTRUCTOR) {
             isErrorConstructor = 1;
         }
-        if (callOperation === 1 && intrinsicId === NativeIntrinsics.DATE_CONSTRUCTOR) {
+        if (callOperation === CALL_OPERATION_CALL && intrinsicId === NativeIntrinsics.DATE_CONSTRUCTOR) {
             intrinsicCallValid = 0;
             setEngineCallRejectReason(
                 heapBase, state, CALL_REJECT_INTRINSIC_CALL_FORM);
@@ -6988,6 +6917,10 @@
             }
             if (booleanValue === 1) setValueCellTrue(intrinsicTarget);
             else setValueCellFalse(intrinsicTarget);
+            if (callOperation === CALL_OPERATION_CONSTRUCT &&
+                    boxPrimitiveKernel(heapBase, state, intrinsicTarget, intrinsicTarget, stringSupport) === 0) {
+                return unsupportedDiagnosticExitKernel(heapBase, state, frame, pc, opcode, instructions);
+            }
             intrinsicHandled = 1;
         }
         if (intrinsicId === NativeIntrinsics.DATE_NOW) {
@@ -7443,6 +7376,15 @@
                 return unsupportedDiagnosticExitKernel(
                     heapBase, state, frame, pc, opcode, instructions);
             }
+        }
+        }
+        if (intrinsicHandled === 0) {
+        if (intrinsicId === NativeIntrinsics.BOOLEAN_VALUE_OF ||
+                intrinsicId === NativeIntrinsics.BOOLEAN_TO_STRING) {
+            intrinsicHandled = booleanPrototypeCallKernel(heapBase, state, frame,
+                intrinsicTarget, registerAddress, callReceiverIndex, stringSupport, intrinsicId);
+            if (intrinsicHandled !== 0) return intrinsicHandled;
+            return unsupportedDiagnosticExitKernel(heapBase, state, frame, pc, opcode, instructions);
         }
         }
         if (intrinsicHandled === 0) {
@@ -14755,6 +14697,39 @@
         return appendStringBlockKernel(heapBase, state, prefix, right);
     }
 
+    /* Keep the complete Boolean receiver operation, including brand errors,
+     * outside the generic call dispatcher. Return its ordinary completion /
+     * unwound-exception protocol; zero leaves allocation/error diagnostics to
+     * the original callsite. No host conversion supplies these semantics. */
+    function booleanPrototypeCallKernel(heapBase, state, frame, target,
+            registers, receiverIndex, stringSupport, intrinsicId) {
+        var receiver = 0;
+        var tag = VALUE_TAG_UNDEFINED;
+        if (receiverIndex >= 0) {
+            receiver = valueCellAddress(0, registers, receiverIndex);
+            tag = valueCellTag(0, receiver);
+        }
+        if (tag === VALUE_TAG_REFERENCE) {
+            receiver = primitiveWrapperValueCellKernel(heapBase, valueCellReference(0, receiver), stringSupport);
+            if (receiver === 0) tag = VALUE_TAG_UNDEFINED;
+            else tag = valueCellTag(0, receiver);
+        }
+        if (tag !== VALUE_TAG_TRUE && tag !== VALUE_TAG_FALSE) {
+            var error = engineScratchRightAddress(heapBase, state);
+            if (allocateTypeErrorKernel(heapBase, state, error, stringSupport) === 1 &&
+                    unwindExceptionKernel(heapBase, state, frame, error) === 1) {
+                return INTRINSIC_RESULT_EXCEPTION_HANDLED;
+            }
+            return 0;
+        }
+        if (intrinsicId === NativeIntrinsics.BOOLEAN_TO_STRING) {
+            var text = RuntimeSupportLayout.FALSE_STRING;
+            if (tag === VALUE_TAG_TRUE) text = RuntimeSupportLayout.TRUE_STRING;
+            copyValueCell(target, vectorCellAddress(heapBase, stringSupport, text));
+        } else copyValueCell(target, receiver);
+        return 1;
+    }
+
     function primitiveWrapperValueCellKernel(
             heapBase, object, stringSupport) {
         var objectType = recordType(heapBase, object);
@@ -16833,6 +16808,8 @@
         setProgramSource(heapBase, program, sourceProgram);
         setProgramDebugReference(heapBase, program, debugReference);
         setProgramRegisterTemplate(heapBase, program, 0);
+        setProgramBindingIndex(heapBase, program, 0);
+        setProgramReserved(heapBase, program, 0);
         if (bindingNamesLength === 0) setProgramBindingNames(heapBase, program, 0);
         else setProgramBindingNames(heapBase, program, bindingNames);
         initializedBytes = initializeProgramCallableKernel(
@@ -16937,6 +16914,7 @@
     function prepareProgramRegisterTemplateKernel(heapBase, state, program) {
         var cached = programRegisterTemplate(heapBase, program);
         if (cached !== 0) return cached;
+        if (prepareProgramBindingIndexKernel(heapBase, state, program) === 0) return 0;
         var constants = executionProgramConstantsKernel(heapBase, state, program);
         if (constants === 0) return 0;
         var count = programRegisterCount(heapBase, program);
@@ -17096,6 +17074,8 @@
         var names = programBindingNames(heapBase, functionMetadata(heapBase, callable));
         if (names === 0 || index < 0 || index >= vectorLength(heapBase, names)) return 0;
         copyValueCell(vectorCellAddress(heapBase, names, index), nameCell);
+        setProgramBindingIndex(heapBase, functionMetadata(heapBase, callable), 0);
+        setProgramRegisterTemplate(heapBase, functionMetadata(heapBase, callable), 0);
         setValueCellReference(target, callable);
         return 1;
     }
@@ -19434,6 +19414,8 @@
             bufferCopyKernel: bufferCopyKernel,
             bufferIntrinsicKernel: bufferIntrinsicKernel,
             bytecodeCallKernel: bytecodeCallKernel,
+            enterBytecodeFrameKernel: enterBytecodeFrameKernel,
+            callBindingCellKernel: callBindingCellKernel,
             dateAddIntegerComponentKernel: dateAddIntegerComponentKernel,
             dateArgumentIntegerKernel: dateArgumentIntegerKernel,
             dateDayFromYearKernel: dateDayFromYearKernel,
@@ -19563,6 +19545,7 @@
             parseIntIntrinsicKernel: parseIntIntrinsicKernel,
             namedArrayIndexCellKernel: namedArrayIndexCellKernel,
             primitiveWrapperValueCellKernel: primitiveWrapperValueCellKernel,
+            booleanPrototypeCallKernel: booleanPrototypeCallKernel,
             programArgumentCellKernel: programArgumentCellKernel,
             programBooleanArgumentKernel: programBooleanArgumentKernel,
             programCallableKernel: programCallableKernel,
@@ -19794,6 +19777,7 @@
                     PropertyInstructionResult: PropertyInstructionResult,
                     GlobalDeclarationResult: GlobalDeclarationResult,
                     OwnDataProbeResult: OwnDataProbeResult,
+                    CallArgumentMode: CallArgumentMode,
                     HeapSizePolicy: HeapSizePolicy,
                     DescriptorFields: PropertySemantics.namespaces.DescriptorFields,
                     PropertyAttributes: PropertySemantics.namespaces.PropertyAttributes,
@@ -19906,6 +19890,7 @@
          * state before those allocations so it, and the platform-services
          * record reachable from it, participate in the ordinary root graph. */
         this.nativeFreeRegionsOwned = false;
+        this.allocatorObservedCollections = 0;
         this.borrowedFreeBlocks = null;
         this.freeIndexReuseCount = 0;
         this.freeIndexRebuildCount = 0;
@@ -20588,7 +20573,7 @@
         var heap = this.runtime.linearHeap;
         var records = this.runtime.heapRecords;
         return this.borrowedFreeBlocks !== null &&
-            heap.freeBlocks.length === 0 && heap.bump === this.borrowedFreeBump &&
+            heap.freeBlockCount() === 0 && heap.bump === this.borrowedFreeBump &&
             records.engineHeapBump(this.stateAddress) === this.borrowedFreeBump &&
             records.engineNativeTailBump(this.stateAddress) === this.borrowedFreeBump &&
             records.engineNativeRegionActive(this.stateAddress) === 0 &&
@@ -20655,9 +20640,9 @@
              * into allocated prefixes and several retired suffixes; the
              * record graph is authoritative and avoids carrying a stale or
              * overlapping range into host allocation. */
-            if (deferIndexRebuild) heap.freeBlocks = [];
+            if (deferIndexRebuild) heap.setFreeBlocks([]);
             else if (restoreBorrowedIndex) {
-                heap.freeBlocks = borrowedBlocks;
+                heap.setFreeBlocks(borrowedBlocks);
                 heap.freeBlocksAreMaxHeap = this.borrowedFreeBlocksAreMaxHeap;
                 this.freeIndexReuseCount++;
             } else if (recoverTrackedIndex) {
@@ -20674,6 +20659,24 @@
             records.setEngineNativeAllocator(
                 this.stateAddress, 0, 0, heap.bump, heap.allocationLimit, 0, 0);
         }
+    };
+
+    NativeInterpreter.prototype.reconcileAllocatorAfterNativeCollection = function () {
+        var heap = this.runtime.linearHeap;
+        /* A caller that removed the native allocation provider needs a real
+         * portable index. Otherwise all allocations still enter the owner;
+         * reservePortableRecord releases/rebuilds on a failed native reserve. */
+        if (heap.recordAllocationProvider !== this) {
+            this.releaseAllocatorOwnership();
+            return;
+        }
+        heap.setFreeBlocks([]);
+        this.borrowedFreeBlocks = null;
+        this.runtime.heapSweeper.invalidateFreeIndexScratch(true);
+        this.allocatorObservedCollections =
+            this.runtime.heapRecords.engineGCCollections(this.stateAddress);
+        /* Keep borrowedFreeCollections unchanged: a later real ownership
+         * release must not restore or trust an index from before collection. */
     };
 
     NativeInterpreter.prototype.acquireAllocatorOwnership = function () {
@@ -20694,6 +20697,7 @@
         }
         /* A runtime without collector scratch storage retains the ordinary
          * implementation. Both paths have identical ordering and ownership. */
+        if (!handoff) heap.materializeFreeBlocks();
         while (!handoff && index < heap.freeBlocks.length) {
             var address = heap.freeBlocks[index++];
             var size = heap.freeRecordSize(address);
@@ -20709,12 +20713,16 @@
          * native allocation ignores. The borrowed copy is dormant: only an
          * unchanged-domain certificate permits reuse on return. All other
          * handoffs reconstruct the index from authoritative headers. */
-        this.borrowedFreeBlocks = heap.freeBlocks;
+        /* Sorting consumed a deferred vector in place. There is no dormant
+         * array to restore in that case: release recovers the tracked region
+         * chains instead of pretending an empty mirror is a complete index. */
+        this.borrowedFreeBlocks = handoff && handoff.consumedDeferred ? null : heap.freeBlocks;
         this.borrowedFreeBlocksAreMaxHeap = heap.freeBlocksAreMaxHeap;
         this.borrowedFreeBump = heap.bump;
         this.borrowedFrameHead = this.runtime.heapRecords.engineFreeFrame(this.stateAddress);
         this.borrowedFreeCollections = this.runtime.heapRecords.engineGCCollections(this.stateAddress);
-        heap.freeBlocks = [];
+        this.allocatorObservedCollections = this.borrowedFreeCollections;
+        heap.setFreeBlocks([]);
         heap.freeBlocksAreMaxHeap = false;
         /* Canonicalize ownership-transfer order across hosts. Native size
          * bins do not require a sorted region chain, but deterministic ties
@@ -20896,12 +20904,12 @@
             this.runtime.noteNativeHeapBump(nativeTailBump);
         }
         if (this.runtime.verifyNativeHeap) records.verifyNativeFreeIndex(this.stateAddress);
-        /* Internal native collection can coalesce portable free records too.
-         * Reconcile the derived index before returning to any portable code,
-         * not merely on a later CALL. No pre-collection index may allocate. */
+        /* Collection invalidates portable mirrors, not the native allocator's
+         * ownership. Reconcile immediately without exporting and then
+         * re-importing every free span between native execution slices. */
         if (this.nativeFreeRegionsOwned && records.engineGCCollections(this.stateAddress) !==
-                this.borrowedFreeCollections) {
-            this.releaseAllocatorOwnership();
+                this.allocatorObservedCollections) {
+            this.reconcileAllocatorAfterNativeCollection();
         }
         if (this.runtime.verifyNativeHeap) {
             heap.visitRecords(function () {});

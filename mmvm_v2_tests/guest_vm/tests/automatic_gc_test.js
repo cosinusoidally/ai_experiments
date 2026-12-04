@@ -54,7 +54,7 @@
         if (reuseVM.runtime.collectionCount < 10) {
             throw new Error("record reuse test did not trigger repeated collections");
         }
-        if (!reuseVM.runtime.linearHeap.freeBlocks.length) {
+        if (!reuseVM.runtime.linearHeap.freeBlockCount()) {
             throw new Error("automatic GC did not return records to the guest heap");
         }
         reuseVM.run(

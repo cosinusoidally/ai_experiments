@@ -23,6 +23,19 @@
         if (leftBytes === rightBytes && left > right) return 1;
         return 0;
     }
+    /* An index entry is an ordinary free record, never a cached frame or a
+     * protected region. Both publication and acquisition validate that same
+     * domain before consuming its header. Negative means malformed input. */
+    function ordinaryFreeRegionBytesKernel(heapBase, heapBump, address) {
+        if (address < HEAP_FIRST_RECORD || address > heapBump - RECORD_HEADER_BYTES ||
+                (address & RECORD_ALIGNMENT_MASK) !== 0) return -1;
+        if (recordType(heapBase, address) !== HEAP_TYPE_FREE ||
+                recordFlags(heapBase, address) !== 0) return -1;
+        var bytes = recordSize(heapBase, address);
+        if (bytes < RECORD_HEADER_BYTES || (bytes & RECORD_ALIGNMENT_MASK) !== 0 ||
+                bytes > heapBump - address) return -1;
+        return bytes;
+    }
     function siftHandoffRegionsKernel(heapBase, output, rootIndex, length) {
         var root = rootIndex;
         var value = handoffRegionAtKernel(heapBase, output, root);
@@ -55,13 +68,8 @@
         var smallHead = 0;
         while (index < count) {
             var address = handoffRegionAtKernel(heapBase, output, index);
-            if (address < HEAP_FIRST_RECORD || address > heapBump - RECORD_HEADER_BYTES ||
-                    (address & RECORD_ALIGNMENT_MASK) !== 0) return -1;
-            if (recordType(heapBase, address) !== HEAP_TYPE_FREE ||
-                    recordFlags(heapBase, address) !== 0) return -1;
-            var bytes = recordSize(heapBase, address);
-            if (bytes < RECORD_HEADER_BYTES || (bytes & RECORD_ALIGNMENT_MASK) !== 0 ||
-                    bytes > heapBump - address) return -1;
+            var bytes = ordinaryFreeRegionBytesKernel(heapBase, heapBump, address);
+            if (bytes < 0) return -1;
             if (bytes >= minimumBytes) {
                 setHandoffRegionAtKernel(heapBase, output, largeCount, address);
                 largeCount = largeCount + 1;
@@ -119,6 +127,26 @@
     }
     function freeIndexEntryKernel(heapBase, output, index) {
         return load32(heapBase + output + (OUTPUT_FIRST_ADDRESS_WORD + index) * WORD_BYTES);
+    }
+    /* The caller stages its exact index, in its existing order. Derive only
+     * the summary; do not sort, link, allocate or change a heap record here. */
+    function summarizeFreeIndexKernel(heapBase, heapBump, output, outputLimit, count) {
+        if (count < 0 || output < 0 ||
+                output + (OUTPUT_FIRST_ADDRESS_WORD + count) * WORD_BYTES > outputLimit) return -1;
+        var bytes = 0, largest = 0, index = 0;
+        while (index < count) {
+            var size = ordinaryFreeRegionBytesKernel(heapBase, heapBump,
+                freeIndexEntryKernel(heapBase, output, index));
+            if (size < 0) return -1;
+            bytes = bytes + size;
+            if (size > largest) largest = size;
+            index = index + 1;
+        }
+        setFreeIndexCountKernel(heapBase, output, count);
+        setFreeIndexBumpKernel(heapBase, output, heapBump);
+        setFreeIndexBytesKernel(heapBase, output, bytes);
+        setFreeIndexLargestBytesKernel(heapBase, output, largest);
+        return count;
     }
     function recoverTrackedFreeBlocksKernel(heapBase, heapBump, output, outputLimit,
                                             freeHead, retiredHead, remainder, count) {
@@ -186,6 +214,8 @@
         setFreeIndexLargestBytesKernel: setFreeIndexLargestBytesKernel,
         setFreeIndexEntryKernel: setFreeIndexEntryKernel,
         freeIndexEntryKernel: freeIndexEntryKernel,
+        ordinaryFreeRegionBytesKernel: ordinaryFreeRegionBytesKernel,
+        summarizeFreeIndexKernel: summarizeFreeIndexKernel,
         recoverTrackedFreeBlocksKernel: recoverTrackedFreeBlocksKernel,
         handoffRegionAtKernel: handoffRegionAtKernel,
         setHandoffRegionAtKernel: setHandoffRegionAtKernel,

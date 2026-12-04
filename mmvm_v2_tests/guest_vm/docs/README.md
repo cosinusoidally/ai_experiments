@@ -7,7 +7,17 @@ the code does, not the intended endpoint of the earlier plans. Update these
 documents alongside implementation changes.
 Source definitions remain the final authority for binary layouts and flags.
 
-The current native interpreter uses contract **130**. Large program bytecode
+The working native interpreter uses contract **153**; the last completed
+acceptance matrix is contract 150. Contracts 151/152 add a traced program-owned
+binding-name index, shared frame entry and native Boolean prototype methods.
+Contract 153 adds deferred free-index materialization and preserves native
+allocator authority across native collections, invalidating old mirrors.
+See [binding indexes](binding-name-index.md),
+[call entry](call-setup-refactor.md) and the separately scoped measurements in
+[the performance work log](../../PERFORMANCE_WORK_2026-12-03.md). Do not infer
+full acceptance from the current contract number.
+
+Since contract 130, large program bytecode
 and constants use traced, budgeted backing storage without changing the inner
 dispatch loop; small programs remain inline. Compiler source locations and
 call-register metadata use bounded scalar pages, and native free-space bins
@@ -64,6 +74,8 @@ Start here:
    modes, ownership boundaries and where to look in the code.
 2. [Heap and data structures](data-structures.md): values, objects, property
    indexes, strings, arrays, environments, programs, frames and buffers.
+   [Binding-name indexes](binding-name-index.md) details the optional
+   program-owned index used for larger declarative scopes.
 3. [Execution and collection](execution-and-gc.md): dispatch, calls, yielding,
    exceptions, root publication, allocator ownership and GC.
 4. [Compilation](compilation.md): guest JavaScript to bytecode, and kernel
@@ -87,7 +99,10 @@ Design and acceptance checklist:
 - [cscript bootstrap assessment and benchmark](cscript-bootstrap-benchmark.md):
   Microsoft JScript 5.7 checks, bounded cross-host measurements, WSH adapter
   requirements and mandatory snapshot/executable byte identity. The cscript
-  build adapter is not implemented yet; only the benchmark runs on that host.
+  thin build adapter is implemented in tools/wsh_runner.js, with sparse word
+  storage in tools/wsh_memory.js and binary conversion in tools/wsh_binary.vbs.
+  New implementation changes still require fresh cross-host identity checks;
+  reading that historical assessment is not evidence of current acceptance.
 - [Windows snapshot executable investigation and plan](windows-snapshot-plan.md):
   proposed `--win32` PE32 packaging, dual-DLL resolver, native dependency
   inventory, calling conventions, reserve/commit memory design and staged

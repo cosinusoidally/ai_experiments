@@ -124,7 +124,9 @@ function inspectExitWrapRun(originalRun) {
             var bindingNames = environmentProgram ? records.programBindingNames(environmentProgram) : 0;
             inspectExitPrint("environment " + environment + " program=" + environmentProgram +
                 " parent=" + records.environmentParent(environment) +
-                " count=" + records.environmentSlotCount(environment));
+                " count=" + records.environmentSlotCount(environment) +
+                " bindingIndex=" + (environmentProgram && typeof records.programBindingIndex === "function" ?
+                    records.programBindingIndex(environmentProgram) : 0));
             for (var bindingIndex = 0; bindingIndex < records.environmentSlotCount(environment) &&
                     bindingIndex < maximumBindings; bindingIndex++) {
                 var bindingName = bindingNames ? this.runtime.readHeapValue(

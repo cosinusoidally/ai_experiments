@@ -4075,9 +4075,10 @@
         this.booleanMethods.toString = this.makeNativeFunction("Boolean.toString",
             function (receiver) {
                 return runtime.booleanValue(receiver) ? "true" : "false";
-            });
+            }, "intrinsic", NativeIntrinsics.BOOLEAN_TO_STRING);
         this.booleanMethods.valueOf = this.makeNativeFunction("Boolean.valueOf",
-            function (receiver) { return runtime.booleanValue(receiver); });
+            function (receiver) { return runtime.booleanValue(receiver); },
+            "intrinsic", NativeIntrinsics.BOOLEAN_VALUE_OF);
         this.defineBuiltinProperty(this.booleanPrototype, "toString",
                          this.booleanMethods.toString);
         this.defineBuiltinProperty(this.booleanPrototype, "valueOf",
@@ -4529,6 +4530,8 @@
                         typeof args[2] !== "string") throw new TypeError("invalid program binding name");
                 runtime.valueCells.writeReferenceAt(runtime.heapRecords.vectorCell(names, index),
                     runtime.internStringAddress(args[2]));
+                runtime.heapRecords.setProgramBindingIndex(program.heapAddress, 0);
+                runtime.heapRecords.setProgramRegisterTemplate(program.heapAddress, 0);
                 program.bindings[index] = args[2];
                 return args[0];
             }, "intrinsic", NativeIntrinsics.PROGRAM_SET_BINDING_NAME));
@@ -6007,7 +6010,7 @@
                     (sweepResult.records === null ? "" :
                      " reclaimedRecords=" + sweepResult.records) +
                     " freeBlocks=" +
-                    this.linearHeap.freeBlocks.length + " largestFree=" +
+                    this.linearHeap.freeBlockCount() + " largestFree=" +
                     this.largestReusableBlockSize() +
                     " freeDistribution(min:count/bytes)=" +
                     freeDistribution + " markMs=" +
@@ -6072,6 +6075,7 @@
             result.bindingRegisters =
                 this.heapRecords.programBindingRegisters(address);
             result.bindingNames = this.heapRecords.programBindingNames(address);
+            result.bindingIndex = this.heapRecords.programBindingIndex(address);
             result.parameterSlots =
                 this.heapRecords.programParameterSlots(address);
             result.registerCount =

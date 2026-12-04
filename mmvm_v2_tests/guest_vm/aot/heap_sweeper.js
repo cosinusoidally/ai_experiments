@@ -30,6 +30,8 @@
     var sharedClearLinksX86 = null;
     var sharedHandoffJS = null;
     var sharedHandoffX86 = null;
+    var sharedSummaryJS = null;
+    var sharedSummaryX86 = null;
     /* One layout owner, shared by embedding and standalone compilation. */
     var CollectorLayout = HeapRecords.KernelConstants;
     var MarkStatus = {WORK_STACK_EXHAUSTED: -1, INVALID_REFERENCE: -2,
@@ -385,6 +387,7 @@
                     else if (referenceIndex === CollectorLayout.PROGRAM_DEBUG_EDGE) target = programDebugReference(heapBase, address);
                     else if (referenceIndex === CollectorLayout.PROGRAM_REGISTER_TEMPLATE_EDGE) target = programRegisterTemplate(heapBase, address);
                     else if (referenceIndex === CollectorLayout.PROGRAM_SELF_BINDING_NAME_EDGE) target = programSelfBindingName(heapBase, address);
+                    else if (referenceIndex === CollectorLayout.PROGRAM_BINDING_INDEX_EDGE) target = programBindingIndex(heapBase, address);
                     else referenceIndex = -2;
                 } else if (type === CollectorLayout.HEAP_TYPE_CONTEXT) {
                     if (referenceIndex === 0) target = contextGlobal(heapBase, address);
@@ -615,6 +618,10 @@
                 FreeIndex.functions.acquireFreeRegionsKernel,
                 FreeIndex.functions, {constantBindings: trackedBindings});
             var handoff = backend.compile(handoffIR);
+            var summaryIR = new KernelCompiler().compileGraph(
+                FreeIndex.functions.summarizeFreeIndexKernel,
+                FreeIndex.functions, {constantBindings: trackedBindings});
+            var summary = backend.compile(summaryIR);
             var clearLinksIR = new KernelCompiler().compile(
                 clearFreeRegionLinksKernel, {
                     constantBindings: CollectorLayout,
@@ -627,6 +634,7 @@
                 sharedIndexX86 = indexer;
                 sharedTrackedIndexX86 = trackedIndexer;
                 sharedHandoffX86 = handoff;
+                sharedSummaryX86 = summary;
                 sharedClearLinksX86 = linkReleaser;
             } else {
                 sharedJS = sweeper;
@@ -634,6 +642,7 @@
                 sharedIndexJS = indexer;
                 sharedTrackedIndexJS = trackedIndexer;
                 sharedHandoffJS = handoff;
+                sharedSummaryJS = summary;
                 sharedClearLinksJS = linkReleaser;
             }
         }
@@ -649,6 +658,7 @@
         this.trackedIndexer = heap.memory.nativeAddress(0) && sharedTrackedIndexX86.fn ?
                        sharedTrackedIndexX86 : sharedTrackedIndexJS;
         this.handoff = nativeMemory ? sharedHandoffX86 : sharedHandoffJS;
+        this.summary = nativeMemory ? sharedSummaryX86 : sharedSummaryJS;
         this.linkReleaser = heap.memory.nativeAddress(0) &&
             sharedClearLinksX86.fn ? sharedClearLinksX86 : sharedClearLinksJS;
     }
@@ -667,7 +677,7 @@
 
     HeapSweeper.prototype.acquireFreeRegions = function (minimumBytes) {
         var heap = this.heap, layout = FreeIndex.handoffLayout;
-        var count = heap.freeBlocks.length, output = heap.collectorStackBase;
+        var count = heap.freeBlockCount(), output = heap.collectorStackBase;
         if (!output || output + (layout.FIRST_ADDRESS_WORD + count) * Heap.WORD_BYTES >
                 heap.byteLength) return null;
         /* Scratch is outside the managed allocation domain. Retain the host
@@ -676,7 +686,8 @@
         if (!reusable && !this.publishFreeIndexScratch()) return null;
         /* The producer's address words already have the consumer layout.
          * Consume the certificate before sorting mutates those words. */
-        this.invalidateFreeIndexScratch();
+        var consumedDeferred = heap.hasDeferredFreeBlocks();
+        this.invalidateFreeIndexScratch(true);
         if (reusable) this.freeIndexScratchReuseCount++;
         var result = this.handoff.backend === "i386" ?
             this.handoff.fn(heap.memory.nativeAddress(0), heap.bump, output, count, minimumBytes) :
@@ -685,7 +696,8 @@
         return {largeHead: heap.memory.readU32Trusted(output +
                     layout.LARGE_HEAD_WORD * Heap.WORD_BYTES),
                 smallHead: heap.memory.readU32Trusted(output +
-                    layout.SMALL_HEAD_WORD * Heap.WORD_BYTES)};
+                    layout.SMALL_HEAD_WORD * Heap.WORD_BYTES),
+                consumedDeferred: consumedDeferred};
     };
 
     HeapSweeper.prototype.mark = function (generation) {
@@ -743,7 +755,7 @@
     };
 
     HeapSweeper.prototype.rebuildFreeBlocks = function () {
-        this.invalidateFreeIndexScratch();
+        this.invalidateFreeIndexScratch(true);
         var heap = this.heap;
         var count;
         if (this.indexer.backend === "i386") {
@@ -760,17 +772,14 @@
     HeapSweeper.prototype.recoverTrackedFreeBlocks = function (freeHead, retiredHead, remainder) {
         this.invalidateFreeIndexScratch();
         var heap = this.heap, layout = FreeIndex.layout;
-        var index = 0, count = heap.freeBlocks.length;
+        var count = heap.freeBlocks.length;
         if (heap.collectorStackBase + (layout.FIRST_ADDRESS_WORD + count) * Heap.WORD_BYTES > heap.byteLength) {
             this.clearFreeRegionLinks(freeHead);
             this.clearFreeRegionLinks(retiredHead);
             return this.rebuildFreeBlocks();
         }
-        while (index < count) {
-            heap.memory.writeU32(heap.collectorStackBase +
-                (layout.FIRST_ADDRESS_WORD + index) * Heap.WORD_BYTES, heap.freeBlocks[index]);
-            index++;
-        }
+        heap.memory.writeWords32LE(heap.collectorStackBase +
+            layout.FIRST_ADDRESS_WORD * Heap.WORD_BYTES, heap.freeBlocks);
         if (this.trackedIndexer.backend === "i386") {
             count = this.trackedIndexer.fn(heap.memory.nativeAddress(0), heap.bump,
                 heap.collectorStackBase, heap.byteLength, freeHead, retiredHead, remainder, count) | 0;
@@ -789,17 +798,10 @@
             heap.collectorStackBase + layout.BUMP_WORD * Heap.WORD_BYTES);
         this.reusableBytes = heap.memory.readU32Trusted(
             heap.collectorStackBase + layout.FREE_BYTES_WORD * Heap.WORD_BYTES);
-        var blocks = [];
-        var index = 0;
-        while (index < count) {
-            blocks[index] = heap.memory.readU32Trusted(
-                heap.collectorStackBase + (layout.FIRST_ADDRESS_WORD + index) * Heap.WORD_BYTES);
-            index++;
-        }
         heap.bump = rebuiltBump;
-        heap.freeBlocks = blocks;
-        heap.freeBlocksAreMaxHeap = false;
-        this.freeIndexScratch = {blocks: blocks, count: count,
+        heap.deferFreeBlocks(heap.collectorStackBase +
+            layout.FIRST_ADDRESS_WORD * Heap.WORD_BYTES, count);
+        this.freeIndexScratch = {identity: heap.freeBlockIndexIdentity(), count: count,
             bump: heap.bump, allocations: heap.allocationCount,
             largestBytes: heap.memory.readU32Trusted(heap.collectorStackBase +
                 layout.LARGEST_BYTES_WORD * Heap.WORD_BYTES)};
@@ -809,14 +811,16 @@
     /* Every scratch writer invalidates before use. Header/index publication
      * also invalidates through the allocation/bump/index-identity guards. No
      * certificate survives a marker, sweep, snapshot collector or handoff. */
-    HeapSweeper.prototype.invalidateFreeIndexScratch = function () {
+    HeapSweeper.prototype.invalidateFreeIndexScratch = function (discardDeferred) {
+        if (discardDeferred) this.heap.discardDeferredFreeBlocks();
+        else this.heap.materializeFreeBlocks();
         this.freeIndexScratch = null;
     };
 
     HeapSweeper.prototype.hasCurrentFreeIndexScratch = function () {
         var heap = this.heap, certificate = this.freeIndexScratch;
-        return !!(certificate && certificate.blocks === heap.freeBlocks &&
-            certificate.count === heap.freeBlocks.length && certificate.bump === heap.bump &&
+        return !!(certificate && certificate.identity === heap.freeBlockIndexIdentity() &&
+            certificate.count === heap.freeBlockCount() && certificate.bump === heap.bump &&
             certificate.allocations === heap.allocationCount && !heap.freeBlocksAreMaxHeap);
     };
 
@@ -829,22 +833,15 @@
         var count = heap.freeBlocks.length, output = heap.collectorStackBase;
         if (!output || output + (layout.FIRST_ADDRESS_WORD + count) * Heap.WORD_BYTES >
                 heap.byteLength) return false;
-        var largest = 0, bytes = 0, index = 0;
-        while (index < count) {
-            var address = heap.freeBlocks[index];
-            var size = heap.freeRecordSize(address);
-            if (size > largest) largest = size;
-            bytes += size;
-            heap.memory.writeU32Trusted(output +
-                (layout.FIRST_ADDRESS_WORD + index) * Heap.WORD_BYTES, address);
-            index++;
-        }
-        heap.memory.writeU32Trusted(output + layout.COUNT_WORD * Heap.WORD_BYTES, count);
-        heap.memory.writeU32Trusted(output + layout.BUMP_WORD * Heap.WORD_BYTES, heap.bump);
-        heap.memory.writeU32Trusted(output + layout.FREE_BYTES_WORD * Heap.WORD_BYTES, bytes);
-        heap.memory.writeU32Trusted(output + layout.LARGEST_BYTES_WORD * Heap.WORD_BYTES, largest);
+        heap.memory.writeWords32LE(output + layout.FIRST_ADDRESS_WORD * Heap.WORD_BYTES,
+            heap.freeBlocks);
+        var result = this.summary.backend === "i386" ?
+            this.summary.fn(heap.memory.nativeAddress(0), heap.bump, output, heap.byteLength, count) :
+            this.summary.fn(heap.memory, 0, heap.bump, output, heap.byteLength, count);
+        if (result < 0) throw new Error("invalid free record during index publication");
+        var largest = heap.memory.readU32Trusted(output + layout.LARGEST_BYTES_WORD * Heap.WORD_BYTES);
         if (!heap.freeBlocksAreMaxHeap) {
-            this.freeIndexScratch = {blocks: heap.freeBlocks, count: count,
+            this.freeIndexScratch = {identity: heap.freeBlockIndexIdentity(), count: count,
                 bump: heap.bump, allocations: heap.allocationCount, largestBytes: largest};
         }
         return true;
@@ -857,12 +854,24 @@
     HeapSweeper.prototype.verifyFreeIndexScratch = function () {
         if (!this.hasCurrentFreeIndexScratch()) return false;
         var heap = this.heap, layout = FreeIndex.layout;
+        /* Preserve the representation being checked, so debug runs exercise
+         * deferred consumption too. An existing array is an exact oracle;
+         * otherwise validate unique ordinary record identities and summaries. */
+        var deferred = heap.hasDeferredFreeBlocks();
+        var count = heap.freeBlockCount(), seen = {};
+        if (heap.memory.readU32Trusted(heap.collectorStackBase +
+                layout.COUNT_WORD * Heap.WORD_BYTES) !== count) {
+            throw new Error("free-index count summary mismatch");
+        }
         var largest = 0, index = 0;
-        while (index < heap.freeBlocks.length) {
-            var address = heap.freeBlocks[index];
+        while (index < count) {
             var staged = heap.memory.readU32Trusted(heap.collectorStackBase +
                 (layout.FIRST_ADDRESS_WORD + index) * Heap.WORD_BYTES);
-            if (staged !== address) throw new Error("free-index scratch ownership mismatch at entry " + index);
+            var address = deferred ? staged : heap.freeBlocks[index];
+            if (staged !== address || seen["$" + address] || heap.freeRecordFlags(address) !== 0) {
+                throw new Error("free-index scratch ownership mismatch at entry " + index);
+            }
+            seen["$" + address] = true;
             var bytes = heap.freeRecordSize(address);
             if (bytes > largest) largest = bytes;
             index++;

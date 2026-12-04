@@ -277,3 +277,24 @@ now completes all 12 language/Buffer programs (270 assertions), embedding,
 heap, native and predecoded interpreter, and structured compiler checks.
 The final two-launcher whole-corpus acceptance is recorded separately; this
 preflight alone is not a full Test262/ECMA/Octane result.
+
+## Boolean receiver operations (contract 152, validation pending)
+
+Boolean.prototype.valueOf and Boolean.prototype.toString have native intrinsic
+IDs and a shared receiver operation, booleanPrototypeCallKernel.
+It accepts primitive true/false or an object carrying the VM's private
+PRIMITIVE_WRAPPER flag and a boolean private value. Merely inheriting from
+Boolean.prototype does not confer that brand. The method returns a canonical
+boolean cell or a runtime-support true/false string; it does not invoke guest
+conversion hooks. An incompatible receiver takes the ordinary guest TypeError
+allocation/unwinding route. No host Boolean method supplies standalone behavior.
+Receiver decoding and exception completion live in that helper, rather than
+adding method-specific temporaries to the large generic call dispatcher.
+
+Boolean construction uses the existing truthiness operation followed by
+boxPrimitiveKernel, sharing the wrapper representation used by sloppy-this
+normalization. Ordinary Boolean(value) remains a primitive conversion. The
+existing standalone integration workload covers nested JSON booleans, boxed
+values, Boolean.prototype itself, borrowed methods and invalid receivers.
+JSON requires these general Boolean operations when unboxing, but no JSON
+special case or host serialization fallback is introduced.

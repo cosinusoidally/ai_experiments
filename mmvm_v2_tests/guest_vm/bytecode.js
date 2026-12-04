@@ -219,15 +219,44 @@
      * may still supply the historical sparse-array representation. */
     function SourceLocationTable() {
         this.compactLocations = true;
-        this.positions = new PagedTable(true);
-        this.lines = new PagedTable(true);
-        this.columns = new PagedTable(true);
-        this.filenames = new PagedTable();
+        this.positions = null;
+        this.inlinePC = 0;
+        this.inlineLine = 0;
+        this.inlineColumn = 0;
+        this.inlineFilename = null;
         this.length = 0;
     }
     SourceLocationTable.prototype.append = function (pc, location) {
         if (!location) return;
         var last = this.length - 1;
+        /* Tiny programs commonly have only one boundary. Keep its scalar
+         * data in the table itself, rather than allocating four page tables
+         * and three typed pages. Spill once a second distinct row is needed. */
+        if (!this.positions) {
+            if (last >= 0) {
+                if (this.inlineLine === location.line &&
+                        this.inlineColumn === location.column &&
+                        this.inlineFilename === location.filename) return;
+                if (pc < this.inlinePC) throw new Error("source locations must be ordered");
+            }
+            if (last < 0 || pc === this.inlinePC) {
+                this.inlinePC = pc;
+                this.inlineLine = location.line;
+                this.inlineColumn = location.column;
+                this.inlineFilename = location.filename;
+                this.length = 1;
+                return;
+            }
+            this.positions = new PagedTable(true);
+            this.lines = new PagedTable(true);
+            this.columns = new PagedTable(true);
+            this.filenames = new PagedTable();
+            this.positions.push(this.inlinePC);
+            this.lines.push(this.inlineLine);
+            this.columns.push(this.inlineColumn);
+            this.filenames.push(this.inlineFilename);
+            this.inlineFilename = null;
+        }
         if (last >= 0) {
             if (this.lines.get(last) === location.line &&
                     this.columns.get(last) === location.column &&
@@ -252,8 +281,13 @@
      * AST location objects here pinned small records throughout a large
      * consuming compilation and prevented reclaimed AST spans coalescing. */
     SourceLocationTable.prototype.locationAt = function (index) {
+        if (!this.positions) return {filename: this.inlineFilename,
+            line: this.inlineLine, column: this.inlineColumn};
         return {filename: this.filenames.get(index), line: this.lines.get(index),
             column: this.columns.get(index)};
+    };
+    SourceLocationTable.prototype.positionAt = function (index) {
+        return this.positions ? this.positions.get(index) : this.inlinePC;
     };
     op.SourceLocationTable = SourceLocationTable;
     op.recordSourceLocation = function (locations, pc, location) {
@@ -273,7 +307,7 @@
         var low = 0, high = locations.length;
         while (low < high) {
             var middle = (low + high) >>> 1;
-            if (locations.positions.get(middle) <= pc) low = middle + 1;
+            if (locations.positionAt(middle) <= pc) low = middle + 1;
             else high = middle;
         }
         return low ? locations.locationAt(low - 1) : null;
@@ -285,7 +319,7 @@
         return function (pc) {
             if (!locations) return null;
             if (locations.compactLocations) {
-                while (next < locations.length && locations.positions.get(next) <= pc) {
+                while (next < locations.length && locations.positionAt(next) <= pc) {
                     current = locations.locationAt(next++);
                 }
             } else {
@@ -301,7 +335,7 @@
         if (!locations) return;
         var index = 0, previous = null;
         while (index < locations.length) {
-            var pc = locations.compactLocations ? locations.positions.get(index) : index;
+            var pc = locations.compactLocations ? locations.positionAt(index) : index;
             var location = locations.compactLocations ? locations.locationAt(index) : locations[index];
             if (location && (!previous || previous.line !== location.line ||
                     previous.column !== location.column || previous.filename !== location.filename)) {

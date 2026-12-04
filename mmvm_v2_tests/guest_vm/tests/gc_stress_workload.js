@@ -19,6 +19,17 @@
     var evalArgumentsBefore = makeEvalArguments(40, true);
     var evalArgumentsAfter = makeEvalArguments(40, false);
 
+    /* Retain a larger declarative layout through collections and mutate its
+     * live cells via direct eval. The name index must retain layout only,
+     * never a stale activation address or a cached binding value. */
+    var bindingSource = "";
+    for (var binding = 0; binding < 64; binding++) {
+        bindingSource += "var binding" + binding + "=seed+" + binding + ";";
+    }
+    bindingSource += "return function(name,delta){return eval(name+' += delta');};";
+    var indexedBinding = Function("seed", bindingSource)(100);
+    bindingSource = null;
+
     /* Keep immutable versions of a repeatedly extended string across the
      * same collections as buffers, closures and property storage. */
     var retainedText = "", textVersions = [], branchedText = "", textKeys = {};
@@ -171,6 +182,9 @@
         }
     }
     for (var round = 0; round < rounds; round++) {
+        if (indexedBinding("binding37", 1) !== 138 + round) {
+            throw new Error("GC stress: declarative binding layout or live value was lost");
+        }
         evalArgumentsBefore.args[0] = round;
         evalArgumentsAfter.args[0] = round;
         if (evalArgumentsBefore.read() !== 42 || evalArgumentsAfter.read() !== 42) {

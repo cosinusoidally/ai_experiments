@@ -2,6 +2,25 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### Allocator-authority candidate restores pass parity, 2026-12-04
+
+- Full serial contract-153 executable: **1090 pass / 239 fail (20 timeouts
+  included) / four existing skips / zero unrun**, 518.74 s / 381604 KiB.
+  Matrix column `allocator_authority_2026_12_04` retains all 1333 outcomes.
+- Exact file comparison to accepted 150: **zero lost, zero gained, zero other
+  status changes**. The two watchdog regressions of the earlier 152 candidate
+  are restored: dictionary partitions 7/8 pass in 9118.118 / 9812.516 ms.
+  FunctionObjects/15.3.1.1-3.js passes in 9911.885 ms; it remains marginal.
+- Node overlap remains **1056 common / 162 Node-only / 34 guest-only**. This
+  is restoration and architectural cleanup, not additional language coverage.
+- Accepted 150 took 512.61 s / 381344 KiB. The current complete measurement
+  is 1.2% slower; do not describe it as a whole-suite speedup. No retry replaces
+  a raw full-run outcome; the failed earlier candidate column stays visible.
+- Native structural GC and full stock Mandreel pass on this exact image.
+  Test262, demos and independent/self-build checks are pending, so overall
+  candidate acceptance is not implied. Receipts:
+  artifacts/ecma-authority153b-ecma-full.*, -gc.* and -stock-Mandreel.*.
+
 ### Unaccepted contract-152 candidate, 2026-12-04
 
 - Complete executable run: **1088 pass / 241 fail (22 timeouts included) /

@@ -23,14 +23,22 @@ Public compiler descriptors retain their historical sparse `sourceLocations`
 array by default. `compactLocations: true` selects a compiler-owned ordered
 `Bytecode.SourceLocationTable`; `pagedTables: true` implies that choice for
 self-hosted/native adoption. Its `length` counts boundaries, not bytecode
-words. `positions`, `lines` and `columns` are dense integer PagedTables (1024
-entries per page, using Int32Array when available and ES3 arrays otherwise).
-`filenames` is a generic PagedTable of string references. The table copies
+words. Zero/one-boundary tables keep scalar PC/line/column/filename fields
+inline. A second distinct boundary spills into `positions`, `lines` and
+`columns`, dense integer PagedTables (1024 entries per page, growing from
+small Int32Array pages when available and ES3 arrays otherwise). `filenames`
+is then a generic PagedTable of string references. Use `positionAt(index)`
+and `locationAt(index)` for valid boundary indices rather than reaching into
+the optional storage. The table copies
 the scalar fields, not the AST location objects: retaining those small objects
 through a consuming compilation kept otherwise dead AST spans fragmented.
 `locationAt(index)` materializes an API result only when queried, and
 `append(pc, location)` records monotonically ordered changes. Emitting
 several instructions from one statement does not duplicate its boundary.
+The inline case avoids allocating four tables and three numeric page buffers
+for every tiny eval; it does not disable source mapping or discard function
+source. The ordered append, same-PC replacement, location cursor and
+instruction-rewrite interfaces retain the same location sequence.
 
 Do not index a location table directly. `Bytecode.findSourceLocation(table,
 pc)` accepts either representation, using a binary floor lookup for compact

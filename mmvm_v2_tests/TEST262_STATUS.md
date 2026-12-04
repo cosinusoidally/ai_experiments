@@ -1,5 +1,42 @@
 # Test262 status
 
+2026-12-04, allocator-authority checkpoint (contract 153):
+
+- Full serial source-absent executable: **3292/3292 passed**, zero failures,
+  timeouts or unrun; no corpus/harness/limit/variant-policy changes.
+- Candidate: **359.77 s / 303388 KiB**, harness **359131.471 ms**, summed
+  tests **339766.652 ms**. A nearby retained contract-150 full control also
+  passes 3292/3292: **350.66 s / 303160 KiB**, harness **349998.704 ms**,
+  summed tests **331177.121 ms**. This pair is 2.6% slower on the candidate;
+  it does not establish performance neutrality. The earlier accepted 150 run
+  was 330.73 s; that older timing difference is not attributed solely to code.
+- Both specific ECMA watchdog losses are restored; all 1333 statuses match
+  accepted 150. All eleven demo/server checks pass; corrected native GC
+  checks 30 audits / 164190 edges / 254 property / 57 binding indexes.
+- Node and js_min core each pass 15 programs / 324 assertions. Independent
+  Node/js_min and genuine self-hosted snapshots are byte-identical. Final
+  stock Octane completion is still pending, tracked in the performance log.
+- Receipts: artifacts/ecma-authority153b-test262.*, -baseline150-test262.*,
+  -apps/, -gc.*, -jsmin-core.* and -self-*.
+
+2026-12-04, unaccepted call-entry / Boolean candidate (contract 152):
+
+- Complete serial source-absent executable: **3292/3292 passed**, zero failures,
+  timeouts or unrun. Corpus, harness, variant selection and limits unchanged.
+- Process **365.34 s / 303472 KiB**, harness **364645.112 ms**, summed tests
+  **340348.849 ms**. Accepted contract 150 was 330.73 s / 303164 KiB: this
+  candidate is 10.5% slower in the recorded full runs, not performance-neutral.
+- Seven program gates and eleven demo/server gates also pass on that image.
+  GC: 30 structural audits, 164190 checked edges, 254 property-index audits,
+  57 binding-index audits, 86 embedding collections, 8 MiB cap. These are
+  bounded structural/interaction checks, not long endurance runs.
+- ECMA loses dictionary partitions 7/8 to its watchdog, so this is not an
+  accepted replacement for 150. Its raw outcomes remain in the ECMA matrix.
+  Receipts: artifacts/ecma-boolean152-test262.*, -programs/ and -apps/.
+- A subsequent Boolean factoring source candidate uses a separate
+  ecma-boolean-call152 image/receipt prefix; this completed run is not claimed
+  as validation of that later image.
+
 2026-12-03, shared direct-eval policy / validated slot hints (contract 150):
 
 - Full serial source-absent executable: **3292/3292 passed**, zero failures,

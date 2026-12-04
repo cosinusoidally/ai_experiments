@@ -103,8 +103,10 @@
                       OBJECT_INDEXED_VIEW_LENGTH: 136,
                       UINT8_CLAMPED_ARRAY_CONSTRUCTOR: 137,
                       NUMBER_VALUE_OF: 138,
-                      OBJECT_GET_PROTOTYPE_OF: 139};
-    Intrinsics.LAST_ID = Intrinsics.OBJECT_GET_PROTOTYPE_OF;
+                      OBJECT_GET_PROTOTYPE_OF: 139,
+                      BOOLEAN_VALUE_OF: 140,
+                      BOOLEAN_TO_STRING: 141};
+    Intrinsics.LAST_ID = Intrinsics.BOOLEAN_TO_STRING;
     /* A non-constructible native-shaped public function delegates to guest
      * bytecode through a traced closure vector, never a host callback. */
     Intrinsics.GuestBuiltinLayout = {IMPLEMENTATION: 0, LENGTH: 1};
@@ -207,6 +209,7 @@
             Intrinsics.OBJECT_TO_STRING, Intrinsics.OBJECT_VALUE_OF, Intrinsics.OBJECT_GET_PROTOTYPE_OF, Intrinsics.ARRAY_IS_ARRAY,
             Intrinsics.STRING_VALUE_OF, Intrinsics.STRING_TO_UPPER_CASE,
             Intrinsics.STRING_TO_LOWER_CASE, Intrinsics.NUMBER_TO_STRING, Intrinsics.NUMBER_VALUE_OF,
+            Intrinsics.BOOLEAN_VALUE_OF, Intrinsics.BOOLEAN_TO_STRING,
             Intrinsics.GC_STRESS_CONTROL, Intrinsics.OPCODE_COUNTER_WORD,
             Intrinsics.ARRAY_POP, Intrinsics.ARRAY_CONSTRUCTOR, Intrinsics.ARRAY_SHIFT,
             Intrinsics.ARRAY_SLICE, Intrinsics.ARRAY_CONCAT, Intrinsics.NUMBER_CONSTRUCTOR,

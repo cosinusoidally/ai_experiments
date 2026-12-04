@@ -83,6 +83,7 @@
         /* Zero is the null reference. Keep the first cache line inaccessible. */
         this.bump = FIRST_RECORD;
         this.freeBlocks = [];
+        this.deferredFreeBlocks = null;
         this.freeBlocksAreMaxHeap = false;
         this.allocationCount = 0;
         this.allocationSearchProfile = options.profileAllocationSearch ?
@@ -151,7 +152,7 @@
             throw new RangeError("invalid heap record payload size");
         }
         var size = align8(HEADER_SIZE + payloadBytes);
-        var candidates = this.freeBlocks.length ? 1 : 0;
+        var candidates = this.freeBlockCount() ? 1 : 0;
         var provider = this.recordAllocationProvider;
         /* Initial words with observable coercions retain the general path.
          * Ordinary typed constructors can reserve, clear and initialize in
@@ -264,7 +265,7 @@
         return "requested=" + requested + " bump=" + this.bump +
                " limit=" + this.allocationLimit +
                " maximum=" + this.maximumAllocationLimit +
-               " freeBlocks=" + this.freeBlocks.length +
+               " freeBlocks=" + this.freeBlockCount() +
                " flaggedFree(flag=count/bytes): " + flagParts.join(",") +
                " records(type=count/bytes): " + parts.join(",");
     };
@@ -372,13 +373,54 @@
             this.bump = tail;
             blocks.pop();
         }
-        this.freeBlocks = blocks;
+        this.setFreeBlocks(blocks);
         this.freeBlocksAreMaxHeap = false;
         return blocks.length;
     };
 
+    /* Native producers already own a bounded address vector in collector
+     * workspace. Keep that representation until a portable consumer actually
+     * needs a mutable array. Scratch writers must preserve or discard it
+     * explicitly before reusing that workspace. */
+    Heap.prototype.freeBlockCount = function () {
+        return this.deferredFreeBlocks ? this.deferredFreeBlocks.count : this.freeBlocks.length;
+    };
+
+    Heap.prototype.freeBlockIndexIdentity = function () {
+        return this.deferredFreeBlocks || this.freeBlocks;
+    };
+
+    Heap.prototype.hasDeferredFreeBlocks = function () {
+        return this.deferredFreeBlocks !== null;
+    };
+
+    Heap.prototype.setFreeBlocks = function (blocks) {
+        this.deferredFreeBlocks = null;
+        this.freeBlocks = blocks;
+        this.freeBlocksAreMaxHeap = false;
+    };
+
+    Heap.prototype.deferFreeBlocks = function (address, count) {
+        this.memory.checkRange(address, count * WORD_BYTES);
+        this.setFreeBlocks([]);
+        if (count) this.deferredFreeBlocks = {address: address, count: count};
+    };
+
+    Heap.prototype.discardDeferredFreeBlocks = function () {
+        this.deferredFreeBlocks = null;
+    };
+
+    Heap.prototype.materializeFreeBlocks = function () {
+        var source = this.deferredFreeBlocks;
+        if (source) {
+            var blocks = this.memory.readWords32LE(source.address, source.count);
+            this.setFreeBlocks(blocks);
+        }
+        return this.freeBlocks;
+    };
+
     Heap.prototype.buildFreeBlockMaxHeap = function () {
-        var blocks = this.freeBlocks;
+        var blocks = this.materializeFreeBlocks();
         var heap = this;
         function sizeAt(index) {
             return heap.memory.readU32Trusted(
@@ -409,7 +451,7 @@
     /* Maintain the priority index on ordinary frees and allocation splits.
      * Bulk producers may still invalidate it and heapify once on demand. */
     Heap.prototype.addFreeBlock = function (address) {
-        var blocks = this.freeBlocks;
+        var blocks = this.materializeFreeBlocks();
         blocks.push(address);
         if (!this.freeBlocksAreMaxHeap) return;
         var index = blocks.length - 1;
@@ -424,7 +466,7 @@
     };
 
     Heap.prototype.takeLargestFreeBlock = function (minimumSize, split) {
-        if (!this.freeBlocks.length) return 0;
+        if (!this.freeBlockCount()) return 0;
         if (!this.freeBlocksAreMaxHeap) this.buildFreeBlockMaxHeap();
         var claimedAddress = this.freeBlocks[0];
         var bestSize = this.memory.readU32Trusted(
@@ -481,12 +523,13 @@
     };
 
     Heap.prototype.largestFreeBlockSize = function () {
-        if (!this.freeBlocks.length) return 0;
+        if (!this.freeBlockCount()) return 0;
         if (!this.freeBlocksAreMaxHeap) this.buildFreeBlockMaxHeap();
         return this.freeRecordSize(this.freeBlocks[0]);
     };
 
     Heap.prototype.freeBlockDistribution = function () {
+        this.materializeFreeBlocks();
         var thresholds = [256, 4096, 16384, 65536];
         var counts = [0, 0, 0, 0];
         var bytes = [0, 0, 0, 0];
@@ -703,6 +746,11 @@
     Heap.prototype.setFlags = function (address, flags) {
         address = this.requireRecord(address);
         this.memory.writeU32Trusted(address + HEADER_FLAGS, flags);
+    };
+
+    Heap.prototype.freeRecordFlags = function (address) {
+        address = this.requireRecord(address, Types.FREE);
+        return this.memory.readU32Trusted(address + HEADER_FLAGS);
     };
 
     Heap.prototype.setFreeRecordFlags = function (address, flags) {

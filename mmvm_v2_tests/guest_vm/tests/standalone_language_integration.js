@@ -74,6 +74,28 @@ if (standaloneSplice.join(",") !== "3,4,5,1") {
 if (Boolean(null) !== false || Boolean(standaloneSplice) !== true) {
     throw new Error("native Boolean conversion is incorrect");
 }
+var standaloneBooleanJSON = JSON.stringify({flags: [true, false, new Boolean(true), new Boolean(false)]});
+if (standaloneBooleanJSON !== '{"flags":[true,false,true,false]}' ||
+        Boolean.prototype.valueOf.call(Boolean.prototype) !== false ||
+        Boolean.prototype.valueOf.call(true) !== true ||
+        Boolean.prototype.toString.call(new Boolean(false)) !== "false") {
+    throw new Error("Boolean methods or nested JSON serialization are incorrect");
+}
+var standaloneBooleanReceivers = [undefined, null, 0, "true", {}, Object.create(Boolean.prototype)];
+for (var standaloneBooleanIndex = 0; standaloneBooleanIndex < standaloneBooleanReceivers.length; standaloneBooleanIndex++) {
+    var standaloneBooleanRejected = 0;
+    try { Boolean.prototype.valueOf.call(standaloneBooleanReceivers[standaloneBooleanIndex]); }
+    catch (standaloneBooleanError) {
+        if (!(standaloneBooleanError instanceof TypeError)) throw standaloneBooleanError;
+        standaloneBooleanRejected++;
+    }
+    try { Boolean.prototype.toString.call(standaloneBooleanReceivers[standaloneBooleanIndex]); }
+    catch (standaloneBooleanStringError) {
+        if (!(standaloneBooleanStringError instanceof TypeError)) throw standaloneBooleanStringError;
+        standaloneBooleanRejected++;
+    }
+    if (standaloneBooleanRejected !== 2) throw new Error("Boolean receiver branding was bypassed");
+}
 var standaloneTyped = new Uint8Array(4);
 standaloneTyped.set([7, 8], 1);
 if (standaloneTyped[1] !== 7 || standaloneTyped[2] !== 8) {

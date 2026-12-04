@@ -36,7 +36,7 @@
         heapBytes: 512 * 1024, maxHeapBytes: heapCap, gcThreshold: 256});
     output("GC structural checks: runtime constructed in " +
         (new Date().getTime() - constructionStarted) + " ms");
-    var audits = 0, edges = 0, indexAudits = 0, maximumBump = 0;
+    var audits = 0, edges = 0, indexAudits = 0, bindingIndexAudits = 0, maximumBump = 0;
     var started = new Date().getTime();
 
     function auditRope(records, address) {
@@ -76,8 +76,7 @@
         if (heap.recordAllocationProvider !== engine) {
             throw new Error("GC stress: heap allocation provider is not its native engine");
         }
-        if (engine.nativeFreeRegionsOwned &&
-                (heap.freeBlocks.length !== 0 || engine.borrowedFreeBlocks === null)) {
+        if (engine.nativeFreeRegionsOwned && heap.freeBlockCount() !== 0) {
             throw new Error("GC stress: portable/native free-span ownership overlaps");
         }
         if (!engine.nativeFreeRegionsOwned && engine.borrowedFreeBlocks !== null) {
@@ -123,7 +122,10 @@
                     throw new Error("GC stress: corrupt vector bounds at " + position);
                 }
             }
-            if (header.type === Heap.Types.PROGRAM) records.verifyProgramBindingNames(position);
+            if (header.type === Heap.Types.PROGRAM) {
+                records.verifyProgramBindingNames(position);
+                if (records.programBindingIndex(position)) bindingIndexAudits++;
+            }
             if (header.type === Heap.Types.PROPERTY_INDEX) {
                 indexAudits++;
                 var indexCapacity = records.propertyIndexCapacity(position);
@@ -223,6 +225,9 @@
             }
             position += live.size;
         }
+        /* Structural validation intentionally asks for the portable mirror;
+         * native handoff normally consumes the producer's vector directly. */
+        heap.materializeFreeBlocks();
         for (index = 0; index < heap.freeBlocks.length; index++) {
             var address = heap.freeBlocks[index], key = "$" + address;
             if (freeIndex[key] || boundaries[key] !== Heap.Types.FREE + 1) {
@@ -263,8 +268,10 @@
                 throw new Error("GC stress: runtime bound-function identities changed");
             }
         }
+        if (!bindingIndexAudits) throw new Error("GC stress: no indexed declarative layout was audited");
         output("GC structural checks passed: audits=" + audits + ", edges=" + edges +
             ", property-index audits=" + indexAudits +
+            ", binding-index audits=" + bindingIndexAudits +
             ", runtime bound functions=" + baselineBoundFunctions.length +
             ", embedding collections=" + vm.runtime.collectionCount +
             ", maximum observed bump=" + maximumBump + ", guest heap cap=" + heapCap +

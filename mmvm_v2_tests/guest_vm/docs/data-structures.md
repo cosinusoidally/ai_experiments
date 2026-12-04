@@ -30,7 +30,7 @@ prototype, global binding name or property shape. Changing those public
 properties cannot change `[[Class]]`. `Records.ObjectClassNames` is the
 authoritative native tag-string inventory; the runtime-support vector reserves
 its length dynamically. Adding class tags changes the native interpreter
-contract (currently 150), so old compiled snapshots cannot silently reuse an
+contract (currently 153), so old compiled snapshots cannot silently reuse an
 incompatible support-vector layout.
 
 `Heap` tracks the logical allocation limit, reserved maximum, bump, reusable
@@ -503,6 +503,16 @@ Both collectors trace the new edge. Shell-policy
 compilation captures statement positions. Ordinary images retain filename and
 default position without enabling the larger statement map. This metadata is
 separate from function source, which remains available for `toString()`.
+
+Contract 151 grows PROGRAM to **88 bytes**. PROGRAM_BINDING_INDEX references
+an optional integer-vector name-to-slot index; the final reserved word is
+zeroed. Larger environment-backed scopes prepare it once alongside their
+register template. Both collectors trace it. Lookup still reads the current
+activation cell, not a cached value or environment address. Small scopes
+retain linear lookup. Name-table mutation invalidates the index and template;
+value mutation does not. See [binding-name indexes](binding-name-index.md)
+for layout, preparation, failure/publication rules, embedding obligations
+and the current validation status.
 
 Bytecode is logically an integer-word stream with a width defined per opcode;
 the storage record may pack words into 8- or 16-bit units with escape/wide

@@ -449,6 +449,29 @@ The coordination API has three operations:
   marking, sweeping, index recovery and snapshot collection. Sorting consumes
   the certificate before mutating scratch. Debug verification compares each
   staged address and the largest-block summary against the live index.
+  Index adoption defers the array copy: Heap retains an internal descriptor
+  of the published address span. Native handoff consumes that representation
+  directly. A portable allocator first calls materializeFreeBlocks, which uses
+  LinearMemory.readWords32LE to produce an independent ordinary array. Tracked
+  recovery uses the symmetric writeWords32LE operation; both validate the
+  complete span once. Physical peek/poke operations stay at the memory boundary.
+  When a portable sweep must publish a fresh summary, it first stages the
+  addresses with the same bulk API, then summarizeFreeIndexKernel validates
+  ordinary free headers and computes count/bump/bytes/largest in one shared
+  JS/i386 operation. Publication and acquisition use the same named
+  ordinaryFreeRegionBytesKernel validator. This operation neither changes
+  record ownership nor sorts the index; it publishes no certificate on error.
+  freeBlockCount reports the portable index's logical count, independent of
+  whether it has an array mirror; freeBlockIndexIdentity is an opaque identity
+  for certificates. Direct use of freeBlocks is internal and requires prior
+  materialization. Every scratch writer must preserve a deferred index before
+  overwriting it, or explicitly discard it when replacing it from authoritative
+  headers/consuming it into native region chains. Sorting consumes the original
+  scratch representation, so no dormant array is claimed in that case: release
+  recovers tracked chains or rebuilds instead of restoring an empty mirror.
+  Debug verification checks deferred entries without materializing them, so
+  aggressive GC checks exercise that representation too. A portable mirror is
+  still checked entry-for-entry when present.
 - `releaseAllocatorOwnership(deferIndexRebuild)` publishes remaining native
   spans and resets the engine allocator. It restores a certified index,
   recovers the tracked free spans or reconstructs the index from headers.
@@ -458,6 +481,18 @@ The coordination API has three operations:
   against current storage on every use. No guest allocation may occur between
   that preparation and marking/sweeping. The runtime rebuilds the portable
   free index from the post-sweep graph once, not from pre-collection regions.
+
+Contract 153 distinguishes native collection from ownership release.
+reconcileAllocatorAfterNativeCollection immediately drops portable mirrors,
+the dormant borrowed-array certificate and any scratch certificate. The native
+engine retains its current region chains while it remains Heap's record
+allocation provider. Portable constructors already reserve through that
+provider; a failed reservation releases/rebuilds before portable allocation.
+Removing the provider also forces a real release. The separately tracked
+allocatorObservedCollections prevents repeating reconciliation every slice;
+borrowedFreeCollections remains the original certificate generation, so a
+later release cannot trust an index from before collection. Outer collection
+still uses prepareForCollection and its existing safe-point/root protocol.
 
 There is no wrapper-owned refill arena or per-execution allocation cursor.
 An allocation exit enters the existing bounded collection/retry policy; it

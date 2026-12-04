@@ -254,7 +254,10 @@
     var PROGRAM_BINDING_NAMES = 52;
     var PROGRAM_DEBUG_REFERENCE = 56;
     var PROGRAM_REGISTER_TEMPLATE = 60;
-    var PROGRAM_BYTES = 64;
+    var PROGRAM_BINDING_INDEX = 64;
+    var PROGRAM_RESERVED = 68;
+    var PROGRAM_BYTES = 72;
+    var PROGRAM_BINDING_INDEX_MINIMUM_NAMES = 32;
 
     var CONTEXT_GLOBAL = 0;
     var CONTEXT_ACTIVE_FRAME = 4;
@@ -440,7 +443,7 @@
     /* Executable compatibility changes independently of the heap layout.
      * Bump when native kernel/backend semantics change: loaders deliberately
      * do not fingerprint current sources at startup. */
-    Records.NativeInterpreterContractVersion = 150;
+    Records.NativeInterpreterContractVersion = 153;
     Records.ProgramFlags = {USES_ARGUMENTS: 1, STRICT: 2, EVAL_CODE: 4};
     Records.HeapSizePolicy = Heap.SizePolicy;
     Records.ProgramDebugLayout = ProgramDebugLayout;
@@ -560,6 +563,7 @@
         PROGRAM_DEBUG_EDGE: 7,
         PROGRAM_REGISTER_TEMPLATE_EDGE: 8,
         PROGRAM_SELF_BINDING_NAME_EDGE: 9,
+        PROGRAM_BINDING_INDEX_EDGE: 10,
         LEXICAL_LOOKUP_UNSUPPORTED: -1,
         ENVIRONMENT_SINGLE_BINDING_FLAG: Records.EnvironmentFlags.SINGLE_BINDING,
         ENVIRONMENT_IMMUTABLE_BINDING_FLAG: Records.EnvironmentFlags.IMMUTABLE_BINDING,
@@ -696,6 +700,9 @@
         PROGRAM_SOURCE: Heap.HEADER_SIZE + PROGRAM_SOURCE,
         PROGRAM_DEBUG_REFERENCE: Heap.HEADER_SIZE + PROGRAM_DEBUG_REFERENCE,
         PROGRAM_REGISTER_TEMPLATE: Heap.HEADER_SIZE + PROGRAM_REGISTER_TEMPLATE,
+        PROGRAM_BINDING_INDEX: Heap.HEADER_SIZE + PROGRAM_BINDING_INDEX,
+        PROGRAM_RESERVED: Heap.HEADER_SIZE + PROGRAM_RESERVED,
+        PROGRAM_BINDING_INDEX_MINIMUM_NAMES: PROGRAM_BINDING_INDEX_MINIMUM_NAMES,
         CONTEXT_GLOBAL: Heap.HEADER_SIZE + CONTEXT_GLOBAL,
         CONTEXT_ACTIVE_FRAME: Heap.HEADER_SIZE + CONTEXT_ACTIVE_FRAME,
         CONTEXT_FLAGS: Heap.HEADER_SIZE + CONTEXT_FLAGS,
@@ -2858,7 +2865,7 @@
             layout.selfBindingName | 0, layout.metadata | 0,
             layout.flags | 0, layout.bindingCount | 0,
             layout.source | 0, layout.bindingNames | 0,
-            layout.debugReference | 0, 0];
+            layout.debugReference | 0, 0, 0, 0];
         var address = this.heap.allocateRecordWords(Heap.Types.PROGRAM,
             PROGRAM_BYTES, 0, 0, 0, 0);
         this.heap.memory.writeWords32LE(
@@ -2913,6 +2920,16 @@
     Records.prototype.setProgramBindingNames = function (program, names) {
         this.heap.writeTrustedFieldU32(program, PROGRAM_BINDING_NAMES, names,
             Heap.Types.PROGRAM);
+        this.setProgramBindingIndex(program, 0);
+        this.setProgramRegisterTemplate(program, 0);
+    };
+
+    Records.prototype.programBindingIndex = function (program) {
+        return this.heap.readTrustedFieldU32(program, PROGRAM_BINDING_INDEX, Heap.Types.PROGRAM);
+    };
+
+    Records.prototype.setProgramBindingIndex = function (program, index) {
+        this.heap.writeTrustedFieldU32(program, PROGRAM_BINDING_INDEX, index, Heap.Types.PROGRAM);
     };
 
     Records.prototype.verifyProgramBindingNames = function (program) {
@@ -2934,6 +2951,22 @@
                 throw new Error("program " + program + " has a non-string binding name at " + index);
             }
             this.heap.requireRecord(this.cells.referenceAddressAt(cell), Heap.Types.STRING);
+        }
+        var table = this.programBindingIndex(program);
+        if (table) {
+            this.heap.requireRecord(table, Heap.Types.INTEGER_VECTOR);
+            var capacity = this.integerVectorLength(table);
+            if (!capacity || capacity < expected * 2 || (capacity & (capacity - 1))) {
+                throw new Error("program " + program + " has an invalid binding-index capacity");
+            }
+            var seen = {};
+            for (var bucket = 0; bucket < capacity; bucket++) {
+                var entry = this.integerVectorValue(table, bucket);
+                if (entry < 0 || entry > expected || (entry && seen["$" + entry])) {
+                    throw new Error("program " + program + " has an invalid binding-index slot at " + bucket);
+                }
+                if (entry) seen["$" + entry] = true;
+            }
         }
     };
 
@@ -3894,6 +3927,7 @@
             visitHeapReference(visit, records.programConstantRegisters(address));
             visitHeapReference(visit, records.programBindingRegisters(address));
             visitHeapReference(visit, records.programBindingNames(address));
+            visitHeapReference(visit, records.programBindingIndex(address));
             visitHeapReference(visit, records.programParameterSlots(address));
             visitHeapReference(visit, records.programSource(address));
             visitHeapReference(visit, records.programDebugReference(address));

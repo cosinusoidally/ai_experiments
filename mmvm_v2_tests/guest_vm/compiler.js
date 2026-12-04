@@ -15,6 +15,11 @@
      * per-occurrence object; finalizers carry their lexical target depths. */
     var HANDLER_REGION = {kind: "handler"};
     var LEXICAL_ENVIRONMENT_REGION = {kind: "scope"};
+    /* Read-only compiler metadata, not a binding map for an activation.
+     * Compiler instances copy the scope list before adding their own scopes. */
+    var DYNAMIC_LOOKUP_SCOPES = [
+        {bindings: {}, createsEnvironment: false, dynamic: true}
+    ];
 
     function Compiler(scopeBindings, outerScopes, registerBindings, options) {
         this.consumeAst = !!options && options.consumeAst === true;
@@ -1879,10 +1884,7 @@
          * eval already imposes a dynamic barrier, and strict eval only owns
          * its newly declared locals. This is also the self-hosted front end's
          * policy; do not rebuild an entire caller layout for each eval. */
-        var dynamicOuter = [
-            {bindings: {}, createsEnvironment: false, dynamic: true}
-        ];
-        return ast.strict ? Compiler.compileStrictEval(ast, dynamicOuter, options) :
+        return ast.strict ? Compiler.compileStrictEval(ast, DYNAMIC_LOOKUP_SCOPES, options) :
             Compiler.compileSloppyDirectEval(ast, null, options);
     };
 
@@ -1892,8 +1894,9 @@
         /* A direct sloppy eval can introduce bindings into the caller's
          * variable environment. Name bytecodes perform the required dynamic
          * lookup after those bindings have been instantiated. */
-        var scopes = [{bindings: {}, createsEnvironment: false, dynamic: true}];
+        var scopes = DYNAMIC_LOOKUP_SCOPES;
         var outerIndex = 0;
+        if (outerScopes && outerScopes.length) scopes = scopes.slice(0);
         while (outerScopes && outerIndex < outerScopes.length) {
             scopes.push(outerScopes[outerIndex++]);
         }

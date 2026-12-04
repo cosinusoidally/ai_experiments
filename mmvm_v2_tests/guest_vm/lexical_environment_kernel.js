@@ -59,6 +59,52 @@
 
     /* Declarative activation slots have one layout owner. Object-environment
      * membership is deliberately separate: it uses HasProperty, not this map. */
+    function prepareProgramBindingIndexKernel(heapBase, state, program) {
+        /* Register-only activations have no declarative slot cells for this
+         * lookup. Do not build an index that can never be consumed. */
+        if (programBindingRegisters(heapBase, program) !== 0) return 1;
+        if (programBindingIndex(heapBase, program) !== 0) return 1;
+        var count = programBindingCount(heapBase, program);
+        if (count < RecordLayout.PROGRAM_BINDING_INDEX_MINIMUM_NAMES) return 1;
+        var names = programBindingNames(heapBase, program);
+        if (names === 0 || vectorLength(heapBase, names) !== count) return 1;
+        /* An embedding can supply an incomplete table while adopting a
+         * program. Leave it on the validating linear path until complete. */
+        var slot = 0;
+        while (slot < count) {
+            var cell = vectorCellAddress(heapBase, names, slot);
+            if (valueCellTag(0, cell) !== VALUE_TAG_REFERENCE) return 1;
+            if (recordType(heapBase, valueCellReference(0, cell)) !== HEAP_TYPE_STRING) return 1;
+            slot++;
+        }
+        var capacity = 1;
+        while (capacity < count * 2) capacity = capacity * 2;
+        var bytes = integerVectorRecordBytesKernel(capacity);
+        if (reserveNativeAllocationKernel(heapBase, state, bytes) === 0) return 0;
+        var table = engineHeapBump(heapBase, state);
+        var initialized = initializeIntegerVectorKernel(heapBase, table, capacity, 0);
+        var mask = capacity - 1;
+        slot = 0;
+        while (slot < count) {
+            var name = valueCellReference(0, vectorCellAddress(heapBase, names, slot));
+            var bucket = stringKeyHashKernel(heapBase, name) & mask;
+            var entry = integerVectorValue(heapBase, table, bucket);
+            while (entry !== 0) {
+                var previousName = valueCellReference(0,
+                    vectorCellAddress(heapBase, names, entry - 1));
+                if (stringKeysEqualKernel(heapBase, previousName, name) === 1) break;
+                bucket = (bucket + 1) & mask;
+                entry = integerVectorValue(heapBase, table, bucket);
+            }
+            /* Duplicate names retain the first slot, like the linear scan. */
+            if (entry === 0) setIntegerVectorValue(heapBase, table, bucket, slot + 1);
+            slot++;
+        }
+        setEngineHeapBump(heapBase, state, table + initialized);
+        setProgramBindingIndex(heapBase, program, table);
+        return 1;
+    }
+
     function environmentNamedSlotCellKernel(heapBase, environment, name) {
         var count = environmentCount(heapBase, environment);
         if (count === 0) return 0;
@@ -66,6 +112,22 @@
         if (program === 0) return LEXICAL_LOOKUP_UNSUPPORTED;
         var names = programBindingNames(heapBase, program);
         if (names === 0 || vectorLength(heapBase, names) !== count) return LEXICAL_LOOKUP_UNSUPPORTED;
+        var table = programBindingIndex(heapBase, program);
+        if (table !== 0) {
+            var mask = integerVectorLength(heapBase, table) - 1;
+            var bucket = stringKeyHashKernel(heapBase, name) & mask;
+            var entry = integerVectorValue(heapBase, table, bucket);
+            while (entry !== 0) {
+                var indexedName = valueCellReference(0,
+                    vectorCellAddress(heapBase, names, entry - 1));
+                if (stringKeysEqualKernel(heapBase, indexedName, name) === 1) {
+                    return environmentCellAddress(heapBase, environment, entry - 1);
+                }
+                bucket = (bucket + 1) & mask;
+                entry = integerVectorValue(heapBase, table, bucket);
+            }
+            return 0;
+        }
         var index = 0;
         while (index < count) {
             var key = vectorCellAddress(heapBase, names, index);
@@ -201,6 +263,7 @@
         environmentThisCellKernel: environmentThisCellKernel,
         namedBindingObjectKernel: namedBindingObjectKernel,
         environmentNamedSlotCellKernel: environmentNamedSlotCellKernel,
+        prepareProgramBindingIndexKernel: prepareProgramBindingIndexKernel,
         allocateObjectEnvironmentKernel: allocateObjectEnvironmentKernel,
         resolveNamedBindingCellKernel: resolveNamedBindingCellKernel,
         argumentMappingDetachedKernel: argumentMappingDetachedKernel,

@@ -1,5 +1,51 @@
 # Program-owned activation initialization
 
+## Shared call entry and explicit argument sources (contract 151, candidate)
+
+Frame acquisition is separate from entry. An ordinary call with register
+bindings, no arguments object and no receiver boxing can borrow a sufficiently
+large cache-head frame without calculating constructor/environment/arguments
+allocation layouts. Other calls use the existing allocator and first-fit
+cache search. This is an acquisition distinction, not a second implementation
+of JS calls: both routes enter through enterBytecodeFrameKernel.
+
+That shared operation restores the FRAME record type (cached frames are FREE),
+initializes header/continuation fields, copies the program register image,
+assigns parameters in order, installs arguments/this bindings, then publishes
+the context/engine active frame. It cannot allocate or call guest code.
+Duplicate parameters still assign in order; missing actuals overwrite the
+corresponding binding with undefined. Strict receiver values are preserved;
+sloppy null/undefined select the callee's global; boxing and construction
+remain in the allocating preparation route. The receiver selected during
+preparation is reused rather than decoding the callsite a second time.
+
+CallArgumentMode describes argument sources explicitly:
+
+- REGISTERS: a validated descriptor vector plus its actual register bank.
+- VALUES: a vector containing argument value cells directly.
+- SINGLE_CELL: one explicit cell, used by accessor/continuation entry.
+- ARRAY: a validated apply list, preserving mapped arguments and holes.
+
+Register banks are not implicitly the caller frame: builtin/apply/compiler
+forwarding may supply synthetic banks. Source offsets count cells, not bytes.
+Call-source decoding and binding-cell addressing have one named helper each;
+call/construct decisions use the existing named operation constants. No
+temporary heap object, persistent activation pointer, native byte blob or
+application-specific shortcut is added.
+
+Current candidate: Node core and expanded native standalone integration pass.
+Five default-watchdog focused files pass: FunctionObjects/15.3.1.1-3.js,
+15.3.2.1-3.js, 15.3.5-1.js and dictionary partitions 7/8, at
+8709.482 / 4738.515 / 4745.217 / 8388.503 / 9912.851 ms. Full acceptance is
+pending; partition 8 remains marginal. Full stock Mandreel on this shared-entry
+candidate completes at aggregate 333 (142 throughput, 782 latency), 128.54
+seconds / 575052 KiB. The subsequent contract-152 Boolean-method candidate
+scores 314 (137 / 719), 134.44 seconds / 575084 KiB. These are separate serial
+runs, not sufficient to attribute the difference to Boolean dispatch or claim
+performance neutrality. Earlier failed
+candidate runs are retained in PERFORMANCE_WORK_2026-12-03.md, not replaced
+by these focused results.
+
 ## Motivation and scope (2026-12-01)
 
 A six-second `profil` sample of the unchanged ECMA dictionary-redefinition-7
