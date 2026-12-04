@@ -114,3 +114,46 @@ is a string so its presentation also works on the retained old baseline.
 Candidate acceptance remains pending complete language/application checks and
 independent/self-hosted build identity/performance. Historical default-watchdog
 losses above remain visible; the diagnostic controls do not replace them.
+
+## 2026-12-04: Boolean candidate follow-up
+
+The genuine source self-build produces a bit-identical snapshot: **95.74 s /
+400532 KiB**. The nearby contract-150 source self-build was 89.30 s / 274896
+KiB; these are different source trees, not a controlled attribution. The
+larger RSS and slower elapsed time remain open comparison concerns.
+
+Full stock Mandreel completes at **314**, throughput **137**, latency **719**,
+134.44 s / 575084 KiB, exit zero. This does not reproduce the previous
+shared-entry candidate's 333 score; it is approximately level with the
+accepted contract-150 full-run score of 314. No benchmark-specific workaround,
+parallel workload or altered Mandreel source is used. Receipts:
+artifacts/ecma-boolean152-{self,stock-Mandreel}.*.
+
+The complete default-policy ECMA run, Test262 and application/GC gates are
+being repeated on the frozen contract-152 image. Results will be recorded
+without substituting focused diagnostic successes for full-suite timeouts.
+
+The full ECMA run has completed: **1088 pass / 241 fail (22 timeouts) / four
+skips / zero unrun**, 533.24 s / 381352 KiB. Compared with accepted 150, only
+dictionary partitions 7/8 lose passes, both to the watchdog. All per-file
+outcomes are in the matrix's explicitly unaccepted candidate column. No
+language-correctness gain compensates for these lost timing passes.
+
+A subsequent nearby prepared-harness dictionary-7 pair completes in
+**9099.786 ms baseline / 10710.384 ms candidate**, 98929341 guest instructions
+each. This reverses the earlier diagnostic improvement and confirms a
+regression requiring investigation, not an acceptance retry. Receipts:
+artifacts/ecma-followup-{slot-hints,boolean152}-dictionary7.*.
+
+Read-only snapshot inspection finds **nine binding indexes / 13600 bytes**,
+none on register-backed programs in this image. Thus that measured retained
+index storage does not explain the much larger self-build RSS difference.
+The heap statistics tool now reports indexed/register-backed program counts
+and bytes, while guarding reads of older, shorter PROGRAM records.
+
+The next source candidate keeps the entire Boolean receiver/brand/error
+operation in booleanPrototypeCallKernel, using the shared intrinsic completion
+protocol. It does not add cold method temporaries to intrinsicCallKernel.
+Its performance has not yet been measured; it is not assumed to fix the
+watchdog loss. Test262/application checks continue on the earlier frozen
+image, and a separate image/receipt prefix will identify this source change.

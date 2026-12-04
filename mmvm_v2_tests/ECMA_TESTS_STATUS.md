@@ -2,6 +2,24 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### Unaccepted contract-152 candidate, 2026-12-04
+
+- Complete executable run: **1088 pass / 241 fail (22 timeouts included) /
+  four existing skips / zero unrun**, 533.24 s / 381352 KiB. All 1333 raw
+  statuses are retained in matrix column `candidate152_2026_12_04`.
+- No gains; the only lost accepted passes are dictionary-redefinition
+  partitions 7 and 8, both watchdog timeouts. Node overlap is 1054 common /
+  164 Node-only / 34 guest-only. Contract 150 remains the accepted matrix;
+  the prototype is not presented as a no-regression implementation.
+- FunctionObjects/15.3.1.1-3.js passes in 9839.646 ms. Constructor variant
+  15.3.2.1-3.js passes in 5333.045 ms. Nearby full-harness diagnostic controls
+  for dictionary 7 complete in 9099.786 ms on retained 150 versus 10710.384
+  ms on the candidate, with 98929341 instructions on each. The diagnostic's
+  20-second measurement limit does not replace default-watchdog results.
+- Receipts: artifacts/ecma-boolean152-full.* and
+  artifacts/ecma-followup-{slot-hints,boolean152}-dictionary7.*. No corpus,
+  production harness, watchdog, instruction-limit or skip-policy changes.
+
 ### Shared direct-eval policy and validated slot hints, 2026-12-03
 
 - Contract 150, full serial UTC executable: **1090 pass / 239 fail

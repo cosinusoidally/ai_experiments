@@ -620,6 +620,8 @@
         var vectorSpareBytes = 0, integerElements = 0;
         var narrowBytecodeBytes = 0, narrowBytecodes = 0;
         var sliceSpareBytes = 0;
+        var bindingIndexes = 0, bindingIndexBytes = 0;
+        var registerBindingIndexes = 0, registerBindingIndexBytes = 0;
         var compactCodeBytes = 0, executionCodeBytes = 0, executionCodeCount = 0;
         var smallCodeBytes = 0, smallCodeCount = 0, poolViewBytes = 0, argumentViewBytes = 0;
         var stringRecords = inspectionRecordsFor(inspectedHeap, new Cells(inspectedHeap));
@@ -649,6 +651,20 @@
             } else totalLiveBytes += record.size;
             typeBytes[record.type] = (typeBytes[record.type] || 0) + record.size;
             typeCounts[record.type] = (typeCounts[record.type] || 0) + 1;
+            /* Older PROGRAM records predate this optional reference. Do not
+             * read the next record as a field when inspecting those images. */
+            if (record.type === Heap.Types.PROGRAM &&
+                    record.size > Records.KernelConstants.PROGRAM_BINDING_INDEX) {
+                var bindingIndex = stringRecords.programBindingIndex(position);
+                if (bindingIndex) {
+                    bindingIndexes++;
+                    bindingIndexBytes += inspectedHeap.recordSize(bindingIndex);
+                    if (stringRecords.programBindingRegisters(position)) {
+                        registerBindingIndexes++;
+                        registerBindingIndexBytes += inspectedHeap.recordSize(bindingIndex);
+                    }
+                }
+            }
             if (record.type === Heap.Types.PROPERTY_STORAGE) {
                 packedLive += stringRecords.propertyStorageLiveCount(position);
                 packedCapacity += stringRecords.propertyStorageCapacity(position);
@@ -708,6 +724,9 @@
         output("value-vector spare bytes=" + vectorSpareBytes +
             "; integer-vector elements=" + integerElements +
             "; string-view spare bytes=" + sliceSpareBytes);
+        output("program binding indexes: count=" + bindingIndexes +
+            "; bytes=" + bindingIndexBytes + "; register-backed count=" +
+            registerBindingIndexes + "; register-backed bytes=" + registerBindingIndexBytes);
         output("logical unsigned-16-fit bytecodes=" + narrowBytecodes +
             "; operand-byte delta versus expanded 32-bit=" + narrowBytecodeBytes);
         output("compact canonical bytecode bytes=" + compactCodeBytes +
