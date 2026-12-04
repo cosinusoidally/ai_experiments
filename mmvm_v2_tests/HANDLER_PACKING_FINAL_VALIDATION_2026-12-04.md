@@ -113,3 +113,36 @@ The old completed 997-file Windows comparison is superseded for coverage,
 not erased. All 1090 outcomes and batch exit receipts remain in
 `artifacts/handler-final-windows-ecma/results.json` and its batch logs.
 
+## Clean mishmashvm bootstraps
+
+Linux: PASS, **281.171 s / 337444 KiB** peak RSS (GNU time over the real
+bootstrap process tree). Previous observation **253.077 s / 358940 KiB**:
+this run is about 11.1% slower with about 6.0% lower observed peak RSS. These
+are unpaired measurements; no performance-neutrality claim. Default 512 MiB
+guest maximum, same original checkout and unmodified bootstrap.sh.
+
+All eight generated ordinary/`.new` outputs match the established SHA-256
+manifest. Their prior copies were moved into the receipt's `before/` tree;
+compiler inputs and application sources were not edited. Receipt:
+`artifacts/handler-final-mishmash-linux/` and its .time/.log siblings.
+Windows: PASS, **290.869 s** (preceding observation 259.126 s). Again all eight
+objects match the same reference hashes. No Windows-bootstrap RSS is reported
+from the Wine launcher as though it were the actual guest's memory.
+
+The Windows original js.exe is restored and byte/hash-checked after bootstrap
+and after SDL acceptance. Bounded SDL tests **2 and 16 pass**, including `i`,
+normal WM_CLOSE and exit zero (23.982 / 36.154 s). Only one routine cycle was
+run; the parked intermittent Penguin investigation was not reopened. Receipt:
+`artifacts/handler-final-mishmash-windows{,-sdl}/`.
+
+Both bootstrap output sets are identical to each other and to the established
+manifest (ordinary and `.new` files):
+
+- my_libc.o: `0e8e02c852a11ebec585650d3c6fa5917fb51d7b66dd1d458d3e51680c660964`
+- stubs.o: `0cdb519efb42f22eba96bf90407e10b87868355e1d793d3a70271f09d47aa403`
+- tcc_bin/libtcc1.o: `59483d03266a9eadb84ceafaf4ed8a37e5a5231aaf773f296a7ca097679307b3`
+- tcc_bin/tcc_boot3.o: `b64ff3010f2de6eb50762169fc5309b66ef704924cfc21648e7b75f088af3365`
+
+The mishmashvm tracked worktree is unchanged. Additional Linux application
+checks and Windows tests 0/1 are running before the full stock Octane sweep.
+
