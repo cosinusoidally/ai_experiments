@@ -283,3 +283,27 @@ Remaining Octane groups run once in stock scored mode, serially; Mandreel
 already completed and is not repeated. RegExp receives quick correctness
 coverage rather than spending another long run on its score, as previously
 deprioritized. No claim of complete Octane acceptance before those results.
+
+## Completed checkpoint, 2026-12-04
+
+Implementation is checked in as **3bfc3f9** (bulk boundary API **4d5d23e**).
+All fourteen non-RegExp stock groups finish successfully; RegExp quick
+correctness also passes. The normal snapshot loader passes all seven program
+gates and all eleven demo/server gates; the packaged executable passes all
+eleven application gates and corrected structural GC. The six other program
+gates passed the immediately preceding image before the validator-only
+correction; they are not claimed as seven fresh executable checks.
+
+The retained snapshot is unchanged after execution, still has SHA-256
+7cfde1bb892fd6485d75053975c292d237921ef854626fb5f06a74a84175821b,
+and occupies 16088 allocated 512-byte blocks for 8234264 file bytes (dense,
+below 8 MiB). Current ready-image statistics show ten binding indexes /
+13888 bytes, none on register-backed programs; this does not explain the
+older 128 MiB high-water-RSS difference.
+
+FULL_VALIDATION_CONTRACT153_2026-12-04.md consolidates all current scores,
+times/RSS, launcher scope, build identity and open concerns. It preserves the
+2.6% nearby Test262 slowdown, 1.2% historical ECMA elapsed increase, marginal
+watchdog passes and coarse demo FPS readings instead of asserting zero
+performance regression. Windows/Wine/WSH and mishmashvm are not freshly
+rerun in this Linux checkpoint. No pending heavy validation jobs remain.

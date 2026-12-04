@@ -278,7 +278,7 @@ heap, native and predecoded interpreter, and structured compiler checks.
 The final two-launcher whole-corpus acceptance is recorded separately; this
 preflight alone is not a full Test262/ECMA/Octane result.
 
-## Boolean receiver operations (contract 152, validation pending)
+## Boolean receiver operations (introduced in 152, validated in 153)
 
 Boolean.prototype.valueOf and Boolean.prototype.toString have native intrinsic
 IDs and a shared receiver operation, booleanPrototypeCallKernel.

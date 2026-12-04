@@ -46,6 +46,15 @@ performance neutrality. Earlier failed
 candidate runs are retained in PERFORMANCE_WORK_2026-12-03.md, not replaced
 by these focused results.
 
+The corrected contract-153 Linux checkpoint completes Test262 3292/3292,
+restores the exact contract-150 ECMA pass set (1090/239, four existing skips),
+passes bounded GC/application checks and produces identical independent /
+self-hosted snapshots. All fourteen non-RegExp stock Octane groups and RegExp
+quick correctness pass. The nearby full Test262 pair is still 2.6% slower;
+the design is not described as universally performance-neutral. Exact scope,
+all scores and remaining memory/performance concerns are in
+FULL_VALIDATION_CONTRACT153_2026-12-04.md.
+
 ## Motivation and scope (2026-12-01)
 
 A six-second `profil` sample of the unchanged ECMA dictionary-redefinition-7

@@ -1,5 +1,18 @@
 # Octane guest-VM bring-up and performance approach
 
+2026-12-04, allocator-authority checkpoint (contract 153): **14/14 non-RegExp
+stock groups pass**, including full Mandreel, zlib and Typescript. **RegExp
+quick correctness passes**, but no fresh stock RegExp score or fifteen-suite
+geometric mean is claimed. Heavy jobs are serial and scored execution uses
+the packaged executable with its original source snapshot pathname absent.
+See [scores, elapsed time, RSS and coverage](FULL_VALIDATION_CONTRACT153_2026-12-04.md#stock-octane).
+Mandreel 311, zlib 540, Typescript 1292. Several groups improve against the
+recorded contract-150 sweep; near-one-percent changes are not treated as
+established regressions/speedups. Full ECMA retains the exact accepted pass
+set, Test262 passes 3292/3292 and build identity holds across Node/js_min /
+genuine self-hosting. The separate 2.6% nearby Test262 timing difference stays
+visible; this is not a blanket performance-parity claim.
+
 2026-12-03, reusable-space accounting (contract 149): **15/15 full stock
 suites pass**, including RegExp, Mandreel, zlib and Typescript. All processes
 exit zero with stock scores and unchanged workload/checks. The executable

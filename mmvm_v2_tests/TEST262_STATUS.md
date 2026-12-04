@@ -14,8 +14,12 @@
   accepted 150. All eleven demo/server checks pass; corrected native GC
   checks 30 audits / 164190 edges / 254 property / 57 binding indexes.
 - Node and js_min core each pass 15 programs / 324 assertions. Independent
-  Node/js_min and genuine self-hosted snapshots are byte-identical. Final
-  stock Octane completion is still pending, tracked in the performance log.
+  Node/js_min and genuine self-hosted snapshots are byte-identical. All
+  fourteen non-RegExp Octane stock runs pass, and RegExp quick correctness
+  passes. Both launchers pass all eleven demo/server gates; the normal
+  snapshot loader passes all seven program gates. See
+  [the complete checkpoint report](FULL_VALIDATION_CONTRACT153_2026-12-04.md)
+  for exact scope and performance limitations.
 - Receipts: artifacts/ecma-authority153b-test262.*, -baseline150-test262.*,
   -apps/, -gc.*, -jsmin-core.* and -self-*.
 

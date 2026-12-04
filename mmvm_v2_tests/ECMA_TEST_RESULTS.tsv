@@ -1,4 +1,4 @@
-# 2026-12-04: contract-153 candidate, broader validation pending; 1090 pass / 239 fail (20 timeouts) / four skips / zero unrun; exact accepted150 status parity restored; 518.74 s / 381604 KiB.
+# 2026-12-04: contract-153 Linux checkpoint; 1090 pass / 239 fail (20 timeouts) / four skips / zero unrun; exact accepted150 status parity restored; 518.74 s / 381604 KiB. Full Test262/stock non-RegExp Octane and cross-host build checks complete; see FULL_VALIDATION_CONTRACT153_2026-12-04.md for scope/performance notes.
 # 2026-12-04: unaccepted contract-152 candidate; 1088 pass / 241 fail (22 timeouts) / four skips / zero unrun; dictionary 7/8 watchdog losses versus accepted150; 533.24 s / 381352 KiB.
 # 2026-12-03: contract 150; 1090 pass / 239 fail (20 timeouts) / four skips / zero unrun; three gains, zero lost passes; 512.61 s / 381344 KiB.
 # 2026-12-03: contract 149; 1087 pass / 242 fail (23 timeouts) / four skips / zero unrun; one gain, zero lost passes; 515.59 s / 381348 KiB.

@@ -104,6 +104,8 @@ The corrected contract-153 checkpoint completes full ECMA at 1090/239 with
 four existing skips and zero unrun: every specific outcome matches accepted
 150. Full Test262 passes 3292/3292, native structural GC and all eleven
 demo/server gates pass. Independent Node/js_min and genuine self-hosted builds
-are byte-identical. Complete stock Octane checks remain in progress; timings
-and the separate 2.6% nearby Test262 elapsed difference are recorded in the
-performance work log rather than implying universal performance parity.
+are byte-identical. All fourteen non-RegExp stock Octane groups and RegExp
+quick correctness pass. Timings, exact launcher scope and the separate 2.6%
+nearby Test262 elapsed difference are recorded in
+FULL_VALIDATION_CONTRACT153_2026-12-04.md and the performance work log rather
+than implying universal performance parity.

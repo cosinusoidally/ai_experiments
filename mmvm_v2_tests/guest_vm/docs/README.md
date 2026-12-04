@@ -7,15 +7,17 @@ the code does, not the intended endpoint of the earlier plans. Update these
 documents alongside implementation changes.
 Source definitions remain the final authority for binary layouts and flags.
 
-The working native interpreter uses contract **153**; the last completed
-acceptance matrix is contract 150. Contracts 151/152 add a traced program-owned
+The native interpreter uses contract **153**; its completed Linux coverage
+and performance limitations are recorded in
+[the checkpoint report](../../FULL_VALIDATION_CONTRACT153_2026-12-04.md).
+The ECMA pass set matches accepted contract 150. Contracts 151/152 add a traced program-owned
 binding-name index, shared frame entry and native Boolean prototype methods.
 Contract 153 adds deferred free-index materialization and preserves native
 allocator authority across native collections, invalidating old mirrors.
 See [binding indexes](binding-name-index.md),
 [call entry](call-setup-refactor.md) and the separately scoped measurements in
 [the performance work log](../../PERFORMANCE_WORK_2026-12-03.md). Do not infer
-full acceptance from the current contract number.
+full language compliance or performance neutrality from the contract number.
 
 Since contract 130, large program bytecode
 and constants use traced, budgeted backing storage without changing the inner
