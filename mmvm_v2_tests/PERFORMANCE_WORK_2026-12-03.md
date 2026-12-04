@@ -71,3 +71,46 @@ tree. No candidate is accepted merely because Mandreel improves. Required
 gates include exact ECMA pass-set retention, full Test262, bounded GC and
 demo/server checks, Octane correctness, and byte-identical independent/self
 builds with source-build timing/RSS measurements.
+
+## 2026-12-04: shared call-entry candidate and matched preparation controls
+
+The shared-entry candidate passes Node core, expanded standalone integration
+and all seven program gates. The bounded GC workload reports 30 audits,
+164190 checked edges, 254 property-index audits and **57 binding-index audits**,
+with 86 embedding collections and an 8 MiB cap. Full stock Mandreel passes
+at aggregate **333**, subscore **142**, latency **782**; **128.54 seconds /
+575052 KiB**, exit zero. Receipt: artifacts/ecma-call-entry-type-stock-Mandreel.*.
+This is a different candidate from the earlier 343 run, not an overwritten
+measurement. All five focused Function/dictionary files pass; see the call
+setup design document for exact times and remaining narrow watchdog margin.
+
+The existing profile_ecma_entry tool now supports --run --fork --suite-list.
+The list is ordinary ecma_tests_runner.js --list output. It reproduces the
+complete selected suite's **67 support programs for 1329 runnable files**,
+but executes one selected file using the same worker backend. Its 20-second
+diagnostic limit permits measuring completion, not claiming default-watchdog
+acceptance. No corpus, production harness, skip policy or instruction cap changes.
+
+Nearby serial prepared-suite controls (old contract-150/current candidate):
+
+- FunctionObjects/15.3.1.1-3.js: **10414.903 / 9561.224 ms**, both complete,
+  253218 guest instructions on both.
+- dictionary-redefinition-8-of-8.js: **10739.646 / 9951.472 ms**, both complete,
+  117387680 / 117387608 instructions. The small instruction difference is
+  not described as a language-feature shortcut.
+- Receipts: artifacts/ecma-prepared2-{slot-hints,boolean152}-{function,dictionary}.log.
+
+The diagnostic initially exposed a separate pre-existing standalone language
+gap: JSON.stringify({x:true}) fails even on contract 150, because Boolean
+prototype methods have only host callback implementations. Contract-152
+candidate methods execute in the kernel, validate primitive/wrapper brands,
+return canonical boolean/string values and throw guest TypeError for invalid
+receivers. Boolean construction reuses the existing primitive-boxing kernel.
+Nested JSON booleans, wrappers and invalid borrowed receivers pass the
+expanded existing standalone integration workload. No host semantic callback
+or JSON-specific special case is added. The tool's execution-mode metadata
+is a string so its presentation also works on the retained old baseline.
+
+Candidate acceptance remains pending complete language/application checks and
+independent/self-hosted build identity/performance. Historical default-watchdog
+losses above remain visible; the diagnostic controls do not replace them.

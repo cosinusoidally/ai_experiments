@@ -9,16 +9,31 @@
  *
  * The entry can also execute under js_min via guest_runner.js --vm-native.
  * Sampling terminates the process; no PASS is inferred from an incomplete test.
+ * --run skips sampling/progress instrumentation. --fork uses the runner's
+ * worker backend with a 20-second diagnostic watchdog. --suite-list FILE
+ * preloads the same support set as a complete run (FILE is runner --list
+ * output), without executing all preceding tests. Diagnostic timings never
+ * replace ordinary default-watchdog acceptance results.
  * --counts reports execution/allocator timings periodically without adopting
  * guest frame metadata. It is diagnostic, not the runner's watchdog acceptance.
  */
 (function () {
     var fs = require("fs"), FFI = require("../host_ffi.js");
     var args = process.argv.slice(2), countsOnly = false, sourceLines = false;
-    while (args[0] === "--counts" || args[0] === "--lines") {
-        if (args.shift() === "--counts") countsOnly = true;
-        else sourceLines = true;
+    var runOnly = false, forkWorker = false, suiteList = null;
+    while (args.length && args[0].substring(0, 2) === "--") {
+        var option = args.shift();
+        if (option === "--counts") countsOnly = true;
+        else if (option === "--lines") sourceLines = true;
+        else if (option === "--run") runOnly = true;
+        else if (option === "--fork") forkWorker = true;
+        else if (option === "--suite-list") {
+            suiteList = args.shift();
+            if (!suiteList) throw new Error("--suite-list requires a filename");
+        } else throw new Error("unknown ECMA profile option: " + option);
     }
+    if (runOnly && (countsOnly || sourceLines)) throw new Error("--run cannot sample/count");
+    if (forkWorker && !runOnly) throw new Error("--fork requires --run");
     var selected = args[0];
     if (!selected || args.length !== 1) {
         throw new Error("expected one corpus-relative filename");
@@ -28,15 +43,40 @@
         throw new Error("expected an ECMA corpus-relative filename");
     }
     var root = "../../js_tests/tests", path = root + "/" + selected;
-    var source = fs.readFileSync(path, "utf8"), parts = selected.split("/");
-    var directory = root, harnesses = [];
-    for (var index = 0; index < parts.length - 1; index++) {
-        directory += "/" + parts[index];
-        var shell = directory + "/shell.js";
-        try { fs.statSync(shell); harnesses.push(shell); }
-        catch (error) { if (error.code !== "ENOENT") throw error; }
+    var source = fs.readFileSync(path, "utf8");
+    function harnessesFor(relative) {
+        var parts = relative.split("/"), directory = root, files = [];
+        for (var index = 0; index < parts.length - 1; index++) {
+            directory += "/" + parts[index];
+            var shell = directory + "/shell.js";
+            try { fs.statSync(shell); files.push(shell); }
+            catch (error) { if (error.code !== "ENOENT") throw error; }
+        }
+        files.push("ecma_tests_capture.js");
+        return files;
     }
-    harnesses.push("ecma_tests_capture.js");
+    var harnesses = harnessesFor(selected), preload = harnesses;
+    if (suiteList) {
+        var paths = fs.readFileSync(suiteList, "utf8").split("\n");
+        var seen = {"$ecma_tests_verify.js": true}, listed = 0;
+        preload = ["ecma_tests_verify.js"];
+        for (var listedIndex = 0; listedIndex < paths.length; listedIndex++) {
+            var relative = paths[listedIndex].replace(/\r$/, "");
+            if (!/^ecma(?:_2|_3|_5)?\/.+\.js$/.test(relative)) continue;
+            if (/(^|\/)\.\.(\/|$)|\\/.test(relative)) throw new Error("unsafe suite path");
+            listed++;
+            var files = harnessesFor(relative);
+            for (var support = 0; support < files.length; support++) {
+                var filename = files[support];
+                if (!seen["$" + filename]) {
+                    seen["$" + filename] = true;
+                    preload.push(filename);
+                }
+            }
+        }
+        if (!listed) throw new Error("suite list contains no ECMA files");
+        console.log("ECMA profile: " + listed + " suite files, " + preload.length + " shared harnesses");
+    }
     console.log("ECMA profile: creating guest embedding");
     var backend = require("../../ecma_tests_guest.js").create(fs, {
         profileNative: countsOnly,
@@ -44,11 +84,27 @@
         kernelSourceReader: sourceLines ? function (filename) {
             return fs.readFileSync(filename, "utf8");
         } : null});
+    if (runOnly) {
+        console.log("ECMA profile: preparing " + preload.length + " harnesses");
+        var prepared = backend.prepareHarnesses(preload);
+        console.log("ECMA profile: prepared " + prepared + " harnesses");
+        var runner = forkWorker ? require("../../ecma_tests_process.js").create(backend, 20000) : backend;
+        console.log("ECMA profile: executing " + selected + (forkWorker ? " in worker" : " in process"));
+        var runStarted = new Date().getTime();
+        var runResult = runner.runTest(path, source, harnesses,
+            /-n\.js$/.test(selected) || /\|reftest\|[^\n]*\berror:/.test(source), Infinity);
+        var runElapsed = new Date().getTime() - runStarted;
+        console.log("ECMA profile: returned " + runResult.status + " in " + runElapsed + " ms");
+        console.log("ECMA_PROFILE_RESULT " + JSON.stringify({elapsedMs: runElapsed,
+            execution: forkWorker ? "worker" : "in-process",
+            diagnosticWatchdogMs: forkWorker ? 20000 : null, result: runResult}));
+        return;
+    }
     var ffi = new FFI(), buffer = 0;
     var free = ffi.resolve("free"), profil = ffi.resolve("profil");
     try {
         console.log("ECMA profile: preparing harnesses");
-        backend.prepareHarnesses(harnesses);
+        backend.prepareHarnesses(preload);
         console.log("ECMA profile: describing native kernel");
         var target = backend.nativeProfileTarget();
         var negative = /-n\.js$/.test(selected) || /\|reftest\|[^\n]*\berror:/.test(source);
