@@ -10,6 +10,10 @@ describe this as a wholly clean Windows stability check. See the
 [current validation report](../MISHMASH_VALIDATION_2026-12-04.md) for the failed
 attempt, passing repeats, receipts and next diagnostic. Microsoft cscript
 and Node build identical snapshots and PE images; no VM source fix is claimed.
+The [follow-up investigation](../WINDOWS_PENGUIN_INVESTIGATION_2026-12-04.md)
+adds 11 more successful cycles and a repeatable fail-fast diagnostic command,
+but the initial failure is still open. The Windows GC workload also passes
+24 rounds with 65 native-counter collections.
 
 Fresh contract-149 validation, **2026-12-03**: clean unmodified Linux and
 Windows/Wine bootstraps pass in 261.10 and 266.95 seconds using the default

@@ -10,6 +10,10 @@ byte-for-byte equal; see the [build and memory report](WSH_BUILD_VALIDATION_2026
 **Not an unqualified clean Windows validation:** one initial Penguin launch
 reported a stack overflow and terminated. Subsequent bounded repeats pass,
 but the initial failure remains unexplained; no VM fix is claimed below.
+The [bounded diagnostic follow-up](WINDOWS_PENGUIN_INVESTIGATION_2026-12-04.md)
+adds 11 further successful cycles, a serial fail-fast supervisor, signal/SEH
+tracing controls, verified interruption cleanup and a passing Windows GC
+workload. It does not explain or erase the initial failure.
 
 Heavy jobs ran serially. All guest runs used the **default 512 MiB heap
 maximum**, without an override. Both newly built input snapshots were moved

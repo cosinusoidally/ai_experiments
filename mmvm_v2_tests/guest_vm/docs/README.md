@@ -25,6 +25,10 @@ confirms Node-identical snapshot/PE output and zero observed cscript swap.
 and Wine bootstrap hash parity and graphical/input checks, but retains an
 **unresolved initial Windows Penguin stack-overflow failure** separately
 from three successful repeats.
+The [bounded follow-up investigation](../WINDOWS_PENGUIN_INVESTIGATION_2026-12-04.md)
+records 11 additional successful cycles and Windows GC coverage, adds a
+fail-fast serial diagnostic supervisor and fixes its helper-exit ownership.
+The original Windows failure remains unexplained; no VM fix is claimed.
 
 Since contract 130, large program bytecode
 and constants use traced, budgeted backing storage without changing the inner
