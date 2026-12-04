@@ -97,3 +97,19 @@ private resident maximum **304088 KiB**, zero VmSwap/mapped Swap across
 371 samples. Minimum host-available memory **1650572 KiB**; no guard fired.
 Receipts: `artifacts/handler-final-windows-test262-confirmation.*`.
 
+## Windows ECMA filename parity
+
+PASS: all **1090 specific Linux-passing filenames also pass in Wine**, with
+zero additional failures, timeouts, aborted tests or unfinished comparisons.
+Four serial batches complete 393, 364, 289 and 44 files, each with exit zero.
+Comparison wall time **289.404 s**, including separate batch startups. The
+large-formal FunctionObjects/15.3.1.1-3.js passes in 9686.177 ms.
+
+This is the exact Linux-passing set from the completed handler-packing full
+run, not a claim that all 1333 corpus files pass Windows. The **239 Linux
+failures and four existing default skips were not selected** and are not
+counted as Windows passes or skips. No external corpus or watchdog changes.
+The old completed 997-file Windows comparison is superseded for coverage,
+not erased. All 1090 outcomes and batch exit receipts remain in
+`artifacts/handler-final-windows-ecma/results.json` and its batch logs.
+

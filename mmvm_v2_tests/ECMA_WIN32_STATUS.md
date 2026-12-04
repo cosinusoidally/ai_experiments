@@ -1,5 +1,25 @@
 # ECMA under Win32/Wine
 
+## 2026-12-04: current Linux-passing set fully confirmed
+
+- Fresh cscript-produced executable, implementation `0ca023f`, contract 153:
+  **all 1090 Linux-passing filenames also pass Windows/Wine**. Zero additional
+  failures, timeouts, aborted files or unfinished comparisons.
+- Four serial batches (393/364/289/44 files), each exit zero; comparison
+  **289.404 s**, including startup for each batch. The Linux source baseline
+  is the complete 1090-pass / 239-fail / four-default-skip run recorded in
+  matrix column `handler_packing_blocking_2026_12_04`.
+- The 239 Linux failures and four default skips are **not selected** in this
+  comparison and are not called Windows passes. This is exact pass-set parity,
+  not a new whole-corpus Windows pass/fail count or full ES5.1 compliance.
+- Full Windows Test262 also passes 3292/3292 with exit zero; Windows structural
+  GC passes. Cscript and Node snapshots and independently packaged PE files
+  are byte-identical. See [the validation report](HANDLER_PACKING_FINAL_VALIDATION_2026-12-04.md)
+  for input identity, memory, timing and interruption-recovery details.
+- The older substring abort described below is historical: that filename now
+  passes both Linux and Windows in this comparison. No new VM code change was
+  required in this validation run.
+
 ## 2026-11-16: complete comparison of all Linux-passing tests
 
 Fresh existing Linux fork-supervised run: **997 passed / 332 failed (39
