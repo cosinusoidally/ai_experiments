@@ -69,3 +69,31 @@ application execution. The resulting PE runs hello.js successfully in Wine.
 Receipts: `artifacts/handler-final-cscript-package.*`,
 `artifacts/handler-final-windows-hello.log`.
 
+## Interruption recovery and Windows GC
+
+The machine/session interruption occurred after the first Windows Test262
+process printed a complete **3292/3292 pass**, zero-failure/timeout/unrun
+summary (328176.056 ms harness, 306853.550 ms tests). Its supervisor stopped
+sampling at 291241 ms and did not save a process-exit receipt. Preserve that
+completed correctness log, but do not claim a confirmed original exit status
+or complete peak-memory measurement. A fresh full confirmation run is in
+progress solely to obtain those missing receipts; cscript was not rerun.
+Image hashes were rechecked and native i386 hello still runs after recovery.
+
+Fresh Windows structural GC: PASS, exit zero. **24 workload rounds, 30 audits,
+164187 edges, 254 property-index audits, 57 binding-index audits, 86 embedding
+collections**, maximum observed bump **522216 bytes**, unchanged **8 MiB cap**.
+Runtime construction 17978.321 ms, workload/check 27916.488 ms.
+Receipt: `artifacts/handler-final-windows-gc.log`.
+
+The fresh Windows Test262 confirmation now has a complete **3292/3292 pass**
+summary, zero failures/timeouts/unrun, and a saved **exit-zero** supervisor
+receipt. Harness **369909.567 ms**, test time **343604.004 ms**. This second
+full run was needed for the lost exit/monitoring receipt, not a semantic fix
+or a retry that replaces an observed test failure. The first completed log
+remains retained separately. Windows ECMA comparison is now running.
+Confirmation process elapsed **370.701 s**, actual VmHWM **307792 KiB**,
+private resident maximum **304088 KiB**, zero VmSwap/mapped Swap across
+371 samples. Minimum host-available memory **1650572 KiB**; no guard fired.
+Receipts: `artifacts/handler-final-windows-test262-confirmation.*`.
+

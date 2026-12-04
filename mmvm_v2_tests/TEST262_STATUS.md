@@ -1,5 +1,18 @@
 # Test262 status
 
+2026-12-04, fresh cscript-produced Windows executable, handler packing:
+
+- Full Wine run: **3292/3292 pass**, zero failures/timeouts/unrun; confirmed
+  process exit zero. Actual guest-process peak RSS **307792 KiB**, zero swap,
+  elapsed **370.701 s**, harness **369909.567 ms**, tests **343604.004 ms**.
+- An earlier run also printed the complete 3292-pass summary before the
+  interrupted supervisor lost its exit receipt. That log is retained, not
+  treated as a failing test or as a complete memory measurement. One fresh
+  full confirmation supplied the missing exit and memory receipts.
+- Cscript/Node/js_min/genuine self-host snapshots are byte-identical;
+  independently packaged cscript/Node Win32 executables are byte-identical.
+  See [the cross-platform validation report](HANDLER_PACKING_FINAL_VALIDATION_2026-12-04.md).
+
 2026-12-04, handler-local register packing (native contract 153 unchanged):
 
 - Full source-absent executable: **3292/3292 pass**, zero failures, timeouts
