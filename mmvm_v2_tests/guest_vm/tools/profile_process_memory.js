@@ -213,6 +213,7 @@
             }
             heap.memory = {readU32Trusted: readWord, readU32: readWord,
                 readU8Trusted: readByte, readU8: readByte,
+                nativeAddress: function (offset) { return (heapBase + offset) >>> 0; },
                 readU16: function (address) { return readByte(address) + readByte(address + 1) * 256; }};
             var doubleWords = Buffer.alloc(Heap.WORD_BYTES * 2);
             heap.memory.readF64Trusted = function (address) {
@@ -234,7 +235,9 @@
                         while (prefixIndex < prefixLength) prefixText += String.fromCharCode(
                             records.stringCharacterCodeUnit(stackSource, prefixIndex++));
                     }
-                    var frameSample = {program: stackProgram, pc: records.framePC(stackFrame), source: prefixText};
+                    var frameSample = {frame: stackFrame, program: stackProgram,
+                        pc: records.framePC(stackFrame), source: prefixText,
+                        registersAddress: records.frameRegistersAddress(stackFrame)};
                     if (stackRegisters && stack.length === 0) {
                         frameSample.registers = [];
                         var registerCount = records.frameRegisterCount(stackFrame);
@@ -253,6 +256,7 @@
                                     value.length = records.arrayLength(value.reference);
                                     value.elements = records.arrayElements(value.reference);
                                     value.capacity = records.vectorCapacity(value.elements);
+                                    value.cellsAddress = records.vectorCellsAddress(value.elements);
                                     value.indexedDescriptors = records.arrayHasIndexedDescriptors(value.reference);
                                 }
                             } else value.value = records.cells.readPrimitiveTaggedAt(registerCell, registerTag);

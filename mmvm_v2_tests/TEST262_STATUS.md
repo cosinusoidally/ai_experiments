@@ -1,5 +1,21 @@
 # Test262 status
 
+2026-12-04, lazy compiler argument metadata (`05bead5`, contract 153):
+
+- Full source-absent executable: **3292/3292 pass**, zero failures, timeouts
+  or unrun tests. No corpus, harness, instruction-limit or variant-policy
+  changes. Process exit zero was recorded.
+- **312.91 s / 303360 KiB**, harness **312259.473 ms**, summed tests
+  **292266.776 ms**. Previous accepted checkpoint: 359.77 s / 303388 KiB;
+  this complete observation is **13.0% faster**, not a controlled universal
+  interpreter speedup claim.
+- Full ECMA retains every specific accepted outcome (1090 pass / 239 fail /
+  four existing skips); Node and js_min core and cross-host/self-hosted
+  snapshot identity pass. Full stock Mandreel passes, score 339 versus the
+  recorded 311. Remaining Octane/application/Windows checks are in progress.
+- See [the allocation/build work log](guest_vm/COMPILER_ARGUMENT_METADATA_2026-12-04.md).
+  Receipts: ignored artifacts/lazy-arguments-test262-full.log and .time.
+
 2026-12-04, allocator-authority checkpoint (contract 153):
 
 - Full serial source-absent executable: **3292/3292 passed**, zero failures,

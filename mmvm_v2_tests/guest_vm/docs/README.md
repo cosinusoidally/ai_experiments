@@ -19,6 +19,11 @@ See [binding indexes](binding-name-index.md),
 [the performance work log](../../PERFORMANCE_WORK_2026-12-03.md). Do not infer
 full language compliance or performance neutrality from the contract number.
 
+Compiler argument-list tables are now allocated only on first use; call-free
+paged programs retain null rather than an unused metadata graph. The native
+layout/contract is unchanged. See [compilation](compilation.md#compiler-call-argument-metadata)
+and the [current allocation/build validation log](../COMPILER_ARGUMENT_METADATA_2026-12-04.md).
+
 Fresh contract-153 [Microsoft cscript build validation](../WSH_BUILD_VALIDATION_2026-12-04.md)
 confirms Node-identical snapshot/PE output and zero observed cscript swap.
 [Mishmashvm validation](../MISHMASH_VALIDATION_2026-12-04.md) adds clean Linux

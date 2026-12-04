@@ -117,9 +117,70 @@ faster. Dictionary partitions 7/8 pass in 8385.417 / 9077.491 ms versus
 versus 9911.885 ms. These unpaired observations improve watchdog margin;
 they are not represented as a controlled universal interpreter speedup.
 
-Full Test262, Octane, applications, cscript and mishmashvm compatibility
-are pending.
+Full Test262 passes **3292/3292**, zero failures, timeouts or unrun, exit
+zero: **312.91 s / 303,360 KiB**. Harness elapsed 312259.473 ms, summed test
+time 292266.776 ms. The preceding checkpoint was 359.77 s: this full-run
+observation is about 13.0% faster. No test policy or harness changed; this is
+not a controlled universal speedup claim.
+
+Full stock Mandreel passes: score **339** (previously 311), **122.43 s /
+575,092 KiB**. All fourteen non-RegExp stock benchmark groups now complete;
+RegExp quick correctness also passes (the full RegExp score remains parked).
+Applications, cscript and mishmashvm compatibility are pending.
 Do not describe this initial core pass as completed full validation.
+
+### Octane performance investigation
+
+These are complete stock scores, not instrumented profiling scores. The
+preceding recorded checkpoint is provided for context, not as a controlled
+pair. Higher is better.
+
+| Group | Previous checkpoint | Lazy metadata |
+| --- | ---: | ---: |
+| Richards | 96.3 | 98.8 |
+| DeltaBlue | 103 | 101 |
+| Crypto | 181 | 179 |
+| RayTrace | 250 | 237 |
+| EarleyBoyer | 457 | 434 |
+| Splay | 744 | 616 |
+| NavierStokes | 267 | 240 |
+| PdfJS | 964 | 885 |
+| Mandreel | 311 | 339 |
+| Gameboy | 888 | 827 |
+| CodeLoad | 109 | 101 |
+| Box2D | 423 | 404 |
+| zlib | 540 | 551 |
+| Typescript | 1292 | 1451 |
+
+Do not discard the lower scores: fresh retained-baseline controls initially
+also scored higher (Splay 742, NavierStokes 269, PdfJS 970). A subsequent
+serial, alternating-order comparison found:
+
+- Round 2, candidate then baseline: NavierStokes **265 / 265**;
+  Splay **669 / 769**.
+- Round 3, baseline then candidate: NavierStokes **268 / 268**;
+  Splay **769 / 769**.
+
+The Splay deficit is therefore not consistently reproduced, and the clean
+adjacent NavierStokes comparisons show parity. This is not a claim that all
+performance variation has been explained. An interrupted round 1 is not a
+complete comparison and is excluded. Receipts preserve every observation.
+
+Read-only diagnostics establish that old/new interpreter machine code is
+byte-identical (820779 bytes). All 37 actual compiled NavierStokes bodies
+also have identical instruction-word digests and register counts. Live heap
+sampling observed no collections during either NavierStokes run; large array
+cell alignment was the same. Consequently no speculative padding, dispatch
+change or benchmark-specific workaround was applied. Diagnostic runs perturb
+timing and are not substituted for stock scores. The existing inspection
+tools now optionally expose actual compiled-code digests, sampled frame and
+register-bank addresses, and vector cell addresses through named accessors.
+
+The reusable standalone-suite supervisor also had an obsolete exact
+12-program core completion string. Its check now uses the suite-owned
+completion prefix and still requires a successful process exit; the core
+suite itself owns and verifies its current 15 programs/324 assertions.
+No individual test or corpus harness assertion was weakened or removed.
 
 The full ECMA run was restarted early to move the executable's original
 snapshot path out of the way before launch. Its initial partial receipt is

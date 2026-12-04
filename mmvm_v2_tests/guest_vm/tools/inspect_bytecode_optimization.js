@@ -4,45 +4,60 @@
  *   node guest_vm/tools/inspect_bytecode_optimization.js --execution --functions file.js
  *   node guest_vm/tools/inspect_bytecode_optimization.js --instruction ADD 169 file.js
  * Add --paged to inspect the execution compiler's paged metadata allocation.
+ * Leading --seeded uses a standalone image's embedded compiler, not disk
+ * sources. --code-digests compares its emitted words across retained images.
  * The instruction search reports candidates, not an execution trace.
  * Use /dev/stdin to inspect source extracted by another trusted JS tool.
- * This inspects current compiler source, not a snapshot's embedded compiler.
+ * By default this inspects current source; --seeded selects the image instead.
  * --execution uses the shared native-JSContext compiler policy, including
  * unique virtual temporaries before optimization. The default public policy
  * remains available for existing instruction-PC investigations.
  */
 (function (shellArguments) {
     var nodeHost = typeof module !== "undefined" && module.exports;
-    var args, Compiler, Parser, Bytecode, readSource, report;
+    var args, Compiler, Parser, Bytecode, StringHash, readSource, report;
     if (nodeHost) {
         args = process.argv.slice(2);
         Compiler = require("../compiler.js");
         Parser = require("../parser.js");
         Bytecode = require("../bytecode.js");
+        StringHash = require("../string_hash.js");
         readSource = function (name) { return require("fs").readFileSync(name, "utf8"); };
         report = function (line) { console.log(line); };
     } else {
         args = shellArguments;
-        load("guest_vm/unicode_identifier_data.js");
-        load("guest_vm/tokenizer.js");
-        load("guest_vm/parser.js");
-        load("guest_vm/bytecode.js");
-        load("guest_vm/register_allocator.js");
-        load("guest_vm/bytecode_optimizer.js");
-        load("guest_vm/function_analysis.js");
-        load("guest_vm/compiler.js");
+        var seeded = args[0] === "--seeded";
+        if (seeded) {
+            args = args.slice(1);
+            if (typeof GuestStandaloneFrontend === "undefined") {
+                throw new Error("--seeded requires a standalone guest image");
+            }
+        } else {
+            load("guest_vm/unicode_identifier_data.js");
+            load("guest_vm/tokenizer.js");
+            load("guest_vm/parser.js");
+            load("guest_vm/bytecode.js");
+            load("guest_vm/register_allocator.js");
+            load("guest_vm/bytecode_optimizer.js");
+            load("guest_vm/function_analysis.js");
+            load("guest_vm/compiler.js");
+            load("guest_vm/string_hash.js");
+        }
         Compiler = GuestVMCompiler;
         Parser = GuestVMParser;
         Bytecode = GuestVMBytecode;
+        StringHash = GuestVMStringHash;
         readSource = read;
         report = print;
     }
     var detailed = false, traceErrors = false, executionPolicy = false, pagedPolicy = false;
+    var codeDigests = false;
     while (args[0] === "--functions" || args[0] === "--trace-errors" ||
-            args[0] === "--execution" || args[0] === "--paged") {
+            args[0] === "--execution" || args[0] === "--paged" || args[0] === "--code-digests") {
         if (args[0] === "--functions") detailed = true;
         else if (args[0] === "--execution") executionPolicy = true;
         else if (args[0] === "--paged") pagedPolicy = true;
+        else if (args[0] === "--code-digests") codeDigests = true;
         else traceErrors = true;
         args = args.slice(1);
     }
@@ -92,7 +107,7 @@
         args = args.slice(3);
     }
     if (args.length !== 1) throw new Error(
-        "expected [--execution] [--paged] [--functions] [--trace-errors] [--instruction OPCODE PC] source-file");
+        "expected [--seeded] [--execution] [--paged] [--functions] [--code-digests] [--trace-errors] [--instruction OPCODE PC] source-file");
     var totals = {programs: 0, analyzed: 0, stateLimited: 0, workLimited: 0,
                   fused: 0, redundant: 0, conversions: 0,
                   registers: 0, registersBeforePacking: 0, handlerPrograms: 0,
@@ -125,6 +140,10 @@
                     opcode === Bytecode.LEAVE_WITH) packingBarriers++;
         }
         totals.programs++;
+        if (codeDigests) report("bytecode " + (program.name || "<script/anonymous>") +
+            " registers=" + program.registerCount + " words=" + program.code.length +
+            " digest=" + (StringHash.hashStringBytes(
+                Array.prototype.join.call(program.code, ",")) >>> 0));
         if (pagedPolicy) {
             var argumentLists = program.argumentLists;
             if (argumentLists) {

@@ -3,6 +3,10 @@
  * Uses the seeded constructors, not a second required compiler module.
  * Timed benchmark functions/inputs are untouched. Diagnostic scores include
  * instrumentation overhead and must not replace clean performance runs. */
+/* Optional leading --code-digests records the actual compiler/sink policy
+ * used by load/eval. Hashing is diagnostic only and uses the shared helper. */
+var frontendProfileCodeDigests = arguments[0] === "--code-digests";
+if (frontendProfileCodeDigests) arguments.shift();
 var frontendProfileGlobal = this;
 if (typeof GuestVMParser !== "function" || typeof GuestVMCompiler !== "function" ||
         typeof GuestStandaloneFrontend === "undefined") {
@@ -29,7 +33,16 @@ function frontendProfileCompilerMethod(original) {
         var outermost = frontendProfile.compileDepth === 0;
         var started = outermost ? frontendProfileNow() : 0;
         frontendProfile.compileDepth++;
-        try { return original.apply(this, arguments); }
+        try {
+            var result = original.apply(this, arguments);
+            if (frontendProfileCodeDigests && result && result.code && result.constants) {
+                print("frontend bytecode " + result.filename + " registers=" + result.registerCount +
+                    " words=" + result.code.length + " digest=" +
+                    (GuestVMStringHash.hashStringBytes(
+                        Array.prototype.join.call(result.code, ",")) >>> 0));
+            }
+            return result;
+        }
         finally {
             frontendProfile.compileDepth--;
             if (outermost) {
