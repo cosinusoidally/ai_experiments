@@ -1,0 +1,71 @@
+# Handler-packing cross-platform and full Octane validation
+
+Implementation: `0ca023f`, native contract 153. Follow-up to the Linux
+[handler-packing checkpoint](guest_vm/ECMA_HANDLER_REGISTER_PACKING.md).
+Status: running; no completed acceptance is implied by the checklist below.
+
+All heavy jobs run serially. Defaults include the 512 MiB guest maximum.
+No external test/demo/application sources, C implementation, Wine prefix
+configuration or original supplied DLLs are modified. Existing i386 execution
+works natively; stop rather than work around an execution-environment failure.
+
+## Scope
+
+- Fresh Microsoft cscript 5.7 source build, actual-process resident/swap
+  monitoring and safety reserve, byte comparison with the fresh Node snapshot.
+- Independent cscript/Node Win32 executable packaging and byte comparison.
+- Windows hello, structural GC, full Test262 and comparison of Linux-passing
+  ECMA filenames against Wine, preserving existing failure classifications.
+- Clean Linux/Windows mishmashvm bootstraps in the original checkout,
+  recoverably preserving generated outputs and checking all eight established
+  object hashes. Restore and hash-check the original Windows js.exe.
+- Bounded SDL/input acceptance, including test(16) and `i`. Do not reopen the
+  explicitly parked intermittent Penguin investigation or run repeated hunts.
+- All fifteen Octane groups in full stock mode through the standalone Linux
+  executable, including RegExp, with timings, peak RSS and score/status.
+  Run groups serially in fresh processes so a failing group cannot suppress
+  the rest; do not substitute quick runs for stock scores.
+
+The Node process used for measurement/supervision supplies no guest language
+semantics. Wine results are not new physical Windows/XP measurements.
+Generated images, raw logs and samples stay ignored under
+`artifacts/handler-final-*`; only the human-readable report is checked in.
+
+## Progress
+
+- Native executable hello passes. The supplied Wine prefix reports Microsoft
+  Windows Script Host 5.7, not Wine's replacement scripting engine.
+- Fresh cscript source build started with actual-process memory monitoring.
+
+## Fresh cscript source build
+
+PASS, exit zero. Snapshot compares byte-for-byte equal to fresh Node, js_min
+and genuine self-hosted builds: **8207232 bytes**, SHA-256
+`09530ff820a9e2bf4b5a2f829ff95debafe7c5bd12cda1ab480c2bcdeba014ea`.
+
+- Elapsed **623.913 s**; previous lazy-metadata observation **572.281 s**.
+  This run is about 9.0% slower; no build-speedup claim or assumption that
+  all the difference is environmental. Native interpreter code is unchanged.
+- Actual cscript-process VmHWM **1187128 KiB**, preceding **1194900 KiB**.
+- Both VmSwap and mapped Swap remain **zero** across 622 samples; maximum
+  resident-plus-swap **1187128 KiB**, private resident **1175388 KiB**.
+- Minimum host-available memory **1027504 KiB**; no safety guard triggered.
+- Runtime construction **329.700 s**, standalone preparation **176.734 s**,
+  writing **105.634 s**. Nested parsing/lowering/assembly phases are not added
+  again to those totals.
+
+Receipts: `artifacts/handler-final-cscript-build.*`. Peak memory refers to the
+real Microsoft cscript process, not the Wine launcher or the entire desktop.
+
+## Independent Win32 packaging
+
+PASS: cscript packages its own fresh source-built snapshot, and Node separately
+packages the Node snapshot. The executables compare byte-for-byte equal:
+**8249344 bytes**, SHA-256
+`03c15ec3c43158f3aa1f17c5281f7728d2245644c6e52bbae5c20761aacd0ac4`.
+Cscript packaging takes **50.160 s**, actual process VmHWM **58912 KiB**,
+zero swap. The original cscript snapshot pathname is moved away before
+application execution. The resulting PE runs hello.js successfully in Wine.
+Receipts: `artifacts/handler-final-cscript-package.*`,
+`artifacts/handler-final-windows-hello.log`.
+
