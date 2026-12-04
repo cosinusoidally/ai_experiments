@@ -176,6 +176,24 @@ timing and are not substituted for stock scores. The existing inspection
 tools now optionally expose actual compiled-code digests, sampled frame and
 register-bank addresses, and vector cell addresses through named accessors.
 
+### Bounded application and structural checks
+
+Both launcher paths pass all eleven applications (22 checks): demos 1--8,
+net.js, node_web.js and node_hello.js. The HTTP checks include binary content,
+HEAD, directory indexes, redirects, missing files and unsupported methods.
+Demo8 exercises garage and free-drive autopilot transitions. This is bounded
+functional acceptance, not a long-run frame-rate benchmark.
+
+Both paths also pass all seven integration gates (14 checks): structural GC,
+raw FFI file access, self-hosted frontend, net.js compilation, native dependency
+compilation, demo8 runner I/O and multiplexed contexts. The snapshot-side GC
+check completes 30 audits over 164190 edges, 254 property-index audits and
+57 binding-index audits with 86 embedding collections and an 8 MiB heap cap.
+All executable checks run after the driver's input snapshot is deleted;
+the executable's original packaging snapshot path remains absent as well.
+Receipts: `artifacts/lazy-arguments-app-check/` and
+`artifacts/lazy-arguments-program-check/`.
+
 The reusable standalone-suite supervisor also had an obsolete exact
 12-program core completion string. Its check now uses the suite-owned
 completion prefix and still requires a successful process exit; the core
