@@ -1,5 +1,12 @@
 # WSH build bring-up
 
+Fresh validation on **2026-12-04**, contract 153: Microsoft cscript and Node
+again build **byte-identical snapshots and separately packaged Win32
+executables**, without a seed image or heap override. Cscript takes 9m46s,
+peaks at **1,193,780 KiB RSS**, and has zero observed process/mapped swap.
+Node takes 5.31s / 311,124 KiB. See the
+[current identity and memory report](../WSH_BUILD_VALIDATION_2026-12-04.md).
+
 Fresh validation on **2026-12-03** at `27626f6` (contract 149): independent
 Microsoft cscript and Node source builds produce **bit-identical snapshots
 and Win32 executables**. The actual cscript source-build process peaks at
