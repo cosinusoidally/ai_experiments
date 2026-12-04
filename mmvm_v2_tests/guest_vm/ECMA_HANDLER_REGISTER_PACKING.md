@@ -147,8 +147,63 @@ js_min binary. Measured source builds:
 These are observations, not paired universal speedup claims. Self-build and
 js_min elapsed time show no observed slowdown here; Node peak RSS is higher
 by 11616 KiB and is not represented as an across-host memory reduction.
-Bounded integrations and Octane acceptance are running before final closure.
+Bounded integrations and Octane acceptance completed below.
 No fresh cscript or mishmashvm rerun is implied by this checkpoint.
+
+## Bounded integration acceptance
+
+Both snapshot-loader and source-absent executable paths pass all seven program
+gates (14 checks) and all eleven demo/server gates (22 checks). This includes
+structural GC, raw FFI, self-hosted compilation, multiplexed contexts, demo8
+dependencies/I/O, demos 1--8 with mode changes, and HTTP binary/HEAD/index/
+redirect/error handling. The driver deletes its input snapshot between phases;
+the executable's original packaging snapshot path is absent too.
+
+The executable structural GC run completes 24 workload rounds and 30 audits
+over 164187 edges, 254 property-index and 57 binding-index audits, 86 embedding
+collections, with an 8 MiB guest cap. Maximum observed bump is 522216 bytes.
+No long seven-minute demo8 endurance run, threading or parallel heavy jobs.
+
+All fifteen Octane quick groups pass, including RegExp, Mandreel/latency,
+Gameboy, Box2D, zlib and TypeScript. These are correctness checks, not stock
+scores. Fresh stock Splay, CodeLoad and full Mandreel are recorded below.
+Receipts: `artifacts/ecma-handler-{programs,apps}/`, `-quick-*`, `-stock-*`.
+
+Full stock Mandreel completes at **339**, **121.87 s / 575072 KiB**, versus
+the preceding 339 / 122.43 s / 575092 KiB. Mean iteration 11419153.259 us,
+latency score 779. CodeLoad completes at **101**, matching its preceding score.
+Splay's first score is **636**, mean 20481.346 us, latency score 1018,
+**4.10 s / 382976 KiB**. That lower stock score is retained. Three alternating
+retained/candidate repetitions (round 2 reverses order) give:
+
+- Retained: **645, 683, 691**, geometric mean **672.697**.
+- Candidate: **714, 682, 738**, geometric mean **710.962**.
+
+These short windows do not consistently reproduce a regression; they also do
+not establish a universal speedup. All six runs exit zero, and all earlier
+lower scores remain visible. Receipts: `artifacts/ecma-handler-splay-*`.
+The native interpreter's 820779 code bytes are exactly identical to the
+preceding image; the changes affect compiled guest register allocation and
+the separately loaded Linux ECMA supervisor, not x86 dispatch code.
+
+## Accepted checkpoint and remaining work
+
+Implementation checkpoint `0ca023f` has complete Linux language-suite and
+bounded integration acceptance, all fifteen Octane quick groups, three
+selected full-stock groups, and byte-identical Node/js_min/genuine self-hosted
+source builds. It does not claim a new full-stock fourteen-group score sweep,
+fresh cscript/mishmashvm/Windows validation, or explanation of the explicitly
+parked intermittent Windows Penguin failure. Those prior receipts belong to
+their original source checkpoints, not this one.
+
+The original goal of gaining the six remaining dictionary passes is not
+achieved: the accepted ECMA set is still 1090 passes, with unchanged
+1056 common / 162 Node-only / 34 guest-only overlap. This checkpoint reduces
+register and observed ECMA memory pressure, removes periodic supervisor
+polling, and makes the remaining workload classification explicit. Further
+work must address execution/compilation throughput rather than introduce
+extensions, relax watchdogs, specialize the corpus, or claim tiny frame-copy
+savings solve the larger problem. Date and Unicode remain postponed.
 
 Ignored receipts use `artifacts/ecma-next-*` and
 `artifacts/ecma-handler-packing-*`. No generated files are committed.

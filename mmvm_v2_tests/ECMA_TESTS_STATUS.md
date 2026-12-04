@@ -19,7 +19,11 @@
   watchdog losses remain in raw column `handler_packing_polling_2026_12_04`;
   the subsequent full result is not a replacement of selected failures.
 - Test262 passes **3292/3292**; core passes 15 programs / 324 assertions.
-  Build identity/performance and remaining broad acceptance are in progress.
+  Node/js_min/genuine self-build snapshots are byte-identical; bounded GC,
+  FFI, frontend, context, demo/server and all fifteen Octane quick groups pass.
+  Full stock Mandreel remains 339; CodeLoad remains 101. Alternating Splay
+  measurements and build/RSS observations are retained in the work log.
+  No new full-stock all-group sweep or fresh Windows acceptance is claimed.
   See [the design and measurement log](guest_vm/ECMA_HANDLER_REGISTER_PACKING.md).
 
 ### Lazy compiler argument metadata, 2026-12-04

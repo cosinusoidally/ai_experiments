@@ -24,6 +24,15 @@ paged programs retain null rather than an unused metadata graph. The native
 layout/contract is unchanged. See [compilation](compilation.md#compiler-call-argument-metadata)
 and the [current allocation/build validation log](../COMPILER_ARGUMENT_METADATA_2026-12-04.md).
 
+Handler-local register packing now uses explicit handler/block boundaries
+instead of excluding every function with try/catch. Named, constant and
+cross-block values remain private; actual with statements remain excluded.
+The Linux ECMA supervisor waits on its result pipe rather than polling in
+guest JS. See [compilation](compilation.md) and the
+[handler-packing design and acceptance log](../ECMA_HANDLER_REGISTER_PACKING.md)
+for the safety argument, unchanged ECMA pass set, memory/build measurements
+and the exact scope of fresh validation. No new native contract or x86 code.
+
 Fresh contract-153 [Microsoft cscript build validation](../WSH_BUILD_VALIDATION_2026-12-04.md)
 confirms Node-identical snapshot/PE output and zero observed cscript swap.
 [Mishmashvm validation](../MISHMASH_VALIDATION_2026-12-04.md) adds clean Linux
