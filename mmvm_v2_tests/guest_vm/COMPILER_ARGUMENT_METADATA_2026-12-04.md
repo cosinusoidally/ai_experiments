@@ -126,7 +126,8 @@ not a controlled universal speedup claim.
 Full stock Mandreel passes: score **339** (previously 311), **122.43 s /
 575,092 KiB**. All fourteen non-RegExp stock benchmark groups now complete;
 RegExp quick correctness also passes (the full RegExp score remains parked).
-Applications, cscript and mishmashvm compatibility are pending.
+Application and cscript acceptance are complete below; mishmashvm
+compatibility is pending.
 Do not describe this initial core pass as completed full validation.
 
 ### Octane performance investigation
@@ -193,6 +194,24 @@ All executable checks run after the driver's input snapshot is deleted;
 the executable's original packaging snapshot path remains absent as well.
 Receipts: `artifacts/lazy-arguments-app-check/` and
 `artifacts/lazy-arguments-program-check/`.
+
+### Fresh Microsoft cscript acceptance
+
+Microsoft WSH 5.7 builds the snapshot from source in **572.281 s**, versus
+the preceding 586.442 s observation. Actual cscript-process VmHWM is
+**1194900 KiB**, versus 1193780 KiB previously; this is essentially unchanged
+memory usage, not a claimed RSS reduction. Across 570 samples both VmSwap and
+mapped Swap remain zero. Minimum host-available memory is **707352 KiB**;
+the 192 MiB safety reserve is never breached. No other heavy job runs beside it.
+
+The fresh cscript snapshot compares byte-for-byte equal to the Node, js_min
+and genuine self-hosted builds: **8234672 bytes**, SHA-256
+`102ce4b90fa7738a5c5ea9050c0bfe88ed1e92456323593fa924740e402d3d13`.
+Each host separately packages its own snapshot; cscript and Node Win32
+executables also compare byte-for-byte equal, SHA-256
+`8818c4ada56eee5c415743135d2689a43c2a60e26cfccca85a218de3801cce9c`.
+Cscript packaging takes **46.516 s**, actual process VmHWM **59044 KiB**,
+with zero swap. Receipts: `artifacts/lazy-arguments-cscript-{build,package}.*`.
 
 The reusable standalone-suite supervisor also had an obsolete exact
 12-program core completion string. Its check now uses the suite-owned
