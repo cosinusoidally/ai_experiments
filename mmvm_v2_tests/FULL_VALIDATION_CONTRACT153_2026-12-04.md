@@ -145,6 +145,15 @@ implemented in this checkpoint and needs its own measurements.
 Fresh Windows/Wine/WSH and mishmashvm bootstrap runs are **not** included in
 this Linux checkpoint. No unchanged older results are represented as new runs.
 
+Subsequent fresh checks on 2026-12-04 are now documented separately:
+[Microsoft cscript source build and output identity](guest_vm/WSH_BUILD_VALIDATION_2026-12-04.md)
+and [mishmashvm bootstraps/applications](guest_vm/MISHMASH_VALIDATION_2026-12-04.md).
+All four clean bootstraps have identical expected outputs. Windows Penguin
+has three successful input/rendering/normal-exit repeats, but an initial
+stack-overflow failure remains unexplained; this is not a wholly clean
+Windows stability result. No VM implementation changes were made for these
+additional checks.
+
 Receipts remain ignored under artifacts/ecma-authority153b-*: corpus .log and
 .time files, stock-GROUP logs/times, application/program results.json files,
 source-host build logs and snapshots. Per-file ECMA outcomes are checked in

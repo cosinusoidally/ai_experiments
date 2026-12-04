@@ -6,6 +6,9 @@ executables**, without a seed image or heap override. Cscript takes 9m46s,
 peaks at **1,193,780 KiB RSS**, and has zero observed process/mapped swap.
 Node takes 5.31s / 311,124 KiB. See the
 [current identity and memory report](../WSH_BUILD_VALIDATION_2026-12-04.md).
+Fresh application checks are recorded separately in the
+[mishmashvm report](../MISHMASH_VALIDATION_2026-12-04.md), including one
+unresolved initial Windows Penguin failure despite successful repeat runs.
 
 Fresh validation on **2026-12-03** at `27626f6` (contract 149): independent
 Microsoft cscript and Node source builds produce **bit-identical snapshots

@@ -19,6 +19,13 @@ See [binding indexes](binding-name-index.md),
 [the performance work log](../../PERFORMANCE_WORK_2026-12-03.md). Do not infer
 full language compliance or performance neutrality from the contract number.
 
+Fresh contract-153 [Microsoft cscript build validation](../WSH_BUILD_VALIDATION_2026-12-04.md)
+confirms Node-identical snapshot/PE output and zero observed cscript swap.
+[Mishmashvm validation](../MISHMASH_VALIDATION_2026-12-04.md) adds clean Linux
+and Wine bootstrap hash parity and graphical/input checks, but retains an
+**unresolved initial Windows Penguin stack-overflow failure** separately
+from three successful repeats.
+
 Since contract 130, large program bytecode
 and constants use traced, budgeted backing storage without changing the inner
 dispatch loop; small programs remain inline. Compiler source locations and

@@ -1,5 +1,16 @@
 # Windows mishmashvm compatibility
 
+Fresh contract-153 validation, **2026-12-04**: clean Linux and Windows/Wine
+bootstraps pass in 248.90 / 262.88 seconds at the default 512 MiB maximum;
+all eight objects match both fresh SpiderMonkey reference runs byte-for-byte.
+Linux tests 0/1/2/16 and Windows tests 0/1/2 pass. Windows test 16 has three
+successful rendering/input/normal-exit repeats (including `i`), **but one
+initial launch reported a stack overflow and remains unexplained**. Do not
+describe this as a wholly clean Windows stability check. See the
+[current validation report](../MISHMASH_VALIDATION_2026-12-04.md) for the failed
+attempt, passing repeats, receipts and next diagnostic. Microsoft cscript
+and Node build identical snapshots and PE images; no VM source fix is claimed.
+
 Fresh contract-149 validation, **2026-12-03**: clean unmodified Linux and
 Windows/Wine bootstraps pass in 261.10 and 266.95 seconds using the default
 512 MiB maximum. All eight outputs match the established reference hashes

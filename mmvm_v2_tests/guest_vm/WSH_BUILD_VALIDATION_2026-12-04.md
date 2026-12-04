@@ -13,7 +13,7 @@ Wine validation, not a native Windows measurement.
 
 - Full cscript source snapshot build: **586.442 seconds** (9m46s).
 - Actual cscript peak resident high-water mark: **1,193,780 KiB**
-  (1,165.80 MiB / 1.139 GiB).
+  (1,165.80 MiB / 1.138 GiB).
 - Largest sampled resident-plus-swap: **1,193,780 KiB**. Both VmSwap and
   mapped Swap remained **zero** throughout 584 samples.
 - Largest sampled private resident memory: **1,182,212 KiB**.
