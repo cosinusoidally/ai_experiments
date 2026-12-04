@@ -8,8 +8,9 @@ no quick mode, workload changes or increased heap limit. See the
 [complete score/time/RSS table](HANDLER_PACKING_FINAL_VALIDATION_2026-12-04.md#full-stock-octane).
 RegExp **2.75 / 596.30 s / 59008 KiB**, Mandreel **304**, zlib **511**,
 Typescript **1259**. Several raw scores are below older observations and
-are retained; same-session retained-image controls are in progress before
-attributing the difference. No combined single-process suite score or
+are retained. Same-session retained-image controls are mixed and do not
+consistently reproduce a universal slowdown; the lower initial NavierStokes
+control and its matching reversed-order repeats are all recorded. No combined single-process suite score or
 blanket performance-parity claim is made.
 
 2026-12-04, allocator-authority checkpoint (contract 153): **14/14 non-RegExp

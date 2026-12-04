@@ -32,6 +32,11 @@ guest JS. See [compilation](compilation.md) and the
 [handler-packing design and acceptance log](../ECMA_HANDLER_REGISTER_PACKING.md)
 for the safety argument, unchanged ECMA pass set, memory/build measurements
 and the exact scope of fresh validation. No new native contract or x86 code.
+The [completed follow-up validation](../../HANDLER_PACKING_FINAL_VALIDATION_2026-12-04.md)
+confirms fresh cscript/Node PE identity, Windows self-hosted snapshot identity,
+Windows Test262 and Linux-passing ECMA parity, clean mishmashvm bootstraps and
+input checks, and all fifteen full stock Octane groups. It retains slower raw
+measurements and separately reports the targeted performance controls.
 
 Fresh contract-153 [Microsoft cscript build validation](../WSH_BUILD_VALIDATION_2026-12-04.md)
 confirms Node-identical snapshot/PE output and zero observed cscript swap.

@@ -2,7 +2,9 @@
 
 Implementation: `0ca023f`, native contract 153. Follow-up to the Linux
 [handler-packing checkpoint](guest_vm/ECMA_HANDLER_REGISTER_PACKING.md).
-Status: running; no completed acceptance is implied by the checklist below.
+Status: COMPLETE. Requested correctness/build checks and targeted performance
+controls are complete below. Scope is explicit for each corpus. No VM code
+fix was required during this validation; implementation remains `0ca023f`.
 
 All heavy jobs run serially. Defaults include the 512 MiB guest maximum.
 No external test/demo/application sources, C implementation, Wine prefix
@@ -76,8 +78,8 @@ process printed a complete **3292/3292 pass**, zero-failure/timeout/unrun
 summary (328176.056 ms harness, 306853.550 ms tests). Its supervisor stopped
 sampling at 291241 ms and did not save a process-exit receipt. Preserve that
 completed correctness log, but do not claim a confirmed original exit status
-or complete peak-memory measurement. A fresh full confirmation run is in
-progress solely to obtain those missing receipts; cscript was not rerun.
+or complete peak-memory measurement. A fresh full confirmation run obtained
+those missing receipts, as recorded below; cscript was not rerun.
 Image hashes were rechecked and native i386 hello still runs after recovery.
 
 Fresh Windows structural GC: PASS, exit zero. **24 workload rounds, 30 audits,
@@ -91,7 +93,7 @@ summary, zero failures/timeouts/unrun, and a saved **exit-zero** supervisor
 receipt. Harness **369909.567 ms**, test time **343604.004 ms**. This second
 full run was needed for the lost exit/monitoring receipt, not a semantic fix
 or a retry that replaces an observed test failure. The first completed log
-remains retained separately. Windows ECMA comparison is now running.
+remains retained separately. The completed Windows ECMA comparison follows.
 Confirmation process elapsed **370.701 s**, actual VmHWM **307792 KiB**,
 private resident maximum **304088 KiB**, zero VmSwap/mapped Swap across
 371 samples. Minimum host-available memory **1650572 KiB**; no guard fired.
@@ -196,4 +198,67 @@ Full RegExp mean **33108991.257 us**, compared with the older contract-149
 full score 2.89 / 568.64 s / 58880 KiB. This is a completed full workload,
 not a quick result. The long RegExp and zlib iterations account for much of
 the serial validation time; neither was replaced by a shorter workload.
+
+## Genuine Windows self-hosted source build
+
+PASS, exit zero: the cscript-produced executable runs guest_runner.js and
+generates a fresh snapshot from source, with no cache/copy shortcut or heap
+override. **99.837 s**, actual guest-process VmHWM **397000 KiB**, private
+resident maximum **393288 KiB**, zero swap across 98 samples. Minimum
+host-available memory **1529064 KiB**. Source-build phase logs are retained.
+
+The resulting snapshot compares byte-for-byte equal to Node, js_min, Linux
+self-hosted and cscript source builds, with the same 8207232-byte size and
+SHA-256 documented above. Receipt:
+`artifacts/handler-final-windows-self-build.*`, output
+`artifacts/handler-final-windows-self.snap`.
+
+## Same-session retained-image performance controls
+
+These are targeted full-stock reruns, not replacements for the main sweep.
+The retained image is the preceding accepted lazy-metadata executable; the
+candidate is the current handler-packing executable. Groups alternate which
+image runs first. No source, workload, clocks, CPU affinity or VM code changed.
+
+| Group | Retained | Candidate |
+| --- | ---: | ---: |
+| Richards | 85.2 | 91.9 |
+| DeltaBlue | 92.9 | 91.3 |
+| NavierStokes | 241 | 219 |
+| CodeLoad | 92.7 | 94.3 |
+| Splay | 618 | 647 |
+
+Controls do not reproduce a universal slowdown, but do not establish universal
+parity either. Retain the lower NavierStokes control. Two further pairs give
+candidate/retained **244/241** followed by retained/candidate **242/242**;
+the initial 219-versus-241 deficit is not consistently reproduced. Older/newer
+unpaired scores and build/bootstrap elapsed times remain visible rather than
+being attributed entirely to environment or entirely to code changes.
+Receipts: `artifacts/handler-final-control-*` and `-navier-*`.
+
+## Final result and limits
+
+- Fresh cscript source build, independent PE packaging and genuine Windows
+  self-build all pass, producing the documented byte-identical outputs.
+- Windows Test262: 3292/3292, exit zero. Windows ECMA: all 1090 Linux-passing
+  files pass, zero additional failures/timeouts/aborts in that selected set.
+- Windows structural GC and clean Linux/Windows mishmashvm bootstraps pass;
+  all eight object hashes agree. Tests 0/1/2/16 pass on both platforms,
+  including `i`, normal graphical shutdown and restored original js.exe.
+- All fifteen stock Octane groups pass, each exit zero. Summed process
+  elapsed **1325.93 s** (22m05.93s); RegExp plus zlib account for **895.93 s**,
+  about 67.6% of that time. All heavy jobs were serial. The only repeated full
+  corpus run was the Windows Test262 confirmation needed for a lost process
+  exit receipt; targeted performance controls are separately labeled.
+- No external sources/demos/C implementation changed, no downloads, no
+  increased guest heap maximum, no threads or native-code cache. Generated
+  binaries, logs and screenshots remain ignored. Old generated compiler
+  objects are recoverable under each mishmash receipt's `before/` directory.
+- This is Wine validation, not a fresh physical XP/Windows test. The parked
+  intermittent Penguin failure is not explained or claimed fixed by one
+  successful acceptance cycle. Known Linux ECMA failures remain outstanding.
+- Several raw build/bootstrap times and stock scores are worse than older
+  observations. They remain in the report; selected fresh controls do not
+  establish a consistent universal regression or a blanket parity guarantee.
+  No performance workaround was introduced to obtain the passing results.
 

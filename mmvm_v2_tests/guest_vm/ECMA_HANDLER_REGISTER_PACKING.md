@@ -191,10 +191,14 @@ the separately loaded Linux ECMA supervisor, not x86 dispatch code.
 Implementation checkpoint `0ca023f` has complete Linux language-suite and
 bounded integration acceptance, all fifteen Octane quick groups, three
 selected full-stock groups, and byte-identical Node/js_min/genuine self-hosted
-source builds. It does not claim a new full-stock fourteen-group score sweep,
-fresh cscript/mishmashvm/Windows validation, or explanation of the explicitly
-parked intermittent Windows Penguin failure. Those prior receipts belong to
-their original source checkpoints, not this one.
+source builds. That initial checkpoint did not yet claim a new full-stock
+all-group sweep or fresh Windows acceptance. The subsequent
+[complete cross-platform validation](../HANDLER_PACKING_FINAL_VALIDATION_2026-12-04.md)
+now adds fresh cscript/Node PE identity, a bit-identical Windows self-build,
+full Windows Test262, all 1090 Linux-passing ECMA files in Wine, clean
+mishmashvm bootstraps and application checks, and all fifteen full stock
+Octane groups. The parked intermittent Windows Penguin failure is not
+explained or claimed fixed by this acceptance cycle.
 
 The original goal of gaining the six remaining dictionary passes is not
 achieved: the accepted ECMA set is still 1090 passes, with unchanged
