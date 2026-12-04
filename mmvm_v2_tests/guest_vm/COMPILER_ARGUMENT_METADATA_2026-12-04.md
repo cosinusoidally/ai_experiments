@@ -126,9 +126,9 @@ not a controlled universal speedup claim.
 Full stock Mandreel passes: score **339** (previously 311), **122.43 s /
 575,092 KiB**. All fourteen non-RegExp stock benchmark groups now complete;
 RegExp quick correctness also passes (the full RegExp score remains parked).
-Application and cscript acceptance are complete below; mishmashvm
-compatibility is pending.
-Do not describe this initial core pass as completed full validation.
+Application, cscript and clean mishmashvm bootstrap acceptance are complete
+below. The parked intermittent Windows Penguin issue remains unresolved;
+successful bounded acceptance does not claim to explain that older failure.
 
 ### Octane performance investigation
 
@@ -212,6 +212,51 @@ executables also compare byte-for-byte equal, SHA-256
 `8818c4ada56eee5c415743135d2689a43c2a60e26cfccca85a218de3801cce9c`.
 Cscript packaging takes **46.516 s**, actual process VmHWM **59044 KiB**,
 with zero swap. Receipts: `artifacts/lazy-arguments-cscript-{build,package}.*`.
+
+### Clean mishmashvm bootstrap acceptance
+
+The unmodified Linux `bootstrap.sh` completes in **253.077 s**, peak RSS
+**358940 KiB**, using the default 512 MiB heap maximum. Previous observation:
+248.901 s / 359012 KiB. All eight generated ordinary/`.new` object files
+match the established reference SHA-256 manifest; all four in-tree comparisons
+report OK. Only those generated outputs were moved aside before building,
+with recoverable backups retained in the receipt directory. No compiler input,
+application source or supplied DLL was changed. Receipt:
+`artifacts/lazy-arguments-mishmash-linux/`.
+
+The fresh cscript-produced Win32 executable runs the unmodified
+`bootstrap.bat` in **259.126 s**, versus the preceding 262.876 s observation.
+Again all eight ordinary/`.new` objects match the established manifest.
+The original Windows js.exe is restored and independently hash-checked after
+both bootstrap and SDL acceptance. Input snapshots are moved away from their
+packaging paths before executing either platform's application checks.
+Receipt: `artifacts/lazy-arguments-mishmash-windows/`.
+
+Bounded Windows SDL tests 2 and 16 both pass, including `i`, normal close and
+exit zero (24.351 / 34.539 s). This is one routine acceptance cycle, not a
+renewed investigation or explanation of the explicitly parked intermittent
+Penguin failure. Receipt: `artifacts/lazy-arguments-mishmash-windows-sdl/`.
+
+Linux test 0 completes with the expected native C/FFI markers (`f1(): 0`,
+`Hello world 100`, `second`, `main`). Linux test 16 accepts right/up, undo,
+reset and `i`; subsequent FPS output is 37 and 36, followed by normal
+WM_DELETE_WINDOW close and exit zero. These are short functional observations,
+not a seven-minute endurance run or a controlled application performance claim.
+Receipts: `artifacts/lazy-arguments-mishmash-linux-test{0,16}*.log`.
+
+### Acceptance conclusion
+
+No previously passing ECMA/Test262 outcome was lost; all fourteen selected
+stock Octane groups complete and the parked full-RegExp score is not claimed.
+The complete language suites were each run once for this candidate, not
+repeated wholesale during diagnostic work. Additional runs were confined to
+the specific performance controls described above, bounded integrations and
+cross-host builds. Compiler metadata changes preserve runtime representation
+and native contract 153; no demo, external corpus, mishmashvm source or C
+implementation changed. The benefit is avoiding empty transient metadata
+graphs, not a demonstrated large overall CPU or memory reduction. Earlier
+low Octane measurements remain visible and should inform future performance
+tracking rather than being erased by the later matching pairs.
 
 The reusable standalone-suite supervisor also had an obsolete exact
 12-program core completion string. Its check now uses the suite-owned
