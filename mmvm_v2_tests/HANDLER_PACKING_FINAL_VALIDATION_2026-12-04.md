@@ -185,8 +185,12 @@ Completed groups so far (partial sweep; no all-suite pass claimed yet):
 | Gameboy | 785 | PASS, exit 0 |
 | CodeLoad | 91.2 | PASS, exit 0 |
 | Box2D | 370 | PASS, exit 0 |
+| zlib | 511 | PASS, exit 0 |
+| Typescript | 1259 | PASS, exit 0 |
 
 Several scores are below older recorded observations. Preserve them; take
 brief retained-image controls after the full sweep rather than assuming
 either a code regression or environmental variation from unpaired numbers.
+All fourteen non-RegExp stock groups have now completed successfully. Full
+RegExp is running with unchanged stock iterations; no quick substitution.
 
