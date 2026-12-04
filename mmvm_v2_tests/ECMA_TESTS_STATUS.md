@@ -2,6 +2,26 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### Lazy compiler argument metadata, 2026-12-04
+
+- Full source-absent executable, implementation `05bead5`, native contract
+  153: **1090 pass / 239 fail (20 timeouts included) / four existing skips /
+  zero unrun**, **497.46 s / 381476 KiB**. All 1333 outcomes are retained
+  in matrix column `lazy_arguments_2026_12_04`.
+- Exact comparison with the preceding accepted checkpoint: **zero lost,
+  zero gained, zero other status changes**. Node overlap remains **1056
+  common / 162 Node-only / 34 guest-only**; no new language coverage claimed.
+- Previous full run: 518.74 s. This observation is about **4.1% faster**;
+  dictionary partitions 7/8 pass in **8385.417 / 9077.491 ms**, previously
+  9118.118 / 9812.516 ms. FunctionObjects/15.3.1.1-3.js passes in
+  **8920.836 ms**, previously 9911.885 ms. Watchdog/skip/limit policies and
+  all corpus/harness sources are unchanged. These are unpaired full-run
+  timings, not a universal speedup claim.
+- Node and js_min core and Node/js_min/self-hosted snapshot identity pass.
+  Full Test262, Octane, applications and Windows compatibility validation
+  are still pending. See the
+  [allocation/build work log](guest_vm/COMPILER_ARGUMENT_METADATA_2026-12-04.md).
+
 ### Allocator-authority checkpoint restores pass parity, 2026-12-04
 
 - Full serial contract-153 executable: **1090 pass / 239 fail (20 timeouts

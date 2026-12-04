@@ -105,8 +105,20 @@ The image grows **408 bytes**, reflecting additional compiler source/bytecode.
 The savings target transient compilation allocation, not a smaller runtime
 argument representation or a substantial persistent snapshot reduction.
 
-Complete corpus comparisons, Octane, applications, cscript and mishmashvm
-compatibility are pending.
+Full ECMA now completes with **1090 pass / 239 fail (20 timeouts included) /
+four existing skips / zero unrun**, **497.46 s / 381,476 KiB**. Every one of
+the 1333 per-file statuses matches the preceding accepted checkpoint. Matrix
+column `lazy_arguments_2026_12_04` preserves the result. Node overlap is
+unchanged: 1056 common / 162 Node-only / 34 guest-only.
+
+The preceding full run was 518.74 s: this complete observation is about 4.1%
+faster. Dictionary partitions 7/8 pass in 8385.417 / 9077.491 ms versus
+9118.118 / 9812.516 ms. FunctionObjects/15.3.1.1-3.js passes in 8920.836 ms
+versus 9911.885 ms. These unpaired observations improve watchdog margin;
+they are not represented as a controlled universal interpreter speedup.
+
+Full Test262, Octane, applications, cscript and mishmashvm compatibility
+are pending.
 Do not describe this initial core pass as completed full validation.
 
 The full ECMA run was restarted early to move the executable's original
