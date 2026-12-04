@@ -1,5 +1,10 @@
 # Shell source actions and the mishmashvm SDL demo
 
+Current reference, audited 2026-12-04 (native contract 153). The command-line
+and unified-environment sections describe current behavior; the explicitly
+dated bring-up sections below are history. Latest Linux/Windows acceptance
+and the parked Windows incident are in [validation.md](validation.md).
+
 ## Unified standalone environment
 
 Standalone images now expose both Node-compatible globals (`process`,
@@ -33,7 +38,7 @@ artifacts/js -e 'print(40 + 2)'
 - `-f FILE` adds a file action without ending option parsing.
 - A positional filename adds the final file action; remaining operands are
   its script arguments, not VM options. `--` permits a dash-prefixed filename.
-- Shell-policy images expose those arguments as `scriptArgs`; the existing
+- Unified standalone images expose those arguments as `scriptArgs`; the existing
   guest `arguments` compatibility global is retained. With no positional
   file there are no trailing script arguments. `--no-ion` remains a no-op.
 - Inline source uses the same compiler, guest context, FFI and event-loop
@@ -57,7 +62,11 @@ before invoking it. Standalone execution uses the same parser after decoding
 live argv. Script bytes and arguments are not installed into the VM before
 the generic snapshot boundary.
 
-## Bring-up method and result
+## Historical bring-up method and result
+
+The method and receipts below describe the original shell/SDL cutovers, not
+current build times or a separate shell-only image configuration. The default
+512 MiB maximum now suffices for the verified mishmashvm bootstraps.
 
 1. Confirm repeated inline actions and file/argument ordering against the
    existing local jsshell.

@@ -1,5 +1,11 @@
 # Test262: optimized versus -O0 inner kernel
 
+> Historical plan/worklog or dated acceptance record. Retained for rationale
+> and original measurements, not the current specification. Old contracts,
+> hashes, pass counts and statements of pending work apply to their dated
+> checkpoints. Current references: [compilation.md](compilation.md), [validation.md](validation.md).
+> Classification reviewed 2026-12-04; this docs audit does not rerun these checks.
+
 Runs completed 2026-11-12, approximately 15:42–15:57 UTC; results recovered
 and verified 2026-11-13 following interruption. Source base: `de5e3f5` plus
 the accompanying Test262 policy-forwarding change.

@@ -1,8 +1,9 @@
 # Self-hosting and standalone snapshots
 
-Fresh default-build memory/time and cross-host snapshot/packager identity
-measurements (Linux, Wine, Node JIT/jitless) are recorded in
-[the 2026-11-16 measurement](self-build-memory-2026-11-16.md).
+Current reference, audited 2026-12-04 (native contract 153, standalone format
+2). Latest build identity, time and RSS are summarized in
+[validation.md](validation.md); the
+[2026-11-16 measurement](self-build-memory-2026-11-16.md) is historical.
 
 An existing standalone snapshot can also be wrapped in a dynamically linked
 i386 executable without a compiler or linker. See
@@ -217,7 +218,8 @@ There are **two** snapshot families in `backend_x86.js`:
 - Standalone image: magic `0x32535647`, format 2, 128-byte header;
   includes bootstrap, symbol-name data, code and initialized heap prefix.
 
-`X86Backend.StandaloneHeaderFields` defines file/entry/code/heap offsets and
+`aot/standalone_format.js` defines the canonical header fields;
+`X86Backend.StandaloneHeaderFields` exposes that same table. It records file/entry/code/heap offsets and
 lengths, reserved heap capacity, initial frame/context, dlsym cell, native
 contract, profile mode and source fingerprint. Operand mode is also stored.
 Header offsets and executable contracts are not interchangeable versions.
@@ -232,8 +234,9 @@ Neither path re-fingerprints all current JS sources on ordinary startup.
 `--skip-snapshot-hash` remains a compatibility option; it is not needed to
 disable a source-verification pass that currently does not run.
 
-The writer retires/publishes outstanding allocator regions, shares remaining
-string backings and builds a heap template. It temporarily zeros platform
+The writer retires/publishes outstanding allocator regions, optionally shares
+remaining string backings when explicitly requested, and builds a heap
+template. Backing sharing is off by default. It temporarily zeros platform
 pointers, binding payloads and buffer pointers, normalizes engine diagnostics/
 root state, plans/copies external buffer contents into a separate aligned
 payload area before the heap template, then restores
@@ -255,6 +258,25 @@ packing reduce retained representation redundancy without compressing the
 file or stripping debugging source. Spare capacity and free spans can still
 exist inside the captured prefix: this is not a fully relocating heap
 compactor, and the GC remains nonmoving.
+
+## Mapped image versus runtime heap
+
+The loader's file mapping and the reserved linear heap are intentionally
+discontiguous. The mapping owns bootstrap/kernel instructions and canonical
+initial bytes. The new heap owns mutable guest records; their references are
+offsets relative to its new base. Program records/bytecode are data in that
+copied graph, not native instructions addressed relative to the ELF base.
+Resolved code/platform pointers use the native address domain and are rebound
+at startup. External payload descriptors also receive fresh owned allocations.
+Only those explicit boundaries translate between address domains.
+
+The file mapping may be RWX and process-private while the runtime heap is
+separately reserved. That does not make a heap-relative record reference valid
+relative to the image mapping, nor does it let the process write the original
+file. Growth changes committed/logical capacity without moving live records.
+Startup does not reserve a fixed system address for the heap. Packaging into
+fixed-base ET_EXEC/PE32 therefore does not turn the snapshot code into a
+fixed-heap-address implementation.
 
 ## Reproduce the contract
 

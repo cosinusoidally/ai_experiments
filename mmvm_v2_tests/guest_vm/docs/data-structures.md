@@ -1,5 +1,10 @@
 # Heap and data structures
 
+Current reference, audited 2026-12-04 (native contract 153). Historical contract
+numbers below explain individual layout changes; the current PROGRAM is 88
+bytes, not the earlier 80-byte form. Use exported layouts and named accessors,
+not these numbers as new implementation literals.
+
 Read this with [`heap.js`](../heap.js), [`value_cell.js`](../value_cell.js),
 [`heap_records.js`](../heap_records.js) and
 [`property_storage_kernel.js`](../property_storage_kernel.js) and
@@ -41,6 +46,14 @@ maximum to its initial capacity. Growth changes logical limits, not the
 native base. Native reservation also includes collector work space after the
 maximum heap. Reserving that space is not touching every page or putting
 those pages in the snapshot.
+
+With the default 512 MiB maximum, the collector suffix reserves another
+128 MiB (one word per possible minimum-size record), so the native linear
+reservation is about 640 MiB. The initial logical allocation limit is still
+64 MiB; the serialized initialized prefix is much smaller. These are distinct
+from committed/resident pages and from separately owned large payloads. The
+collector suffix is workspace, not an extension of the guest record address
+domain. See [mapped image versus heap](self-hosting.md#mapped-image-versus-runtime-heap).
 
 `HostMemory` uses `calloc`/`free` on a raw-FFI host. On Node its current
 allocation implementation uses sparse 64 KiB pages, normally Node Buffers,
@@ -404,10 +417,27 @@ weak atom index might help repeated dynamic property names, but universally
 interning temporary strings would add hashing/probing and collector work;
 it should not be introduced without workload measurements.
 
-Program source can be a slice into an enclosing source. Snapshot finalization
-also shares remaining identical/contained backings while preserving string
-addresses and exact source text. It can retire unused suffix storage without
-moving other records. Never delete source just because ASTs are disposable.
+Program source can be a slice into an enclosing source. This deliberately
+retains the enclosing source while a function needs its exact text. Native
+`substring`/`substr` also currently use `allocateStringSliceKernel`: a partial
+result retains its backing, a complete-range result can reuse the source,
+and empty results use the shared empty string. The portable Runtime callback
+instead materializes host primitive text and then guest string storage.
+String-wrapper virtual character descriptors explicitly create independent
+one-code-unit results; that does **not** establish a general substring-copy
+policy. A small surviving native substring can therefore retain a large
+otherwise-unreachable backing. This is reachable retention, not a missing GC
+edge, and remains a memory-policy issue to address without changing string
+values or source `toString()` behavior.
+
+The optional final snapshot backing-sharing pass is **disabled by default**.
+When enabled it repoints identical/contained flat strings to existing immutable
+backings while preserving record addresses and exact text. It clears retired
+bytes but retains the original record allocation sizes: those tails do not
+become reusable free records and this pass does not shrink the written heap
+span. It is not interning or a relocating compactor. See
+[the snapshot policy](self-hosting.md#optional-final-string-backing-sharing).
+Never delete function source merely because ASTs are disposable.
 
 ## Functions, lexical environments and frames
 
@@ -488,7 +518,7 @@ binding/register maps, parameter slots, source and binding names, plus counts,
 flags and metadata identity. A compiler descriptor is a temporary JS-facing
 object; registration/adoption creates this runtime-owned record graph.
 
-Contract 106 makes the complete program record 80 bytes, including its header.
+The historical contract-106 program record was 80 bytes, including its header.
 Its traced debug reference points to compact filename/default-position and
 PC/line/column metadata. Contract 134 assigns the following formerly reserved
 word to the traced register-initialization image; record size remains 80 bytes.
@@ -499,12 +529,12 @@ kernel bulk-copy semantics. Contract 140 repurposes the former function-name
 activation-slot word into `PROGRAM_SELF_BINDING_NAME`, a traced STRING reference
 (zero when absent). Record size remains 80 bytes. Compiler descriptors expose
 the corresponding `selfBindingName` string/null, not the old functionNameSlot.
-Both collectors trace the new edge. Shell-policy
-compilation captures statement positions. Ordinary images retain filename and
-default position without enabling the larger statement map. This metadata is
+Both collectors trace the new edge. Standalone source-runner
+compilation requests statement positions; the lower-level frontend defaults
+to filename/default position unless capture is requested. This metadata is
 separate from function source, which remains available for `toString()`.
 
-Contract 151 grows PROGRAM to **88 bytes**. PROGRAM_BINDING_INDEX references
+The current PROGRAM is **88 bytes**, since contract 151. PROGRAM_BINDING_INDEX references
 an optional integer-vector name-to-slot index; the final reserved word is
 zeroed. Larger environment-backed scopes prepare it once alongside their
 register template. Both collectors trace it. Lookup still reads the current

@@ -1,5 +1,11 @@
 # Shared semantics and execution contracts: November cleanup
 
+> Historical plan/worklog or dated acceptance record. Retained for rationale
+> and original measurements, not the current specification. Old contracts,
+> hashes, pass counts and statements of pending work apply to their dated
+> checkpoints. Current references: [documentation-map.md](documentation-map.md), [compilation.md](compilation.md), [validation.md](validation.md).
+> Classification reviewed 2026-12-04; this docs audit does not rerun these checks.
+
 Work begins on guestVM-refactor after `2f44748`. This is forward refactoring,
 not a second interpreter, application specialization or a change to ES5.1
 semantics. No external tests or demos are modified. Heavy gates run serially.

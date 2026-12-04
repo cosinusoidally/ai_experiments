@@ -1,5 +1,12 @@
 # Execution, boundaries and garbage collection
 
+Current reference, audited 2026-12-04 (native contract 153). Collection is
+automatic, nonmoving and single-threaded. The most important maintenance
+boundary is ownership/publication, not which JS wrapper last touched a record.
+See [data structures](data-structures.md) for representations and
+[validation](validation.md) for measured stability rather than inferring it
+from the design alone.
+
 ## Shared record visitor
 
 `HeapRecords.visitReferences(address, visit)` keeps layout knowledge in the
@@ -132,8 +139,10 @@ This preserves a strict caller's undefined receiver and the identity of a
 sloppy caller's already-boxed primitive through direct eval. Eval must not
 substitute the global object or box the primitive a second time. Ordinary
 named `this` resolution still cannot be intercepted by a with object's
-properties. This change does not implement the separate missing implicit
-receiver for calls to identifiers resolved through a with environment.
+properties. Implicit receivers for identifier calls through a with object
+environment are implemented separately by GET_NAME_RECEIVER and CALL_EVAL,
+as described above and in [with-references.md](with-references.md). The earlier
+GET_THIS change alone was not that implementation.
 
 ## Context construction
 

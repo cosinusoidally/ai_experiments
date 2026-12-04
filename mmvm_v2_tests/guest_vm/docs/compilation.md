@@ -1,5 +1,10 @@
 # Compilation pipelines
 
+Current reference, audited 2026-12-04 (native contract 153). Guest ES5.1
+compilation and kernel compilation are different stages; a self-hosted build
+executes the latter compiler as ordinary guest bytecode. Build time and guest
+execution time therefore need separate measurement.
+
 There are two different compilers. Keep their products and optimization
 contracts separate.
 
@@ -232,6 +237,13 @@ by snapshot construction and do not run in the interpreter's dispatch path.
 [`tokenizer.js`](../tokenizer.js) scans characters without regular expressions.
 It handles escapes, source positions, comments, literal spelling and Unicode
 identifier classification using the checked-in authoritative Unicode data.
+The pinned input is Unicode 3.0.0 in `unicode/UnicodeData-3.0.0.txt`;
+`unicode_identifier_data.js` is its deterministic compact BMP category lookup.
+It is the deliberate checked-in generated-data exception, not host locale
+inference or a regular-expression tokenizer. `$`, `_`, ZWNJ and ZWJ have
+explicit language handling. See [the data provenance and regeneration
+contract](../UNICODE_IDENTIFIERS.md). Identifier categories do not implement
+Unicode case conversion, locale services or Intl.
 [`parser.js`](../parser.js) builds the AST and enforces grammar/strict-mode
 early errors. Sloppy is the default; a directive prologue can enable strict
 mode. Parser options used by build paths can suppress raw/location/function
@@ -263,6 +275,14 @@ not exclude an entire function. Large functions have bounded,
 paged scratch analysis and can bypass optional packing. Optimizer passes in
 [`bytecode_optimizer.js`](../bytecode_optimizer.js) likewise must preserve
 observable order and mutation semantics.
+
+Local handler packing is not full exception-edge liveness or a shared CFG for
+every optimizer. The coalescing/numeric passes still conservatively reject
+handler/dynamic-scope cases. Removing those exclusions is future work. Packing
+reduces the register image copied at call entry without changing instruction
+PCs, exception destinations, source positions, native ABI or GC roots. See
+[the measurement history](../ECMA_HANDLER_REGISTER_PACKING.md) and
+[current validation](validation.md).
 
 [`verifier.js`](../verifier.js) validates compiler products before execution
 or adoption. Runtime registration then materializes a traced program graph.

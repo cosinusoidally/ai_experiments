@@ -1,5 +1,11 @@
 # Standard-semantics cleanup toward the Node-passing ECMA set
 
+> Historical plan/worklog or dated acceptance record. Retained for rationale
+> and original measurements, not the current specification. Old contracts,
+> hashes, pass counts and statements of pending work apply to their dated
+> checkpoints. Current references: [semantic-unification.md](semantic-unification.md), [with-references.md](with-references.md), [validation.md](validation.md).
+> Classification reviewed 2026-12-04; this docs audit does not rerun these checks.
+
 ## Active standard-feature batch, 2026-11-29 (contract 131)
 
 The starting full comparison is 1041 pass / 288 fail (including 39 timeouts) /

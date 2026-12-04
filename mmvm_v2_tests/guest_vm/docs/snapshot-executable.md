@@ -1,9 +1,9 @@
 # Packaging a standalone snapshot as an executable
 
-Windows PE32 packaging is available as an initial `--win32` implementation.
-See [Windows bring-up and limitations](windows-snapshot.md) and the
-[investigation and implementation plan](windows-snapshot-plan.md). The default
-ELF path and debug incorporation remain unchanged.
+Current reference, audited 2026-12-04. Default output is Linux ELF32; `--win32`
+selects PE32 around the same unchanged snapshot. Both are implemented and
+validated; see [Windows support and limitations](windows-snapshot.md).
+The [original investigation](windows-snapshot-plan.md) is historical.
 
 Optional DWARF incorporation uses `--debug-info INPUT.snap.dbg`. See
 [kernel-debugging.md](kernel-debugging.md) for `-g`/`-O0`, debugger use,
@@ -116,8 +116,9 @@ are patched. The bootstrap/bridge have no fabricated JS line/local metadata.
 The normal `js_runner.c` loader and snapshot format are unchanged. Shared format
 constants now live in `aot/standalone_format.js`, used by the backend and the
 packager. Packaging does not change the native contract or standalone format.
-The subsequent whole-suite bring-up uses native contract 103 for independent
-Math/String coercion fixes; standalone format version 2 remains unchanged.
+The current native interpreter contract is 153; standalone format version 2
+is independent of that contract. Historical contract-103 language fixes were
+not executable-container format changes.
 
 ## File layout and mutability
 
@@ -170,7 +171,12 @@ supporting hard links. The input must be seekable and must not be modified
 concurrently; size changes during copy are detected, not arbitrary same-size
 concurrent edits. No runtime integrity hash is added.
 
-## Validation
+## Validation tools
+
+Current completed cross-host, two-launcher, application and corpus coverage
+is summarized in [validation.md](validation.md). The commands below describe
+developer tools; their existence is not a claim that every option combination
+was rerun for this documentation update.
 
 ```
 node guest_vm/tools/check_snapshot_exe.js artifacts/bar.snap

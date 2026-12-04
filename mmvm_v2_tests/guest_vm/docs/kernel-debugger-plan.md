@@ -1,5 +1,11 @@
 # Standalone kernel debugger plan
 
+> Historical plan/worklog or dated acceptance record. Retained for rationale
+> and original measurements, not the current specification. Old contracts,
+> hashes, pass counts and statements of pending work apply to their dated
+> checkpoints. Current references: [kernel-debugger.md](kernel-debugger.md).
+> Classification reviewed 2026-12-04; this docs audit does not rerun these checks.
+
 The entry point is `kernel_debugger.js`, runnable with js_min or a standalone
 guest executable. All implementation is ES3-compatible JavaScript. Runtime
 dependencies are libc, Linux/i386 ptrace and the target's incorporated DWARF;

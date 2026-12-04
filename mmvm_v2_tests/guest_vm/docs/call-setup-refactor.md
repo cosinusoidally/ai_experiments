@@ -1,6 +1,12 @@
 # Program-owned activation initialization
 
-## Shared call entry and explicit argument sources (contract 151, candidate)
+Current reference, audited 2026-12-04 (native contract 153). Register templates
+and shared frame entry are implemented and accepted. Historical measurements
+below explain the cutover; current source/build/corpus/platform scope is in
+[validation.md](validation.md). PROGRAM is now 88 bytes because of the later
+binding-index field; template introduction itself reused an existing word.
+
+## Shared call entry and explicit argument sources
 
 Frame acquisition is separate from entry. An ordinary call with register
 bindings, no arguments object and no receiver boxing can borrow a sufficiently
@@ -33,11 +39,17 @@ call/construct decisions use the existing named operation constants. No
 temporary heap object, persistent activation pointer, native byte blob or
 application-specific shortcut is added.
 
-Current candidate: Node core and expanded native standalone integration pass.
+### Historical shared-entry measurements
+
+These paragraphs describe the contract-151/152 bring-up, not pending current
+acceptance. Latest all-platform and full-stock coverage is in
+[validation.md](validation.md).
+
+The contract-151 candidate passed Node core and native standalone integration.
 Five default-watchdog focused files pass: FunctionObjects/15.3.1.1-3.js,
 15.3.2.1-3.js, 15.3.5-1.js and dictionary partitions 7/8, at
 8709.482 / 4738.515 / 4745.217 / 8388.503 / 9912.851 ms. Full acceptance is
-pending; partition 8 remains marginal. Full stock Mandreel on this shared-entry
+then pending; partition 8 was marginal. Full stock Mandreel on this shared-entry
 candidate completes at aggregate 333 (142 throughput, 782 latency), 128.54
 seconds / 575052 KiB. The subsequent contract-152 Boolean-method candidate
 scores 314 (137 / 719), 134.44 seconds / 575084 KiB. These are separate serial
@@ -71,8 +83,9 @@ activation. Repeating that preparation is unnecessary.
 
 ## Ownership and lifecycle
 
-The program's former reserved payload word is now the named
-`PROGRAM_REGISTER_TEMPLATE` reference. Program records do not grow. Zero
+The program's former reserved payload word became the named
+`PROGRAM_REGISTER_TEMPLATE` reference in contract 134, without growing that
+record. The later binding-index change makes the current PROGRAM 88 bytes. Zero
 means unprepared; otherwise it points to a normal, traced VALUE_VECTOR of
 exactly programRegisterCount cells. Every cell contains the canonical initial
 undefined value or its preloaded constant. It contains no receiver, actual
@@ -85,8 +98,10 @@ frame. Allocation failure returns through the existing interpreter retry/GC
 boundary. No callback or collection takes place during initialization.
 
 Each call copies the image into its own mutable frame and then installs the
-ordinary per-call receiver, parameters, arguments object and function-name
-binding. Recursive calls never share mutable register banks.
+ordinary per-call receiver, parameters and arguments binding/object. Named
+function expressions retain their separate immutable self-binding environment
+through the closure; they no longer get a mutable self slot in each activation.
+Recursive calls never share mutable register banks.
 
 Both reference traversal in heap_records.js and the compiled collector trace
 the program's image reference. It is reclaimed with its owning program.
@@ -126,7 +141,7 @@ checked on every decode. Validated value-list apply uses its separate protocol
 and is not treated as a register-descriptor list. This removes a second
 validation loop from bytecodeCallKernel rather than trusting arbitrary arrays.
 
-## Acceptance
+## Historical acceptance measurements
 
 Intermediate, not final: the old executable completed dictionary partition 7
 in 9094.132 ms; the initial bulk-copy candidate completed it in 8451.208 ms.

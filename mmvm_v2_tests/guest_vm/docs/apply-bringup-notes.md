@@ -1,5 +1,11 @@
 # Function.apply bring-up
 
+> Historical plan/worklog or dated acceptance record. Retained for rationale
+> and original measurements, not the current specification. Old contracts,
+> hashes, pass counts and statements of pending work apply to their dated
+> checkpoints. Current references: [call-setup-refactor.md](call-setup-refactor.md), [execution-and-gc.md](execution-and-gc.md), [validation.md](validation.md).
+> Classification reviewed 2026-12-04; this docs audit does not rerun these checks.
+
 ## Final follow-up validation
 
 - Code checkpoints: `33943d1` (apply/context/summary implementation) and

@@ -1,5 +1,8 @@
 # Running, debugging and maintaining the VM
 
+Current reference, audited 2026-12-04. Latest completed acceptance and known
+failures are in [validation.md](validation.md), not the old cleanup reports.
+
 Commands below run from `mmvm_v2_tests`. They use existing local binaries and
 the read-only sibling `js_tests` checkout. No npm, Python or downloads are
 required. See the project README for preparing Firefox/js_min files; do not
@@ -65,8 +68,9 @@ Ordinary `guest_runner.js` options:
 | `--vm-log-host-calls` | Log explicit callback transitions; not every native FFI/semantic service. |
 | `--vm-native-samples` | Specialized sampler for a self-hosted standalone build; rejects ordinary Node/js_min usage without standalone metadata. Not normal execution mode. |
 
-Snapshot output can omit the program. Without a snapshot output path, a
-program is required. `--snapshot` and `--with-snapshot` cannot be combined.
+Snapshot output can omit the program. Without snapshot output, provide a
+program or a source action (`-e`/`-f`). `--snapshot` and `--with-snapshot`
+cannot be combined.
 The runner's allocation threshold is 16384 before the optional stress setting,
 different from the bare Runtime default.
 
@@ -79,11 +83,24 @@ runner's limited options:
   --vm-native --vm-profile demo8_runner.js demo8.js
 ```
 
-That fast path accepts `--vm-native` (already native), `--vm-profile` and
-`--vm-gc-stress`; it rejects other options, including changing predecode mode
-at launch. A request to rebuild via `--snapshot` deliberately selects the
-full source-reloading build path instead. Do not document all ordinary-runner
+That fast path accepts `--vm-native` (already native), `--vm-profile`,
+`--vm-gc-stress`, the `--no-ion` no-op and `-e`/`-f`/`--` source-action parsing.
+It rejects other VM-build options, including changing predecode mode at launch.
+A request to rebuild via `--snapshot` deliberately selects the full
+source-reloading build path instead. Do not document all ordinary-runner
 flags as available to this fast path. See [self-hosting](self-hosting.md).
+
+There are three distinct argument layers:
+
+- The C loader consumes its own filename and IMAGE. The packaged launcher
+  consumes only its own executable filename.
+- Native bootstrap can consume `--vm-max-heap-mib N` before creating the live
+  heap. This changes the reservation, not the file or a hard RSS cap.
+- The resident source runner handles shell source actions and program args.
+  Naming `guest_runner.js` as the program selects its limited reuse path or,
+  with `--snapshot`, the genuine source-build path. A build-time `-O0` cannot
+  retroactively change an existing outer kernel; suite wrappers may create
+  their own inner runtime and forward its optimization choice separately.
 
 ## Tests and what they prove
 
@@ -146,10 +163,10 @@ wrapper documentation when selecting full sweeps or explicit subsets.
 Run memory-heavy jobs serially on the current machine. No multithreading is
 needed to measure or improve the interpreter.
 
-The current [Object-operation cutover audit](../../OBJECT_OPERATIONS_VALIDATION_2026-11-06.md)
-distinguishes its completed core/GC/focused checks from pending whole-corpus,
-benchmark and demo acceptance. The broad property integration runs with stock
-Node, guest_runner or a standalone image:
+The [Object-operation cutover audit](../../OBJECT_OPERATIONS_VALIDATION_2026-11-06.md)
+is historical. Current combined acceptance is in [validation.md](validation.md).
+The broad property integration runs with stock Node, guest_runner or a
+standalone image:
 
 ```sh
 node guest_vm/tests/object_operations_integration.js
@@ -164,12 +181,16 @@ When a corpus harness reloads VM/library source, run a reference image from its
 matching source checkout: old images combined with current on-disk libraries
 are not a valid baseline comparison.
 
-The [latest cleanup validation](../../PROPERTY_CLEANUP_VALIDATION_2026-11-05.md) records current passing
-tests, known ECMA gaps, an existing extra standalone integration failure,
-Demo8 mode checks and performance regressions. Do not treat an older bring-up
-report or one green smoke test as the current complete status.
+The [2026-11-05 cleanup validation](../../PROPERTY_CLEANUP_VALIDATION_2026-11-05.md)
+records that earlier checkpoint, not current counts or feature gaps. Consult
+[the latest completed report](../../HANDLER_PACKING_FINAL_VALIDATION_2026-12-04.md)
+before deciding whether a failure is known. One green smoke test is not the
+current complete status.
 
 ### 2026-11-21: unmapped mishmashvm keyboard input
+
+Historical correction and receipts; current platform/application acceptance
+is linked above. Its contract-110 counts and timings are not current baselines.
 
 Penguin Puzzle (`test(16)`) passes an undefined keyCode for unmapped SDL keys,
 including `i`. Its `key in currentlyDownKeys` must test the name `"undefined"`,
@@ -233,9 +254,10 @@ Diagnostic reason bases are named constants in source. Do not add numeric
 reason offsets at call sites without a shared name.
 
 Location-rich portable programs can report filename/line/column. Adopted
-programs retain a compact traced debug record. Shell-policy compilation enables
-the statement PC/line/column map; default images retain filename/default
-position without that map. Standalone unsupported exits print a bounded guest
+programs retain a compact traced debug record. The standalone source runner
+requests statement PC/line/column capture; low-level frontend compilation
+defaults to filename/default position unless capture is requested. This is
+not a separate shell-versus-Node image policy. Standalone unsupported exits print a bounded guest
 frame backtrace using this metadata. An already-unwound exception cannot
 recover its original frames this way: this is not throw-time `Error.stack`
 capture. The API must not promise uniform full stack/location metadata across

@@ -1,5 +1,11 @@
 # Native kernel debugging
 
+Current reference, audited 2026-12-04. Debug/optimization options are
+implemented for kernel compilation and ELF executable output; the original
+plan and benchmark/status files are historical. PE debug incorporation and
+automatic GDB annotation of an mmap-loaded image remain deferred. Current
+general VM acceptance is summarized in [validation.md](validation.md).
+
 The implementation debugs **compiled kernel functions**, not guest JavaScript
 bytecode/application variables. The same compiler and IR implement optimized
 and `-O0` modes. No external compiler, assembler, linker, Python or npm package

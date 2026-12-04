@@ -1,5 +1,11 @@
 # Architecture cleanup: approach and issue register
 
+> Historical plan/worklog or dated acceptance record. Retained for rationale
+> and original measurements, not the current specification. Old contracts,
+> hashes, pass counts and statements of pending work apply to their dated
+> checkpoints. Current references: [documentation-map.md](documentation-map.md), [architecture.md](architecture.md), [validation.md](validation.md).
+> Classification reviewed 2026-12-04; this docs audit does not rerun these checks.
+
 Started 2026-11-04 on `guestVM-cleanup3`, from implementation `fa54ddb` and
 documentation checkpoint `64c772c`. This is a forward refactor, not permission
 to weaken tests, alter demos, add benchmark-specific fast paths or introduce

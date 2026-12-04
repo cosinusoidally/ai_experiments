@@ -1,5 +1,10 @@
 # Embedding API reference
 
+Audited 2026-12-04 against `vm.js`, `runtime.js` and `interpreter.js`
+(native contract 153). This page describes the facade that exists, including
+its lifetime limitations; it does not promise isolated realms, arbitrary host
+object marshalling or complete standalone support for every embedding fallback.
+
 The Object-operation continuation cutover does not add a public embedding
 method or a new execution-result status. Callback-bearing built-ins use normal
 guest frames and the existing budget/exception/GC protocols. Internal primitive
@@ -191,9 +196,13 @@ is finished. This is different from retaining a normal guest object value.
   for “evaluate the last expression” on a normal script program.
 
 Synchronous methods do not give the embedder a scheduling turn at every
-budget boundary; they grant more budget internally. Native/threaded helpers
-currently choose Infinity; portable helpers use finite slices. For explicit
-cooperative scheduling, use `start` and `resume` yourself.
+budget boundary; they grant more budget internally. The shared
+`Runtime.synchronousExecutionBudget()` policy selects Infinity for
+native/threaded execution and 1,000,000 instructions for portable execution.
+`runExecutionToCompletion` and nested guest interpretation use this policy;
+the legacy threaded fallback also resumes with Infinity. Native allocation,
+collection and semantic exits can still occur with an infinite instruction
+budget. For explicit cooperative scheduling, use `start` and `resume` yourself.
 
 ### Globals, callbacks and lifecycle
 

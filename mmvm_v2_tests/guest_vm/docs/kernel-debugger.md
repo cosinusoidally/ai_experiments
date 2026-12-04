@@ -1,5 +1,10 @@
 # Native kernel debugger
 
+Current reference, audited 2026-12-04. This is an implemented Linux/i386
+kernel debugger, not a guest-JavaScript debugger or full GDB replacement.
+The historical plan/status files record earlier acceptance; they do not expand
+the supported command/platform contract below.
+
 `kernel_debugger.js` runs from mmvm_v2_tests under js_min or a standalone
 guest executable. Linux/i386 and libc's ptrace interface are required. No
 GDB, binutils, Node, npm, compiler or native helper is used by the debugger.

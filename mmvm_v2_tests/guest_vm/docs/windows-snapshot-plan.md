@@ -1,5 +1,11 @@
 # Windows PE32 snapshot executable: investigation and implementation plan
 
+> Historical plan/worklog or dated acceptance record. Retained for rationale
+> and original measurements, not the current specification. Old contracts,
+> hashes, pass counts and statements of pending work apply to their dated
+> checkpoints. Current references: [windows-snapshot.md](windows-snapshot.md), [windows-networking.md](windows-networking.md), [validation.md](validation.md).
+> Classification reviewed 2026-12-04; this docs audit does not rerun these checks.
+
 Date: 2026-11-14. Source reviewed at `b516654`.
 Original status: planning only. Initial implementation began 2026-11-15; see
 [current Windows bring-up](windows-snapshot.md) for actual support and validation.

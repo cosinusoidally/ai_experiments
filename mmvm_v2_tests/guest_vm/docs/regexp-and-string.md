@@ -1,5 +1,10 @@
 # Shared RegExp grammar and String conversion
 
+Current reference, audited 2026-12-04 (native contract 153). Full stock Octane
+RegExp now completes under the standalone VM, but is slow (596.30 seconds in
+the latest run). Passing a benchmark is not full grammar, Unicode or String
+compliance. See [validation.md](validation.md) for the coverage boundary.
+
 ## Scope and ownership
 
 `regexp_parser.js` contains one ES3-source grammar implementation. It does

@@ -1,5 +1,11 @@
 # Deterministic kernel debugging and -O0: implementation plan
 
+> Historical plan/worklog or dated acceptance record. Retained for rationale
+> and original measurements, not the current specification. Old contracts,
+> hashes, pass counts and statements of pending work apply to their dated
+> checkpoints. Current references: [kernel-debugging.md](kernel-debugging.md), [compilation.md](compilation.md).
+> Classification reviewed 2026-12-04; this docs audit does not rerun these checks.
+
 Recorded 2026-11-12, following the completed native-contract-103 launcher
 acceptance. **This is a design and acceptance plan, not implemented support.**
 The implemented interface is described in [kernel-debugging.md](kernel-debugging.md).

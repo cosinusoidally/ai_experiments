@@ -1,5 +1,11 @@
 # Runtime memory reduction
 
+> Historical plan/worklog or dated acceptance record. Retained for rationale
+> and original measurements, not the current specification. Old contracts,
+> hashes, pass counts and statements of pending work apply to their dated
+> checkpoints. Current references: [data-structures.md](data-structures.md), [execution-and-gc.md](execution-and-gc.md), [validation.md](validation.md).
+> Classification reviewed 2026-12-04; this docs audit does not rerun these checks.
+
 ## Objective and constraints
 
 Run mishmashvm with the ordinary guest executable, without a special image

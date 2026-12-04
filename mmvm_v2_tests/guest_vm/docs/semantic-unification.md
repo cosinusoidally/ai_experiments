@@ -1,300 +1,141 @@
-# Ordinary property semantics and root ownership
+# Shared semantics and guest continuations
 
-## Current continuation cutover (2026-11-06, acceptance in progress)
+Current reference, audited 2026-12-04 (native contract 153). The storage and
+semantic cutovers are implemented, but convergence of every execution path is
+not complete. This page replaces the old mixed plan/acceptance narrative as
+the current contract. Historical measurements remain in the
+[semantic cleanup report](../../SEMANTIC_CLEANUP_VALIDATION_2026-11-05.md) and
+[Object-operation report](../../OBJECT_OPERATIONS_VALIDATION_2026-11-06.md).
+Latest full validation is [here](validation.md).
 
-Callback-bearing Object.defineProperty, getOwnPropertyDescriptor and
-hasOwnProperty conversions have guest-bytecode implementations attached to
-the public intrinsic's traced implementation
-closure. A supported native call avoids descriptor-normalization allocations.
-Otherwise intrinsic dispatch enters that implementation as an ordinary guest
-frame, preserving receiver, arguments, return destination and exception chain.
-There is no separate host callback state machine or host-owned progress object.
+## Three levels of responsibility
 
-The library captures a private native primitive before attaching the public
-continuation. Normalization checks the target, converts the key with a string
-hint, and reads descriptor fields in ES5.1 order. Field results live in a
-null-prototype guest object and activation locals, both traced across calls,
-reentrancy and collections. The normalized call uses the private primitive,
-so an unsupported exotic case cannot recursively restart normalization.
-Replacing the public method does not replace a composite built-in's captured
-primitive. Object.keys/getOwnPropertyNames also have guest target-validation
-continuations. propertyIsEnumerable is a guest builtin using the captured
-descriptor primitive. Exotic definition support is described below; this is
-not a claim of complete ES5.1 compliance or every extension edge case.
+1. **Storage:** HeapRecords and shared storage kernels resolve actual fields,
+   entries, vectors, prototypes and backing data. Checked and trusted/resolved
+   interfaces have different preconditions.
+2. **Normalized policy:** `property_semantics_kernel.js` owns ordinary
+   descriptor rejection/attribute transitions, assignment actions, virtual
+   attributes and enumeration inclusion. Inputs are integer presence,
+   attribute and SameValue-mismatch bits, not host descriptors. Runtime can
+   call these ordinary JS functions; the native graph compiles the same bodies
+   with explicit immutable constant namespaces.
+3. **Observable execution:** guest-bytecode libraries perform coercion,
+   descriptor field reads and callbacks in specification order. Native fast
+   cases can finish immediately; a case needing observable work enters a
+   traced guest activation, not an outer-host progress object.
 
-Dynamic named getter reads now enter guest frames just like constant and
-indexed getter reads. These forms share enterPropertyGetterKernel; absent
-getters still produce undefined without entering a frame. Getter receiver is
-the original receiver, not the prototype that owns the descriptor.
+These layers do not require a special kernel language mode or changing local
+variable semantics. The kernel compiler's ordinary dependency/inlining
+mechanisms retain named abstractions without forcing a native call per field.
 
-Object.getOwnPropertyNames now has a named native intrinsic and shares key
-collection with Object.keys/for-in through explicit EnumerationMode values.
-Own names include nonenumerable named entries and implicit true-array length;
-for-in retains nearest-owner shadowing and per-owner insertion order. The
-own-entry inclusion policy is shared with Runtime.collectOwnKeys. Dense and
-materialized array indices are counted/filled through the same predicate,
-in numeric order before length/named entries. String characters and view
-elements participate without storing shadow named entries. Contract 102 prevents
-stale embedded interpreter-code reuse after the intrinsic/dispatch change.
+## References and ordinary writes
 
-Existing integration coverage is extended by object_operations_integration.js,
-which runs on stock Node and guest entrypoints. It covers conversion order,
-reentrant mutation, inherited getters, thrown-value identity and captured
-primitive lifetime. Complete acceptance remains pending; intermediate focused
-passes must not be confused with a full corpus/demo/performance sweep.
+Computed property references capture the base/key once, reject null/undefined
+at the required point, and convert an object key before the assignment RHS.
+Compound writes reuse the prepared key. `property_operations_runtime.js`
+supplies private conversion/operation callables; the compiler emits the
+reference-preparation instructions. Dynamic named getter reads share
+`enterPropertyGetterKernel` with constant/indexed reads. The receiver is
+the original object, not a prototype owning the descriptor.
 
-### Exotic property adapters: intermediate working cutover
+`ordinaryWriteActionKernel` selects data write, setter call, missing setter
+or read-only rejection. The execution adapter supplies strict/sloppy effects,
+actual call entry and exceptions. Sloppy rejection advances normally; strict
+rejection constructs/unwinds a guest TypeError. `createNamedPropertyOwnerResolver`
+binds ordinary own-entry/prototype operations to the same traversal source.
+It returns a logical owner, not an unguarded interior cell address or a
+persistent cached prototype-chain result.
 
-VirtualPropertyKind and virtualPropertyAttributesKernel define array-length,
-string-length, string-index and indexed-element descriptor attributes once.
-Both the portable Runtime and native descriptor path use these rules. Named
-properties retain the owner/entry abstraction regardless of record kind.
+## Descriptor conversion and private primitives
 
-Native array indexed definitions materialize a dense cell through the common
-ordinary descriptor decision, preserve its value, check extensibility/length
-writability, extend the vector and clear the superseded dense cell. Arguments
-mapping remains live through data redefinition; freezing snapshots its current
-parameter value before detaching. The shared own-element probe recognizes both
-dense cells and materialized descriptors. Portable descriptor reads and freezing
-now also consult the live parameter mapping, rather than a stale stored mirror.
+Object.defineProperty, getOwnPropertyDescriptor and hasOwnProperty have
+guest conversion continuations on their public intrinsic callables. Object
+keys/names validation and propertyIsEnumerable also use captured guest support.
+ToPropertyDescriptor reads the canonical fields in ES5.1 order, preserving
+callbacks, thrown values and mutation. Results live in traced activation
+locals and a null-prototype guest descriptor object.
 
-Array-length definition has a separate storage adapter, using ordinary
-nonconfigurable descriptor policy, descending deletion and ES5 partial-shrink
-rollback. Callback-bearing numeric conversion runs twice in the guest
-continuation before the normalized primitive. Seven unchanged external ECMA
-array-length files pass at this checkpoint; complete acceptance is pending.
+Setup captures private native primitives **before** attaching public
+continuations. Normalized calls use the private copy, which has no recursive
+fallback closure. Internal Call is captured while Function.prototype methods
+are pristine. User replacement of public String, Object methods or
+Function.prototype.call cannot replace those internal operations. A private
+primitive receiving an unsupported normalized case must not recursively
+restart normalization.
 
-Primitive wrappers carry the PRIMITIVE_WRAPPER object-class flag. Native
-Object boxing and portable wrapper construction establish it. A wrapper probe
-can therefore reject ordinary objects in constant time without scanning their
-properties. String characters are virtual immutable enumerable data properties;
-length is immutable/nonenumerable. Descriptor/read/write/delete paths respect
-these rules. A non-Latin-1 character result is an independent one-code-unit
-string, not a slice retaining its parent. Strict delete rejection now uses a
-named result protocol and a shared guest exception continuation for all three
-delete bytecodes.
+The implementation vector and public implementation closures are traced roots.
+`enterPropertyOperationKernel` reserves/copies operands and enters a normal
+bytecode frame. Reservation cannot collect or call guest code midway. On
+failure it leaves the original opcode retryable; on success it publishes the
+callee and advances the caller before a safepoint. A resumed callback must
+not repeat an already observable conversion.
 
-The indexed-view storage adapter validates descriptor restrictions before
-value conversion, converts callback-bearing values in the guest activation,
-and writes the backing element. A private branded-length intrinsic distinguishes
-views from lookalike ordinary objects without consulting public properties.
-The restriction policy is loaded from indexed_view_policy.js by the host and
-guest and compiled to native code through the same kernel graph. No generated
-source file or bootstrap-host Function.toString formatting is persisted.
+## Exotic storage adapters
 
-Internal callback invocation captures Call bound to itself during pristine
-library setup. It does not read a user's mutable Function.prototype.call
-property on each conversion. Native call forwarding can now enter a bytecode
-target reached after multiple call-forwarding steps, preserving the original
-receiver, argument descriptors, result destination and traced callee frame.
-The same broad integration checks this while replacing the public call method.
+- Array length is independent of dense storage. Definition performs required
+  conversions in the guest, then uses descending actual-own-index deletion
+  with partial-shrink rollback. Reentrant conversion must recheck current
+  length writability. Length uses uint32 semantics, not a signed cell store.
+- Dense/materialized array indices share descriptor policy. Materialization
+  copies the live value and clears the superseded dense cell. Mapped arguments
+  read live parameter cells; freezing snapshots that value before detaching.
+- String wrappers expose immutable enumerable virtual character descriptors
+  and an immutable nonenumerable length. Character descriptor results own
+  independent code units; this is distinct from native substring slice policy.
+- Buffer/typed-view indices use backing storage and the shared
+  `indexed_view_policy.js` validation leaf, not shadow ordinary entries.
+  Descriptor restrictions precede observable value conversion. Setup loads
+  the identical source for both paths rather than persisting host-specific
+  decompiler output.
 
-The broad integration file covers these adapters on stock Node, portable
-guest and standalone execution, including aggressive GC during descriptor
-conversion. Node core and bounded structural GC pass at the frozen-source
-checkpoint. The final corpus/demo/performance acceptance is tracked in
-[the dated report](../../OBJECT_OPERATIONS_VALIDATION_2026-11-06.md).
+Wrapper identity comes from the private object-class flag and internal value,
+not from a mutable prototype or public constructor property. General private
+slot isolation is not claimed. Typed arrays are an extension with the tested
+surface, not full modern integer-indexed object semantics.
 
-### Explicit remaining limits
+## Calls, built-ins and context selection
 
-This cutover is property-operation consolidation, not a second complete JS
-implementation or a declaration of full ES5.1 compliance. General opcode
-coercion paths outside these builtins, large/sparse-array capacity limits,
-enumeration of nonempty dense-array prototypes, complete RegExp semantics and
-general private-slot isolation remain separate issues. Unsupported normalized
-primitive cases have no recursive conversion closure: standalone execution
-reports the unsupported case rather than secretly using host JS. Modern
-integer-indexed/typed-array semantics beyond the existing extension contract
-are not promised by an ES5.1 target. No C, application/demo or external corpus
-changes are part of this cutover.
+Function.apply keeps supported non-observing lists on the native path; holes,
+accessors and callback-bearing lengths use the guest algorithm. Register
+descriptors, direct value vectors, a single cell and validated arrays are
+explicit argument-source modes. Forwarding can enter bytecode callees after
+multiple Call/Apply steps without changing receiver, result destination or
+exception ownership. See [call setup](call-setup-refactor.md).
 
-General accessor invocation still has separate unsupported native-callable
-cases outside these conversion continuations; enterPropertyGetterKernel is
-not claimed to implement every native intrinsic as a getter. Do not treat
-this working cutover as closure of all language/call-dispatch feature gaps.
+Math numeric leaves and primitive String conversion enter their installed guest
+implementations when observable conversions are required. Allocation pressure
+is not a semantic decline and must follow retry/collection instead.
+Error.prototype.toString is guest code with ordinary ordered name/message
+conversion. Number formatting, RegExp construction and String algorithms have
+their own shared topic references; no outer Node/js_min library supplies their
+standalone language semantics.
 
-Follow-up to the storage/root cutover, starting from 77a2954.
+Boolean.prototype.valueOf/toString use `booleanPrototypeCallKernel` for
+primitive booleans or branded Boolean wrappers, including Boolean.prototype.
+Invalid receivers take the ordinary guest TypeError route. Inheriting from
+the prototype alone confers no brand. Boolean construction reuses primitive
+truthiness and `boxPrimitiveKernel`; no JSON-specific unboxing shortcut exists.
 
-## Boundaries and sequence
+Private implementation contexts retain their captured globals, but selected
+generic built-in continuations deliberately use caller-context policy.
+Ordinary functions retain their home context. Direct/indirect eval now enter
+the installed guest compiler through normal continuations; they are not
+interchangeable. See [execution and GC](execution-and-gc.md) and
+[dynamic references](with-references.md).
 
-1. Share ordinary descriptor validation/attribute transitions. Runtime currently
-   validates ToPropertyDescriptor in observable ES5 order and roots getter
-   results. The native define-property path accepts callback-free descriptor
-   fields and otherwise declines to the existing continuation. Both separately
-   implement non-configurable/non-writable rules. Replace those duplicated
-   rules with a pure kernel-dialect decision function; keep coercion, callbacks,
-   SameValue computation, allocation and error construction with their callers.
-2. Share ordinary assignment decisions and prototype resolution, preserving
-   receiver identity, guarded owner/entry handles and explicit exotic handling.
-3. Audit remaining root categories and temporary lifetimes. Share enumeration
-   where ownership is shared, not permanent retention or moving collection.
-4. Delete superseded implementations at each working cutover and retain named
-   rejection reasons, rather than numeric diagnostics or silent new fallbacks.
+## Roots and remaining limits
 
-Arrays/arguments/string/typed-view special cases remain explicit. No parser,
-substring, source-sharing, C, demo or external corpus changes are in scope.
-The pure decision layer must run as ordinary ES3-compatible JS and compile
-through the existing shared kernel pipeline; no fake local constants or
-descriptor allocations per ordinary assignment are acceptable.
+Common record-root, embedding-root and execution-root visitors cover globals,
+registered contexts/callbacks, retained programs, snapshots, in-progress
+construction, active nested executions, constructor receivers and pending
+calls/exceptions. A suspended execution owns an injected guest exception
+between failHostCall and resume/abort. A host local alone is not a root.
+Collectors use different execution mechanics but the same ownership categories.
 
-## Validation
-
-Use existing embedding/descriptor/context integration checks and bounded GC
-audits at intermediate commits. Freeze the final source for one combined
-corpus, benchmark, self-host/cross-host build and graphical/HTTP audit.
-Compare exact ECMA pass sets. Preserve raw failures and timing/RSS observations
-in ignored artifacts, run heavy work serially and commit working checkpoints.
-
-## Remaining acceptance work
-
-The completed corpus audit for 4b24556 preserves all 3292 Test262 passes and
-the exact historical ECMA pass/fail sets (990/339), but does not gain ECMA
-passes. The injected-exception ownership correction fe35c1b is a later,
-separately tested change: a suspended execution owns its injected guest value
-until resume or abort, including the interval after failHostCall and before
-resume. The core suite passes on both hosts and bounded native GC structural
-stress passes. Broader standalone demo/HTTP, Octane and cross-host self-build
-acceptance remains open; do not treat the architectural cutovers as completed
-acceptance of those gates. See the dated semantic cleanup validation report.
-
-## Descriptor decision checkpoint
-
-property_semantics_kernel.js now owns ordinary descriptor rejection and flag
-transitions. Runtime calls the ordinary JS function; the native graph compiles
-that same function with explicit read-only field/attribute/rejection namespaces.
-Normalized input consists only of presence bits, requested attribute bits and
-SameValue mismatch bits. It retains no descriptor/heap references and allocates
-nothing. Both old validation/flag-update blocks have been removed. Observable
-getter order, callable validation, value rooting and exotic handling remain
-with the adapters, before entry resolution and publication.
-
-Node core passes (12 guest programs / 270 assertions plus internal checks),
-and i386 focused embedding/context integration passes. The latter entry point
-reuses the existing broad integration checks, not a new micro-feature suite.
-Four selected existing Object.defineProperty tests pass under standalone
-execution: define-over-method, function-length, miscellaneous, new-definition.
-They take 26.047 runner seconds versus 28.356 on the unchanged old debug image
-in an adjacent control. This is a focused observation, not full acceptance or
-a claimed general speedup. Node builds the candidate in 9.57 seconds /
-302840 KiB peak RSS. Broader build/corpus/performance gates remain pending.
-
-## Assignment and resolution checkpoint
-
-The shared ordinaryWriteActionKernel selects data write, setter invocation,
-missing setter or non-writable rejection. Runtime and native assignment use
-that function; strict/sloppy effects and guest call-frame entry stay with the
-execution adapter. Existing native rejection exits are not yet removed.
-
-createNamedPropertyOwnerResolver uses ordinary JS dependency injection to bind
-own-entry lookup and prototype access. Runtime binds its existing guarded own
-cache and checked records; native compilation binds the corresponding kernel
-helpers. The traversal source is identical. It returns a logical owner offset;
-the positive cache supplies the subsequent entry read, without allocating a
-descriptor pair or keeping a raw cell address. Prototype chains are not cached
-as a whole: mutations/shadowing retain their existing visibility rules.
-The native setter's duplicate prototype/type/list scan has been removed.
-
-Node core, i386 focused embedding/context checks and standalone JSON (12 files /
-908 assertions) pass. These are intermediate gates, not a completed full audit.
-
-## Root ownership cutover
-
-visitRuntimeRecordRoots now enumerates common heap owners for native root
-seeding and portable graph traversal: globals, registered contexts/callbacks,
-retained programs, live snapshots, engine services and in-progress function
-construction. visitEmbeddingRoots covers explicit retain tokens and active
-embedding register/environment stacks. visitExecutionRoots is the one frame
-and pending-call walk, used by both collectors through marking visitors.
-
-Constructor receivers are now explicit in the portable walk too; pending
-callables are explicit alongside their receiver/arguments. These references
-last only as long as the owning frame/request. No new permanent roots or
-moving collection are introduced. Frame/register diagnostic labels are built
-only when reporting an invalid root, rather than concatenating a string for
-every live register at each collection.
-
-Existing context integration now collects while a host call is suspended;
-existing automatic-GC coverage constructs an instance while its constructor
-allocates without reading this. Node embedding, automatic GC, full core and
-bounded structural stress pass during this cutover. i386 embedding/context and
-structural GC also pass (27 audits / 111888 edges / unchanged maximum bump).
-The combined acceptance audit is still pending. Immutable source sharing
-and substring policy remain unchanged.
-
-## Native rejection and descriptor reader checkpoint
-
-Ordinary named-write rejection no longer automatically leaves the native
-interpreter. Sloppy writes advance through the internal native continuation;
-strict writes construct TypeError and enter an available guest handler. Error
-construction/handler transition is shared with null-property access. Failure
-to allocate or an uncaught error retains the existing exit protocol; this is
-not a new claim of complete uncaught-exception handling. Named message slots
-are appended to runtime support and the native contract is bumped to 99.
-
-The descriptor reader now resolves the six canonical named fields, rather than
-recognising them using numeric character-code comparisons. Field indices derive
-from the existing descriptorFieldNames table. Nearest-owner resolution means
-a shadowed ancestor accessor no longer causes an unnecessary decline. An
-actual accessor field still returns DESCRIPTOR_FIELD_NEEDS_CALLBACK; its guest
-continuation remains future work, not a hidden host-language implementation.
-Cell views are temporary, with no callback/GC before consumption; target append
-still saves aliased descriptor values before moving its property backing.
-
-Node core passes. A focused standalone run preserves all seven baseline
-outcomes: six passes and the existing proto-property-change-writability-set
-failure. Its four descriptor tests report 88.619/4102.491/126.852/5049.005 ms,
-versus adjacent old-image 122.281/5457.150/149.149/6209.712 ms in the same
-selection order. These are observations, not an aggregate benchmark claim.
-There are no measured new ECMA passes yet. A candidate Node build takes 8.23
-seconds / 299908 KiB; the final source is now frozen for combined acceptance.
-## Standalone acceptance follow-up: conversion handoffs (2026-11-11)
-
-Native contract 103 fixes two missing transitions to existing guest semantic
-algorithms. A numeric Math leaf may decline conversions or special cases;
-the public callable now enters its guest-bytecode implementation rather than
-exiting to an unavailable host. Private numeric leaves have no semantic
-closure, so they still report unsupported input rather than recursively
-calling themselves. Normal numeric fast paths are unchanged.
-
-String's primitive conversion fast path similarly delegates an object input
-it cannot convert to the captured string-hint ToPrimitive algorithm in
-object_runtime.js. That algorithm reuses the same internal Call and primitive
-conversion ordering as property-key conversion. Its final String invocation
-receives a primitive, so it does not recurse on the original object. Allocation
-retry is kept separate from semantic decline and never enters the fallback.
-The successful primitive case does not need an additional fallback check.
-
-Error.prototype.toString is now a guest built-in. It validates its receiver,
-reads/converts name before message, and preserves ES5.1's default/empty-name
-and empty-message rules. This also lets self-hosted embedding checks stringify
-exceptions without an outer JavaScript Error implementation. The semantic
-runtime's isFinite callback completes its numeric check directly after guest
-ToNumber, instead of calling an unavailable outer global function.
-
-These gaps were exposed by executing the existing full embedding/core driver
-inside a standalone snapshot, not by changing its assertions. The preflight
-now completes all 12 language/Buffer programs (270 assertions), embedding,
-heap, native and predecoded interpreter, and structured compiler checks.
-The final two-launcher whole-corpus acceptance is recorded separately; this
-preflight alone is not a full Test262/ECMA/Octane result.
-
-## Boolean receiver operations (introduced in 152, validated in 153)
-
-Boolean.prototype.valueOf and Boolean.prototype.toString have native intrinsic
-IDs and a shared receiver operation, booleanPrototypeCallKernel.
-It accepts primitive true/false or an object carrying the VM's private
-PRIMITIVE_WRAPPER flag and a boolean private value. Merely inheriting from
-Boolean.prototype does not confer that brand. The method returns a canonical
-boolean cell or a runtime-support true/false string; it does not invoke guest
-conversion hooks. An incompatible receiver takes the ordinary guest TypeError
-allocation/unwinding route. No host Boolean method supplies standalone behavior.
-Receiver decoding and exception completion live in that helper, rather than
-adding method-specific temporaries to the large generic call dispatcher.
-
-Boolean construction uses the existing truthiness operation followed by
-boxPrimitiveKernel, sharing the wrapper representation used by sloppy-this
-normalization. Ordinary Boolean(value) remains a primitive conversion. The
-existing standalone integration workload covers nested JSON booleans, boxed
-values, Boolean.prototype itself, borrowed methods and invalid receivers.
-JSON requires these general Boolean operations when unboxing, but no JSON
-special case or host serialization fallback is introduced.
+This is not a claim of full ES5.1 compliance or complete deletion of portable
+semantic fallback. General native-callable accessor cases, unusual resource
+limits, Date/Unicode coverage and remaining duplication require separate
+work. Host-call logging/rejection covers explicit embedding callbacks only.
+An unsupported standalone operation cannot silently use an outer JS engine.
+Use [the issue map](documentation-map.md) and [current validation](validation.md)
+rather than old “pending” checkpoints to assess present status.

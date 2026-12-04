@@ -1,5 +1,11 @@
 # Executable kernel debugging: final acceptance
 
+> Historical plan/worklog or dated acceptance record. Retained for rationale
+> and original measurements, not the current specification. Old contracts,
+> hashes, pass counts and statements of pending work apply to their dated
+> checkpoints. Current references: [kernel-debugging.md](kernel-debugging.md), [validation.md](validation.md).
+> Classification reviewed 2026-12-04; this docs audit does not rerun these checks.
+
 Completed 2026-11-12. This closes the requested executable `-g` / `-O0`
 delivery, not every broader experiment in the original debug plan.
 

@@ -1,6 +1,11 @@
 # Windows networking
 
-## Bring-up plan
+Current reference, audited 2026-12-04. The Winsock boundary below is implemented;
+it is not a proposal to port application sources. The 2026-11-16 networking
+and later XP receipts remain scoped historical checks. Current broader VM
+validation is in [validation.md](validation.md).
+
+## Design constraints and implemented boundary
 
 Provide the existing Node compatibility layer's POSIX-shaped socket boundary
 using XP-era Winsock 2 APIs. Keep `node_web.js`, HTTP handling and the shared

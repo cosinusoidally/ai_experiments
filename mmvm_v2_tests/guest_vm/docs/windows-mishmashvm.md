@@ -1,19 +1,27 @@
 # Windows mishmashvm compatibility
 
-Fresh contract-153 validation, **2026-12-04**: clean Linux and Windows/Wine
-bootstraps pass in 248.90 / 262.88 seconds at the default 512 MiB maximum;
-all eight objects match both fresh SpiderMonkey reference runs byte-for-byte.
-Linux tests 0/1/2/16 and Windows tests 0/1/2 pass. Windows test 16 has three
-successful rendering/input/normal-exit repeats (including `i`), **but one
-initial launch reported a stack overflow and remains unexplained**. Do not
-describe this as a wholly clean Windows stability check. See the
-[current validation report](../MISHMASH_VALIDATION_2026-12-04.md) for the failed
-attempt, passing repeats, receipts and next diagnostic. Microsoft cscript
-and Node build identical snapshots and PE images; no VM source fix is claimed.
-The [follow-up investigation](../WINDOWS_PENGUIN_INVESTIGATION_2026-12-04.md)
-adds 11 more successful cycles and a repeatable fail-fast diagnostic command,
-but the initial failure is still open. The Windows GC workload also passes
-24 rounds with 65 native-counter collections.
+Current reference, audited **2026-12-04**, native contract 153. Clean Linux and
+Windows/Wine bootstraps work at the **default 512 MiB maximum**, with all eight
+golden object hashes preserved. Shell and Node-compatible APIs coexist in one
+image. No changes to mishmashvm or its supplied DLLs are needed.
+
+The latest completed validation records Linux/Wine bootstrap times of
+**281.171 / 290.869 seconds**, tests 0/1/2/16 on both platforms, input including
+`i`, normal close and restoration of the original reference Windows shell.
+Node/cscript packaged PE output and all five source-build snapshots compare
+identical. See [validation.md](validation.md) and
+[the final report](../../HANDLER_PACKING_FINAL_VALIDATION_2026-12-04.md).
+
+An earlier isolated Windows Penguin stack-overflow report remains
+**unexplained and explicitly parked**. Successful repeats do not establish a
+fix. Its original receipts and bounded investigation are retained in
+[the mishmashvm report](../MISHMASH_VALIDATION_2026-12-04.md) and
+[the investigation](../WINDOWS_PENGUIN_INVESTIGATION_2026-12-04.md).
+
+## Historical validation context
+
+The next two paragraphs record earlier completed checkpoints, not newer
+measurements than the final report above.
 
 Fresh contract-149 validation, **2026-12-03**: clean unmodified Linux and
 Windows/Wine bootstraps pass in 261.10 and 266.95 seconds using the default
@@ -55,7 +63,15 @@ the guest executable there and restore the original shell after testing.
 Stop immediately on any object-hash inconsistency. Successful process exit
 alone is insufficient; the batch script does not stop on every child failure.
 
-## Implementation sequence
+## Historical implementation sequence and receipts
+
+The sections below retain the original bring-up, including failed attempts
+and the old 1 GiB workaround. **Do not use that workaround as current setup
+advice.** Compact external-buffer descriptors and later allocator changes
+allow the current default-heap bootstrap; see
+[data structures](data-structures.md#buffers-and-typed-views) and
+[execution/GC](execution-and-gc.md). Past acceptance counts/hashes describe
+their own build options, not the current generic image.
 
 1. Add bounded literal/character support to the kernel compiler. Keep ordinary
    JS semantics, no special function-local compile-time assignments. Replace
@@ -107,11 +123,11 @@ Platform identification is resolved at process startup, never captured from
 the snapshot producer. Event operations share NodeEventEmitter rather than
 introducing a separate process-only implementation.
 
-As in the documented Linux bring-up, build the bootstrap image with
-`--vm-max-heap-mib 1024`. The 512 MiB image cannot supply the contiguous logical
-128 MiB ArrayBuffer reservation after compilation fragments its heap. This
-is the existing backing representation/placement limitation, not a new eager
-Windows commitment or an application-specific memory-size override.
+During this historical bring-up the image used `--vm-max-heap-mib 1024`:
+the then-current backing representation required a contiguous logical
+128 MiB ArrayBuffer reservation. That limitation was subsequently addressed;
+the current verified bootstrap does not require a heap override. It was not
+an eager Windows commitment requirement or a mishmashvm-specific size rule.
 
 The first two failed batch attempts produced no object files: first the
 512 MiB allocation failure, then missing `process.platform`. Batch hash

@@ -1,5 +1,11 @@
 # Remaining historical ECMA Node parity work
 
+> Historical plan/worklog or dated acceptance record. Retained for rationale
+> and original measurements, not the current specification. Old contracts,
+> hashes, pass counts and statements of pending work apply to their dated
+> checkpoints. Current references: [validation.md](validation.md), [documentation-map.md](documentation-map.md).
+> Classification reviewed 2026-12-04; this docs audit does not rerun these checks.
+
 ## Completion emission and property-slot hints (2026-12-03, contract 150)
 
 A leading expression statement necessarily supplies a completion on every

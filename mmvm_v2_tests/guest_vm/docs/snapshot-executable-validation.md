@@ -1,5 +1,11 @@
 # Snapshot executable validation — 2026-11-11
 
+> Historical plan/worklog or dated acceptance record. Retained for rationale
+> and original measurements, not the current specification. Old contracts,
+> hashes, pass counts and statements of pending work apply to their dated
+> checkpoints. Current references: [snapshot-executable.md](snapshot-executable.md), [validation.md](validation.md).
+> Classification reviewed 2026-12-04; this docs audit does not rerun these checks.
+
 The subsequent [full two-launcher acceptance](../../SNAPSHOT_EXE_ACCEPTANCE_2026-11-11.md)
 is complete on 2026-11-12 at native contract 103. It includes full Test262,
 ECMA and all 15 stock Octane suites, supplemental integration, and executable

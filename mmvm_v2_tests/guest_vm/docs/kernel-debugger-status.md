@@ -1,5 +1,11 @@
 # Kernel debugger acceptance — 2026-11-13
 
+> Historical plan/worklog or dated acceptance record. Retained for rationale
+> and original measurements, not the current specification. Old contracts,
+> hashes, pass counts and statements of pending work apply to their dated
+> checkpoints. Current references: [kernel-debugger.md](kernel-debugger.md), [validation.md](validation.md).
+> Classification reviewed 2026-12-04; this docs audit does not rerun these checks.
+
 ## Follow-up: named source listing and raw disassembly — 2026-11-13
 
 - `list main` now resolves the declaration through its own compilation unit

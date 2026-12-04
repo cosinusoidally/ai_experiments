@@ -1,5 +1,11 @@
 # Windows XP networking smoke test
 
+> Historical plan/worklog or dated acceptance record. Retained for rationale
+> and original measurements, not the current specification. Old contracts,
+> hashes, pass counts and statements of pending work apply to their dated
+> checkpoints. Current references: [windows-networking.md](windows-networking.md), [windows-snapshot.md](windows-snapshot.md), [validation.md](validation.md).
+> Classification reviewed 2026-12-04; this docs audit does not rerun these checks.
+
 2026-11-16: the unchanged `node_web.js` passes a bounded HTTP smoke test on the
 provided Windows XP image under QEMU software emulation, not Wine.
 

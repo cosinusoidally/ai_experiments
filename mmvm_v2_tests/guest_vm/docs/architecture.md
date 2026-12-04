@@ -1,5 +1,10 @@
 # Architecture and source map
 
+Current reference, audited 2026-12-04 (native contract 153). Read
+[the API](api.md) for supported entry points and
+[the issue map](documentation-map.md) for incomplete migrations. The execution
+paths below coexist today; the diagram is not a claim of completed convergence.
+
 ## Three meanings of “host”
 
 Distinguish these before debugging or changing a boundary:
@@ -71,6 +76,23 @@ Objects/functions can outlive the embedding context handle that created
 them. A reachable function retains its home context; destroying a context
 unregisters/aborts its embedding execution, not all reachable objects.
 
+## State authority
+
+| State | Authority | Derived or temporary views |
+| --- | --- | --- |
+| Object properties, array contents, closures, program graph | Traced runtime heap records and owned backing payloads | Embedding handles, decoded text, descriptor/slot caches |
+| Running native activation | Published heap FRAME/environment/register/handler graph | Portable materialized frames used at a handoff; CPU locals while inside a safe transaction |
+| Free spans | Allocator currently owning the regions, with explicit handoff | Portable mirrors and collector scratch certificates, invalidated when their domain changes |
+| Compiled kernel | Shared source/IR emitted as JS or i386 | Optional build IR, source provenance and DWARF; not application bytecode |
+| Process services | Live startup bindings and OS resources | Deferred symbol identities in a cross-build; never valid captured process addresses |
+
+“Independent guest heap” does not mean bootstrap code has no host allocations.
+An embedding build still has host JS parser/compiler objects, handles and weak
+indexes. Their existence must not become the authority for standalone object
+lifetime or language state. During a genuine self-build those implementation
+objects execute as guest objects in the launching runtime; the new target
+runtime's linear memory is a separate allocation domain.
+
 ## Supported execution configurations
 
 | Configuration | Dispatch | Platform boundary |
@@ -94,12 +116,20 @@ the bare constructor: see [maintenance](maintenance.md).
 | Portable execution | `interpreter.js` scheduling/frames/fallback; `runtime.js` semantics, roots, metadata and built-in construction |
 | Heap | `host_memory.js`, `linear_memory.js`, `heap.js`, `value_cell.js`, `heap_records.js` |
 | Shared low-level operations | `property_storage_kernel.js`, `string_key_kernel.js`, `object_operations_kernel.js`, `lexical_environment_kernel.js`, `memory_transfer_kernel.js`, `native_free_index_kernel.js`, `number_format_kernel.js` |
+| Shared semantic policy | `property_semantics_kernel.js`, `indexed_view_policy.js`; `property_operations_runtime.js` supplies callback-bearing guest continuations |
+| Shared representations | `string_hash.js`, `program_storage_kernel.js`, `program_debug_layout.js`, `aot/standalone_format.js`; named exports, not copied call-site literals |
 | AOT | `aot/kernel_compiler.js`, `kernel_slots.js`, `backend_js.js`, `backend_x86.js`, `x86_assembler.js` |
 | Native engine/collector | `aot/native_interpreter.js`, `heap_sweeper.js`, `free_index_kernel.js`, `record_initializer.js` |
 | Guest libraries | `array_runtime.js`, `function_runtime.js`, `object_runtime.js`, `math_runtime.js`, `number_runtime.js`, `regexp_runtime.js`, `buffer_runtime.js`, shared `json.js` |
 | Binary/platform facilities | `binary64.js`, `buffer.js`, `typed_array.js`, `date.js`, `error.js`, `host_ffi.js` |
 | Self-hosting | `self_hosted_frontend.js`, `standalone_source_runner.js`, `standalone_test262.js`, `node_environment.js` |
 | Outer project | `guest_runner.js`, `js_runner.c`, `node_compat/`, external-corpus runners and demos |
+
+Windows packaging adds `tools/windows_platform.js` and `windows_network.js`
+at the platform boundary; WSH adds a build-host adapter and emulated memory,
+not another VM. `tools/snapshot_to_exe.js` selects ELF/PE containers around
+the same snapshot. Debug metadata and the custom debugger are separate
+consumers; neither is required to execute a normal image.
 
 There is deliberate overlap between portable semantics, guest-library
 algorithms and native intrinsics. A change to one path is not automatically a

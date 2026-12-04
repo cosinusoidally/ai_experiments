@@ -1,0 +1,129 @@
+# Validation scope and current limitations
+
+This is the reading guide to the **completed 2026-12-04 checkpoint**, not a new
+test run performed for this documentation update. Implementation: `0ca023f`,
+native contract 153; final report: `729f6c5`. Full receipts, timing caveats and
+commands are in [HANDLER_PACKING_FINAL_VALIDATION_2026-12-04.md](../../HANDLER_PACKING_FINAL_VALIDATION_2026-12-04.md).
+Older measurements in topic histories must not replace this checkpoint.
+The Linux language/core/build receipts are detailed in
+[the handler-packing checkpoint](../ECMA_HANDLER_REGISTER_PACKING.md);
+the final report adds the completed Windows, application and full-Octane gates.
+
+## Language suites
+
+- Linux imported Test262: **3292 pass, 0 fail, 0 timeout, 0 skip, 0 unrun**;
+  344.54 seconds, 303468 KiB peak RSS. The selected imported manifest covers
+  chapters 06, 07, 09, 10, 11, 12 and 13. It is not a complete ES5.1 built-in
+  conformance suite. See [the Test262 history](../../TEST262_STATUS.md).
+- Linux ECMA: **1333 selected, 1329 executed, 1090 pass, 239 fail**, including
+  **20 timeouts**, plus **4 existing default skips**, 0 unrun. Elapsed 506.55
+  seconds; peak RSS 341412 KiB. The exact pass/fail filenames match the accepted
+  contract-150 set, not merely its total. See [ECMA history](../../ECMA_TESTS_STATUS.md)
+  and the `handler_packing_blocking_2026_12_04` column of
+  [the outcome matrix](../../ECMA_TEST_RESULTS.tsv).
+- The comparison Node baseline has 1218 passes, 111 failures and 4 skips.
+  Intersection: **1056 common passes, 162 Node-only passes, 34 guest-only
+  passes, 77 common failures**. The goal is the specific Node pass set, not
+  numerical equality. Neither every corpus expectation nor every Node behavior
+  is an ES5.1 requirement.
+- Windows/Wine imported Test262: **3292/3292**, exit 0 confirmed; 370.701
+  seconds, 307792 KiB peak RSS. Windows ECMA validation executes **all 1090
+  Linux-passing files**, with no additional failure/timeout/abort, in four
+  serial batches. The other 239 Linux failures and four exclusions were not
+  selected by that parity gate; do not count them as Windows passes.
+
+Date and Unicode/locale work remain postponed, not silently implemented. The
+remaining ECMA set also includes extensions and legacy expectations outside
+standard ES5.1. No Intl, Proxy, destructuring or SpiderMonkey extension should
+be added just to turn a corpus counter green. Eight Node-passing standard
+workload files currently time out: six dictionary-redefinition partitions,
+the very large JSON array and the long switch workload. The timeout is an
+observed outcome, not evidence that their semantics are wrong. The complete
+feature grouping and qualifications live in
+[ECMA_FEATURE_GROUPS.md](../../ECMA_FEATURE_GROUPS.md).
+
+The four default ECMA exclusions are:
+
+- `ecma_3/Array/regress-322135-03.js`
+- `ecma_3/Array/regress-322135-04.js`
+- `ecma_3/RegExp/regress-307456.js`
+- `ecma_3/RegExp/regress-330684.js`
+
+## Full stock Octane under the standalone Linux VM
+
+All fifteen groups complete in separate serial processes with stock timing
+and the default heap, not just quick correctness. Scores are Octane scores,
+not direct ratios of total process wall time. Total time is 1325.93 seconds;
+RegExp and zlib account for 895.93 seconds (67.6%).
+
+| Group | Score | Process seconds | Peak RSS, KiB |
+| --- | ---: | ---: | ---: |
+| Richards | 87.4 | 3.40 | 23936 |
+| DeltaBlue | 86.1 | 4.69 | 58880 |
+| Crypto | 157 | 28.55 | 41984 |
+| RayTrace | 215 | 12.60 | 58880 |
+| EarleyBoyer | 408 | 30.26 | 58752 |
+| Splay | 608 | 4.27 | 382976 |
+| NavierStokes | 246 | 11.24 | 28032 |
+| PdfJS | 862 | 20.29 | 125272 |
+| Mandreel | 304 | 135.09 | 575032 |
+| Gameboy | 785 | 17.79 | 83584 |
+| CodeLoad | 91.2 | 32.27 | 83584 |
+| Box2D | 370 | 15.93 | 58880 |
+| zlib | 511 | 299.63 | 60288 |
+| Typescript | 1259 | 113.62 | 383032 |
+| RegExp | 2.75 | 596.30 | 59008 |
+
+These runs establish current completion/correctness checks, not universal
+performance parity. Some raw scores/build times are slower than earlier
+observations and are retained in the report. Targeted retained/candidate
+controls did not establish a consistent universal slowdown; they do not prove
+no regression on every workload. See [Octane documentation](../../OCTANE_GUEST_VM.md)
+and the final report for comparisons rather than mixing scores from unrelated
+images or host conditions.
+
+## Heap, applications and build identity
+
+- Node core: 15 programs / 324 assertions, plus the existing integration
+  checks. Seven standalone program gates run through each launch path (14
+  checks total), including structural GC, raw FFI, guest compilation,
+  multiplexed contexts and demo8 dependencies/I/O. The native structural run
+  checks 164187 edges in 30 audits under an 8 MiB guest cap.
+- Eleven bounded application gates (demos 1–8 and three servers) pass through
+  each launch path: 22 checks. The source snapshot is removed during executable
+  application tests. Demo8 checks include the garage and free-driving paths.
+  This is not a claim of seven-minute runs, an endurance proof or a newly
+  measured sustained FPS floor.
+- Fresh snapshots from Node, js_min, genuine Linux self-build, Microsoft
+  cscript and genuine Windows/Wine self-build are byte-identical. The final
+  snapshot is **8207232 bytes**, SHA-256
+  `09530ff820a9e2bf4b5a2f829ff95debafe7c5bd12cda1ab480c2bcdeba014ea`.
+  Native code is 820779 bytes. This describes this build policy, not an ABI
+  guarantee that all option combinations have the same size/hash.
+- Linux source-build observations: Node 5.50 seconds / 325728 KiB, js_min
+  103.64 seconds / 398464 KiB, genuine self-build 84.04 seconds / 400380 KiB.
+  They are complete source builds, not snapshot-copy timings.
+- Microsoft cscript 5.7: 623.913 seconds, actual process `VmHWM` **1187128 KiB**,
+  zero observed swap. PE packaging separately: 50.160 seconds / 58912 KiB.
+  Node and cscript PE output is byte-identical, 8249344 bytes. Windows genuine
+  self-build: 99.837 seconds / 397000 KiB, identical snapshot.
+- Clean, unmodified mishmashvm bootstrap: Linux 281.171 seconds / 337444 KiB;
+  Wine 290.869 seconds. All eight golden object hashes match. Tests 0/1/2/16,
+  rendering/input (including `i`) and normal close pass on both platforms.
+  The original Windows jsshell is restored after substitution.
+
+The earlier isolated Windows Penguin stack-overflow report remains
+**unexplained and parked**, not fixed by the later successful repeats. See
+[the investigation](../WINDOWS_PENGUIN_INVESTIGATION_2026-12-04.md). Wine
+acceptance is not a fresh physical Windows XP run; the earlier bounded XP
+network smoke test is separately recorded in [windows-xp-smoke.md](windows-xp-smoke.md).
+
+## How to use this evidence
+
+Run memory-heavy jobs serially. Compare exact filenames and matching source
+trees/images; timeouts close to the watchdog are sensitive to load. Preserve
+raw failures and slower runs rather than replacing them with favorable focused
+retries. A code change needs fresh relevant gates; a documentation-only update
+does not rerun or strengthen these measurements. Use
+[maintenance.md](maintenance.md) for commands and
+[documentation-map.md](documentation-map.md) for the remaining architecture work.

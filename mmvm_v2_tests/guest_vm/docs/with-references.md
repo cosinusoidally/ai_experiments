@@ -1,8 +1,13 @@
 # Dynamic identifier calls and with environments
 
-## Scope (2026-12-01, contracts 135--136)
+## Current scope
 
-This change repairs standard ES5.1 calls resolved through object environments.
+Audited 2026-12-04, native contract 153. The reference/with changes originated
+in contracts 135–136; direct/indirect guest eval continuations followed in
+147–148. Read the semantics below as the current design and the later receipts
+as historical checkpoints.
+
+This implementation handles standard ES5.1 calls resolved through object environments.
 It does not add Unicode casing, Proxy behaviour, block-function declaration
 extensions, or other modern/SpiderMonkey syntax. Existing external corpora and
 demo sources remain unchanged.
@@ -65,7 +70,14 @@ The optional structured JS compiler declines these dynamic-reference programs
 to the common interpreter instead of reintroducing host reference semantics.
 No new host-language service, libc dependency, C code or thread is involved.
 
-## Bring-up receipts
+## Historical bring-up receipts
+
+Current reference audit: 2026-12-04. The reference-evaluation contract above
+still applies; native direct/indirect eval compilation is now implemented
+through the guest compiler continuations described in
+[execution-and-gc.md](execution-and-gc.md#execution-context-this-and-eval).
+Current full-suite results are in [validation.md](validation.md). The receipts
+below describe older steps, not the remaining native eval feature set.
 
 The initial receiver fix restores these five unchanged Node-passing files:
 
@@ -116,12 +128,13 @@ inherited method getters, deletion during argument evaluation, captured with
 closures, a custom function named eval, accessor get/set/typeof/delete,
 primitive boxing and null rejection. It passes without a nested embedding.
 
-Actual nonempty direct intrinsic eval still needs the existing guest semantic
-interpreter/continuation path. Its lexical semantics work in the nested ECMA
-embedding; a top-level native-only executable still reports CALL_EVAL as
-unsupported for that operation. This is a pre-existing native direct-eval
-gap, not permission to substitute indirect eval (which would lose the with
-environment). Native direct-eval compilation is separate outstanding work.
+At this historical contract-136 checkpoint, nonempty direct eval still required
+the embedding path and native-only CALL_EVAL could report unsupported. That
+gap was subsequently addressed by contracts 147/148: direct and indirect eval
+enter the installed guest compiler, then the normal frame-entry machinery.
+Direct eval retains the lexical environment; it is not replaced with indirect
+eval. Bare embedders without an installed guest compiler still have their
+portable compilation boundary. See the current execution reference above.
 
 First full ECMA observation: 1075 pass / 254 fail (26 timeouts) / four skips,
 zero unrun; 549.78 s / 529668 KiB. Six semantic gains, but dictionary partition

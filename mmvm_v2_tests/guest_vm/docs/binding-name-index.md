@@ -1,5 +1,10 @@
 # Program-owned declarative binding indexes
 
+Current reference, audited 2026-12-04. Binding indexes are implemented and
+accepted in native contract 153, not an unaccepted candidate. The earlier
+failed watchdog observations are retained below as history; current exact
+filename parity and build/GC acceptance are in [validation.md](validation.md).
+
 ## Motivation and boundary
 
 Dynamic name lookup previously scanned every name in a declarative
@@ -62,11 +67,14 @@ setProgramRegisterTemplate(program, 0). Mutating live binding **values** does
 not invalidate either cache. The native program constructor explicitly zeros
 the new fields, including alignment padding, for deterministic snapshots.
 
-## Validation status
+## Historical bring-up observations
 
-Implementation is under investigation, not yet accepted. Node core passes;
-the first focused Function run still times out on 15.3.1.1-3.js, while the
-constructor version and 15.3.5-1.js pass. Further profiling separates inner
+The observations below describe successive candidates, including failed ones.
+They do not override the completed contract-153 acceptance linked above.
+
+The first implementation was under investigation, not yet accepted. Node core
+passed; the first focused Function run still timed out on 15.3.1.1-3.js, while
+the constructor version and 15.3.5-1.js passed. Further profiling separated inner
 lookup improvements from the remaining outer compilation costs. This result
 does not replace the complete accepted contract-150 matrix.
 
@@ -107,5 +115,6 @@ demo/server gates pass. Independent Node/js_min and genuine self-hosted builds
 are byte-identical. All fourteen non-RegExp stock Octane groups and RegExp
 quick correctness pass. Timings, exact launcher scope and the separate 2.6%
 nearby Test262 elapsed difference are recorded in
-FULL_VALIDATION_CONTRACT153_2026-12-04.md and the performance work log rather
+[FULL_VALIDATION_CONTRACT153_2026-12-04.md](../../FULL_VALIDATION_CONTRACT153_2026-12-04.md)
+and the performance work log rather
 than implying universal performance parity.

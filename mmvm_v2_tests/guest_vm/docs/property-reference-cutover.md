@@ -1,5 +1,11 @@
 # Property references and guest key conversion
 
+> Historical plan/worklog or dated acceptance record. Retained for rationale
+> and original measurements, not the current specification. Old contracts,
+> hashes, pass counts and statements of pending work apply to their dated
+> checkpoints. Current references: [property-unification.md](property-unification.md), [semantic-unification.md](semantic-unification.md), [execution-and-gc.md](execution-and-gc.md).
+> Classification reviewed 2026-12-04; this docs audit does not rerun these checks.
+
 Follow-up to the shared-property checkpoint `d89d99d`. The four-stage cutover
 is complete. This document records its design, dated acceptance results and
 the final shared-comparison performance follow-up.

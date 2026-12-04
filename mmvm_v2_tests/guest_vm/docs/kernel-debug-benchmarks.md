@@ -1,5 +1,11 @@
 # Kernel debug measurements — 2026-11-12
 
+> Historical plan/worklog or dated acceptance record. Retained for rationale
+> and original measurements, not the current specification. Old contracts,
+> hashes, pass counts and statements of pending work apply to their dated
+> checkpoints. Current references: [kernel-debugging.md](kernel-debugging.md), [validation.md](validation.md).
+> Classification reviewed 2026-12-04; this docs audit does not rerun these checks.
+
 Follow-up: [the complete Test262 inner-kernel comparison](test262-kernel-optimization.md)
 now selects the test kernel explicitly. Both policies pass all 3292 tests;
 runner totals are 438.58 s optimized and 439.22 s -O0. This follow-up uses the

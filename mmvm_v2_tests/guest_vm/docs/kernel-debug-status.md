@@ -1,5 +1,11 @@
 # Kernel debug implementation work log
 
+> Historical plan/worklog or dated acceptance record. Retained for rationale
+> and original measurements, not the current specification. Old contracts,
+> hashes, pass counts and statements of pending work apply to their dated
+> checkpoints. Current references: [kernel-debugging.md](kernel-debugging.md), [validation.md](validation.md).
+> Classification reviewed 2026-12-04; this docs audit does not rerun these checks.
+
 Current implementation: `-g`, independent `-O0`, deterministic bound DWARF,
 executable incorporation and real debugger checks are implemented. Final
 cross-host identity passes both policies, including -O0 self-hosting. Broad

@@ -1,7 +1,10 @@
 # Windows snapshot executable: implementation and bring-up
 
-Updated 2026-11-16. Initial scope was hello.js and Test262; TCP networking is
-now supported through the existing Node compatibility layer.
+Current reference, audited 2026-12-04 (native contract 153). Windows PE32
+supports hello, the imported Test262 suite, genuine source self-builds,
+Linux-passing ECMA filename parity, mishmashvm and TCP through the shared Node
+compatibility layer. See [validation.md](validation.md) for exact scope and
+the unresolved parked Penguin incident, rather than the old bring-up counts.
 This is the implementation companion to [the original plan](windows-snapshot-plan.md).
 
 The unified image also runs the unmodified Windows mishmashvm bootstrap and
@@ -39,11 +42,10 @@ For native Windows execution, run the generated executable directly from the
 test directory. The external test corpus remains at the runner's existing
 relative location. Do not modify the corpus or demo sources.
 
-Use a **default runtime** snapshot for Test262. A `--shell` snapshot intentionally
-does not provide the same top-level CommonJS environment; using one makes the
-runner's `require` fail on Linux as well as Windows. The shell-mode hello/eval
-path is separately supported. PE `--debug-info` incorporation is not implemented
-and is rejected before output creation. Existing ELF debug handling is unchanged.
+Use a normal default snapshot for Test262. Shell and Node-compatible APIs now
+coexist; `--shell` is a legacy build no-op, not a different CommonJS policy.
+PE `--debug-info` incorporation is not implemented and is rejected before
+output creation. Existing ELF debug handling is unchanged.
 
 ## Architecture and source map
 
@@ -60,7 +62,7 @@ and is rejected before output creation. Existing ELF debug handling is unchanged
   interpreter, GC, parser or JS-language implementation is introduced.
 - `../tools/windows_network.js`: kernel-JS Winsock adapter, private socket
   descriptors and select-backed readiness for the shared Node event loop.
-- `../aot/x86_assembler.js`: a single new `retPopBytes` instruction macro for
+- `../aot/x86_assembler.js`: the `retPopBytes` instruction macro for
   native stdcall returns. Ordinary compiled-kernel calls remain cdecl.
 - `../tools/check_snapshot_pe.js`: structural/payload/import acceptance without
   binutils. The developer test driver uses Node built-ins, not build-time tools.
@@ -125,9 +127,13 @@ space; reserving a range does not remove fragmentation or commitment limits.
 - Directory enumeration adapts Win32 records to the existing runtime's expected
   directory-name layout. Initial filesystem acceptance uses ANSI-compatible
   paths; full UTF-8/Unicode Windows filename support is not claimed.
-- There is no fork/ptrace/Linux process-isolation emulation. The Test262 runner
-  does not require the ECMA process supervisor. A Windows ECMA supervisor and
-  Windows kernel debugger remain separate work.
+- There is no fork/ptrace/Linux process-isolation emulation. Test262 uses its
+  context lifecycle directly. ECMA has a fresh-context capture harness and
+  optional external supervisor rather than an emulated fork. The Linux-hosted
+  `tools/compare_ecma_windows.js` runs serial Wine batches of the exact Linux
+  pass set, records each outcome and resumes only with matching inputs. See
+  [the Windows ECMA status](../../ECMA_WIN32_STATUS.md). A native Windows
+  kernel debugger is not implemented.
 - The implementation imports vectored-exception APIs, so versions predating
   that facility are not supported. The user confirmed the pre-networking VM
   works on Windows XP. Networking now also passes a bounded HTTP smoke test on
@@ -135,7 +141,14 @@ space; reserving a range does not remove fragmentation or commitment limits.
   [XP test report](windows-xp-smoke.md). Broader networking acceptance is under
   Wine, not a complete XP suite run.
 
-## Initial working-point validation
+## Historical bring-up and validation
+
+Everything below records the earlier implementation sequence. Statements
+about the first shell-only image, initial test subsets, pending gates and
+older hashes/timings are historical, not current restrictions. Use the
+current architecture above and [validation.md](validation.md) for present scope.
+
+### Initial working-point validation
 
 - Existing Linux executable still runs hello.js.
 - Node-packaged Linux debug executable is byte-identical to the preexisting
