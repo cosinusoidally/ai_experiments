@@ -40,7 +40,8 @@
         this.wordArena = this.packedWords && options && options.wordArena || null;
         this.code = new op.WordBuffer(this.packedWords, this.wordArena);
         this.constants = this.pagedTables ? new op.PagedTable() : [];
-        this.argumentLists = this.pagedTables ? new op.ArgumentListTable() : null;
+        /* Programs without CALL/CONSTRUCT lists need no argument metadata. */
+        this.argumentLists = null;
         this.primitiveConstantIndexes = {};
         this.emptyArgumentConstant = -1;
         this.smallIntegerConstantIndexes = [];
@@ -173,8 +174,13 @@
             return this.emptyArgumentConstant;
         }
         var index = this.constants.length;
-        if (this.argumentLists) {
-            this.argumentLists.append(index, registers);
+        var argumentLists = this.argumentLists;
+        if (!argumentLists && this.pagedTables) {
+            argumentLists = new op.ArgumentListTable();
+            this.argumentLists = argumentLists;
+        }
+        if (argumentLists) {
+            argumentLists.append(index, registers);
             this.constants.push(undefined);
         } else this.constants.push(registers);
         if (registers.length === 0) this.emptyArgumentConstant = index;

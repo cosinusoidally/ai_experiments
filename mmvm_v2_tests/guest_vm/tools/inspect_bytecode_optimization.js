@@ -3,6 +3,7 @@
  *   node guest_vm/tools/inspect_bytecode_optimization.js [--functions] file.js
  *   node guest_vm/tools/inspect_bytecode_optimization.js --execution --functions file.js
  *   node guest_vm/tools/inspect_bytecode_optimization.js --instruction ADD 169 file.js
+ * Add --paged to inspect the execution compiler's paged metadata allocation.
  * The instruction search reports candidates, not an execution trace.
  * Use /dev/stdin to inspect source extracted by another trusted JS tool.
  * This inspects current compiler source, not a snapshot's embedded compiler.
@@ -36,10 +37,12 @@
         readSource = read;
         report = print;
     }
-    var detailed = false, traceErrors = false, executionPolicy = false;
-    while (args[0] === "--functions" || args[0] === "--trace-errors" || args[0] === "--execution") {
+    var detailed = false, traceErrors = false, executionPolicy = false, pagedPolicy = false;
+    while (args[0] === "--functions" || args[0] === "--trace-errors" ||
+            args[0] === "--execution" || args[0] === "--paged") {
         if (args[0] === "--functions") detailed = true;
         else if (args[0] === "--execution") executionPolicy = true;
+        else if (args[0] === "--paged") pagedPolicy = true;
         else traceErrors = true;
         args = args.slice(1);
     }
@@ -89,11 +92,12 @@
         args = args.slice(3);
     }
     if (args.length !== 1) throw new Error(
-        "expected [--execution] [--functions] [--trace-errors] [--instruction OPCODE PC] source-file");
+        "expected [--execution] [--paged] [--functions] [--trace-errors] [--instruction OPCODE PC] source-file");
     var totals = {programs: 0, analyzed: 0, stateLimited: 0, workLimited: 0,
                   fused: 0, redundant: 0, conversions: 0,
                   registers: 0, registersBeforePacking: 0, handlerPrograms: 0,
-                  handlerRegisters: 0};
+                  handlerRegisters: 0, argumentTables: 0, emptyArgumentTables: 0,
+                  programsWithoutArgumentLists: 0, argumentWords: 0};
     function describe(record) {
         var fields = [], name;
         for (name in record) {
@@ -121,6 +125,17 @@
                     opcode === Bytecode.LEAVE_WITH) packingBarriers++;
         }
         totals.programs++;
+        if (pagedPolicy) {
+            var argumentLists = program.argumentLists;
+            if (argumentLists) {
+                totals.argumentTables++;
+                totals.argumentWords += argumentLists.words.length;
+                if (argumentLists.words.length === 0) totals.emptyArgumentTables++;
+            }
+            if (!argumentLists || argumentLists.words.length === 0) {
+                totals.programsWithoutArgumentLists++;
+            }
+        }
         totals.registers += program.registerCount;
         totals.registersBeforePacking += stats.registersBeforePacking || program.registerCount;
         if (handlers) {
@@ -139,11 +154,16 @@
         return program;
     }
     var started = new Date().getTime();
-    var ast = new Parser(readSource(args[0]), args[0], executionPolicy ?
+    var source = readSource(args[0]);
+    var ast = new Parser(source, args[0], executionPolicy ?
         {compactLiterals: true, shareIdentifiers: true} : undefined).parseProgram();
     var compilerOptions = executionPolicy ?
         Compiler.executionOptions({reuseStatementTemps: false, finishFunction: inspect}) :
         {consumeAst: true, finishFunction: inspect};
+    if (pagedPolicy) {
+        compilerOptions.pagedTables = true;
+        compilerOptions.wordArena = Compiler.createWordArena(source.length);
+    }
     inspect(new Compiler(null, null, null, compilerOptions).compile(ast));
     report("optimization totals " + describe(totals));
     report("parse/compile ms " + (new Date().getTime() - started));

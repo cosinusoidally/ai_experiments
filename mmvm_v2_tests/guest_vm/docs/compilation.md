@@ -79,6 +79,21 @@ accessor. There is no persistent array/header per call site during lowering.
 This matters on a nonmoving heap: even tiny register-list arrays kept alive
 among transient AST records can prevent hundreds of MiB from coalescing.
 
+The table is allocated only when the compiler first emits an argument list.
+Programs with no CALL/CONSTRUCT lists leave `argumentLists` null, avoiding
+the table object, its two `PagedTable` objects and their two page-directory
+arrays. A zero-argument call still creates a real length-prefixed list and
+retains the existing canonical empty-list constant. Plain/public compilation
+continues to store register arrays directly in ordinary constant slots.
+Do not infer the compiler policy from the presence of `argumentLists`: null
+also represents a paged program that needs no argument metadata. Logical
+constant access continues through the same accessors below.
+
+`tools/inspect_bytecode_optimization.js --execution --paged FILE` reports
+program counts, allocated/empty argument tables and argument words using the
+current compiler source. The option changes only the diagnostic's compiler
+policy, not any runtime or corpus test.
+
 Use `Bytecode.constantAt(program, index)` (also exported as
 `Compiler.constantAt`) to inspect logical constants in either representation.
 It materializes a register array only for a packed argument list. Verifier,

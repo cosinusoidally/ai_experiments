@@ -1,0 +1,117 @@
+# Lazy compiler argument-list metadata, 2026-12-04
+
+## Approach
+
+Create the compiler-private `ArgumentListTable` only when lowering the first
+CALL/CONSTRUCT register list. Previously every paged compiler allocated it,
+even for programs without calls. An unused table retains five objects:
+the table, two `PagedTable` objects, and two initially empty page directories.
+No typed data page has yet been allocated in that case.
+
+Keep the existing length-prefixed integer stream, constant indices,
+canonical empty argument list, accessor APIs, optimizer rewrites and runtime
+adoption. Public/plain descriptors retain array-valued argument constants.
+There is no new storage format, native opcode, GC layout, cache, host-language
+fallback, application-specific path or native contract-version change.
+Native contract 153 remains valid. Windows investigation remains parked.
+
+The common argument-emission path reads its table once into a local. Only
+an absent table needs to check paged policy and allocate on first use.
+All logical consumers already use `Bytecode.constantAt`/`setArgumentList`;
+the optional table is not an execution-time argument array.
+
+## Allocation measurement
+
+The existing inspector gained `--paged`, enabling the private compiler
+representation explicitly and reporting its argument metadata:
+
+```text
+node guest_vm/tools/inspect_bytecode_optimization.js --execution --paged guest_vm/aot/native_interpreter.js
+node guest_vm/tools/inspect_bytecode_optimization.js --execution --paged guest_vm/compiler.js
+node guest_vm/tools/inspect_bytecode_optimization.js --execution --paged demo8_runner.js
+```
+
+- Native interpreter: 287 programs; allocated argument tables **287 → 267**;
+  empty tables **20 → 0**. Argument words stay **24,515** and register totals
+  stay **9,074** for this unchanged source.
+- Compiler: 71 programs; tables **71 → 58**; empty tables **13 → 0**.
+  The compiler source itself changes, so its argument words change from
+  1,396 to 1,397; do not claim bytecode equivalence for an edited source.
+- Unchanged demo8 runner: 316 programs; tables **316 → 280**; empty tables
+  **36 → 0**. Argument words stay **2,981**, register totals **5,703**.
+
+Together these samples eliminate **69 unused tables / 345 objects**.
+This is an object-allocation count, not an estimated RSS saving. Single
+Node inspector timing observations are not scored compiler benchmarks.
+No demo or external corpus source was edited.
+For call-free programs, logical constant reads also avoid the unsuccessful
+argument-table lookup before reading the ordinary constant slot.
+
+An attempted sparse eval profile through the process-isolated ECMA harness
+reported zero instrumented compileEval calls. It did not observe the worker's
+compiler path and is excluded as an allocation/performance measurement. The
+temporary unproductive profiling change was removed; no harness change or
+profiling dependency remains.
+
+## Build/core checkpoint; broader verification in progress
+
+Before editing compiler.js, fresh serial default builds produced identical
+snapshots, matching the accepted contract-153 image:
+
+- Self-hosted executable: **89.74 s / 399,512 KiB** peak RSS.
+- Existing js_min with LD_LIBRARY_PATH: **97.95 s / 398,580 KiB** peak RSS.
+- SHA-256: `7cfde1bb892fd6485d75053975c292d237921ef854626fb5f06a74a84175821b`.
+
+Initial candidate Node core validation passes **15 guest programs / 324
+assertions**, alongside tokenizer/compiler/heap/embedding checks and existing
+unchanged net.js/node_web.js compilation checks. No new language micro-tests
+were added.
+
+The js_min core suite also passes **15 programs / 324 assertions**:
+**277.89 s / 285,692 KiB**. The earlier accepted checkpoint recorded 262.41 s /
+281,756 KiB; these are not a nearby paired core control, and this is not
+presented as a measured core-suite speedup.
+
+Fresh candidate source builds produce byte-identical **8,234,672-byte**
+snapshots across Node, js_min and genuine self-hosting:
+
+- SHA-256: `102ce4b90fa7738a5c5ea9050c0bfe88ed1e92456323593fa924740e402d3d13`.
+- Node: **5.38 s / 314,112 KiB** peak RSS.
+- Self-hosted: **88.48 s / 399,316 KiB**, versus the fresh 89.74 s /
+  399,512 KiB baseline. This is a small unpaired observation, not a large win.
+- First js_min candidate: **108.14 s / 398,600 KiB**, versus 97.95 s /
+  398,580 KiB baseline. The slower result is retained, not silently discarded.
+
+To investigate that js_min difference, only the compiler strategy was
+temporarily restored to its exact original eager code for one isolated build,
+then lazy allocation was reinstated for the adjacent comparison. No other
+tests ran against the temporary control. Both outputs matched their respective
+expected old/new snapshots exactly:
+
+- Nearby eager control: **103.78 s**, user 102.32 s, sys 1.19 s,
+  peak RSS **398,392 KiB**.
+- Nearby lazy control: **103.74 s**, user 102.94 s, sys 0.65 s,
+  peak RSS **398,580 KiB**.
+
+There is no observed total build slowdown in this adjacent pair. Eager's
+97.95→103.78 s variation demonstrates why the initial pair alone cannot
+isolate a regression. Preparation is 67.559 s eager versus 65.385 s lazy,
+while other phases vary in the opposite direction. Do not extrapolate this
+one pair into a universal performance-neutrality claim. The repository is
+back on the lazy implementation; no baseline switch or control option was
+added to production code.
+
+The image grows **408 bytes**, reflecting additional compiler source/bytecode.
+The savings target transient compilation allocation, not a smaller runtime
+argument representation or a substantial persistent snapshot reduction.
+
+Complete corpus comparisons, Octane, applications, cscript and mishmashvm
+compatibility are pending.
+Do not describe this initial core pass as completed full validation.
+
+The full ECMA run was restarted early to move the executable's original
+snapshot path out of the way before launch. Its initial partial receipt is
+retained as `lazy-arguments-ecma-setup-aborted.*`, excluded as a completed run.
+
+Receipts remain ignored under `artifacts/lazy-arguments-*`. No generated
+snapshot, executable, raw log or external test source is checked in.
