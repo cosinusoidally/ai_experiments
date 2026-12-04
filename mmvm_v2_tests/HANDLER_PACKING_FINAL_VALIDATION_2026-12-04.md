@@ -169,3 +169,20 @@ failure does not suppress later groups; SIGSYS stops execution immediately.
 This produces per-group stock scores, not an invented single-process combined
 score. Receipts: `artifacts/handler-final-stock-*`.
 
+Completed groups so far (partial sweep; no all-suite pass claimed yet):
+
+| Group | Stock score | Status |
+| --- | ---: | --- |
+| Richards | 87.4 | PASS, exit 0 |
+| DeltaBlue | 86.1 | PASS, exit 0 |
+| Crypto | 157 | PASS, exit 0 |
+| RayTrace | 215 | PASS, exit 0 |
+| EarleyBoyer | 408 | PASS, exit 0 |
+| Splay | 608 | PASS, exit 0 |
+| NavierStokes | 246 | PASS, exit 0 |
+| PdfJS | 862 | PASS, exit 0 |
+
+Several scores are below older recorded observations. Preserve them; take
+brief retained-image controls after the full sweep rather than assuming
+either a code regression or environmental variation from unpaired numbers.
+
