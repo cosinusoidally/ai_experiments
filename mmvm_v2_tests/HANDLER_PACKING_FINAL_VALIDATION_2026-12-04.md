@@ -181,6 +181,10 @@ Completed groups so far (partial sweep; no all-suite pass claimed yet):
 | Splay | 608 | PASS, exit 0 |
 | NavierStokes | 246 | PASS, exit 0 |
 | PdfJS | 862 | PASS, exit 0 |
+| Mandreel | 304 | PASS, exit 0 |
+| Gameboy | 785 | PASS, exit 0 |
+| CodeLoad | 91.2 | PASS, exit 0 |
+| Box2D | 370 | PASS, exit 0 |
 
 Several scores are below older recorded observations. Preserve them; take
 brief retained-image controls after the full sweep rather than assuming
