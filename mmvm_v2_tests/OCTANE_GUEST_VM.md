@@ -1,5 +1,17 @@
 # Octane guest-VM bring-up and performance approach
 
+2026-12-04, handler-local packing (`0ca023f`, contract 153 unchanged):
+**15/15 full stock groups pass**, each exit zero, including full RegExp,
+Mandreel, zlib and Typescript. Serial fresh-process execution uses the
+standalone Linux image with its original packaging snapshot pathname absent;
+no quick mode, workload changes or increased heap limit. See the
+[complete score/time/RSS table](HANDLER_PACKING_FINAL_VALIDATION_2026-12-04.md#full-stock-octane).
+RegExp **2.75 / 596.30 s / 59008 KiB**, Mandreel **304**, zlib **511**,
+Typescript **1259**. Several raw scores are below older observations and
+are retained; same-session retained-image controls are in progress before
+attributing the difference. No combined single-process suite score or
+blanket performance-parity claim is made.
+
 2026-12-04, allocator-authority checkpoint (contract 153): **14/14 non-RegExp
 stock groups pass**, including full Mandreel, zlib and Typescript. **RegExp
 quick correctness passes**, but no fresh stock RegExp score or fifteen-suite

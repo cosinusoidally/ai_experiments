@@ -160,8 +160,8 @@ not checked-in assets. No mishmashvm source or supplied DLL changed.
 
 ## Full stock Octane
 
-Running all fifteen groups serially in fresh standalone Linux processes,
-including full RegExp last. Stock warmup/iteration policies and correctness
+All **15/15 groups PASS**, each exit zero, run serially in fresh standalone
+Linux processes, including full RegExp last. Stock warmup/iteration policies and correctness
 checks are unchanged; no --quick, input replacements, host language support
 or extra heap flag. Each log records completed means/latencies/scores; GNU
 time records elapsed, user/system CPU, peak RSS and exit status. A group
@@ -169,7 +169,7 @@ failure does not suppress later groups; SIGSYS stops execution immediately.
 This produces per-group stock scores, not an invented single-process combined
 score. Receipts: `artifacts/handler-final-stock-*`.
 
-Completed groups so far (partial sweep; no all-suite pass claimed yet):
+Complete per-group stock measurements:
 
 | Group | Stock score | Elapsed seconds | Peak RSS KiB | Status |
 | --- | ---: | ---: | ---: | --- |
@@ -187,10 +187,13 @@ Completed groups so far (partial sweep; no all-suite pass claimed yet):
 | Box2D | 370 | 15.93 | 58880 | PASS, exit 0 |
 | zlib | 511 | 299.63 | 60288 | PASS, exit 0 |
 | Typescript | 1259 | 113.62 | 383032 | PASS, exit 0 |
+| RegExp | 2.75 | 596.30 | 59008 | PASS, exit 0 |
 
 Several scores are below older recorded observations. Preserve them; take
 brief retained-image controls after the full sweep rather than assuming
 either a code regression or environmental variation from unpaired numbers.
-All fourteen non-RegExp stock groups have now completed successfully. Full
-RegExp is running with unchanged stock iterations; no quick substitution.
+Full RegExp mean **33108991.257 us**, compared with the older contract-149
+full score 2.89 / 568.64 s / 58880 KiB. This is a completed full workload,
+not a quick result. The long RegExp and zlib iterations account for much of
+the serial validation time; neither was replaced by a shorter workload.
 
