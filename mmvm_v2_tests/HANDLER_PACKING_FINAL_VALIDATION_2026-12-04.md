@@ -143,6 +143,29 @@ manifest (ordinary and `.new` files):
 - tcc_bin/libtcc1.o: `59483d03266a9eadb84ceafaf4ed8a37e5a5231aaf773f296a7ca097679307b3`
 - tcc_bin/tcc_boot3.o: `b64ff3010f2de6eb50762169fc5309b66ef704924cfc21648e7b75f088af3365`
 
-The mishmashvm tracked worktree is unchanged. Additional Linux application
-checks and Windows tests 0/1 are running before the full stock Octane sweep.
+The mishmashvm tracked worktree is unchanged. Linux tests **0, 1, 2 and 16**
+all exit zero. Test 0 has the expected native C/FFI markers; test 1's colour
+noise and test 2's bitmap text after keyboard input were visually inspected.
+Test 16's textured board/penguin were visually inspected, right/up/undo/reset/
+`i` input was delivered, and subsequent FPS lines (34/30/33) precede normal
+WM_DELETE_WINDOW close. This is bounded functional acceptance, not a controlled
+rendering benchmark or a long endurance run.
+
+Windows tests **0 and 1** also exit zero. Test 0 has matching native completion
+markers; test 1's colour noise was visually inspected and closed through
+WM_CLOSE. The original Windows shell is restored and byte-compared once more.
+Together with the bounded 2/16 supervisor, all four selected application
+checks pass on both platforms. Screenshots and input logs are ignored receipts,
+not checked-in assets. No mishmashvm source or supplied DLL changed.
+
+## Full stock Octane
+
+Running all fifteen groups serially in fresh standalone Linux processes,
+including full RegExp last. Stock warmup/iteration policies and correctness
+checks are unchanged; no --quick, input replacements, host language support
+or extra heap flag. Each log records completed means/latencies/scores; GNU
+time records elapsed, user/system CPU, peak RSS and exit status. A group
+failure does not suppress later groups; SIGSYS stops execution immediately.
+This produces per-group stock scores, not an invented single-process combined
+score. Receipts: `artifacts/handler-final-stock-*`.
 
