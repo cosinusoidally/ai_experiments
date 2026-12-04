@@ -185,6 +185,18 @@
         this.host.write32LE(this.allocation, address, value);
     };
 
+    /* A detached ordinary array, not a view into collector scratch or an
+     * allocation whose lifetime the caller would need to manage. */
+    LinearMemory.prototype.readWords32LE = function (address, length) {
+        address = Number(address);
+        length = Number(length);
+        if (length < 0 || length !== Math.floor(length)) {
+            throw new RangeError("invalid word-array length");
+        }
+        this.checkRange(address, length * WORD_BYTES);
+        return this.host.readWords32LETrusted(this.allocation, address, length);
+    };
+
     /* Validate the complete destination once. Storage backends preserve
      * ordered ToInt32 stores when a source needs ordinary property reads. */
     LinearMemory.prototype.writeWords32LE = function (address, words) {

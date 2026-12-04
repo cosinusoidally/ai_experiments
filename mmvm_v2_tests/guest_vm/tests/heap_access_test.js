@@ -72,6 +72,18 @@
                 first.memory.readU32(wordAddress + 2 * Heap.WORD_BYTES) !== 42) {
                 throw new Error("bulk scalar-memory ingress failed");
             }
+            var copiedWords = first.memory.readWords32LE(wordAddress, 3);
+            first.memory.writeU32(wordAddress, 19);
+            if (copiedWords.length !== 3 || copiedWords[0] !== 17 ||
+                    copiedWords[1] !== (-17 >>> 0) || copiedWords[2] !== 42 ||
+                    first.memory.readWords32LE(first.memory.byteLength, 0).length !== 0) {
+                throw new Error("bulk scalar-memory egress lost words or retained an alias");
+            }
+            rejected = false;
+            try { first.memory.readWords32LE(first.memory.byteLength - 1, 1); }
+            catch (bulkBoundsError) { rejected = bulkBoundsError instanceof RangeError; }
+            if (!rejected) throw new Error("bulk read accepted an out-of-allocation span");
+            first.memory.writeU32(wordAddress, 17);
             var observedReads = 0;
             var accessorWords = [7, 0];
             var readAccessorWord = function () {

@@ -312,6 +312,25 @@
         writePagedWordLE(allocation, offset, value);
     };
 
+    /* Symmetric bulk transfers keep physical-memory operations here. The
+     * caller validates the complete span once, not each address in the loop. */
+    HostMemory.prototype.readWords32LETrusted = function (allocation, offset, length) {
+        var words = [], index = 0;
+        if (allocation.isNative) {
+            var pointer = allocation.pointer + offset;
+            while (index < length) {
+                words[index] = peek32(pointer + index * WORD_BYTES) >>> 0;
+                index++;
+            }
+        } else {
+            while (index < length) {
+                words[index] = readPagedWordLE(allocation, offset + index * WORD_BYTES);
+                index++;
+            }
+        }
+        return words;
+    };
+
     HostMemory.prototype.writeWords32LETrusted = function (allocation, offset, words, length) {
         var index = 0;
         if (allocation.isNative) {
