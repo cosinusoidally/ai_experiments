@@ -171,22 +171,22 @@ score. Receipts: `artifacts/handler-final-stock-*`.
 
 Completed groups so far (partial sweep; no all-suite pass claimed yet):
 
-| Group | Stock score | Status |
-| --- | ---: | --- |
-| Richards | 87.4 | PASS, exit 0 |
-| DeltaBlue | 86.1 | PASS, exit 0 |
-| Crypto | 157 | PASS, exit 0 |
-| RayTrace | 215 | PASS, exit 0 |
-| EarleyBoyer | 408 | PASS, exit 0 |
-| Splay | 608 | PASS, exit 0 |
-| NavierStokes | 246 | PASS, exit 0 |
-| PdfJS | 862 | PASS, exit 0 |
-| Mandreel | 304 | PASS, exit 0 |
-| Gameboy | 785 | PASS, exit 0 |
-| CodeLoad | 91.2 | PASS, exit 0 |
-| Box2D | 370 | PASS, exit 0 |
-| zlib | 511 | PASS, exit 0 |
-| Typescript | 1259 | PASS, exit 0 |
+| Group | Stock score | Elapsed seconds | Peak RSS KiB | Status |
+| --- | ---: | ---: | ---: | --- |
+| Richards | 87.4 | 3.40 | 23936 | PASS, exit 0 |
+| DeltaBlue | 86.1 | 4.69 | 58880 | PASS, exit 0 |
+| Crypto | 157 | 28.55 | 41984 | PASS, exit 0 |
+| RayTrace | 215 | 12.60 | 58880 | PASS, exit 0 |
+| EarleyBoyer | 408 | 30.26 | 58752 | PASS, exit 0 |
+| Splay | 608 | 4.27 | 382976 | PASS, exit 0 |
+| NavierStokes | 246 | 11.24 | 28032 | PASS, exit 0 |
+| PdfJS | 862 | 20.29 | 125272 | PASS, exit 0 |
+| Mandreel | 304 | 135.09 | 575032 | PASS, exit 0 |
+| Gameboy | 785 | 17.79 | 83584 | PASS, exit 0 |
+| CodeLoad | 91.2 | 32.27 | 83584 | PASS, exit 0 |
+| Box2D | 370 | 15.93 | 58880 | PASS, exit 0 |
+| zlib | 511 | 299.63 | 60288 | PASS, exit 0 |
+| Typescript | 1259 | 113.62 | 383032 | PASS, exit 0 |
 
 Several scores are below older recorded observations. Preserve them; take
 brief retained-image controls after the full sweep rather than assuming
