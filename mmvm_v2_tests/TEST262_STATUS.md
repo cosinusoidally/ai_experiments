@@ -1,5 +1,19 @@
 # Test262 status
 
+2026-12-04, handler-local register packing (native contract 153 unchanged):
+
+- Full source-absent executable: **3292/3292 pass**, zero failures, timeouts
+  or unrun; exit zero. No Test262 harness, corpus or policy changes.
+- **344.54 s / 303468 KiB**, harness 343879.675 ms, summed tests
+  321324.167 ms; preceding observation 312.91 s / 303360 KiB.
+  Do not describe the older/newer whole-suite difference as an isolated
+  compiler slowdown or a speedup: a fresh retained-image control takes
+  66764.884 ms for lexical S7.8.5_A1.1_T2 versus candidate 62964.116 ms
+  and the older retained observation 57227.663 ms.
+- Full ECMA preserves the accepted passing filenames after the separate
+  Linux ECMA supervisor change; Test262 supervision is unchanged. Build and
+  broader acceptance details: [work log](guest_vm/ECMA_HANDLER_REGISTER_PACKING.md).
+
 2026-12-04, lazy compiler argument metadata (`05bead5`, contract 153):
 
 - Full source-absent executable: **3292/3292 pass**, zero failures, timeouts

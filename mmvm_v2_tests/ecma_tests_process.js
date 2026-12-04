@@ -4,23 +4,36 @@
  * This is test isolation, not parallel execution or a VM language facility. */
 exports.create = function (backend, timeoutMs) {
     var FFI = require("./guest_vm/host_ffi.js"), ffi = new FFI();
-    var WAIT_NO_HANG = 1, KILL_SIGNAL = 9, SIGNAL_MASK = 127, EXIT_SHIFT = 8;
-    var SYSTEM_CALL_SIGNAL = 31, WORKER_FAILURE_EXIT = 125, POLL_MICROSECONDS = 10000;
+    var KILL_SIGNAL = 9, SIGNAL_MASK = 127, EXIT_SHIFT = 8;
+    var SYSTEM_CALL_SIGNAL = 31, WORKER_FAILURE_EXIT = 125;
+    var POLL_INPUT = 1, POLL_INVALID = 32, INTERRUPTED = 4;
     var SET_PARENT_DEATH_SIGNAL = 1, CORE_RESOURCE = 4;
     var WORD_BYTES = 4, PIPE_BYTES = WORD_BYTES * 2, RESULT_BYTES = 4096;
+    /* Linux pollfd: int fd, short events, short revents. Keep its layout
+     * confined to this Linux-only process supervisor. */
+    var POLL_FD_BYTES = 8, POLL_EVENTS_OFFSET = 4, POLL_REVENTS_SHIFT = 16;
     function native(name) {
         var pointer = ffi.resolve(name);
         return function (args) { return ffi.call(pointer, args); };
     }
     var fork = native("fork"), pipe = native("pipe"), close = native("close");
     var read = native("read"), write = native("write"), waitpid = native("waitpid");
-    var kill = native("kill"), usleep = native("usleep"), exit = native("_exit");
+    var kill = native("kill"), poll = native("poll"), exit = native("_exit");
+    var errnoLocation = native("__errno_location");
     var calloc = native("calloc"), free = native("free"), flush = native("fflush");
     var prctl = native("prctl"), getpid = native("getpid"), getppid = native("getppid");
     var setrlimit = native("setrlimit");
     var descriptors = calloc([1, PIPE_BYTES]), statusPointer = calloc([1, WORD_BYTES]);
     var buffer = calloc([1, RESULT_BYTES]), coreLimit = calloc([1, WORD_BYTES * 2]);
-    if (!descriptors || !statusPointer || !buffer || !coreLimit) throw new Error("ECMA worker allocation failed");
+    var pollDescriptor = calloc([1, POLL_FD_BYTES]);
+    if (!descriptors || !statusPointer || !buffer || !coreLimit || !pollDescriptor) throw new Error("ECMA worker allocation failed");
+    function reap(child) {
+        while (waitpid([child, statusPointer, 0]) !== child) {
+            if (ffi.peek32(errnoLocation([])) !== INTERRUPTED) {
+                throw new Error("ECMA worker waitpid failed");
+            }
+        }
+    }
     function failure(filename, status, name, message) {
         return {status: status, phase: "worker", name: name, message: message,
             filename: filename, line: 0, column: 0, instructions: 0};
@@ -63,19 +76,31 @@ exports.create = function (backend, timeoutMs) {
             }
             close([output]);
             var started = new Date().getTime(), expired = false;
+            ffi.poke32(pollDescriptor, input);
+            ffi.poke32(pollDescriptor + POLL_EVENTS_OFFSET, POLL_INPUT);
+            /* A completed result or pipe EOF wakes poll immediately. Unlike
+             * periodic waitpid/usleep, the sleeping supervisor consumes no
+             * guest interpreter budget while its sole worker is running.
+             * Recompute the deadline after EINTR; never restart a full timeout. */
             while (true) {
-                var waited = waitpid([child, statusPointer, WAIT_NO_HANG]);
-                if (waited === child) break;
-                if (waited < 0) {
-                    kill([child, KILL_SIGNAL]); waitpid([child, statusPointer, 0]);
-                    close([input]); throw new Error("ECMA worker waitpid failed");
-                }
-                if (new Date().getTime() - started >= timeoutMs) {
+                var remaining = timeoutMs - (new Date().getTime() - started);
+                if (remaining <= 0) {
                     expired = true;
-                    kill([child, KILL_SIGNAL]); waitpid([child, statusPointer, 0]);
+                    kill([child, KILL_SIGNAL]); reap(child);
                     break;
                 }
-                usleep([POLL_MICROSECONDS]);
+                var ready = poll([pollDescriptor, 1, Math.ceil(remaining)]);
+                if (ready < 0 && ffi.peek32(errnoLocation([])) === INTERRUPTED) continue;
+                if (ready < 0 || (ffi.peek32(pollDescriptor + POLL_EVENTS_OFFSET) >>>
+                        POLL_REVENTS_SHIFT & POLL_INVALID)) {
+                    kill([child, KILL_SIGNAL]); reap(child); close([input]);
+                    throw new Error("ECMA worker result-pipe poll failed");
+                }
+                if (ready === 0) continue;
+                /* One bounded write fits Linux PIPE_BUF. The worker closes
+                 * and exits immediately afterwards; it runs no more test code. */
+                reap(child);
+                break;
             }
             var status = ffi.peek32(statusPointer), text = "", received;
             while ((received = read([input, buffer, RESULT_BYTES])) > 0) {
@@ -92,6 +117,7 @@ exports.create = function (backend, timeoutMs) {
         destroy: function () {
             backend.destroy();
             free([descriptors]); free([statusPointer]); free([buffer]); free([coreLimit]);
+            free([pollDescriptor]);
         }
     };
 };

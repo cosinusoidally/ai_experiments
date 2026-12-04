@@ -1,7 +1,8 @@
 /* Conservative bytecode register packing. Only single-definition temporaries
  * confined to one basic block share storage. Named bindings, constants and
- * values crossing an edge retain private slots. No exception-edge or alias
- * analysis is assumed. PCs and all observable execution order stay unchanged. */
+ * values crossing an edge retain private slots. Handler entries and handler
+ * stack changes split blocks too: no reusable interval spans such a boundary.
+ * PCs and all observable execution order stay unchanged. */
 (function (root) {
     var op = root.GuestVMBytecode;
     if (typeof module !== "undefined" && module.exports) op = require("./bytecode.js");
@@ -40,15 +41,22 @@
         var metadata;
         var data, entry;
         var pc, opcode, index, reads, destination, vector, argument;
-        /* These constructs require exceptional/dynamic scope liveness. Leave
-         * them unchanged until that analysis is available, not approximately
-         * optimized. The normal compiler/verifier still handles them. */
+        /* Dynamic object scopes remain outside this local analysis. Catch
+         * bindings are named environment slots (already pinned), not hidden
+         * temporary-register reads. An exceptional transfer enters at its
+         * handler's block boundary; any value read on both sides is pinned
+         * by the ordinary cross-block access check below. */
         for (pc = 0; pc < code.length; pc += op.WIDTHS[opcode]) {
             opcode = code[pc];
-            if (!op.SOURCE_OPERANDS[opcode] || opcode === op.PUSH_CATCH || opcode === op.PUSH_CATCH_SCOPE ||
-                    opcode === op.POP_CATCH || opcode === op.ENTER_WITH ||
-                    opcode === op.LEAVE_WITH) return program;
-            if (opcode === op.JUMP || opcode === op.JUMP_IF_FALSE) {
+            if (!op.SOURCE_OPERANDS[opcode] || opcode === op.ENTER_WITH) return program;
+            if (opcode === op.PUSH_CATCH || opcode === op.PUSH_CATCH_SCOPE) {
+                boundaries[code[pc + 1]] = true;
+                boundaries[pc + op.WIDTHS[opcode]] = true;
+            } else if (opcode === op.POP_CATCH || opcode === op.LEAVE_WITH) {
+                /* Catch scopes share the environment-exit instruction with
+                 * with. ENTER_WITH still excludes actual with statements. */
+                boundaries[pc + op.WIDTHS[opcode]] = true;
+            } else if (opcode === op.JUMP || opcode === op.JUMP_IF_FALSE) {
                 boundaries[code[pc + (opcode === op.JUMP ? 1 : 2)]] = true;
                 boundaries[pc + op.WIDTHS[opcode]] = true;
             } else if (opcode === op.RETURN || opcode === op.THROW ||

@@ -2,6 +2,26 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### Handler-local packing and blocking supervisor, 2026-12-04
+
+- Full source-absent executable: **1090 pass / 239 fail (20 timeouts) /
+  four existing skips / zero unrun**. Exact per-file results are retained
+  in `handler_packing_blocking_2026_12_04`; no accepted passes lost or gained.
+  Node overlap stays **1056 common / 162 Node-only / 34 guest-only**.
+- **506.55 s / 341412 KiB** versus preceding 497.46 s / 381476 KiB:
+  about 1.8% more elapsed time and 10.5% lower observed peak RSS. These are
+  not controlled universal speed/memory claims. No watchdog or skip changes.
+- Dictionary 7/8 pass in **8225.341 / 9575.575 ms**. The large-formal test
+  FunctionObjects/15.3.1.1-3.js passes in **8750.042 ms**. Partitions 1--6
+  still time out: no new standard-language passes are claimed.
+- The earlier complete candidate with the old polling supervisor records
+  **1088 pass / 241 fail / four skips**, 534.18 s / 335268 KiB. Its two
+  watchdog losses remain in raw column `handler_packing_polling_2026_12_04`;
+  the subsequent full result is not a replacement of selected failures.
+- Test262 passes **3292/3292**; core passes 15 programs / 324 assertions.
+  Build identity/performance and remaining broad acceptance are in progress.
+  See [the design and measurement log](guest_vm/ECMA_HANDLER_REGISTER_PACKING.md).
+
 ### Lazy compiler argument metadata, 2026-12-04
 
 - Full source-absent executable, implementation `05bead5`, native contract
@@ -19,7 +39,7 @@
   timings, not a universal speedup claim.
 - Node and js_min core and Node/js_min/self-hosted snapshot identity pass.
   Full Test262, Octane, applications and Windows compatibility validation
-  are still pending. See the
+  subsequently completed. See the
   [allocation/build work log](guest_vm/COMPILER_ARGUMENT_METADATA_2026-12-04.md).
 
 ### Allocator-authority checkpoint restores pass parity, 2026-12-04

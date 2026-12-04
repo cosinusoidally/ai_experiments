@@ -253,8 +253,13 @@ Use the opcode metadata rather than hard-coded numeric dispatch knowledge.
 
 [`register_allocator.js`](../register_allocator.js) conservatively shares
 single-definition, single-basic-block temporaries; bindings/constants and
-cross-edge values remain private. Exception/dynamic-scope cases it cannot
-safely analyze are not approximately packed. Large functions have bounded,
+cross-edge values remain private. Handler landing PCs and handler-stack
+changes split blocks, as do environment exits. This permits local packing
+inside try/catch functions without an exception-edge liveness approximation:
+any value accessed in both a protected block and its handler remains private.
+Catch bindings are named environment slots, not hidden temporary reads.
+Actual ENTER_WITH functions remain excluded; catch-only LEAVE_WITH exits do
+not exclude an entire function. Large functions have bounded,
 paged scratch analysis and can bypass optional packing. Optimizer passes in
 [`bytecode_optimizer.js`](../bytecode_optimizer.js) likewise must preserve
 observable order and mutation semantics.
@@ -588,8 +593,10 @@ the existing numeric-optimization statistics. It compiles but never executes
 the input file. The tool runs on Node, js_min and the standalone guest shell;
 normal VM execution pays no instrumentation cost.
 
-For the unchanged external defineProperty-setup.js corpus helper, all three
-hosts agree: 70 programs, 1321 final registers versus 2053 before packing;
-seven handler-bearing programs account for 607 final registers. The largest
-descriptor routine retains 242 registers. These are static capacity counts,
-not execution frequencies or proof that frame copying dominates CPU time.
+Before handler-local packing, the unchanged external defineProperty-setup.js
+helper has 70 programs, 1321 final registers versus 2053 before packing;
+seven handler programs account for 607 registers and the largest descriptor
+routine retains 242. Handler-local packing reduces these to 903 total, 189
+in handler programs and 49 in that routine. These are static capacity counts,
+not execution frequencies or proof of a large CPU gain. See the
+[measurement and validation log](../ECMA_HANDLER_REGISTER_PACKING.md).
