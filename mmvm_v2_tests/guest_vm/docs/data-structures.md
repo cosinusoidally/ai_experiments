@@ -1,16 +1,20 @@
 # Heap and data structures
 
-Current reference, audited 2026-12-04 (native contract 153). Historical contract
-numbers below explain individual layout changes; the current PROGRAM is 88
-bytes, not the earlier 80-byte form. Use exported layouts and named accessors,
-not these numbers as new implementation literals.
+The heap stores a graph of records. A record has a type and header followed
+by type-specific fields. Fields can contain scalars, references to other
+records or tagged JavaScript values. GC follows the reference-bearing fields,
+not every word that happens to resemble an address.
 
-Read this with [`heap.js`](../heap.js), [`value_cell.js`](../value_cell.js),
-[`heap_records.js`](../heap_records.js) and
+Start with address domains and values below. The following sections explain
+how common language values map onto records, what owns each backing, and
+which caches can be rebuilt. Numbers describe the representation; source
+clients should use exported constants and named accessors rather than copying
+offsets from this page.
+
+Layout sources: [`heap.js`](../heap.js), [`value_cell.js`](../value_cell.js),
+[`heap_records.js`](../heap_records.js). Shared property operations are in
 [`property_storage_kernel.js`](../property_storage_kernel.js) and
-[`string_key_kernel.js`](../string_key_kernel.js). Numerical
-layouts below explain the current representation, not constants to duplicate
-at call sites. Use the named accessors/exports when implementing changes.
+[`string_key_kernel.js`](../string_key_kernel.js).
 
 ## Address domains and allocation
 
@@ -518,31 +522,29 @@ binding/register maps, parameter slots, source and binding names, plus counts,
 flags and metadata identity. A compiler descriptor is a temporary JS-facing
 object; registration/adoption creates this runtime-owned record graph.
 
-The historical contract-106 program record was 80 bytes, including its header.
-Its traced debug reference points to compact filename/default-position and
-PC/line/column metadata. Contract 134 assigns the following formerly reserved
-word to the traced register-initialization image; record size remains 80 bytes.
-Zero means not yet prepared. The image contains initial constants/undefined
-only, never mutable activation values. Program constant/mapping mutation
-invalidates it. See [call setup](call-setup-refactor.md) for ownership, GC and
-kernel bulk-copy semantics. Contract 140 repurposes the former function-name
-activation-slot word into `PROGRAM_SELF_BINDING_NAME`, a traced STRING reference
-(zero when absent). Record size remains 80 bytes. Compiler descriptors expose
-the corresponding `selfBindingName` string/null, not the old functionNameSlot.
-Both collectors trace the new edge. Standalone source-runner
-compilation requests statement positions; the lower-level frontend defaults
-to filename/default position unless capture is requested. This metadata is
-separate from function source, which remains available for `toString()`.
+The current PROGRAM record is 88 bytes including its header. In addition to
+code/constants and binding layout, it owns:
 
-The current PROGRAM is **88 bytes**, since contract 151. PROGRAM_BINDING_INDEX references
-an optional integer-vector name-to-slot index; the final reserved word is
-zeroed. Larger environment-backed scopes prepare it once alongside their
-register template. Both collectors trace it. Lookup still reads the current
-activation cell, not a cached value or environment address. Small scopes
-retain linear lookup. Name-table mutation invalidates the index and template;
-value mutation does not. See [binding-name indexes](binding-name-index.md)
-for layout, preparation, failure/publication rules, embedding obligations
-and the current validation status.
+- A traced debug reference for filename/default position and optional statement
+  PC/line/column data. The standalone source runner requests statement capture;
+  the lower-level frontend does so only when requested. This is separate from
+  source retained for function toString.
+- A register-initialization template, initially zero/unprepared. The template
+  contains constants and undefined values, never mutable activation data.
+  Mutation of constants or their register mapping invalidates it.
+- An optional self-binding name string for a named function expression. The
+  function closes over a separate immutable self environment, not a mutable
+  name slot in every activation.
+- An optional binding-name index for larger environment-backed scopes. Buckets
+  identify slots, not values or environment addresses. Changing the name table
+  invalidates both index and initialization template; changing binding values
+  does not.
+
+Both collectors trace these references. The final alignment/reserved word is
+zeroed. [Call setup](call-setup-refactor.md) explains template preparation and
+[binding indexes](binding-name-index.md) explains lookup/publication. Compiler
+descriptors expose selfBindingName as a string/null; the earlier
+functionNameSlot representation is no longer used.
 
 Bytecode is logically an integer-word stream with a width defined per opcode;
 the storage record may pack words into 8- or 16-bit units with escape/wide

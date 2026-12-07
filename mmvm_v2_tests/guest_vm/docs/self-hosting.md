@@ -1,24 +1,17 @@
 # Self-hosting and standalone snapshots
 
-Current reference, audited 2026-12-04 (native contract 153, standalone format
-2). Latest build identity, time and RSS are summarized in
-[validation.md](validation.md); the
-[2026-11-16 measurement](self-build-memory-2026-11-16.md) is historical.
+A standalone snapshot is a reusable VM image, not a saved application. It
+contains the interpreter and a prepared guest environment capable of loading
+program source, compiling it and running it without Node or js_min.
 
-An existing standalone snapshot can also be wrapped in a dynamically linked
-i386 executable without a compiler or linker. See
-[Snapshot executables](snapshot-executable.md). This is packaging only: it
-does not change the snapshot format, normal loader, independent linear heap,
-or self-hosted source-rebuild process described here.
+A self-hosted build uses that environment to run the VM's own build sources
+and construct another image. For unchanged sources and options, the result
+must match an independently built image byte for byte.
 
-Object-library preparation captures private property primitives and installs
-guest-bytecode conversion continuations on the public intrinsics. A shared
-indexed-view descriptor-policy leaf is also loaded from indexed_view_policy.js
-during setup, not from host-specific Function.toString output. Both bootstrap hosts and a self-hosted rebuild
-execute this same setup; these functions/closures are ordinary traced heap
-records in the image. Their arguments and suspended progress are not saved
-as host callback state. Contract 102 also includes bytecode targets reached
-through chained Function.prototype.call forwarding.
+This page follows construction, launch and rebuilding, then explains the
+serialized representation. For packaging an existing snapshot as ELF or PE,
+see [snapshot executables](snapshot-executable.md). For measured build times,
+memory and identity results, see [validation](validation.md).
 
 ## What is being built
 
@@ -147,10 +140,6 @@ SetVector and SetBindingName intrinsics to allocate/populate executable
 descriptors, roots the source descriptor and incomplete target callable, and
 releases these construction roots in finally blocks. It does not marshal
 the whole result into an outer-host AST/program object for execution.
-
-The module's introductory comment referring to adoption as a “next
-integration boundary” predates this implemented path; the actual
-`adoptProgramDescriptor` and program-builder intrinsics are the current code.
 
 `compileExecutable(source, filename, contextAnchor, owningGlobal, captureLocations)` returns a
 guest wrapper that instantiates global declaration names and invokes the

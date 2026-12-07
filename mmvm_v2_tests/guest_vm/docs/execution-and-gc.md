@@ -1,163 +1,37 @@
-# Execution, boundaries and garbage collection
+# Execution and garbage collection
 
-Current reference, audited 2026-12-04 (native contract 153). Collection is
-automatic, nonmoving and single-threaded. The most important maintenance
-boundary is ownership/publication, not which JS wrapper last touched a record.
-See [data structures](data-structures.md) for representations and
-[validation](validation.md) for measured stability rather than inferring it
-from the design alone.
+Execution is cooperative: an embedder gives the VM an instruction budget and
+receives a completion, exception, pending host call or budget yield. Native
+standalone execution uses the same guest frame/heap model without an outer JS
+semantic interpreter.
 
-## Shared record visitor
+An execution frame owns its live values through traced heap edges. Calls and
+continuations must publish those edges before collection can occur. Collection
+is automatic, single-threaded, nonmoving mark/sweep; allocation can reuse free
+spans or grow within the maximum reservation.
 
-`HeapRecords.visitReferences(address, visit)` keeps layout knowledge in the
-record accessor layer for ordinary tracing, snapshot preparation and auditing.
-Its reference, tagged-cell and object-edge helpers are stateless module-level
-functions with explicit arguments. A record visit no longer constructs three
-helper closures and their captured activation. Zero references are still
-filtered and visitation order is unchanged. The supplied callback remains
-call-local; there is no mutable global visitor or reentrancy restriction.
-The compiled collector continues to use the same named field accessors.
+The sections below follow execution first, then allocation/collection. Read
+[the API](api.md#execution-protocol) for exact result shapes and
+[data structures](data-structures.md) for record layouts.
 
-## Native allocation headroom
+## Cooperative scheduling and exceptions
 
-After collection, the native allocator reuses interior free records first.
-Contract 149 counts those records toward the headroom budget:
+`resume(budget)` runs until completion, throw, explicit host call or budget
+exhaustion. A budget is instruction accounting, not milliseconds, a total
+execution cap or preemption of a blocking FFI call. Exhaustion returns control
+without throwing. Finite slices let an embedder multiplex contexts; no OS
+thread is required. See [the API](api.md) for the precise result shapes.
 
-```
-desired free space = max(live bytes / 2, minimum headroom)
-interior free space = retained tail - first-record prefix - live bytes
-additional tail headroom = max(0, desired free space - interior free space)
-```
+Synchronous helpers automatically service host calls and grant further slices.
+Their current budget policy is Infinity for native/threaded execution and
+1,000,000 for portable interpretation. An old comment claiming all synchronous
+native calls use finite artificial slices is not the actual policy.
+Native allocation/semantic boundaries and internal collection still apply.
 
-The preceding policy added headroom derived from reclaimed bytes to the tail
-while also reusing those same reclaimed holes. This could inflate physical
-memory for a small stable live set and was sensitive to initial heap placement.
-The corrected policy never shrinks or discards existing mappings. It preserves
-the existing growth rule when live records occupy at least two thirds of the
-logical limit. If an instruction still cannot allocate a contiguous record
-immediately after collection, the no-progress retry grows the logical limit;
-fragmented free space therefore cannot trap the VM in endless collections.
-Maximum heap and external-buffer limits remain unchanged. Object addresses
-stay stable and growth accounting uses the ordinary named engine accessors.
-
-## Activation registers and exception scopes
-
-The compiled interpreter prepares a program-owned register-initialization
-image lazily and copies it into each activation before installing per-call
-values. Both collectors trace this ordinary value vector; program mutation
-invalidates it. It is not a shared mutable frame or a retained receiver. The
-ownership, validation boundary and shared compiler operation are described in
-[call-setup-refactor.md](call-setup-refactor.md).
-
-The presence of try/catch/finally does not by itself make activation locals
-observable. The compiler can retain eligible nonescaping locals in frame
-registers across these statements. A catch parameter still gets its separate
-lexical environment through `enterCatchScope`; it does not reuse or replace
-the containing function's binding. Closures that may capture activation
-locals, direct eval, dynamic with scopes and observable argument mappings
-retain their existing conservative environment representation. Register
-values remain part of the ordinary frame root graph during exceptions and
-collections; this optimization does not add a second exception protocol or
-remove any escaping closure's binding cell.
-
-## Execution-context this and eval
-
-Dynamic calls resolved through with object environments preserve their implicit
-receiver in an ordinary traced register before reading the callable or
-evaluating arguments. GET_NAME_RECEIVER and CALL_EVAL keep receiver selection
-separate from syntactic direct-eval eligibility. Named property operations
-reuse existing property continuations with catalog-derived instruction widths.
-See [with-references.md](with-references.md). Semantic guest support is not a
-new host-VM service.
-
-From contract 147, nonempty direct eval enters the installed guest compiler
-through `compileEvalKernel`. A temporary traced value vector supplies
-source, diagnostic filename and inherited strictness; a descriptor vector uses
-the existing bound-call argument protocol. The compiler runs as ordinary
-budgeted guest bytecode in a frame marked `FRAME_FLAG_DIRECT_EVAL_COMPILE`.
-If no guest compiler is installed, embedded runtimes retain their existing
-portable compilation path; this change does not silently install a compiler
-or introduce a host callback.
-
-On compiler return, `enterCompiledEvalKernel` attaches the caller's lexical
-environment and actual context to the fresh callable. Unlike indirect eval,
-direct eval must retain a private library caller's realm too. Sloppy eval
-instantiates declarations in the nearest variable environment and shares the
-caller's lexical chain. Catch/with/name-only scopes and adopted top-level
-script stubs are not variable environments; strict eval owns its declaration
-environment, even if it has no bindings. Global declarations reuse the normal
-descriptor-aware instantiation helpers. Local additions use lazy prototype-free
-storage and never replace existing activation slots.
-
-The compiler frame roots the returned callable until eval entry succeeds.
-Each declaration insertion is published before the next allocation, so an
-allocation retry can repeat declaration instantiation safely. Entry calls the
-normal bytecode-frame helper directly, without replaying CALL or overwriting
-its function register. The compiler frame is then retired and the active-frame
-chain resumes at the new eval frame, whose result targets the original caller.
-Exceptions unwind through compiler frames to the caller's handlers. Failed
-RETURN preparation exits are propagated to the execution driver rather than
-being ignored by dispatch. This preserves collection and instruction-budget
-boundaries throughout parsing, compilation, declaration setup and execution.
-
-Contract 148 uses that same compiler/entry continuation for indirect eval too,
-with its existing global-code compiler and an empty closure. The old indirect
-path that rewrote a function register and replayed the original call is gone.
-Both modes build explicit compiler argument descriptors, including forwarded
-calls whose temporary register bank is not the original caller's bank. The
-internal intrinsic-forwarding protocol supplies a nonzero explicit target cell;
-that boundary clears syntactic direct-eval eligibility. Thus a bound eval found
-through with remains indirect, while an actual intrinsic eval at that same
-source site is direct. The original opcode is retained for diagnostics. No
-benchmark pattern, source cache or new host API decides this distinction.
-
-The ordinary RETURN path uses an explicit resumed-versus-exit result protocol.
-Eval-only array-prototype support is a traced runtime-support binding instead
-of an extra argument on every ordinary return. These changes keep the cold
-compiler continuation from expanding the hot return interface.
-
-Eval declarations and a detached arguments bitmap can coexist in one function
-activation. They must not share the scope-data word: deleting or redefining an
-arguments element must not erase local declarations, nor can eval turn a bitmap
-into an object. Contract 147 gives the bitmap its own `environmentArgumentMap`
-edge. Both collectors trace it; all native constructors initialize it and the
-alignment padding, including catch, with, self-name and ordinary activations.
-The existing DETACHED_ARGUMENTS flag now describes the bitmap only; it no
-longer suppresses lookup of an eval binding object. The bounded GC workload
-retains both mutation-order variants across its ordinary structural audits.
-
-Ordinary function bodies resolve `this` to their dedicated activation slot.
-Global/eval bytecode also uses `GET_THIS`. From contract 131 that instruction
-finds the nearest enclosing function activation's `this` slot, skipping catch
-and with records; only a chain without a function this binding selects the
-context global object. `environmentThisCellKernel` reads named environment and
-program accessors without allocating or consulting portable metadata caches.
-The portable interpreter and threaded JS backend use Runtime.evalThisBinding,
-which reads the same heap-resident program layout.
-
-This preserves a strict caller's undefined receiver and the identity of a
-sloppy caller's already-boxed primitive through direct eval. Eval must not
-substitute the global object or box the primitive a second time. Ordinary
-named `this` resolution still cannot be intercepted by a with object's
-properties. Implicit receivers for identifier calls through a with object
-environment are implemented separately by GET_NAME_RECEIVER and CALL_EVAL,
-as described above and in [with-references.md](with-references.md). The earlier
-GET_THIS change alone was not that implementation.
-
-## Context construction
-
-Context construction preflights its global object, context record and packed
-global-property backing as one aggregate requirement. Normal creation is a
-cached-count/tail-capacity check. Under pressure, allocator ownership is first
-released and collection may run before any partial context is allocated.
-Records.contextAllocationBytes owns the layout calculation; Runtime owns the
-safe boundary. This avoids an unrecoverable mid-clone allocation failure on a
-small fixed heap without growing test limits or collecting in constructors.
-
-Primary sources: [`interpreter.js`](../interpreter.js),
-[`runtime.js`](../runtime.js), [`aot/native_interpreter.js`](../aot/native_interpreter.js),
-[`aot/heap_sweeper.js`](../aot/heap_sweeper.js),
-[`native_free_index_kernel.js`](../native_free_index_kernel.js).
+Handler records and compiler-generated control flow implement catch/finally,
+scope restoration and abrupt completions. A host callback failure is injected
+at the suspended call when execution resumes, so guest catch/finally can run.
+An abort discards frames; it is not a guest exception or finally-unwind API.
 
 ## Dispatch and authority
 
@@ -332,24 +206,124 @@ forwarding retains its scratch vectors where still needed. The list remains
 rooted in the active caller; call reservation does not collect or invoke a
 getter halfway through copying. Normal allocation failure/retry rules apply.
 
-## Cooperative scheduling and exceptions
+## Activation registers and exception scopes
 
-`resume(budget)` runs until completion, throw, explicit host call or budget
-exhaustion. A budget is instruction accounting, not milliseconds, a total
-execution cap or preemption of a blocking FFI call. Exhaustion returns control
-without throwing. Finite slices let an embedder multiplex contexts; no OS
-thread is required. See [the API](api.md) for the precise result shapes.
+The compiled interpreter prepares a program-owned register-initialization
+image lazily and copies it into each activation before installing per-call
+values. Both collectors trace this ordinary value vector; program mutation
+invalidates it. It is not a shared mutable frame or a retained receiver. The
+ownership, validation boundary and shared compiler operation are described in
+[call-setup-refactor.md](call-setup-refactor.md).
 
-Synchronous helpers automatically service host calls and grant further slices.
-Their current budget policy is Infinity for native/threaded execution and
-1,000,000 for portable interpretation. An old comment claiming all synchronous
-native calls use finite artificial slices is not the actual policy.
-Native allocation/semantic boundaries and internal collection still apply.
+The presence of try/catch/finally does not by itself make activation locals
+observable. The compiler can retain eligible nonescaping locals in frame
+registers across these statements. A catch parameter still gets its separate
+lexical environment through `enterCatchScope`; it does not reuse or replace
+the containing function's binding. Closures that may capture activation
+locals, direct eval, dynamic with scopes and observable argument mappings
+retain their existing conservative environment representation. Register
+values remain part of the ordinary frame root graph during exceptions and
+collections; this optimization does not add a second exception protocol or
+remove any escaping closure's binding cell.
 
-Handler records and compiler-generated control flow implement catch/finally,
-scope restoration and abrupt completions. A host callback failure is injected
-at the suspended call when execution resumes, so guest catch/finally can run.
-An abort discards frames; it is not a guest exception or finally-unwind API.
+## Execution-context this and eval
+
+Dynamic calls resolved through with object environments preserve their implicit
+receiver in an ordinary traced register before reading the callable or
+evaluating arguments. GET_NAME_RECEIVER and CALL_EVAL keep receiver selection
+separate from syntactic direct-eval eligibility. Named property operations
+reuse existing property continuations with catalog-derived instruction widths.
+See [with-references.md](with-references.md). Semantic guest support is not a
+new host-VM service.
+
+From contract 147, nonempty direct eval enters the installed guest compiler
+through `compileEvalKernel`. A temporary traced value vector supplies
+source, diagnostic filename and inherited strictness; a descriptor vector uses
+the existing bound-call argument protocol. The compiler runs as ordinary
+budgeted guest bytecode in a frame marked `FRAME_FLAG_DIRECT_EVAL_COMPILE`.
+If no guest compiler is installed, embedded runtimes retain their existing
+portable compilation path; this change does not silently install a compiler
+or introduce a host callback.
+
+On compiler return, `enterCompiledEvalKernel` attaches the caller's lexical
+environment and actual context to the fresh callable. Unlike indirect eval,
+direct eval must retain a private library caller's realm too. Sloppy eval
+instantiates declarations in the nearest variable environment and shares the
+caller's lexical chain. Catch/with/name-only scopes and adopted top-level
+script stubs are not variable environments; strict eval owns its declaration
+environment, even if it has no bindings. Global declarations reuse the normal
+descriptor-aware instantiation helpers. Local additions use lazy prototype-free
+storage and never replace existing activation slots.
+
+The compiler frame roots the returned callable until eval entry succeeds.
+Each declaration insertion is published before the next allocation, so an
+allocation retry can repeat declaration instantiation safely. Entry calls the
+normal bytecode-frame helper directly, without replaying CALL or overwriting
+its function register. The compiler frame is then retired and the active-frame
+chain resumes at the new eval frame, whose result targets the original caller.
+Exceptions unwind through compiler frames to the caller's handlers. Failed
+RETURN preparation exits are propagated to the execution driver rather than
+being ignored by dispatch. This preserves collection and instruction-budget
+boundaries throughout parsing, compilation, declaration setup and execution.
+
+Contract 148 uses that same compiler/entry continuation for indirect eval too,
+with its existing global-code compiler and an empty closure. The old indirect
+path that rewrote a function register and replayed the original call is gone.
+Both modes build explicit compiler argument descriptors, including forwarded
+calls whose temporary register bank is not the original caller's bank. The
+internal intrinsic-forwarding protocol supplies a nonzero explicit target cell;
+that boundary clears syntactic direct-eval eligibility. Thus a bound eval found
+through with remains indirect, while an actual intrinsic eval at that same
+source site is direct. The original opcode is retained for diagnostics. No
+benchmark pattern, source cache or new host API decides this distinction.
+
+The ordinary RETURN path uses an explicit resumed-versus-exit result protocol.
+Eval-only array-prototype support is a traced runtime-support binding instead
+of an extra argument on every ordinary return. These changes keep the cold
+compiler continuation from expanding the hot return interface.
+
+Eval declarations and a detached arguments bitmap can coexist in one function
+activation. They must not share the scope-data word: deleting or redefining an
+arguments element must not erase local declarations, nor can eval turn a bitmap
+into an object. Contract 147 gives the bitmap its own `environmentArgumentMap`
+edge. Both collectors trace it; all native constructors initialize it and the
+alignment padding, including catch, with, self-name and ordinary activations.
+The existing DETACHED_ARGUMENTS flag now describes the bitmap only; it no
+longer suppresses lookup of an eval binding object. The bounded GC workload
+retains both mutation-order variants across its ordinary structural audits.
+
+Ordinary function bodies resolve `this` to their dedicated activation slot.
+Global/eval bytecode also uses `GET_THIS`. From contract 131 that instruction
+finds the nearest enclosing function activation's `this` slot, skipping catch
+and with records; only a chain without a function this binding selects the
+context global object. `environmentThisCellKernel` reads named environment and
+program accessors without allocating or consulting portable metadata caches.
+The portable interpreter and threaded JS backend use Runtime.evalThisBinding,
+which reads the same heap-resident program layout.
+
+This preserves a strict caller's undefined receiver and the identity of a
+sloppy caller's already-boxed primitive through direct eval. Eval must not
+substitute the global object or box the primitive a second time. Ordinary
+named `this` resolution still cannot be intercepted by a with object's
+properties. Implicit receivers for identifier calls through a with object
+environment are implemented separately by GET_NAME_RECEIVER and CALL_EVAL,
+as described above and in [with-references.md](with-references.md). The earlier
+GET_THIS change alone was not that implementation.
+
+## Context construction
+
+Context construction preflights its global object, context record and packed
+global-property backing as one aggregate requirement. Normal creation is a
+cached-count/tail-capacity check. Under pressure, allocator ownership is first
+released and collection may run before any partial context is allocated.
+Records.contextAllocationBytes owns the layout calculation; Runtime owns the
+safe boundary. This avoids an unrecoverable mid-clone allocation failure on a
+small fixed heap without growing test limits or collecting in constructors.
+
+Primary sources: [`interpreter.js`](../interpreter.js),
+[`runtime.js`](../runtime.js), [`aot/native_interpreter.js`](../aot/native_interpreter.js),
+[`aot/heap_sweeper.js`](../aot/heap_sweeper.js),
+[`native_free_index_kernel.js`](../native_free_index_kernel.js).
 
 ## GC: explicit reachability, automatic scheduling
 
@@ -384,6 +358,17 @@ the source descriptor and incomplete destination callable before recursive
 allocation. An accessor callback can allocate or mutate property storage;
 do not carry an unguarded descriptor-cell address across it. A JS local in
 the embedder is not automatically a guest root.
+
+## Shared record visitor
+
+`HeapRecords.visitReferences(address, visit)` keeps layout knowledge in the
+record accessor layer for ordinary tracing, snapshot preparation and auditing.
+Its reference, tagged-cell and object-edge helpers are stateless module-level
+functions with explicit arguments. A record visit no longer constructs three
+helper closures and their captured activation. Zero references are still
+filtered and visitation order is unchanged. The supplied callback remains
+call-local; there is no mutable global visitor or reentrancy restriction.
+The compiled collector continues to use the same named field accessors.
 
 ## Allocator ownership and growth
 
@@ -568,6 +553,28 @@ property-slot hints are reset. Cached frames cannot retain an untraced old graph
 Large external buffer allocations are released with their backing records.
 Pinned context-snapshot storage is an exception to eager retirement: its
 saved record boundaries must survive until the snapshot is destroyed.
+
+## Native allocation headroom
+
+After collection, the native allocator reuses interior free records first.
+Contract 149 counts those records toward the headroom budget:
+
+```
+desired free space = max(live bytes / 2, minimum headroom)
+interior free space = retained tail - first-record prefix - live bytes
+additional tail headroom = max(0, desired free space - interior free space)
+```
+
+The preceding policy added headroom derived from reclaimed bytes to the tail
+while also reusing those same reclaimed holes. This could inflate physical
+memory for a small stable live set and was sensitive to initial heap placement.
+The corrected policy never shrinks or discards existing mappings. It preserves
+the existing growth rule when live records occupy at least two thirds of the
+logical limit. If an instruction still cannot allocate a contiguous record
+immediately after collection, the no-progress retry grows the logical limit;
+fragmented free space therefore cannot trap the VM in endless collections.
+Maximum heap and external-buffer limits remain unchanged. Object addresses
+stay stable and growth accounting uses the ordinary named engine accessors.
 
 ## Standalone behavior is stricter
 

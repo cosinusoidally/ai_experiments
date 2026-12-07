@@ -1,19 +1,9 @@
-# Program-owned declarative binding indexes
+# Declarative binding-name indexes
 
-Current reference, audited 2026-12-04. Binding indexes are implemented and
-accepted in native contract 153, not an unaccepted candidate. The earlier
-failed watchdog observations are retained below as history; current exact
-filename parity and build/GC acceptance are in [validation.md](validation.md).
-
-## Motivation and boundary
-
-Dynamic name lookup previously scanned every name in a declarative
-activation's program. A large Function/eval corpus case has about 2000
-bindings and repeatedly resolves generated names. An eight-second native
-sample attributed 69.2% of 39 inner-kernel samples to this scan, with another
-12.8% in exact string comparison. That is a small sample of the **inner**
-kernel, not a claim that indexing removes 82% of total elapsed time: parsing,
-compilation and embedding work execute outside that measured kernel too.
+A dynamically resolved name must find the correct lexical binding without
+confusing an activation's value with the program's binding layout. Small
+declarative scopes scan their name vector; larger scopes can use a program-owned
+hash index. Direct register operands do not need this lookup.
 
 The index belongs to the immutable program layout, not to a particular
 activation. It maps names to existing slot numbers. It does not cache values,
@@ -67,54 +57,11 @@ setProgramRegisterTemplate(program, 0). Mutating live binding **values** does
 not invalidate either cache. The native program constructor explicitly zeros
 the new fields, including alignment padding, for deterministic snapshots.
 
-## Historical bring-up observations
+## Validation history
 
-The observations below describe successive candidates, including failed ones.
-They do not override the completed contract-153 acceptance linked above.
-
-The first implementation was under investigation, not yet accepted. Node core
-passed; the first focused Function run still timed out on 15.3.1.1-3.js, while
-the constructor version and 15.3.5-1.js passed. Further profiling separated inner
-lookup improvements from the remaining outer compilation costs. This result
-does not replace the complete accepted contract-150 matrix.
-
-The subsequent compiler cleanup shares the read-only dynamic-scope marker
-instead of creating both an unused strict marker and a second sloppy marker
-on each eval. The focused files then all pass: 9694.444 / 5496.683 /
-5632.487 ms, respectively. The first file remains close to its watchdog;
-full-suite acceptance is still required. Compiler instances retain their own
-mutable scope lists; no caller binding map or activation is shared.
-
-The first complete run is retained: 1089 pass / 240 fail, including 21
-timeouts / four existing skips / zero unrun; 521.68 s / 381352 KiB. It loses
-only the marginal FunctionObjects/15.3.1.1-3.js watchdog pass compared with
-contract 150. No later suites were run after the automatic lost-pass guard
-failed. Focused successes do not replace that outcome. A subsequent
-source-location storage cleanup targets the remaining per-eval allocation
-cost, with acceptance still pending; see compilation.md.
-
-The existing GC stress workload now retains and mutates a 64-binding closure
-across its ordinary collections. Its structural program audit also checks
-index type, capacity and slot bounds/uniqueness. inspectHeapRecord exposes
-bindingIndex, and native-exit environment diagnostics print the same reference.
-No separate language micro-test suite is added for this layout.
-
-Subsequent shared-entry checks complete the three Function files in
-8709.482 / 4738.515 / 4745.217 ms and both dictionary partitions 7/8 in
-8388.503 / 9912.851 ms. A prepared-suite diagnostic using all 67 support
-programs also compares retained contract 150 to candidate 152: Function
-10414.903 / 9561.224 ms, dictionary 8 10739.646 / 9951.472 ms. The diagnostic
-has a 20-second limit to measure completion; production acceptance still
-uses the unchanged 10-second watchdog. These observations do not overwrite
-the failed complete runs. See PERFORMANCE_WORK_2026-12-03.md for receipts.
-
-The corrected contract-153 checkpoint completes full ECMA at 1090/239 with
-four existing skips and zero unrun: every specific outcome matches accepted
-150. Full Test262 passes 3292/3292, native structural GC and all eleven
-demo/server gates pass. Independent Node/js_min and genuine self-hosted builds
-are byte-identical. All fourteen non-RegExp stock Octane groups and RegExp
-quick correctness pass. Timings, exact launcher scope and the separate 2.6%
-nearby Test262 elapsed difference are recorded in
-[FULL_VALIDATION_CONTRACT153_2026-12-04.md](../../FULL_VALIDATION_CONTRACT153_2026-12-04.md)
-and the performance work log rather
-than implying universal performance parity.
+Binding indexes are implemented and accepted. Current exact filename parity,
+structural GC and cross-host build results are in [validation.md](validation.md).
+The bring-up included watchdog failures as well as focused successes; these
+are retained in
+[the performance work log](../../PERFORMANCE_WORK_2026-12-03.md), not presented
+as pending current implementation work.

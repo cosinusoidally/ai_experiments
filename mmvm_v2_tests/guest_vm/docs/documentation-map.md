@@ -1,45 +1,106 @@
-# Documentation ownership and outstanding design work
+# Source map and design limitations
 
-Audit baseline: 2026-12-04, implementation `0ca023f`, native contract 153,
-completed validation report `729f6c5`. This page is a current issue/source map,
-not an authorization to implement new features. This audit changes documents
-only. It does not rerun suites or change their accepted results.
+Use this page to find the owner of an operation before changing it. The
+[architecture](architecture.md) explains how the pieces fit together.
+Paths below are relative to `guest_vm/` unless stated otherwise.
 
-## Which document is authoritative?
+## Source map
 
-The [index](README.md) routes readers to current topic references. Source
-exports are authoritative for machine layouts; the prose explains their
-ownership, algorithms and constraints. A dated report establishes what was
-actually measured, not what every later version must pass.
+### Public entry and embedding
 
-| Question | Current reference | Implementation owners |
-| --- | --- | --- |
-| Runtime/context/execution API | [api.md](api.md) | `vm.js`, `interpreter.js`, `runtime.js` |
-| Values, records and field access | [data-structures.md](data-structures.md) | `heap_records.js`, `value_cell.js`, `heap.js`, `linear_memory.js` |
-| Packed/linked property lookup | [property-unification.md](property-unification.md) | `property_storage_kernel.js`, `string_key_kernel.js`, `heap_records.js` |
-| Descriptors/coercion/guest continuations | [semantic-unification.md](semantic-unification.md) | `property_semantics_kernel.js`, `object_operations_kernel.js`, `property_operations_runtime.js`, `object_runtime.js`, `vm.js` |
-| Activation, with, eval and argument aliasing | [execution-and-gc.md](execution-and-gc.md), [with-references.md](with-references.md), [call-setup-refactor.md](call-setup-refactor.md) | `lexical_environment_kernel.js`, `function_analysis.js`, `compiler.js`, `aot/native_interpreter.js` |
-| Allocation, tracing and index authority | [execution-and-gc.md](execution-and-gc.md) | `heap.js`, `heap_records.js`, `native_free_index_kernel.js`, `aot/heap_sweeper.js`, `aot/free_index_kernel.js` |
-| String representation/hash | [data-structures.md](data-structures.md#strings-and-interning) | `string_hash.js`, `string_key_kernel.js`, `heap_records.js`, `runtime.js`, `aot/native_interpreter.js` |
-| Numbers / regex / String methods | [number-conversion.md](number-conversion.md), [regexp-and-string.md](regexp-and-string.md) | `number_format_kernel.js`, `number_runtime.js`, `regexp_parser.js`, `regexp_runtime.js`, `string_runtime.js` |
-| Parsing, bytecode and optimizing metadata | [compilation.md](compilation.md) | `tokenizer.js`, `parser.js`, `bytecode.js`, `compiler.js`, `register_allocator.js`, `bytecode_optimizer.js` |
-| Kernel dialect / IR / machine code | [compilation.md](compilation.md#kernel-javascript-to-shared-ir) | `aot/kernel_compiler.js`, `aot/kernel_slots.js`, `aot/backend_js.js`, `aot/backend_x86.js`, `aot/x86_assembler.js` |
-| Generic image and actual self-build | [self-hosting.md](self-hosting.md) | `guest_runner.js` (project root), `node_environment.js`, `self_hosted_frontend.js`, `standalone_source_runner.js`, `aot/backend_x86.js` |
-| ELF/PE containers | [snapshot-executable.md](snapshot-executable.md), [windows-snapshot.md](windows-snapshot.md) | `tools/snapshot_exe_io.js`, `tools/snapshot_exe_elf.js`, `tools/snapshot_exe_pe.js`, `tools/snapshot_launcher.js`, `tools/windows_platform.js` |
-| Debug information / debugger | [kernel-debugging.md](kernel-debugging.md), [kernel-debugger.md](kernel-debugger.md) | `aot/kernel_sources.js`, `aot/kernel_debug_locations.js`, `aot/kernel_dwarf.js`, `debugger/` |
-| Platform/environment services | [shell.md](shell.md), [windows-networking.md](windows-networking.md), [wsh-build.md](wsh-build.md) | `shell_command_line.js`, `shell_ctypes.js`, `node_environment.js`, `tools/windows_network.js`, `tools/wsh_runner.js`; shared `node_compat/` in project root |
-| What passes and how to measure it | [validation.md](validation.md), [maintenance.md](maintenance.md) | Existing corpus wrappers and `tests/` / `tools/` acceptance drivers |
+`guest_vm.js` is the single shell/CommonJS entry point. `vm.js` exposes VM,
+JSRuntime and JSContext. `interpreter.js` owns resumable execution and the
+portable dispatch path; `runtime.js` owns semantic adapters, roots and built-in
+construction. [API reference](api.md).
 
-Paths in the final column are relative to `guest_vm/` unless stated otherwise.
-They identify responsibility, not a supported list of modules to load by hand.
-Use the single `guest_vm.js` entry point. A new field/accessor must update its
-construction, both tracing paths, mutation invalidation, snapshot treatment,
-diagnostics and compatibility version together.
+### Heap and collection
+
+`host_memory.js` and `linear_memory.js` supply storage and memory operations.
+`heap.js` allocates records; `heap_records.js` and `value_cell.js` define their
+fields and value representation. Native collection is in
+`aot/heap_sweeper.js`; free-span indexing/handoff is shared with
+`native_free_index_kernel.js` and `aot/free_index_kernel.js`.
+[Representations](data-structures.md) · [GC/ownership](execution-and-gc.md).
+
+### Properties and language semantics
+
+`property_storage_kernel.js` owns packed/linked entry operations.
+`string_key_kernel.js` compares and hashes heap keys; `string_hash.js` owns
+the common arithmetic. `property_semantics_kernel.js` and
+`object_operations_kernel.js` own normalized policy/operations.
+`property_operations_runtime.js` and the guest libraries handle observable
+conversions and callbacks. [Property storage](property-unification.md) ·
+[Continuations](semantic-unification.md).
+
+Method families live in `array_runtime.js`, `function_runtime.js`,
+`object_runtime.js`, `math_runtime.js`, `number_runtime.js`,
+`string_runtime.js`, `regexp_runtime.js` and `buffer_runtime.js`.
+`vm.js` installs those guest implementations. `regexp_parser.js` shares regex
+grammar between source parsing and runtime construction. Buffer/typed-array
+representation is in `buffer.js` and `typed_array.js`; JSON support is in
+`json.js`; Date and Error support is in `date.js` and `error.js`.
+
+### Application compiler
+
+`tokenizer.js`, `parser.js`, `function_analysis.js` and `compiler.js` turn
+source into descriptors. `bytecode.js` is the opcode/operand schema;
+`register_allocator.js` and `bytecode_optimizer.js` transform programs;
+`verifier.js` validates them. `program_storage_kernel.js` resolves runtime
+payloads and `program_debug_layout.js` defines adopted source mappings.
+[Compilation](compilation.md).
+
+### Kernel compiler and interpreter
+
+`aot/kernel_compiler.js` lowers kernel source into shared IR.
+`aot/kernel_slots.js` analyzes stack homes; `aot/backend_js.js` emits JS;
+`aot/backend_x86.js` emits native code through `aot/x86_assembler.js`.
+`aot/native_interpreter.js` contains dispatch and the engine driver.
+Named helper modules such as `lexical_environment_kernel.js`,
+`memory_transfer_kernel.js` and `number_format_kernel.js` compile as graph
+dependencies. [Kernel compilation](compilation.md#kernel-javascript-to-shared-ir).
+
+### Self-hosting and process environment
+
+Project-root `guest_runner.js` constructs the runtime.
+`node_environment.js` prepares the standalone environment;
+`self_hosted_frontend.js` compiles/adopts new source as guest code;
+`standalone_source_runner.js` runs application source.
+`aot/standalone_format.js` defines the image header and
+`aot/backend_x86.js` serializes it. [Self-hosting](self-hosting.md).
+
+`shell_command_line.js` parses source actions, `shell_ctypes.js` exposes the
+supported ctypes subset, and project-root `node_compat/` implements shared
+I/O/event-loop facilities. [Shell](shell.md).
+
+### Executable containers and platform adapters
+
+`tools/snapshot_to_exe.js` selects `snapshot_exe_elf.js` or
+`snapshot_exe_pe.js`; `snapshot_exe_io.js` handles input/output.
+`snapshot_launcher.js` supplies kernel main. Windows OS support lives in
+`tools/windows_platform.js` and `tools/windows_network.js`.
+`tools/wsh_runner.js`, `wsh_memory.js` and `wsh_binary.vbs` adapt the build
+host, not the guest language. [Packaging](snapshot-executable.md) ·
+[Windows](windows-snapshot.md) · [WSH](wsh-build.md).
+
+### Debugging and validation
+
+Kernel provenance, variable locations and DWARF are in `aot/kernel_sources.js`,
+`kernel_debug_locations.js` and `kernel_dwarf.js`. The custom debugger's
+ELF/DWARF readers, engine and platform backend are in `debugger/`.
+[Debug information](kernel-debugging.md) · [Debugger](kernel-debugger.md).
+
+Existing `tests/`, `tools/` and the project-root corpus runners provide
+validation. [Commands](maintenance.md) · [Accepted results](validation.md).
+
+A record-field change must cover construction, accessors, both tracing paths,
+mutation/cache invalidation, snapshot normalization/rebinding and diagnostics.
+Changing executable assumptions also needs a compatibility-version decision.
+A compiling native graph alone does not verify that list.
 
 ## Current architectural limits
 
-These are implementation limits and maintenance risks, not claims of newly
-observed regressions or a list of approved changes for this docs-only phase.
+These are limitations of the current implementation. They explain where a
+local-looking change can require a wider ownership or execution refactor.
 
 1. **Semantic convergence is incomplete.** Portable Runtime/Execution, native
    dispatch, the optional structured-JS path and guest libraries still overlap.
@@ -142,14 +203,3 @@ dated validation report with exact scope. Keep future proposals labeled as
 such. Verify relative links and distinguish a source API from developer-only
 tooling. No system-specific absolute paths or build-directory names belong in
 the deterministic artifact contract.
-
-## Checks for this documentation revision
-
-This was a documentation-only audit: no implementation, harness, demo or
-generated artifact was changed, and no build or full corpus sweep was run.
-Current status figures are attributed to the completed reports above, not
-new measurements. The six fenced JavaScript examples in this directory were
-parsed with the existing guest parser; the two complete callback/scheduling
-API examples also executed successfully under Node. Relative Markdown links
-and heading targets were checked, and `git diff --check` was clean. These
-checks validate the documentation/examples, not additional VM compliance.

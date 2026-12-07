@@ -1,107 +1,67 @@
-# Guest VM implementation reference
+# Guest VM documentation
 
-This directory documents the implementation in the current checkout, audited
-2026-12-04 against implementation `0ca023f` and validation report `729f6c5`.
-The native interpreter contract is **153** and the standalone file format is
-**2**. These are independent versions. Source layout exports remain the
-authority for offsets and constants; do not copy numerical layouts from prose
-into semantic code.
+Guest VM is an ECMAScript 5.1 interpreter implemented in ES3-compatible
+JavaScript. Its low-level kernel compiles to either JavaScript or i386 machine
+code. A standalone image can execute programs and rebuild the VM without an
+outer JavaScript engine.
 
-The target language is **ECMAScript 5.1**, including sloppy and strict code,
-implemented in ES3-compatible JavaScript plus a restricted kernel dialect.
-The VM is not yet fully ES5.1 compliant. Buffer, typed arrays, FFI and the
-Node/shell environment are extensions. Intl is neither required nor provided.
+The implementation is not yet fully ES5.1 compliant. The imported Test262
+suite passes, but covers only part of the specification; the ECMA suite still
+has failures. See [validation](validation.md) for measured coverage.
 
-## Reading guide
+## Understand the implementation
 
-For a new maintainer, read the first five references in order. An embedder
-should start with the API and then read the ownership and collection sections.
+Start with [architecture](architecture.md): it follows a program from source
+to execution and explains where each component runs.
 
-1. [Architecture](architecture.md): execution configurations, the meanings of
-   host/self-hosting, source map and authority boundaries.
-2. [Data structures](data-structures.md): address domains, tagged values,
-   packed/linked properties, strings, arrays, environments, frames, programs
-   and external backing ownership.
-3. [Execution and GC](execution-and-gc.md): dispatch, continuations, exception
-   handling, roots, allocator handoff, collection and growth.
-4. [Compilation](compilation.md): ES5.1-to-bytecode and kernel-to-shared-IR
-   pipelines, compiler metadata, register packing and both backends.
-5. [Self-hosting](self-hosting.md): genuine source rebuilds, the generic
-   snapshot boundary, normalization, launch and two-heap build ownership.
-6. [Embedding API](api.md): options, lifecycle, scheduling, callbacks, roots
-   and examples. This is not the platform FFI or Node compatibility API.
-7. [Maintenance](maintenance.md): CLI layers, diagnostics, tests and change
-   checklist. [Validation](validation.md) gives the latest measured scope,
-   known failures and links to full receipts.
+Then read the topic relevant to your work:
 
-Topic references:
+- [Contexts and object lifetime](contexts.md): what a context actually
+  separates, shared built-ins, closures, destruction and isolation limits.
+- [Heap and data structures](data-structures.md): address domains, tagged
+  values, object properties, strings, arrays, frames and external storage.
+- [Execution and GC](execution-and-gc.md): calls, continuations, exceptions,
+  roots, allocation, collection and allocator handoff.
+- [Compilation](compilation.md): bytecode compilation, kernel dialect,
+  shared IR, optimizations and JS/i386 backends.
+- [Self-hosting and snapshots](self-hosting.md): the bootstrap stages, actual
+  source rebuild, file format, normalization and launch.
+- [Source map and design limitations](documentation-map.md): where to change
+  an operation and which architectural work remains incomplete.
 
-- [Property storage and ownership](property-unification.md),
-  [semantic continuations](semantic-unification.md) and
-  [dynamic references / with / eval](with-references.md).
-- [Activation initialization and calls](call-setup-refactor.md),
-  [binding-name indexes](binding-name-index.md),
-  [number conversion](number-conversion.md) and
-  [RegExp / String](regexp-and-string.md).
-- [Shell APIs and source actions](shell.md),
-  [snapshot-to-executable packaging](snapshot-executable.md),
-  [kernel DWARF / optimization](kernel-debugging.md) and
-  [kernel debugger](kernel-debugger.md).
+## Use or embed the VM
+
+- [Embedding API](api.md): construction, compilation, execution, callbacks,
+  scheduling, rooting and teardown.
+- [Commands and maintenance](maintenance.md): runner flags, test commands,
+  diagnostics and compatibility changes.
+- [Shell environment](shell.md): load/read/ctypes, inline source and arguments.
+- [Executable packaging](snapshot-executable.md): convert the same snapshot
+  into a Linux ELF or Windows PE executable without a native toolchain.
+- [Kernel debug information](kernel-debugging.md) and
+  [kernel debugger](kernel-debugger.md): source lines, variables, stepping
+  and disassembly of compiled kernel code.
 - [Windows platform](windows-snapshot.md),
-  [Windows networking](windows-networking.md),
-  [WSH source builds](wsh-build.md) and
-  [Windows mishmashvm compatibility](windows-mishmashvm.md).
-- [Documentation maintenance and implementation limits](documentation-map.md):
-  source ownership, reference/history classification and unresolved design work.
+  [Windows networking](windows-networking.md) and
+  [Microsoft WSH builds](wsh-build.md).
 
-## Invariants to keep in mind
+## Detailed topics
 
-- A runtime owns a nonmoving, growable linear guest heap. Guest references are
-  offsets, not native pointers or host JS objects. Large payloads may have
-  separately owned native backing. The initialized snapshot prefix is not
-  the full virtual reservation or a process RSS limit.
-- A context gives fresh global bindings, **not isolated built-in prototypes**.
-  Reachable objects/functions can outlive the creating embedding context.
-  Host variables do not root guest values; use explicit retention.
-- The portable adapter and native interpreter still coexist. Shared storage
-  kernels, policy leaves and guest-bytecode libraries reduce duplication, but
-  some embedding operations can fall back to Runtime. Standalone execution has
-  no outer JS semantic fallback. A host-call logging/rejection flag is not a
-  proof that every embedding operation is independent of the outer host.
-- Node executes the common kernel IR through the JS backend; js_min and a
-  standalone image execute i386 code. `threadedCompile` is a legacy structured
-  JS path, **not multithreading**. No benchmark-specific rasterizer or parser
-  belongs in the VM.
-- Ordinary objects use insertion-ordered packed entries and an optional hash
-  index. Arrays/functions and other special records still use linked named
-  properties. A cache/index is derived state, not the owner of semantic values.
-- Interning is runtime-local and weak. Native strings are not universally
-  interned. Source text remains available for function `toString()`; final
-  snapshot string-backing sharing is optional and **off by default**.
-- A snapshot captures the generic runner before application loading. Arguments,
-  environment, native addresses, application state, output basenames and build
-  timestamps must not leak into it. A self-build reloads and compiles sources;
-  copying the launching image is not a rebuild.
-- One snapshot supports ELF and PE32 containers. Shell and Node-compatible APIs
-  coexist; `--shell` is only a legacy no-op. Windows-specific code implements
-  OS/CRT boundaries, not an independent language runtime.
+[Property storage](property-unification.md) ·
+[Semantic continuations](semantic-unification.md) ·
+[with and dynamic references](with-references.md) ·
+[Call setup](call-setup-refactor.md) ·
+[Binding indexes](binding-name-index.md) ·
+[Number conversion](number-conversion.md) ·
+[RegExp and String](regexp-and-string.md) ·
+[Windows mishmashvm](windows-mishmashvm.md)
 
-## Current evidence, not a compliance promise
+## Versions and historical reports
 
-The latest completed checkpoint passes all **3292 imported Test262 tests**,
-preserves the exact **1090 ECMA passes**, and completes all **15 stock Octane
-groups**. The imported Test262 manifest does not cover all ES5.1 built-in
-chapters. ECMA still has 239 failures, including timeouts, and four default
-skips. Node passes 162 specific files the guest does not; raw count equality
-would not establish parity. Bounded demo/GC checks are not endurance proofs.
-See [validation.md](validation.md) before interpreting any number.
+The current native interpreter contract is **153**; standalone file format is
+**2**. The contract describes executable compatibility, not language compliance.
 
-## Historical material
-
-Plans and dated worklogs are retained for rationale, measurements and failed
-attempts. Their old words such as “pending”, contracts, hashes and pass counts
-describe those checkpoints, not current behavior. The complete classification
-is in [documentation-map.md](documentation-map.md). In particular, the original
-Windows/debug plans and the long cleanup/parity journals are **not competing
-current specifications**. Update the topic reference when behavior changes;
-append measured acceptance to the appropriate dated report.
+Current explanations live in the topic references above. Dated reports and
+original plans are retained as historical evidence and are
+[indexed separately](documentation-map.md#reference-versus-history). Their
+old hashes, timings and pending tasks do not describe the current checkout.

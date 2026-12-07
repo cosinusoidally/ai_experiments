@@ -1,153 +1,171 @@
-# Architecture and source map
+# How the VM works
 
-Current reference, audited 2026-12-04 (native contract 153). Read
-[the API](api.md) for supported entry points and
-[the issue map](documentation-map.md) for incomplete migrations. The execution
-paths below coexist today; the diagram is not a claim of completed convergence.
+The VM has two compilation pipelines:
 
-## Three meanings of “host”
+- The **application compiler** turns JavaScript source into register bytecode.
+- The **kernel compiler** turns a restricted subset of implementation
+  JavaScript into executable interpreter code.
 
-Distinguish these before debugging or changing a boundary:
+An application is normally interpreted, not compiled to x86. The machine code
+in a snapshot implements the interpreter that reads its bytecode.
 
-- **Bootstrap JavaScript host:** Node or js_min, when running `guest_runner.js`
-  to construct an embedded runtime or build an image.
-- **Embedder:** code scheduling `Execution` objects, providing callbacks and
-  source readers. In a standalone process the runner/embedder is itself
-  guest JavaScript; it is not a JavaScript service in `js_runner.c`.
-- **Native platform:** libc and operating-system services reached through
-  FFI. Direct guest FFI does not imply an outer-JavaScript callback.
+## Follow one program
 
-“Self-hosted” means the implementation's JavaScript modules execute as guest
-code when rebuilding the VM. It does not mean the i386 machine-code dispatch
-loop interprets itself, or that every JavaScript implementation module has
-been AOT-compiled. The kernel compiler AOT-compiles selected low-level
-functions; the guest interpreter executes the remaining implementation JS.
+Consider:
 
-## Layers
-
-```text
-Application / self-hosted VM implementation modules
-                  |
-        tokenizer -> parser -> compiler -> verifier
-                  |
-            guest register bytecode
-                  |
-     +------------+----------------------+
-     |                                   |
-portable Execution adapter      compiled kernel interpreter
-and Runtime semantics           (shared IR -> JS or i386)
-     |                                   |
-     +------------- guest heap ----------+
-             named record accessors
-                  |
-        LinearMemory -> HostMemory / native memory
-                  |
-             FFI / libc / OS
+```js
+var answer = 20 + 22;
 ```
 
-The arrows are not all required runtime callbacks. The i386 interpreter can
-execute bytecode calls, allocation, collection and supported intrinsics
-without returning to the portable adapter. The adapter remains important in
-embedding mode when a native operation declines a case or a host callback is
-requested. A standalone bootstrap handles native engine exit reasons without
-an outer JS interpreter.
+The front end tokenizes the text, parses a script and compiles it into a
+program descriptor. The descriptor contains bytecode, constants, binding
+information, nested function descriptors and source information. Verification
+checks the compiler product before it is registered for execution.
 
-## Runtime, context and execution
+Registration creates a runtime-owned PROGRAM graph. The interpreter creates
+an activation with registers and an environment, executes the instructions,
+and stores the result in the script's global binding. The compiler can fold
+constant arithmetic, so the final instructions need not literally perform
+an addition.
 
-[`vm.js`](../vm.js) exports the convenience `VM` constructor and the
-`JSRuntime`, `JSContext`, `Execution` and `Frontend` properties. A `JSRuntime`
-owns a semantic [`Runtime`](../runtime.js), the heap, atom/metadata tables,
-built-ins, native engine and registered contexts. `VM` creates one runtime
-and one context and delegates methods to them.
+The important distinction is between the temporary compiler descriptor and
+the executable heap graph. An AST or host JS descriptor does not own the
+running program's semantic state. Function source is retained separately
+from disposable parser/analysis data so that function toString still works.
 
-A `JSContext` owns a context record and a global object and can have one
-active execution through this API. Its initial globals are shallow-copied
-from the runtime template: global bindings can diverge, but Math, constructors
-and built-in prototypes are shared. `shareGlobalObject` can deliberately
-share the global itself. Do not promise realm isolation based solely on
-`createContext()`. A separate runtime is the clear isolation boundary for
-guest-owned state; neither runtime is a security sandbox when FFI is exposed.
+Main sources: [tokenizer](../tokenizer.js), [parser](../parser.js),
+[compiler](../compiler.js), [verifier](../verifier.js),
+[program records](../heap_records.js), [interpreter](../interpreter.js).
 
-An `Execution` owns the resumable call stack, pending embedding call and
-instruction accounting. In portable mode it also has JS frame/register
-arrays. In native mode heap frames/register cells are authoritative while
-the kernel is running. Published roots tie all of these layers together.
-Objects/functions can outlive the embedding context handle that created
-them. A reachable function retains its home context; destroying a context
-unregisters/aborts its embedding execution, not all reachable objects.
+## Where execution happens
 
-## State authority
+The same bytecode can run through several configurations:
 
-| State | Authority | Derived or temporary views |
+| Configuration | Interpreter implementation | Memory and platform |
 | --- | --- | --- |
-| Object properties, array contents, closures, program graph | Traced runtime heap records and owned backing payloads | Embedding handles, decoded text, descriptor/slot caches |
-| Running native activation | Published heap FRAME/environment/register/handler graph | Portable materialized frames used at a handoff; CPU locals while inside a safe transaction |
-| Free spans | Allocator currently owning the regions, with explicit handoff | Portable mirrors and collector scratch certificates, invalidated when their domain changes |
-| Compiled kernel | Shared source/IR emitted as JS or i386 | Optional build IR, source provenance and DWARF; not application bytecode |
-| Process services | Live startup bindings and OS resources | Deferred symbol identities in a cross-build; never valid captured process addresses |
+| Bare VM on Node | Portable JS dispatch | Emulated linear memory; explicit embedding services |
+| Native-enabled VM on Node | Kernel compiled to JS | Same guest record format through memory adapters |
+| Native-enabled VM on js_min | Kernel compiled to i386 | Native memory and FFI, with a JS embedding adapter |
+| Standalone snapshot/executable | Image's i386 kernel | Native memory, direct FFI and guest-owned runner; no outer JS engine |
 
-“Independent guest heap” does not mean bootstrap code has no host allocations.
-An embedding build still has host JS parser/compiler objects, handles and weak
-indexes. Their existence must not become the authority for standalone object
-lifetime or language state. During a genuine self-build those implementation
-objects execute as guest objects in the launching runtime; the new target
-runtime's linear memory is a separate allocation domain.
+The JS and i386 kernel backends consume the same IR. Node can also emit i386
+bytes for a snapshot without executing them. Its deferred native symbol
+bindings are build placeholders, not an emulator for libc.
 
-## Supported execution configurations
+The portable interpreter remains an active implementation, not just a
+discarded bootstrap tool. In embedded native execution, it can supply an
+operation that the kernel declines. Standalone execution cannot do that:
+a supported case must finish in native code or guest bytecode; otherwise it
+reports an unsupported-operation error. This difference is why a passing
+Node-hosted test alone does not establish standalone support.
 
-| Configuration | Dispatch | Platform boundary |
-| --- | --- | --- |
-| `new VM()` on Node | portable JS interpreter by default | explicit embedder callbacks; no real raw FFI |
-| `nativeInterpreter: true` on Node | generated JS for the kernel IR | emulated linear memory, not x86 execution |
-| `nativeInterpreter: true` on js_min | AOT i386 kernel plus embedding adapter | js_min provides raw FFI for construction/embedding |
-| `js_runner.exe IMAGE program.js` | image's i386 kernel and guest runner | direct guest FFI; C only maps image and passes argc/argv/dlsym |
+The optional structured-JS compiler is another existing embedding path.
+Its historical name, threadedCompile, does not mean OS threads. It is not the
+interpreter used by standalone images.
 
-`threadedCompile` selects an older structured JavaScript compilation path,
-not OS threads. It is distinct from the kernel interpreter and from compiling
-the application's bytecode into machine code. The CLI defaults differ from
-the bare constructor: see [maintenance](maintenance.md).
+## The ownership model
 
-## Source map
+`VM` is the convenience facade: it creates one JSRuntime and one JSContext.
+The underlying objects have different jobs:
 
-| Area | Main files and responsibility |
-| --- | --- |
-| Entry/API | `guest_vm.js` single shell loader; `vm.js` runtime/context facade |
-| Language front end | `tokenizer.js`, Unicode data, `parser.js`, `compiler.js`, `function_analysis.js`, `register_allocator.js`, `bytecode_optimizer.js`, `verifier.js` |
-| Portable execution | `interpreter.js` scheduling/frames/fallback; `runtime.js` semantics, roots, metadata and built-in construction |
-| Heap | `host_memory.js`, `linear_memory.js`, `heap.js`, `value_cell.js`, `heap_records.js` |
-| Shared low-level operations | `property_storage_kernel.js`, `string_key_kernel.js`, `object_operations_kernel.js`, `lexical_environment_kernel.js`, `memory_transfer_kernel.js`, `native_free_index_kernel.js`, `number_format_kernel.js` |
-| Shared semantic policy | `property_semantics_kernel.js`, `indexed_view_policy.js`; `property_operations_runtime.js` supplies callback-bearing guest continuations |
-| Shared representations | `string_hash.js`, `program_storage_kernel.js`, `program_debug_layout.js`, `aot/standalone_format.js`; named exports, not copied call-site literals |
-| AOT | `aot/kernel_compiler.js`, `kernel_slots.js`, `backend_js.js`, `backend_x86.js`, `x86_assembler.js` |
-| Native engine/collector | `aot/native_interpreter.js`, `heap_sweeper.js`, `free_index_kernel.js`, `record_initializer.js` |
-| Guest libraries | `array_runtime.js`, `function_runtime.js`, `object_runtime.js`, `math_runtime.js`, `number_runtime.js`, `regexp_runtime.js`, `buffer_runtime.js`, shared `json.js` |
-| Binary/platform facilities | `binary64.js`, `buffer.js`, `typed_array.js`, `date.js`, `error.js`, `host_ffi.js` |
-| Self-hosting | `self_hosted_frontend.js`, `standalone_source_runner.js`, `standalone_test262.js`, `node_environment.js` |
-| Outer project | `guest_runner.js`, `js_runner.c`, `node_compat/`, external-corpus runners and demos |
+- **JSRuntime** owns the heap, collector, built-ins, native engine and contexts.
+- **JSContext** provides a global object and an entry point for execution.
+- **Execution** represents a resumable script/function invocation, including
+  frames, pending calls and instruction accounting.
 
-Windows packaging adds `tools/windows_platform.js` and `windows_network.js`
-at the platform boundary; WSH adds a build-host adapter and emulated memory,
-not another VM. `tools/snapshot_to_exe.js` selects ELF/PE containers around
-the same snapshot. Debug metadata and the custom debugger are separate
-consumers; neither is required to execute a normal image.
+A context currently shallow-copies the runtime's global bindings. Its
+constructors, prototypes and Math object are shared with other contexts in
+that runtime. That is a limitation, not browser-page isolation. See
+[contexts and object lifetime](contexts.md) for examples and consequences.
 
-There is deliberate overlap between portable semantics, guest-library
-algorithms and native intrinsics. A change to one path is not automatically a
-change to the others. Intrinsic IDs in `native_intrinsics.js`, record contracts
-in `heap_records.js`, and tests connecting both backends are the coordination
-points. The implementation still has transition-era metadata tables and
-legacy property layouts; the documentation must not present migration plans
-as completed work.
+Objects are collected by reachability within the runtime, not by which
+context allocated them. An embedding handle is not an owning GC root.
+Retain a value explicitly if host code needs it to survive allocations and
+collection.
 
-The shared property-operations module now owns native key/index classification,
-primitive name resolution and membership alongside wrappers/descriptors.
-Named membership reuses the guarded packed/linked own-entry lookup; it does
-not maintain a second name-scan implementation. The interpreter supplies
-numeric formatting/allocation dependencies through the existing compiled
-function graph. Callback-bearing opcode coercion remains separate work.
+## Heap records, addresses and caches
 
-Migrated property instruction operands use a compiler-checked accessor whose
-representation comes from the bytecode schema, rather than a caller-selected
-register scale. Other instruction families retain legacy accessors during the
-staged migration. See [the current cleanup log](cleanup-2026-11.md) for precise
-scope, measured acceptance and remaining work.
+A guest object reference is a 32-bit offset from the linear heap base.
+Object properties, environments, frames and program metadata are traced
+records. Values use explicit tags and payloads, not NaN boxing. Large byte
+and program payloads can use separately owned backing allocations.
+
+A native pointer is different from a guest reference. The FFI and memory
+adapters translate at their boundaries; arbitrary pointer arithmetic must
+not leak into record clients.
+
+Embedding code also has JS handles, decoded strings and metadata caches.
+These are views or construction aids, not a second authoritative object
+graph. Weak indexes are pruned after collection. Property caches must validate
+against the live owner/storage; they cannot keep dead semantic state alive.
+
+The heap does not move live records. It grows within a reservation and reuses
+dead spans after mark/sweep. Native and portable allocation share those spans
+through an explicit ownership handoff. Two active indexes must never both
+claim the same span. See [data structures](data-structures.md) and
+[execution/GC](execution-and-gc.md).
+
+## How language operations are implemented
+
+A simple numeric operation can finish inside the kernel. An operation with
+observable callbacks needs resumable guest execution.
+
+For example, a property write with an object key may call the key's conversion
+method, run guest code, allocate and throw. The compiler prepares the reference
+in the correct order; guest conversion code preserves progress in ordinary
+traced frames. After normalization, shared policy/storage helpers perform the
+write. A callback must not be replayed merely because execution yielded or
+allocation needed collection.
+
+This arrangement has three parts:
+
+1. Storage accessors know record layouts.
+2. Shared policy functions decide normalized descriptor/write rules.
+3. Guest-bytecode continuations perform observable conversions and callbacks.
+
+It is implemented for substantial operation families, but not every portable
+and native semantic path has converged. See
+[semantic continuations](semantic-unification.md) and
+[the remaining design work](documentation-map.md#current-architectural-limits).
+
+## What a snapshot contains
+
+A standalone snapshot contains the i386 interpreter, bootstrap code and an
+initialized guest heap. The heap includes the generic source runner, front end,
+libraries and implementation modules needed for self-hosting. It is captured
+before opening an application.
+
+On launch, bootstrap creates the live heap, copies its initialized prefix,
+rebinds native services and supplies the current process arguments. The guest
+runner reads and compiles the requested program, executes it, then services
+the compatibility event loop. The same snapshot can run different programs.
+
+The mapped image and runtime heap are separate address ranges. Machine-code
+references are position independent; guest record references are relative to
+the new heap base. Image size is not reserved heap size, committed memory or
+peak RSS.
+
+## What self-hosting means here
+
+A self-build runs the implementation's JS modules as guest code. That code
+loads the current source files, constructs a new target runtime, runs the
+kernel compiler/assembler and prepares a new standalone heap. It then writes
+a new image. It does not copy the image that launched it.
+
+There are two heap domains during that build: the launching VM's heap owns
+the running compiler objects; the target runtime owns the memory that will
+be serialized. The remaining implementation JS is interpreted while the
+selected kernel functions are AOT-compiled. Self-hosting does not mean every
+implementation function has become native code.
+
+The C loader only maps the image and passes argc, argv and the symbol resolver.
+The pure-JS executable packager adds the ELF/PE container and native startup
+boundary. Neither supplies an additional JS engine. See
+[self-hosting](self-hosting.md) for the complete build sequence.
+
+## Where to look next
+
+The [source map](documentation-map.md) groups implementation owners by task.
+The [API](api.md) defines the embedding contract. Use
+[validation](validation.md) to distinguish demonstrated coverage from intended
+language support.

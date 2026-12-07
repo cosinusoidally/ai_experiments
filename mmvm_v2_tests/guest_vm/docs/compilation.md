@@ -1,236 +1,13 @@
-# Compilation pipelines
+# Compilation
 
-Current reference, audited 2026-12-04 (native contract 153). Guest ES5.1
-compilation and kernel compilation are different stages; a self-hosted build
-executes the latter compiler as ordinary guest bytecode. Build time and guest
-execution time therefore need separate measurement.
+The application compiler turns ES5.1 source into register bytecode. The kernel
+compiler turns restricted implementation JS into a shared IR, then JS or i386.
+They share parsing infrastructure but produce different kinds of executable
+code. Neither is a general JIT that turns every guest function into x86.
 
-There are two different compilers. Keep their products and optimization
-contracts separate.
-
-## Compiler source-location storage
-
-Compiler.executionOptions selects compiler-owned, consuming analysis without
-changing the public compiler's AST-retaining defaults. Native JSContext script,
-eval and Function compilation share this policy with the standalone frontend.
-Temporary reuse is a separate option: context compilation keeps distinct
-virtual definitions for dataflow optimization, while packed standalone
-adoption retains its bounded statement-temporary policy for generated source.
-Neither policy discards function source text or its diagnostic locations.
-
-Consuming function summaries distinguish free names from names bound by a
-function's own parameters, var/function declarations, implicit arguments and
-named-expression environment. Only free child names can capture parent
-bindings. Dynamic eval/with still force observable environments; catch names
-remain conservatively included rather than risking a lost closure cell.
-
-Public compiler descriptors retain their historical sparse `sourceLocations`
-array by default. `compactLocations: true` selects a compiler-owned ordered
-`Bytecode.SourceLocationTable`; `pagedTables: true` implies that choice for
-self-hosted/native adoption. Its `length` counts boundaries, not bytecode
-words. Zero/one-boundary tables keep scalar PC/line/column/filename fields
-inline. A second distinct boundary spills into `positions`, `lines` and
-`columns`, dense integer PagedTables (1024 entries per page, growing from
-small Int32Array pages when available and ES3 arrays otherwise). `filenames`
-is then a generic PagedTable of string references. Use `positionAt(index)`
-and `locationAt(index)` for valid boundary indices rather than reaching into
-the optional storage. The table copies
-the scalar fields, not the AST location objects: retaining those small objects
-through a consuming compilation kept otherwise dead AST spans fragmented.
-`locationAt(index)` materializes an API result only when queried, and
-`append(pc, location)` records monotonically ordered changes. Emitting
-several instructions from one statement does not duplicate its boundary.
-The inline case avoids allocating four tables and three numeric page buffers
-for every tiny eval; it does not disable source mapping or discard function
-source. The ordered append, same-PC replacement, location cursor and
-instruction-rewrite interfaces retain the same location sequence.
-
-Do not index a location table directly. `Bytecode.findSourceLocation(table,
-pc)` accepts either representation, using a binary floor lookup for compact
-tables. `sourceLocationCursor` supports monotonic instruction rewriting in
-linear time. `visitSourceLocations` walks actual boundaries; the compiler
-exports this helper for self-hosted adoption without loading a second
-bytecode module. Optimizer relocation preserves source positions, including
-when removed instructions carry a boundary. Missing locations are not written
-as undefined sparse entries.
-
-Adoption emits a small traced array header containing filename, default line,
-default column, a page directory and the location count. Each directory entry
-owns an ordinary traced array of at most 256 PC/line/column triples. The layout
-is defined once in `program_debug_layout.js`. The standalone error reporter
-uses a binary floor lookup across these pages, without allocating guest memory
-on the failure path. Native record and DWARF layouts are unchanged; native
-contract 125 identifies the updated guest-program debug representation. ASTs and
-compiler-only location tables are not retained merely for diagnostics.
-Exact function source remains available for toString. This fixes the 2026-11-15
-Mandreel loading regression caused by location capture requiring a large
-contiguous guest vector; capture remains enabled and the heap cap unchanged.
-The 2026-11-23 follow-up also removes the adoption-time flattening of that
-compact table: bounded compiler storage alone was insufficient when adoption
-rebuilt a single large tagged array. Both the temporary map and the persistent
-adopted map now use bounded pages. Ordinary GC array edges trace the header,
-directory and pages, so no additional collector record or rooting convention
-is needed. Function source text and `Function.prototype.toString` are unaffected.
-
-## Compiler call-argument metadata
-
-Public/plain descriptors retain their ordinary array-valued argument constants.
-The private `pagedTables` representation uses `Bytecode.ArgumentListTable`:
-an integer offset table indexed by constant number and a paged integer stream
-of length-prefixed register lists. Offset zero means no argument list; stored
-offsets are biased by one. Nonargument constants still occupy their normal
-constant slots; argument slots contain undefined until resolved through the
-accessor. There is no persistent array/header per call site during lowering.
-This matters on a nonmoving heap: even tiny register-list arrays kept alive
-among transient AST records can prevent hundreds of MiB from coalescing.
-
-The table is allocated only when the compiler first emits an argument list.
-Programs with no CALL/CONSTRUCT lists leave `argumentLists` null, avoiding
-the table object, its two `PagedTable` objects and their two page-directory
-arrays. A zero-argument call still creates a real length-prefixed list and
-retains the existing canonical empty-list constant. Plain/public compilation
-continues to store register arrays directly in ordinary constant slots.
-Do not infer the compiler policy from the presence of `argumentLists`: null
-also represents a paged program that needs no argument metadata. Logical
-constant access continues through the same accessors below.
-
-`tools/inspect_bytecode_optimization.js --execution --paged FILE` reports
-program counts, allocated/empty argument tables and argument words using the
-current compiler source. The option changes only the diagnostic's compiler
-policy, not any runtime or corpus test.
-
-Use `Bytecode.constantAt(program, index)` (also exported as
-`Compiler.constantAt`) to inspect logical constants in either representation.
-It materializes a register array only for a packed argument list. Verifier,
-register-use analysis and adoption share this accessor. Register allocation
-uses `Bytecode.setArgumentList` to replace list contents without changing its
-length or appending another persistent array. Ordinary argument-list identity
-is compiler-private, not observable guest Array identity. The executable
-program and its CALL/CONSTRUCT encoding are unchanged; adoption still supplies
-the runtime's existing supported argument-array representation. No benchmark
-names, external sources, host language support or source caches are involved.
-
-## Native adoption allocation
-
-The constructor first uses its existing aggregate preflight for small inline
-programs. If a single combined fit is unavailable, individually addressed
-records may occupy separate regions. Reservations remain complete, unindexed
-FREE records until initialized; failure leaves them reclaimable by the next
-sweep. The kernel does not collect or invoke guest callbacks inside this
-construction transaction. The callable is published only after every record
-and its ownership edges are initialized.
-
-Large code and constant payloads use the backed representation described in
-[data structures](data-structures.md#large-program-payloads-contract-130).
-Native external-buffer pressure is preflighted for both payloads together,
-so retry cannot repeatedly admit the first allocation but reject the second.
-Large decoded bytecode views use this same representation. Code words, register
-indices, tagged value/double semantics and CALL/CONSTRUCT encoding are unchanged.
-This is storage ownership, not benchmark recognition or compilation of guest
-functions into machine code.
-
-After lowering, the private compiler's temporary-register stacks and location
-builder are detached before calling the adoption sink. Only the word workspace
-is retained for its explicit post-consumption reset. Public retained ASTs and
-descriptors keep their existing ownership contracts.
-
-Cold native allocation diagnostics include the last failed request size as
-`requested`, in addition to instruction/PC and heap/GC accounting. The request
-field is build-process history and is zeroed only in the serialized snapshot,
-then restored in the producing runtime; it must not introduce build-path
-nondeterminism. Filename/line/column maps are preserved independently of storage.
-
-## Bounded kernel string literals
-
-The integer kernel supports `"text".length` and
-`"x".charCodeAt(constantIndex)` as ordinary constant expressions. The index
-must be in range; unsupported dynamic or NaN-producing cases are compilation
-errors, not silently changed JS semantics. Both compact and explicit parser
-literal representations are accepted. No function-local declaration receives
-special compile-time semantics.
-
-Three explicit memory operations accept literal text:
-
-- `stringRangeEquals(heapBase, source, start, end, "text")` returns integer
-  1 or 0. It checks bounds and exact range length, then compares UTF-16 code
-  units through the existing representation-aware string accessor. It creates
-  no substring and works with flat, sliced and rope guest strings. Graph
-  discovery includes the accessor dependency automatically.
-- `storeNativeCString(destination, "text")`, a statement, writes literal
-  Latin-1 bytes followed by NUL. The caller owns a writable native buffer
-  of at least `"text".length + 1` bytes. Embedded NUL and non-Latin-1 literals
-  are rejected. Like raw stores this is an explicitly unsafe memory boundary,
-  not allocation or an unchecked conversion of arbitrary guest strings.
-- `nativeCStringEquals(pointer, "text")` compares a native NUL-terminated
-  Latin-1 string, including its terminating NUL, returning integer 1 or 0.
-  Reads short-circuit on the first mismatch. The pointer must name a readable
-  NUL-terminated native string; no guest heap is required, allowing argv
-  inspection before heap reservation. Embedded NUL/non-Latin-1 literals are
-  rejected, and the pointer must be a repeatable local/argument/constant.
-
-To prevent duplicated side effects during literal expansion, pointer/range
-operands must be arguments, locals or integer constants: evaluate computed
-operands into ordinary locals first. These operations lower to existing shared
-IR; neither backend has an independent string implementation or host callback.
-These are bounded literal operations, not full typed string parameters or
-implicit string coercion. Native number conversion/formatting uses them to
-avoid manually spelling `Infinity` and `NaN` as numeric character sequences.
-
-Implemented kernel `-g`/`-O0` support is described in
-[native kernel debugging](kernel-debugging.md); the original
-[deterministic debugging plan](kernel-debug-plan.md) also records the broader
-optimization/build/runtime benchmark matrix and deferred gates.
-
-`X86Backend({installExecutable: false})` emits the same instruction bytes and
-optional debug metadata without allocating executable memory or installing
-a callable function. Its result has `fn: null` and `pointer: 0`; normal
-compilation defaults to installation on MMVM hosts. This is an output policy,
-not another dialect/backend or a change to generated code. The snapshot
-executable packager uses it to compile `tools/snapshot_launcher.js` without
-executing native build artifacts. Its main is an ordinary kernel function
-with explicit argc/argv/snapshotEntry/dlsym inputs; startup ABI glue alone is
-macro assembly.
-
-`compileGraph` accepts `additionalEntries` for explicitly exported cold kernel
-entrypoints. They participate in the same dependency discovery and backend
-pipeline as the main entry. The standalone unsupported-exit reporter uses
-this to walk guest frames and print compact program source locations without
-calling back into the failed guest execution. Its stack is bounded, and its
-filename formatting uses libc scratch memory rather than guest allocations.
-
-Installed i386 results retain the general `fn` entry and expose internal
-fixed-signature `callI32` bindings for up to `HostFFI.MAX_NATIVE_ARGUMENTS`
-integer words. The fixed entry avoids creating an arguments array and then
-unpacking it across the FFI. It is for typed internal callers, not arbitrary
-guest argument conversion. Entries close over a small executable-lifetime token,
-not the compilation result and its IR/dump/byte arrays. Retaining a callable
-therefore need not retain its compiler products. `pointer` is an inspection
-field; `destroy()` invalidates the shared token and all retained callable
-variants before unmapping. Code pointers are data, not generated literals.
-The wider-arity vector bridge remains available through `fn`; that legacy
-adapter still retains its result for bridge lifetime/argument marshalling.
-
-`callMemoryI32(memory, offset, ...)` translates a memory view into the current
-native base. `callMemoryOffset` additionally translates a nonzero returned
-native address into an allocation-relative offset, preserving null zero.
-These adapters let shared storage kernels retain the JS backend's memory-view
-contract without publishing native pointers as guest record references.
-
-`KernelDWARF.build(debug, codeLength, sectionBases)` optionally accepts byte
-bases named `abbreviations`, `lines`, `locations`, and `frames`. These rebase
-section-relative references when adding another compilation unit. Defaults
-are zero and preserve existing sidecar bytes; DIE references stay CU-relative.
-The shared `KernelDWARF.buildFrames(functions, sectionBase)` emitter can also
-produce a CFI-only section for assembly frames. Its inputs are recorded macro
-instruction positions and register save/restore events, not JS source ranges.
-The packager uses it for validated bootstrap/ABI-bridge plans. These extra
-FDEs live in the executable debug suffix, not in the original snapshot sidecar.
-The declarative `snapshot_frames.js` plans are shared with the actual bootstrap
-emitter. `begin`/`end` invoke named macro instructions and record offsets;
-`describeBootstrap` validates an existing payload's frame boundaries against
-those same emitted instructions. `absolute` relocates the recorded metadata
-for ELF linking, not the snapshot code or its heap. Helpers are loaded lazily
-by snapshot construction and do not run in the interpreter's dispatch path.
+This page explains the two pipelines first, followed by their storage policies
+and optimization constraints. [Self-hosting](self-hosting.md) explains how the
+compiler itself runs as guest code during a rebuild.
 
 ## Guest ES5.1 source to bytecode
 
@@ -498,6 +275,98 @@ The large kernel also retains inline layout calculations alongside named
 accessor dependencies. The existence of accessor/compiler infrastructure is
 not a claim that every old call site has completed that refactor.
 
+## Bounded kernel string literals
+
+The integer kernel supports `"text".length` and
+`"x".charCodeAt(constantIndex)` as ordinary constant expressions. The index
+must be in range; unsupported dynamic or NaN-producing cases are compilation
+errors, not silently changed JS semantics. Both compact and explicit parser
+literal representations are accepted. No function-local declaration receives
+special compile-time semantics.
+
+Three explicit memory operations accept literal text:
+
+- `stringRangeEquals(heapBase, source, start, end, "text")` returns integer
+  1 or 0. It checks bounds and exact range length, then compares UTF-16 code
+  units through the existing representation-aware string accessor. It creates
+  no substring and works with flat, sliced and rope guest strings. Graph
+  discovery includes the accessor dependency automatically.
+- `storeNativeCString(destination, "text")`, a statement, writes literal
+  Latin-1 bytes followed by NUL. The caller owns a writable native buffer
+  of at least `"text".length + 1` bytes. Embedded NUL and non-Latin-1 literals
+  are rejected. Like raw stores this is an explicitly unsafe memory boundary,
+  not allocation or an unchecked conversion of arbitrary guest strings.
+- `nativeCStringEquals(pointer, "text")` compares a native NUL-terminated
+  Latin-1 string, including its terminating NUL, returning integer 1 or 0.
+  Reads short-circuit on the first mismatch. The pointer must name a readable
+  NUL-terminated native string; no guest heap is required, allowing argv
+  inspection before heap reservation. Embedded NUL/non-Latin-1 literals are
+  rejected, and the pointer must be a repeatable local/argument/constant.
+
+To prevent duplicated side effects during literal expansion, pointer/range
+operands must be arguments, locals or integer constants: evaluate computed
+operands into ordinary locals first. These operations lower to existing shared
+IR; neither backend has an independent string implementation or host callback.
+These are bounded literal operations, not full typed string parameters or
+implicit string coercion. Native number conversion/formatting uses them to
+avoid manually spelling `Infinity` and `NaN` as numeric character sequences.
+
+Implemented kernel `-g`/`-O0` support is described in
+[native kernel debugging](kernel-debugging.md); the original
+[deterministic debugging plan](kernel-debug-plan.md) also records the broader
+optimization/build/runtime benchmark matrix and deferred gates.
+
+`X86Backend({installExecutable: false})` emits the same instruction bytes and
+optional debug metadata without allocating executable memory or installing
+a callable function. Its result has `fn: null` and `pointer: 0`; normal
+compilation defaults to installation on MMVM hosts. This is an output policy,
+not another dialect/backend or a change to generated code. The snapshot
+executable packager uses it to compile `tools/snapshot_launcher.js` without
+executing native build artifacts. Its main is an ordinary kernel function
+with explicit argc/argv/snapshotEntry/dlsym inputs; startup ABI glue alone is
+macro assembly.
+
+`compileGraph` accepts `additionalEntries` for explicitly exported cold kernel
+entrypoints. They participate in the same dependency discovery and backend
+pipeline as the main entry. The standalone unsupported-exit reporter uses
+this to walk guest frames and print compact program source locations without
+calling back into the failed guest execution. Its stack is bounded, and its
+filename formatting uses libc scratch memory rather than guest allocations.
+
+Installed i386 results retain the general `fn` entry and expose internal
+fixed-signature `callI32` bindings for up to `HostFFI.MAX_NATIVE_ARGUMENTS`
+integer words. The fixed entry avoids creating an arguments array and then
+unpacking it across the FFI. It is for typed internal callers, not arbitrary
+guest argument conversion. Entries close over a small executable-lifetime token,
+not the compilation result and its IR/dump/byte arrays. Retaining a callable
+therefore need not retain its compiler products. `pointer` is an inspection
+field; `destroy()` invalidates the shared token and all retained callable
+variants before unmapping. Code pointers are data, not generated literals.
+The wider-arity vector bridge remains available through `fn`; that legacy
+adapter still retains its result for bridge lifetime/argument marshalling.
+
+`callMemoryI32(memory, offset, ...)` translates a memory view into the current
+native base. `callMemoryOffset` additionally translates a nonzero returned
+native address into an allocation-relative offset, preserving null zero.
+These adapters let shared storage kernels retain the JS backend's memory-view
+contract without publishing native pointers as guest record references.
+
+`KernelDWARF.build(debug, codeLength, sectionBases)` optionally accepts byte
+bases named `abbreviations`, `lines`, `locations`, and `frames`. These rebase
+section-relative references when adding another compilation unit. Defaults
+are zero and preserve existing sidecar bytes; DIE references stay CU-relative.
+The shared `KernelDWARF.buildFrames(functions, sectionBase)` emitter can also
+produce a CFI-only section for assembly frames. Its inputs are recorded macro
+instruction positions and register save/restore events, not JS source ranges.
+The packager uses it for validated bootstrap/ABI-bridge plans. These extra
+FDEs live in the executable debug suffix, not in the original snapshot sidecar.
+The declarative `snapshot_frames.js` plans are shared with the actual bootstrap
+emitter. `begin`/`end` invoke named macro instructions and record offsets;
+`describeBootstrap` validates an existing payload's frame boundaries against
+those same emitted instructions. `absolute` relocates the recorded metadata
+for ELF linking, not the snapshot code or its heap. Helpers are loaded lazily
+by snapshot construction and do not run in the interpreter's dispatch path.
+
 ## Shared IR to JavaScript or i386
 
 [`backend_js.js`](../aot/backend_js.js) generates ordinary JavaScript functions
@@ -575,6 +444,138 @@ them. Deferred symbol bindings during a Node image build are placeholders
 for loader rebinding, not implementations of libc calls. Backend/native
 compilation objects have lifetimes and destruction; retaining a function
 after its code mapping is destroyed is invalid.
+
+## Compiler source-location storage
+
+Compiler.executionOptions selects compiler-owned, consuming analysis without
+changing the public compiler's AST-retaining defaults. Native JSContext script,
+eval and Function compilation share this policy with the standalone frontend.
+Temporary reuse is a separate option: context compilation keeps distinct
+virtual definitions for dataflow optimization, while packed standalone
+adoption retains its bounded statement-temporary policy for generated source.
+Neither policy discards function source text or its diagnostic locations.
+
+Consuming function summaries distinguish free names from names bound by a
+function's own parameters, var/function declarations, implicit arguments and
+named-expression environment. Only free child names can capture parent
+bindings. Dynamic eval/with still force observable environments; catch names
+remain conservatively included rather than risking a lost closure cell.
+
+Public compiler descriptors retain their historical sparse `sourceLocations`
+array by default. `compactLocations: true` selects a compiler-owned ordered
+`Bytecode.SourceLocationTable`; `pagedTables: true` implies that choice for
+self-hosted/native adoption. Its `length` counts boundaries, not bytecode
+words. Zero/one-boundary tables keep scalar PC/line/column/filename fields
+inline. A second distinct boundary spills into `positions`, `lines` and
+`columns`, dense integer PagedTables (1024 entries per page, growing from
+small Int32Array pages when available and ES3 arrays otherwise). `filenames`
+is then a generic PagedTable of string references. Use `positionAt(index)`
+and `locationAt(index)` for valid boundary indices rather than reaching into
+the optional storage. The table copies
+the scalar fields, not the AST location objects: retaining those small objects
+through a consuming compilation kept otherwise dead AST spans fragmented.
+`locationAt(index)` materializes an API result only when queried, and
+`append(pc, location)` records monotonically ordered changes. Emitting
+several instructions from one statement does not duplicate its boundary.
+The inline case avoids allocating four tables and three numeric page buffers
+for every tiny eval; it does not disable source mapping or discard function
+source. The ordered append, same-PC replacement, location cursor and
+instruction-rewrite interfaces retain the same location sequence.
+
+Do not index a location table directly. `Bytecode.findSourceLocation(table,
+pc)` accepts either representation, using a binary floor lookup for compact
+tables. `sourceLocationCursor` supports monotonic instruction rewriting in
+linear time. `visitSourceLocations` walks actual boundaries; the compiler
+exports this helper for self-hosted adoption without loading a second
+bytecode module. Optimizer relocation preserves source positions, including
+when removed instructions carry a boundary. Missing locations are not written
+as undefined sparse entries.
+
+Adoption emits a small traced array header containing filename, default line,
+default column, a page directory and the location count. Each directory entry
+owns an ordinary traced array of at most 256 PC/line/column triples. The layout
+is defined once in `program_debug_layout.js`. The standalone error reporter
+uses a binary floor lookup across these pages, without allocating guest memory
+on the failure path. Native record and DWARF layouts are unchanged; native
+contract 125 identifies the updated guest-program debug representation. ASTs and
+compiler-only location tables are not retained merely for diagnostics.
+Exact function source remains available for toString. This fixes the 2026-11-15
+Mandreel loading regression caused by location capture requiring a large
+contiguous guest vector; capture remains enabled and the heap cap unchanged.
+The 2026-11-23 follow-up also removes the adoption-time flattening of that
+compact table: bounded compiler storage alone was insufficient when adoption
+rebuilt a single large tagged array. Both the temporary map and the persistent
+adopted map now use bounded pages. Ordinary GC array edges trace the header,
+directory and pages, so no additional collector record or rooting convention
+is needed. Function source text and `Function.prototype.toString` are unaffected.
+
+## Compiler call-argument metadata
+
+Public/plain descriptors retain their ordinary array-valued argument constants.
+The private `pagedTables` representation uses `Bytecode.ArgumentListTable`:
+an integer offset table indexed by constant number and a paged integer stream
+of length-prefixed register lists. Offset zero means no argument list; stored
+offsets are biased by one. Nonargument constants still occupy their normal
+constant slots; argument slots contain undefined until resolved through the
+accessor. There is no persistent array/header per call site during lowering.
+This matters on a nonmoving heap: even tiny register-list arrays kept alive
+among transient AST records can prevent hundreds of MiB from coalescing.
+
+The table is allocated only when the compiler first emits an argument list.
+Programs with no CALL/CONSTRUCT lists leave `argumentLists` null, avoiding
+the table object, its two `PagedTable` objects and their two page-directory
+arrays. A zero-argument call still creates a real length-prefixed list and
+retains the existing canonical empty-list constant. Plain/public compilation
+continues to store register arrays directly in ordinary constant slots.
+Do not infer the compiler policy from the presence of `argumentLists`: null
+also represents a paged program that needs no argument metadata. Logical
+constant access continues through the same accessors below.
+
+`tools/inspect_bytecode_optimization.js --execution --paged FILE` reports
+program counts, allocated/empty argument tables and argument words using the
+current compiler source. The option changes only the diagnostic's compiler
+policy, not any runtime or corpus test.
+
+Use `Bytecode.constantAt(program, index)` (also exported as
+`Compiler.constantAt`) to inspect logical constants in either representation.
+It materializes a register array only for a packed argument list. Verifier,
+register-use analysis and adoption share this accessor. Register allocation
+uses `Bytecode.setArgumentList` to replace list contents without changing its
+length or appending another persistent array. Ordinary argument-list identity
+is compiler-private, not observable guest Array identity. The executable
+program and its CALL/CONSTRUCT encoding are unchanged; adoption still supplies
+the runtime's existing supported argument-array representation. No benchmark
+names, external sources, host language support or source caches are involved.
+
+## Native adoption allocation
+
+The constructor first uses its existing aggregate preflight for small inline
+programs. If a single combined fit is unavailable, individually addressed
+records may occupy separate regions. Reservations remain complete, unindexed
+FREE records until initialized; failure leaves them reclaimable by the next
+sweep. The kernel does not collect or invoke guest callbacks inside this
+construction transaction. The callable is published only after every record
+and its ownership edges are initialized.
+
+Large code and constant payloads use the backed representation described in
+[data structures](data-structures.md#large-program-payloads-contract-130).
+Native external-buffer pressure is preflighted for both payloads together,
+so retry cannot repeatedly admit the first allocation but reject the second.
+Large decoded bytecode views use this same representation. Code words, register
+indices, tagged value/double semantics and CALL/CONSTRUCT encoding are unchanged.
+This is storage ownership, not benchmark recognition or compilation of guest
+functions into machine code.
+
+After lowering, the private compiler's temporary-register stacks and location
+builder are detached before calling the adoption sink. Only the word workspace
+is retained for its explicit post-consumption reset. Public retained ASTs and
+descriptors keep their existing ownership contracts.
+
+Cold native allocation diagnostics include the last failed request size as
+`requested`, in addition to instruction/PC and heap/GC accounting. The request
+field is build-process history and is zeroed only in the serialized snapshot,
+then restored in the producing runtime; it must not introduce build-path
+nondeterminism. Filename/line/column maps are preserved independently of storage.
 
 ## Other compilation paths
 

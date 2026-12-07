@@ -1,40 +1,33 @@
-# Embedding API reference
+# Embedding API
 
-Audited 2026-12-04 against `vm.js`, `runtime.js` and `interpreter.js`
-(native contract 153). This page describes the facade that exists, including
-its lifetime limitations; it does not promise isolated realms, arbitrary host
-object marshalling or complete standalone support for every embedding fallback.
+The embedding API lets you create a runtime, compile and execute guest code,
+expose callbacks, schedule execution in instruction slices and retain guest
+values across collection. It is implemented by [vm.js](../vm.js), with
+execution in [interpreter.js](../interpreter.js) and semantic/heap services in
+[runtime.js](../runtime.js).
 
-The Object-operation continuation cutover does not add a public embedding
-method or a new execution-result status. Callback-bearing built-ins use normal
-guest frames and the existing budget/exception/GC protocols. Internal primitive
-tables and indexed-view classification/validation helpers are library setup
-details, not globals embedders should call. installStandardLibrary still needs
-the supplied source reader; bare minimal runtimes are not silently upgraded to
-the complete guest standard library. See semantic-unification.md.
+The examples run from `mmvm_v2_tests` and use ES3-compatible syntax.
+Start with a single VM when you do not need multiple contexts:
 
-Context creation is a collection boundary: before allocating a context/global
-clone, Runtime checks the aggregate storage requirement against available tail
-and reusable regions. This may collect before construction starts, never in
-the middle of an unpublished context. Host locals are not roots; retain a
-guest value before creating another context if it has not yet been published
-in a live guest object/program. The record layer owns the size calculation;
-the guarded global-property-count cache is shared with the subsequent clone.
+```js
+var VM = require("./guest_vm/guest_vm.js");
+var vm = new VM();
+try {
+    var answer = vm.context.runEval("6 * 7", "example.js");
+    if (answer !== 42) throw new Error("unexpected result");
+} finally {
+    vm.destroy();
+}
+```
 
-This is the implemented JavaScript embedding API, not the C image-launch ABI
-or an arbitrary Node-compatible API. Sources: [`vm.js`](../vm.js),
-[`interpreter.js`](../interpreter.js), [`runtime.js`](../runtime.js),
-[`node_environment.js`](../node_environment.js). Examples use ES3 syntax and
-assume the working directory is `mmvm_v2_tests`.
+`runEval` returns the expression's completion value. Ordinary script `run`
+returns undefined. A bare VM has no filesystem, module loader, timers or
+network environment; those are installed separately by the example runner.
 
-Program-storage changes in contract 130 add no new JSRuntime/JSContext public
-method or execution status. Internal record clients must not assume program
-code/constant payloads follow their owning header inline. Use the named
-HeapRecords accessors; returned trusted cell displacements may address a
-runtime-owned backing outside the main native allocation, and are not guest
-object references suitable for `requireRecord`. Ordinary embedding value and
-persistent-root APIs are unchanged. See
-[large program payloads](data-structures.md#large-program-payloads-contract-130).
+Before using multiple contexts, read [contexts and lifetime](contexts.md).
+Their global bindings are separate, but their built-in objects are shared.
+Before keeping a guest value in host code across allocations, read the
+retain/release rules below: a host variable is not a guest GC root.
 
 ## Loading and exports
 
@@ -83,6 +76,11 @@ handle. The numeric callback example below intentionally receives primitives.
 Contexts have separate globals but share the runtime's built-in objects and
 prototypes. They are not fully isolated realms. Keep independently mutated
 built-in state in separate runtimes or use a deliberate reset protocol.
+For exact examples of mutation visibility, exported functions and teardown,
+see [contexts and object lifetime](contexts.md).
+
+Context creation can collect before allocating its global/record graph. Root
+any guest values held only by the embedder before creating another context.
 
 ### Constructor options
 
