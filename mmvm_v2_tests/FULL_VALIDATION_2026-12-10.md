@@ -49,11 +49,25 @@ processes. No group is omitted. RegExp and zlib account for most elapsed time.
 
 ## Microsoft cscript build and packaging
 
-IN PROGRESS. The supplied host reports Microsoft Windows Script Host 5.7.
-Measure the actual cscript
-process's resident high-water mark and swap, and stop on memory pressure.
-Compare the fresh snapshot and independently generated PE with the reference
-builds before treating either as accepted.
+Source build PASS, exit zero. The supplied host reports Microsoft Windows
+Script Host 5.7. The fresh 8208512-byte cscript snapshot compares byte for byte
+with **all three Node/js_min/genuine self-hosted snapshots** and has the exact
+SHA-256 above. These are not only matching lengths or logical contents.
+
+- Build elapsed: **599.268 seconds** (monitor 599.273 seconds).
+- Actual cscript-process peak resident high-water mark: **1173568 KiB**.
+- Both process VmSwap and mapped Swap: **zero** throughout 597 samples.
+- Peak private resident: **1161944 KiB**; minimum host available memory:
+  **941872 KiB**. No memory guard triggered.
+- Runtime construction 332109 ms, environment 7354 ms, standalone preparation
+  155112 ms, free-payload normalization 1879 ms, writing 99424 ms. Nested
+  parsing/lowering/assembly times are not added to construction again.
+
+Receipts: artifacts/final154-cscript-build.{log,result.json,memory.jsonl} and
+the captured process mappings. Memory is for the actual Microsoft cscript
+process, not the Wine launcher or the entire desktop.
+
+Independent cscript/Node PE packaging is IN PROGRESS.
 
 ## Clean mishmashvm bootstraps
 
