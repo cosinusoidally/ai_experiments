@@ -69,6 +69,8 @@
     if (!engine) throw new Error("snapshot has no native engine");
     var signature = image.slice(imageHeapOffset + Heap.FIRST_RECORD,
         imageHeapOffset + Heap.FIRST_RECORD + Heap.HeaderFields.MARK);
+    var engineSignature = image.slice(imageHeapOffset + engine,
+        imageHeapOffset + engine + Heap.HeaderFields.MARK);
     image = null;
     var output = fs.openSync(prefix + ".jsonl", "wx");
     var log = fs.openSync(prefix + ".log", "wx");
@@ -126,15 +128,55 @@
                         fs.readSync(descriptor, small, 0, small.length, candidate + Heap.FIRST_RECORD);
                         if (small.slice(0, signature.length).equals(signature)) {
                             fs.readSync(descriptor, small, 0, small.length, candidate + engine);
-                            if (small.readUInt32LE(Heap.HeaderFields.TYPE) === Heap.Types.ENGINE_STATE) {
+                            if (small.slice(0, engineSignature.length).equals(engineSignature)) {
                                 heapBase = candidate;
                                 heapMap = maps[i];
                             }
                         }
                     }
+                    /* Linux may merge allocations on both sides, leaving
+                     * neither mapping edge adjacent to the heap. Search only
+                     * possible bases which leave room for the entire arena,
+                     * with a bounded read buffer and an explicit safety cap.
+                     * Never read the full reserved guest address range. */
+                    var maximumDiscoveryBytes = 16 * 1024 * 1024;
+                    var discoveryBytes = Math.min(maximumDiscoveryBytes,
+                        maps[i].end - heapCapacity - maps[i].start + signature.length);
+                    var discovery = Buffer.alloc(65536);
+                    var discoveryOffset = 0;
+                    while (!heapBase && discoveryOffset < discoveryBytes) {
+                        var discoveryLength = Math.min(discovery.length,
+                            discoveryBytes - discoveryOffset);
+                        var discovered = fs.readSync(descriptor, discovery, 0,
+                            discoveryLength, maps[i].start + discoveryOffset);
+                        var searchOffset = 0, matchOffset;
+                        while (!heapBase && (matchOffset = discovery.indexOf(signature,
+                                searchOffset)) >= 0 && matchOffset + signature.length <= discovered) {
+                            var discoveredBase = maps[i].start + discoveryOffset +
+                                matchOffset - Heap.FIRST_RECORD;
+                            searchOffset = matchOffset + 1;
+                            if (discoveredBase < maps[i].start ||
+                                    discoveredBase % Heap.RECORD_ALIGNMENT) continue;
+                            fs.readSync(descriptor, small, 0, small.length,
+                                discoveredBase + engine);
+                            if (small.slice(0, engineSignature.length).equals(engineSignature)) {
+                                heapBase = discoveredBase;
+                                heapMap = maps[i];
+                            }
+                        }
+                        if (discovered < signature.length) break;
+                        discoveryOffset += discovered - signature.length + 1;
+                    }
                 }
             }
-            if (!heapMap) return; // bootstrap has not mapped its heap yet
+            if (!heapMap) {
+                /* Do not silently report zero samples when the loader's
+                 * mapping layout differs from this diagnostic's assumptions.
+                 * Mapping metadata is small and does not read guest payloads. */
+                record({event: "heap-unavailable", elapsedMs: Date.now() - started,
+                    expectedCapacity: heapCapacity, mappings: maps});
+                return;
+            }
             /* Pagemap's present bit needs no physical-frame-number access.
              * Count only pages wholly inside each record: shared boundary
              * pages are deliberately not attributed twice. No payload reads. */

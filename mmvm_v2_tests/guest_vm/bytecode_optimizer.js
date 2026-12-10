@@ -84,7 +84,7 @@
             program.optimizationStats.int32AnalysisStateBudgetExceeded = true;
             return program;
         }
-        var occurrences = [], definitions = [];
+        var occurrences = new op.PagedTable(true), definitions = new op.PagedTable(true);
         if (!countRegisterUses(program, occurrences, definitions)) return program;
         var immutable = [];
         var initial = [];
@@ -93,7 +93,7 @@
             var constantRegister = pagedRegisters ? constantRegisters.get(index) : constantRegisters[index];
             if (typeof constantRegister === "number") {
                 initial[constantRegister] = numberKind(pagedConstants ? constants.get(index) : constants[index]);
-                if (!definitions[constantRegister]) immutable[constantRegister] = true;
+                if (!definitions.get(constantRegister)) immutable[constantRegister] = true;
             }
         }
         blocks[0].input = initial;
@@ -146,7 +146,7 @@
                     state[code[pc + 2]] && state[code[pc + 3]] &&
                     coercion &&
                     code[next + 2] === temporary &&
-                    occurrences[temporary] === 2) {
+                    occurrences.get(temporary) === 2) {
                     /* int32 sums/differences are exact in binary64. Truncating
                      * their result is therefore exactly wrapping word math.
                      * No observer can see the single-use intermediate value. */
@@ -243,7 +243,7 @@
     function countRegisterOccurrence(occurrences, register, registerCount) {
         if (typeof register === "number" && register >= 0 &&
             register < registerCount && register === (register | 0)) {
-            occurrences[register] = (occurrences[register] || 0) + 1;
+            occurrences.set(register, (occurrences.get(register) || 0) + 1);
         }
     }
 
@@ -264,7 +264,7 @@
             if (op.DESTINATION_OPERANDS[opcode]) {
                 index = code[pc + op.DESTINATION_OPERANDS[opcode]];
                 countRegisterOccurrence(occurrences, index, registerCount);
-                definitions[index] = (definitions[index] || 0) + 1;
+                definitions.set(index, (definitions.get(index) || 0) + 1);
             }
             if (opcode === op.CALL || opcode === op.CALL_EVAL || opcode === op.CONSTRUCT) {
                 var argumentsIndex = code[pc + (opcode === op.CONSTRUCT ? 3 : 4)];
@@ -283,26 +283,27 @@
         var locations = program.sourceLocations && program.sourceLocations.compactLocations ?
             new op.SourceLocationTable() : [];
         var locationAt = op.sourceLocationCursor(program.sourceLocations);
-        var relocated = {}, replacement;
+        /* PCs are integer indices, not property names. The shared paged
+         * integer table bounds individual allocations and avoids creating a
+         * string/property record for every instruction during compilation. */
+        var relocated = new op.PagedTable(true), replacement;
         for (pc = 0; pc < code.length; pc += op.WIDTHS[code[pc]]) {
-            relocated[pc] = builder.length;
+            relocated.set(pc, builder.length);
             replacement = replacements[pc];
-            if (!replacement) {
-                replacement = op.copyWords(code, pc, pc + op.WIDTHS[code[pc]]);
-            }
-            if (replacement.length && program.sourceLocations) {
+            if ((!replacement || replacement.length) && program.sourceLocations) {
                 op.recordSourceLocation(locations, builder.length, locationAt(pc));
             }
-            builder.appendKnownWords(replacement);
+            if (replacement) builder.appendKnownWords(replacement);
+            else builder.appendKnownRange(code, pc, pc + op.WIDTHS[code[pc]]);
         }
         var output = builder.finish();
-        relocated[code.length] = output.length;
+        relocated.set(code.length, output.length);
         for (pc = 0; pc < output.length; pc += op.WIDTHS[output[pc]]) {
             opcode = output[pc];
             if (opcode === op.JUMP || opcode === op.JUMP_IF_FALSE ||
                 opcode === op.PUSH_CATCH || opcode === op.PUSH_CATCH_SCOPE) {
                 operand = pc + (opcode === op.JUMP_IF_FALSE ? 2 : 1);
-                output[operand] = relocated[output[operand]];
+                output[operand] = relocated.get(output[operand]);
             }
         }
         program.code = output;
@@ -314,8 +315,9 @@
      * if no branch can enter between the two instructions. This is ordinary
      * register coalescing, independent of source names or object shapes. */
     function coalesceCopies(program, bindingRegisterCount) {
-        var code = program.code, targets, occurrences = [], definitions = [];
-        var constantRegisters = {}, replacements = {}, previous = -1;
+        var code = program.code, targets;
+        var occurrences = new op.PagedTable(true), definitions = new op.PagedTable(true);
+        var constantRegisters = new op.PagedTable(true), replacements = {}, previous = -1;
         var pc, opcode, index, candidate = false, merged = 0;
         for (pc = 0; pc < code.length; pc += op.WIDTHS[code[pc]]) {
             opcode = code[pc];
@@ -337,7 +339,7 @@
         var pagedPreloads = !!preloadedRegisters.pages;
         for (index = 0; index < preloadedRegisters.length; index++) {
             var constantRegister = pagedPreloads ? preloadedRegisters.get(index) : preloadedRegisters[index];
-            if (typeof constantRegister === "number") constantRegisters[constantRegister] = true;
+            if (typeof constantRegister === "number") constantRegisters.set(constantRegister, 1);
         }
         if (!countRegisterUses(program, occurrences, definitions)) return program;
         previous = -1;
@@ -354,8 +356,8 @@
                 var destination = code[pc + 1];
                 if (coalescibleProducer(producer) && code[previous + 1] === temporary &&
                     replacements[previous] === undefined &&
-                    temporary >= bindingRegisterCount && !constantRegisters[temporary] &&
-                    definitions[temporary] === 1 && occurrences[temporary] === 2 &&
+                    temporary >= bindingRegisterCount && !constantRegisters.get(temporary) &&
+                    definitions.get(temporary) === 1 && occurrences.get(temporary) === 2 &&
                     /* ToInt32 can invoke user code or throw. Its intermediate
                      * value must not overwrite a named binding, or a private
                      * value observed by a handler on exceptional completion.

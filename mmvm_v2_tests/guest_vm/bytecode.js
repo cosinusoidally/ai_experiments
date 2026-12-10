@@ -442,6 +442,22 @@
         this.length = required;
         if (this.arena) this.arena.used = this.arenaStart + this.length;
     };
+    /* Rewriters can copy an existing instruction span without materializing
+     * an ordinary array of its words. Typed views borrow the source backing;
+     * the fallback copies directly and preserves the ES3 host path. */
+    WordBuffer.prototype.appendKnownRange = function (values, start, end) {
+        if (start === end) return;
+        var required = this.length + end - start;
+        if (this.packed && required > this.capacity) this.grow(required);
+        if (this.packed && typeof values.subarray === "function") {
+            this.words.set(values.subarray(start, end), this.length);
+        } else {
+            var destination = this.length;
+            while (start < end) this.words[destination++] = values[start++];
+        }
+        this.length = required;
+        if (this.arena) this.arena.used = this.arenaStart + this.length;
+    };
     WordBuffer.prototype.finish = function () {
         if (!this.packed) return this.words;
         return this.words ? this.words.subarray(0, this.length) : new Int32Array(0);

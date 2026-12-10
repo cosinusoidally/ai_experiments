@@ -188,4 +188,77 @@ multiplexing. Each matrix deletes its disposable packaging snapshot before
 the executable phase and verifies unchanged executable bytes. These are
 bounded acceptance runs, not long stability soaks or visual/performance proofs.
 Receipts are artifacts/ecma154-{programs,apps}/results.json and per-job logs.
-Full-stock Octane validation remains in progress, serially in fresh processes.
+Full-stock Octane validation passes all fifteen groups, serially in fresh
+processes, as recorded below.
+
+### Full-stock Octane checkpoint measurements
+
+One fresh executable process per group, unchanged stock iterations/warmup and
+default heap, diagnostics enabled. No quick runs or rewritten inputs. Previous
+scores are the 2026-12-04 handler-packing report, not an adjacent control.
+Each completed row has exit zero and its ordinary benchmark correctness
+checks. **All 15/15 groups pass**, including Mandreel and full RegExp.
+
+| Group | Previous score | Checkpoint score | Seconds | Peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: |
+| Richards | 87.4 | 97.5 | 3.43 | 24064 |
+| DeltaBlue | 86.1 | 100 | 3.49 | 55040 |
+| Crypto | 157 | 176 | 25.87 | 42496 |
+| RayTrace | 215 | 241 | 11.52 | 58880 |
+| EarleyBoyer | 408 | 437 | 28.64 | 58880 |
+| Splay | 608 | 644 | 4.26 | 382976 |
+| NavierStokes | 246 | 245 | 11.12 | 28032 |
+| PdfJS | 862 | 1079 | 18.95 | 180868 |
+| Mandreel | 304 | 303 | 132.76 | 574896 |
+| Gameboy | 785 | 785 | 17.57 | 83712 |
+| CodeLoad | 91.2 | 96.5 | 30.65 | 83712 |
+| Box2D | 370 | 363 | 16.05 | 58880 |
+| zlib | 511 | 515 | 297.16 | 65408 |
+| Typescript | 1259 | 1360 | 105.12 | 382984 |
+| RegExp | 2.75 | 3.08 | 533.21 | 58880 |
+
+PdfJS peak RSS rises from the previous 125272 KiB observation to 180868 KiB;
+the control and subsequent fix are described below. Small score decreases are kept, not
+rounded away or hidden by faster groups. No aggregate cross-process score is
+invented. Receipts: artifacts/ecma154-stock-GROUP.log.
+
+### Fix-forward: compiler analysis storage
+
+Adjacent stock PdfJS controls confirm the memory regression: baseline
+**124968 KiB / score 887**, checkpoint **180724 KiB / score 1009**. It also
+reproduces at fixed quick-work settings: baseline **125120 KiB / 16.87 s**,
+checkpoint **180772 KiB / 16.82 s**. Quick runs are used only to compare the
+same work, not substituted for the stock results above. Retained boundary-only
+and JSON-only images already reproduce it, excluding the later String
+dispatch change as its origin.
+
+Heap sampling shows compilation/analysis churn and retained free arena pages,
+not an increasing live application graph. In one perturbed checkpoint sample,
+occupied records total 26747416 bytes against 124833216 free bytes. Baseline
+ends around 26–34 MiB occupied with a smaller touched arena. The optional
+protected-function copy analysis had introduced significant temporary metadata
+for programs such as PdfJS (120193 registers in ten protected functions).
+
+The fix retains shared block analysis and handler-local optimization:
+
+- Occurrence counts, definition counts, constant-register membership and PC
+  relocation use the existing PagedTable integer storage. These are integer
+  indices, not object property names or arbitrary boxed values. Pages grow
+  geometrically and bound individual allocations; the ES3 fallback remains.
+- WordBuffer.appendKnownRange copies unchanged bytecode spans without an
+  ordinary temporary array per instruction. Packed inputs retain the native
+  typed-array bulk-copy path; ordinary inputs copy directly.
+- The read-only profiler now discovers heaps inside merged VMAs rather than
+  silently producing zero samples. It verifies both immutable record headers,
+  uses bounded reads over possible heap bases (16 MiB discovery cap), and
+  reports unavailable mappings explicitly. It never scans the full reserved
+  heap, changes GC or advises/unmaps pages.
+
+The fixed candidate passes Node core **15 programs / 324 assertions** plus
+existing integration checks. Node source build: **5.35 s / 320592 KiB**.
+Fixed-work PdfJS passes in **15.26 s / 125068 KiB**, restoring baseline RSS
+while keeping the architectural cutover. This is a focused working point,
+not final whole-suite acceptance. All preceding full-suite/stock results are
+for f202fa4, not relabeled as results for this newer fix. Final validation
+follows serially. Receipts: artifacts/ecma-packed-analysis-* and the retained
+PdfJS control/profile logs.
