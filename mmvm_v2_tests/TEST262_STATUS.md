@@ -1,5 +1,19 @@
 # Test262 status
 
+2026-12-10, packed-analysis fix 5dcb43b (contract 154), full Linux executable:
+
+- **3292/3292 pass**, zero failures/timeouts/unrun; exit zero. Complete
+  imported manifest, unchanged harness/corpus/variant policy.
+- **355.57 s / 303352 KiB**, harness 354997.379 ms, summed tests 334875.031 ms.
+  Four heavy lexical tests take 68187.936, 68956.598, 69469.785 and
+  67851.601 ms. These single-run timings do not isolate compiler effects
+  from the retained-image variability described below.
+- Node core and fixed-work PdfJS pass; PdfJS scratch RSS is back to baseline.
+  Full ECMA has one watchdog loss, with adjacent retained-image failure and
+  candidate focused pass; that raw full run remains unaccepted. Post-fix
+  native core/build/application checks are still in progress. See
+  guest_vm/ECMA_EXECUTION_THROUGHPUT.md.
+
 2026-12-10, f202fa4 (native contract 154), full Linux executable:
 
 - **3292/3292 pass**, zero failures/timeouts/unrun; exit zero. This is the

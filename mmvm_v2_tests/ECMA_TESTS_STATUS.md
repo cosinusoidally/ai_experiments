@@ -2,6 +2,23 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### Packed-analysis working point, 2026-12-10 (5dcb43b, acceptance pending)
+
+- Fixes the PdfJS compiler-scratch RSS regression found during the sweep:
+  fixed work peaks at **125068 KiB**, versus retained baseline **125120 KiB**
+  and preceding candidate **180772 KiB**. Node core passes 15 programs /
+  324 assertions. Source Node build is 5.35 s / 320592 KiB.
+- Fresh full UTC ECMA: **1089 pass / 240 fail (21 timeouts) / four skips /
+  zero unrun**, **524.46 s / 335400 KiB**. Sole changed filename:
+  ecma_5/Object/15.2.3.6-dictionary-redefinition-8-of-8.js times out.
+  This run is **not accepted as pass-set parity**. An adjacent retained-image
+  control also times out, then the fixed image passes in 9830.711 ms under
+  the ordinary watchdog. Keep all observations, not just the passing rerun.
+- No new ECMA pass is claimed. The accepted matrix remains the complete
+  f202fa4 result below. Post-fix Test262 passes 3292/3292, zero failures or
+  timeouts, 355.57 s / 303352 KiB; native-core/build/application checks remain
+  pending.
+
 ### Throughput working point, 2026-12-10 (contract 154)
 
 - Shared basic-block layout, compact intrinsic call-policy metadata, direct

@@ -262,3 +262,15 @@ not final whole-suite acceptance. All preceding full-suite/stock results are
 for f202fa4, not relabeled as results for this newer fix. Final validation
 follows serially. Receipts: artifacts/ecma-packed-analysis-* and the retained
 PdfJS control/profile logs.
+
+Post-fix full UTC ECMA: **1089 pass / 240 fail (21 timeouts) / four skips /
+zero unrun**, **524.46 s / 335400 KiB**. The sole difference from the accepted
+matrix is dictionary partition 8 hitting the ten-second watchdog. Keep this
+raw run unaccepted, not relabeled as 1090 passes. An adjacent retained
+f202fa4 control also times out (10030.123 ms), while the fixed candidate then
+passes the same ordinary-watchdog test in **9830.711 ms**. This does not
+isolate a new code slowdown, but demonstrates the inadequate performance
+margin. No additional ECMA passes or robust margin claim is made. Full
+Test262 now passes **3292/3292**, zero failures/timeouts/unrun, exit zero,
+**355.57 s / 303352 KiB** (harness 354997.379 ms, tests 334875.031 ms).
+Remaining native-core/build/application checks are still pending.

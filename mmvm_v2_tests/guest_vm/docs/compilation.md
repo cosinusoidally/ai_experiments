@@ -65,6 +65,16 @@ PCs, exception destinations, source positions, native ABI or GC roots. See
 [the measurement history](../ECMA_HANDLER_REGISTER_PACKING.md) and
 [current validation](validation.md).
 
+Optimizer occurrence/definition counters, constant-register membership and
+rewrite PC relocation use Bytecode.PagedTable's integer pages. Integer indices
+do not become object property names, and individual allocations stay bounded.
+The ordinary-array fallback preserves the ES3 host path. This scratch storage
+is not runtime object storage and does not alter guest enumeration semantics.
+Rewriting uses WordBuffer.appendKnownRange for unchanged instruction words,
+avoiding an ordinary temporary array per instruction while retaining bulk
+typed-array copying for packed inputs. Rewritten branches, handler targets and
+source locations still follow the same old-PC to new-PC mapping.
+
 [`verifier.js`](../verifier.js) validates compiler products before execution
 or adoption. Runtime registration then materializes a traced program graph.
 This is not the same as keeping the AST alive. Compact bytecode, constant
