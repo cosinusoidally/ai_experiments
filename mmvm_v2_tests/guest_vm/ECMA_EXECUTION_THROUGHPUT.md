@@ -137,3 +137,42 @@ Partition 1 and the huge JSON case still time out under the unchanged default
 watchdog. No new ECMA passes are established. The accepted complete matrix
 remains the contract-153 1090/239 result until a fresh full comparison.
 GC, cross-host/self-build and whole-suite checks follow serially.
+
+### Committed checkpoint build identity
+
+Checkpoint f202fa4 produces bit-identical snapshots from all three build hosts:
+
+- Node: **5.94 s / 320512 KiB** peak RSS.
+- Native js_min: **98.46 s / 398896 KiB** peak RSS.
+- Genuine standalone self-build: **81.88 s / 400656 KiB** peak RSS.
+
+All three files compare byte for byte. Their SHA-256 is
+795e17e11c0c7525a8c25140623e7088a20ec6555295022b78657ca6461d4f77.
+These are single-run observations, not a controlled speedup comparison.
+The final checkpoint's full UTC ECMA run completes in **490.85 s /
+381348 KiB**, with **1090 pass / 239 fail (20 timeouts) / four configured
+skips / zero unrun**. Comparing every filename against the accepted
+handler_packing_blocking_2026_12_04 matrix column finds **zero status changes**.
+That existing column therefore also describes this checkpoint, without adding
+another identical 1333-row column. Dictionary partitions 7/8 take **8055.160 /
+9643.671 ms**; 1–6 still time out. Compared with the previous recorded
+506.55-second run, this is a modest single-run difference, not an established
+large throughput gain. Peak RSS is higher than that particular 341412-KiB run
+but matches the other recent 381-MiB baseline observations; no memory reduction
+is claimed.
+
+Full final-source Test262 passes **3292/3292**, zero failures/timeouts/unrun,
+exit zero, **395.26 s / 303184 KiB**. Harness time is 394649.726 ms and summed
+test time 369269.744 ms. The four heavy lexical cases take 69.4–78.2 seconds;
+the earlier boundary candidate took 58.9–63.3 seconds. This apparent slowdown
+requires a retained-image control under current conditions; it is not accepted
+as an unavoidable cost of the cleanup. An adjacent comparison of
+S7.8.5_A1.1_T2 gives retained baseline **66214.689 ms** versus checkpoint
+**64848.524 ms**, both passing (process 81.67/80.52 s, peak RSS
+179460/179576 KiB). It does not reproduce the whole-run slowdown. Neither a
+universal speedup nor an isolated regression is inferred from these samples.
+
+Bounded structural GC passes **30 audits / 164187 edges**, including 254
+property-index and 57 binding-index audits, 86 embedding collections, and an
+8-MiB guest-heap cap. Process **39.17 s / 177280 KiB**, exit zero. Maximum
+observed guest bump is 524008 bytes. Application/Octane checks remain pending.

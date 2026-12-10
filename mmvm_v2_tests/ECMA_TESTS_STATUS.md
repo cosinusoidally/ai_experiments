@@ -10,10 +10,14 @@
   conversion allocations. See [the work log](guest_vm/ECMA_EXECUTION_THROUGHPUT.md).
 - Node and native js_min core both pass 15 programs / 324 assertions, and
   standalone language plus 12-file/908-assertion JSON integration pass.
-- Default-watchdog focused dictionary partitions 7/8 remain passes;
-  partition 1 and the huge JSON case remain timeouts. **No new ECMA passes
-  or complete contract-154 pass-set/performance acceptance are claimed.**
-  The full accepted matrix below remains unchanged pending serial validation.
+- Full UTC executable run: **1090 pass / 239 fail (20 timeouts) / four skips /
+  zero unrun**, **490.85 s / 381348 KiB**. Every filename retains its previous
+  status; the existing handler_packing_blocking_2026_12_04 matrix column also
+  represents this checkpoint. **No new ECMA passes are claimed.** Dictionary
+  7/8 remain passes at 8055.160/9643.671 ms; 1–6 and huge JSON still time out.
+- Node, js_min and genuine self-hosted snapshot builds are byte-identical.
+  Final Test262, structural GC and application validation are still pending;
+  the full ECMA result alone is not acceptance for those other workloads.
 
 ### Handler-local packing and blocking supervisor, 2026-12-04
 

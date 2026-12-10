@@ -1,5 +1,21 @@
 # Test262 status
 
+2026-12-10, f202fa4 (native contract 154), full Linux executable:
+
+- **3292/3292 pass**, zero failures/timeouts/unrun; exit zero. This is the
+  complete imported manifest (chapters 06, 07, 09–13), not every ES5 built-in
+  test ever published. Harness, corpus and variant policy are unchanged.
+- **395.26 s / 303184 KiB**; harness 394649.726 ms, summed tests 369269.744 ms.
+  The four heavy lexical tests take 69417.030, 75850.598, 78228.500 and
+  76216.381 ms. This is slower than the earlier boundary candidate's 322.52 s;
+  an adjacent retained-image control takes 66214.689 ms for S7.8.5_A1.1_T2
+  versus checkpoint 64848.524 ms, both passing. That comparison does not
+  reproduce a slowdown; whole-suite observations remain recorded rather than
+  relabeled as a speedup or an isolated code regression.
+- Full ECMA retains every previous per-file outcome; three-host snapshot
+  identity and bounded structural GC checks pass. Application/Octane checks
+  remain pending. See guest_vm/ECMA_EXECUTION_THROUGHPUT.md for exact scope.
+
 2026-12-04, fresh cscript-produced Windows executable, handler packing:
 
 - Full Wine run: **3292/3292 pass**, zero failures/timeouts/unrun; confirmed
