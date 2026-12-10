@@ -67,11 +67,18 @@ Receipts: artifacts/final154-cscript-build.{log,result.json,memory.jsonl} and
 the captured process mappings. Memory is for the actual Microsoft cscript
 process, not the Wine launcher or the entire desktop.
 
-Independent cscript/Node PE packaging is IN PROGRESS.
+Independent cscript/Node PE packaging PASS. cscript packages its own fresh
+snapshot; Node separately packages the Node reference. The executables compare
+byte for byte (**8253440 bytes**), SHA-256
+4fecbf92b0380bc7190fbab201d9902208755fc03c107849a3b9dac68e79b4b2.
+Cscript packaging takes **46.750 seconds**, actual process peak RSS
+**59060 KiB**, zero process/mapped swap, exit zero. The cscript-produced PE
+runs hello.js in Wine and exits zero with the expected greeting.
+Receipts: artifacts/final154-cscript-package.* and final154-win32-hello.log.
 
 ## Clean mishmashvm bootstraps
 
-PENDING on Linux and Win32. Run the unmodified bootstrap.sh/bootstrap.bat in
+IN PROGRESS on Linux; PENDING on Win32. Run the unmodified bootstrap.sh/bootstrap.bat in
 the original checkout, not a copied workspace. The existing supervisor moves
 the eight known generated outputs into recoverable before/ receipts before
 each run. It checks all ordinary and .new object hashes against the established
