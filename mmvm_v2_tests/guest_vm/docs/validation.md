@@ -20,8 +20,14 @@ observation, while an adjacent retained-image control shows no self-hosted
 build slowdown. See the work log rather than treating this as a universal
 performance or complete ECMA parity claim.
 
-The Windows/cscript/mishmashvm gates below are the earlier completed checkpoint;
-they have not been rerun for this Linux follow-up. Do not relabel them as fresh.
+The requested fresh follow-up is now complete in
+[FULL_VALIDATION_2026-12-10.md](../../FULL_VALIDATION_2026-12-10.md): all fifteen
+full-stock Octane groups pass on 5dcb43b, a fresh Microsoft cscript snapshot
+matches Node/js_min/genuine self-hosting byte for byte, independently packaged
+Win32 executables match, and clean Linux/Win32 mishmashvm bootstraps match all
+eight reference objects. The original Windows shell is restored/hash-verified.
+The Wine Test262/ECMA/SDL gates below remain the earlier completed checkpoint;
+they were not repeated in this follow-up and must not be relabeled as fresh.
 
 ## Completed cross-platform checkpoint, 2026-12-04
 

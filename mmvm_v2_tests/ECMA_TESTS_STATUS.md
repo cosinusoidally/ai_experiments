@@ -20,7 +20,10 @@
   identity and 22/22 bounded demo/server outcomes also pass. Post-fix structural
   GC and all fifteen quick Octane groups pass. A stock PdfJS confirmation
   scores 998 at 123772 KiB RSS, restoring baseline memory. The complete stock
-  table in the work log belongs to f202fa4, not these quick runs. See that log for
+  table in the throughput work log belongs to f202fa4, not these quick runs.
+  A subsequent **fresh 15/15 full-stock sweep on 5dcb43b**, cscript build identity
+  and Linux/Win32 mishmashvm bootstrap passes are recorded separately in
+  [FULL_VALIDATION_2026-12-10.md](FULL_VALIDATION_2026-12-10.md). See those logs for
   timing/RSS comparisons and the unchanged accepted matrix. The ECMA throughput
   objective is not complete.
 

@@ -318,8 +318,13 @@ Octane correctness gates continue serially.
 
 All generated images, benchmark logs and profiling samples remain ignored in
 artifacts/. No demo/external corpus/C source changes, threads, downloads or
-native-shell rebuilds were used. Windows/cscript/mishmashvm checks were not
-repeated for this Linux compiler follow-up; their older receipts remain older.
+native-shell rebuilds were used. The initial Linux working point did not repeat
+Windows/cscript/mishmashvm checks. The subsequently requested fresh validation
+is now complete in [FULL_VALIDATION_2026-12-10.md](../FULL_VALIDATION_2026-12-10.md):
+all fifteen full-stock Octane groups pass on the fixed image, cscript snapshot
+and PE identity pass, and clean Linux/Win32 mishmashvm bootstraps match all
+eight reference objects. Original Windows shell restoration is hash-verified.
+Older Wine Test262/ECMA/SDL receipts remain older, not newly rerun results.
 
 **The ECMA throughput objective is not complete.** No new passes are claimed;
 the accepted full matrix is still 1090/239, and the latest full candidate is
