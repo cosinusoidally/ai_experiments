@@ -1,0 +1,69 @@
+# Compiler-storage follow-up: full stock and cross-platform validation
+
+Implementation: 5dcb43b, native contract 154. Source unchanged during these
+runs. This report covers the requested fresh full-stock Octane sweep,
+Microsoft cscript source build and clean Linux/Win32 mishmashvm bootstraps.
+Status: IN PROGRESS. Pending jobs are not passes.
+
+Heavy jobs run serially. Builds use default optimization and heap settings.
+The existing js_min binary is used with LD_LIBRARY_PATH; it is not rebuilt.
+No demo, external benchmark, mishmashvm source or C source changes are planned.
+Generated snapshots, executables, logs and recoverable backups remain ignored
+under artifacts/. The existing Wine prefix is used, not an XP/KVM test.
+
+## Snapshot reference
+
+The final-source Node, js_min and genuine self-hosted builds already compare
+byte for byte: 8208512 bytes, SHA-256
+1c167333f0eea6085840ae83113ed1fc10c137d2388b4077074781d1829d2831.
+The fresh cscript build must match these files, not an older checkpoint.
+Independent Node/cscript PE packaging must also compare byte for byte.
+
+## Full stock Octane
+
+PASS, **15/15 groups**, each exit zero. Every group runs once in its own fresh standalone executable
+process, with stock iterations/warmup and correctness checks, not --quick.
+GNU time records elapsed, peak RSS and exit code. A failed process stops the
+sweep for investigation. Receipts: artifacts/final154-stock-GROUP.log.
+
+| Group | Stock score | Seconds | Peak RSS KiB | Result |
+| --- | ---: | ---: | ---: | --- |
+| Richards | 90.7 | 3.32 | 23936 | PASS |
+| DeltaBlue | 88.7 | 4.49 | 58880 | PASS |
+| Crypto | 170 | 26.49 | 42112 | PASS |
+| RayTrace | 225 | 12.21 | 58880 | PASS |
+| EarleyBoyer | 457 | 26.45 | 58752 | PASS |
+| Splay | 668 | 4.02 | 382848 | PASS |
+| NavierStokes | 267 | 10.30 | 28032 | PASS |
+| PdfJS | 1056 | 19.10 | 123708 | PASS |
+| Mandreel | 338 | 119.95 | 575064 | PASS |
+| Gameboy | 912 | 15.19 | 83712 | PASS |
+| CodeLoad | 104 | 28.74 | 83584 | PASS |
+| Box2D | 420 | 13.90 | 58880 | PASS |
+| zlib | 588 | 260.17 | 60160 | PASS |
+| Typescript | 1548 | 92.62 | 383140 | PASS |
+| RegExp | 3.45 | 477.05 | 59008 | PASS |
+
+These are per-group stock scores, not an invented combined score across
+processes. No group is omitted. RegExp and zlib account for most elapsed time.
+
+## Microsoft cscript build and packaging
+
+IN PROGRESS. The supplied host reports Microsoft Windows Script Host 5.7.
+Measure the actual cscript
+process's resident high-water mark and swap, and stop on memory pressure.
+Compare the fresh snapshot and independently generated PE with the reference
+builds before treating either as accepted.
+
+## Clean mishmashvm bootstraps
+
+PENDING on Linux and Win32. Run the unmodified bootstrap.sh/bootstrap.bat in
+the original checkout, not a copied workspace. The existing supervisor moves
+the eight known generated outputs into recoverable before/ receipts before
+each run. It checks all ordinary and .new object hashes against the established
+manifest. Preserve compiler inputs. Stop on hash disagreement. The Windows
+shell substitution must be restored and its original hash verified afterward.
+
+This validation does not change the ECMA status: no new ECMA passes have been
+claimed. See ECMA_TESTS_STATUS.md and guest_vm/ECMA_EXECUTION_THROUGHPUT.md for
+the separate full-run watchdog loss and retained-image controls.
