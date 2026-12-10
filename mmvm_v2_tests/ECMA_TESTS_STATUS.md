@@ -16,8 +16,10 @@
   represents this checkpoint. **No new ECMA passes are claimed.** Dictionary
   7/8 remain passes at 8055.160/9643.671 ms; 1–6 and huge JSON still time out.
 - Node, js_min and genuine self-hosted snapshot builds are byte-identical.
-  Final Test262, structural GC and application validation are still pending;
-  the full ECMA result alone is not acceptance for those other workloads.
+  Full Test262 passes 3292/3292. Structural GC passes, as do 14/14 integration
+  and 22/22 bounded demo/server outcomes across loader/executable paths.
+  Packaging snapshots are absent during the executable phases. Full-stock
+  Octane validation is still in progress; this is not a long demo soak.
 
 ### Handler-local packing and blocking supervisor, 2026-12-04
 

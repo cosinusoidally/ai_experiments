@@ -175,4 +175,17 @@ universal speedup nor an isolated regression is inferred from these samples.
 Bounded structural GC passes **30 audits / 164187 edges**, including 254
 property-index and 57 binding-index audits, 86 embedding collections, and an
 8-MiB guest-heap cap. Process **39.17 s / 177280 KiB**, exit zero. Maximum
-observed guest bump is 524008 bytes. Application/Octane checks remain pending.
+observed guest bump is 524008 bytes.
+
+The existing bounded application matrix passes **22/22 outcomes**: Demo1–8,
+net.js, node_web.js and node_hello.js through both the snapshot loader and the
+freestanding executable. Demo8 exercises garage and free-drive autopilot;
+servers check text/binary GET, HEAD, index/listing, redirects and errors as
+applicable. The separate integration-program matrix passes **14/14 outcomes**
+(seven programs through both launchers): structural GC, raw FFI, self-hosted
+frontend, net.js compilation, native dependency graph, Demo8 I/O and context
+multiplexing. Each matrix deletes its disposable packaging snapshot before
+the executable phase and verifies unchanged executable bytes. These are
+bounded acceptance runs, not long stability soaks or visual/performance proofs.
+Receipts are artifacts/ecma154-{programs,apps}/results.json and per-job logs.
+Full-stock Octane validation remains in progress, serially in fresh processes.
