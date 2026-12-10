@@ -78,12 +78,25 @@ Receipts: artifacts/final154-cscript-package.* and final154-win32-hello.log.
 
 ## Clean mishmashvm bootstraps
 
-IN PROGRESS on Linux; PENDING on Win32. Run the unmodified bootstrap.sh/bootstrap.bat in
+Linux PASS; Win32 IN PROGRESS. Run the unmodified bootstrap.sh/bootstrap.bat in
 the original checkout, not a copied workspace. The existing supervisor moves
 the eight known generated outputs into recoverable before/ receipts before
 each run. It checks all ordinary and .new object hashes against the established
 manifest. Preserve compiler inputs. Stop on hash disagreement. The Windows
 shell substitution must be restored and its original hash verified afterward.
+
+Linux completes in **241.941 seconds** (outer process 242.05 seconds), exit
+zero. GNU time over the process tree records **281608 KiB** peak RSS. Default
+512-MiB guest maximum, no heap enlargement. All eight ordinary/.new generated
+outputs match the established SHA-256 manifest. The tracked mishmashvm
+worktree remains unchanged. Receipts: artifacts/final154-mishmash-linux/ and
+its monitor/time siblings. The previous outputs are recoverable under before/.
+
+The Windows run uses the **fresh cscript-produced PE**, not an older executable.
+The original jsshell/js.exe SHA-256 before substitution is
+3222fb8bb907f4c04d6e25d57aca0253ab47b27f17314a81d4b85906b11c5a3c.
+It is moved aside, with an EXIT restoration trap; restoration is verified
+explicitly after the bootstrap. No supplied DLL or application source changes.
 
 This validation does not change the ECMA status: no new ECMA passes have been
 claimed. See ECMA_TESTS_STATUS.md and guest_vm/ECMA_EXECUTION_THROUGHPUT.md for
