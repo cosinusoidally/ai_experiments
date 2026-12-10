@@ -1,5 +1,30 @@
 # Validation scope and current limitations
 
+## Linux throughput follow-up, 2026-12-10
+
+Native contract 154, implementation f202fa4 and compiler-scratch follow-up
+5dcb43b: [current measurements and controls](../ECMA_EXECUTION_THROUGHPUT.md).
+The f202fa4 full run preserves all 1090 ECMA passes and all fifteen stock
+Octane groups pass. The follow-up restores baseline PdfJS memory after an
+analysis-storage regression; Node/js_min core, 3292/3292 Test262, cross-host
+and genuine self-build byte identity, and 22/22 bounded application outcomes
+pass. Its fresh full ECMA run has one watchdog loss (dictionary partition 8),
+also seen in an adjacent retained-image control; the fixed image then passes
+the focused ordinary-watchdog run. That full run remains **unaccepted**, not
+silently substituted for the 1090-pass matrix. No new ECMA pass is claimed.
+Post-fix structural GC and all fifteen quick Octane groups pass; stock PdfJS
+confirms restored RSS (123772 KiB, score 998). The preceding complete stock
+timings belong to f202fa4, not the follow-up's quick correctness runs. Build
+memory falls substantially; js_min elapsed is higher than the older unpaired
+observation, while an adjacent retained-image control shows no self-hosted
+build slowdown. See the work log rather than treating this as a universal
+performance or complete ECMA parity claim.
+
+The Windows/cscript/mishmashvm gates below are the earlier completed checkpoint;
+they have not been rerun for this Linux follow-up. Do not relabel them as fresh.
+
+## Completed cross-platform checkpoint, 2026-12-04
+
 This is the reading guide to the **completed 2026-12-04 checkpoint**, not a new
 test run performed for this documentation update. Implementation: `0ca023f`,
 native contract 153; final report: `729f6c5`. Full receipts, timing caveats and

@@ -11,7 +11,10 @@
 - Node core and fixed-work PdfJS pass; PdfJS scratch RSS is back to baseline.
   Full ECMA has one watchdog loss, with adjacent retained-image failure and
   candidate focused pass; that raw full run remains unaccepted. Post-fix
-  native core/build/application checks are still in progress. See
+  native core/build identity/application checks also pass. Post-fix structural
+  GC and all fifteen quick Octane groups pass; a stock PdfJS confirmation
+  restores baseline RSS. No new ECMA passes or full-run parity acceptance is
+  claimed for the marginal watchdog result. See
   guest_vm/ECMA_EXECUTION_THROUGHPUT.md.
 
 2026-12-10, f202fa4 (native contract 154), full Linux executable:

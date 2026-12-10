@@ -16,8 +16,13 @@
   the ordinary watchdog. Keep all observations, not just the passing rerun.
 - No new ECMA pass is claimed. The accepted matrix remains the complete
   f202fa4 result below. Post-fix Test262 passes 3292/3292, zero failures or
-  timeouts, 355.57 s / 303352 KiB; native-core/build/application checks remain
-  pending.
+  timeouts, 355.57 s / 303352 KiB. Native js_min core, four-way snapshot byte
+  identity and 22/22 bounded demo/server outcomes also pass. Post-fix structural
+  GC and all fifteen quick Octane groups pass. A stock PdfJS confirmation
+  scores 998 at 123772 KiB RSS, restoring baseline memory. The complete stock
+  table in the work log belongs to f202fa4, not these quick runs. See that log for
+  timing/RSS comparisons and the unchanged accepted matrix. The ECMA throughput
+  objective is not complete.
 
 ### Throughput working point, 2026-12-10 (contract 154)
 

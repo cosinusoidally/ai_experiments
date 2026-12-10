@@ -273,4 +273,59 @@ isolate a new code slowdown, but demonstrates the inadequate performance
 margin. No additional ECMA passes or robust margin claim is made. Full
 Test262 now passes **3292/3292**, zero failures/timeouts/unrun, exit zero,
 **355.57 s / 303352 KiB** (harness 354997.379 ms, tests 334875.031 ms).
-Remaining native-core/build/application checks are still pending.
+The following receipts complete native-core/build validation; remaining
+application/GC/Octane gates are tracked separately below.
+
+Post-fix native js_min core also passes **15 programs / 324 assertions** and
+all existing checks, **291.16 s / 292180 KiB**, exit zero (preceding single
+observation 277.03 s / 281036 KiB). Final-source build receipts:
+
+- Node: **5.35 s / 320592 KiB**.
+- Native js_min: **108.48 s / 286728 KiB** (preceding 98.46 s / 398896 KiB).
+- Genuine standalone self-build: **87.04 s / 275064 KiB** (preceding
+  81.88 s / 400656 KiB).
+- Adjacent retained f202fa4 executable building the same current sources:
+  **91.18 s / 274816 KiB**. Its output is also byte-identical. This controlled
+  runtime comparison does not show a self-hosted build slowdown; it does not
+  establish a paired js_min timing result. Retain the higher observed js_min
+  elapsed time rather than claiming no possible CPU tradeoff.
+
+All four snapshots compare byte for byte, SHA-256
+1c167333f0eea6085840ae83113ed1fc10c137d2388b4077074781d1829d2831.
+The complete **820597-byte native code region is identical** to f202fa4;
+this follow-up changes compiler scratch representation, not the native kernel.
+Post-fix applications pass **22/22 outcomes** through snapshot loader and
+source-snapshot-absent executable, including Demo8 garage/autodrive and all
+three HTTP servers. This is bounded acceptance, not a long soak. GC and
+Octane correctness gates continue serially.
+
+### Final follow-up receipts and remaining work
+
+- Structural GC: **30 audits / 164187 edges**, 254 property-index and 57
+  binding-index audits, 86 embedding collections, maximum guest bump 524008
+  bytes against the 8-MiB cap. **42.63 s / 177408 KiB**, exit zero.
+- All **15/15 Octane groups pass post-fix quick correctness**, individually
+  in fresh serial processes. Mandreel uses **575028 KiB**, essentially the
+  previous observed peak. No quick score is reported. The earlier complete
+  stock table above remains specifically the f202fa4 run.
+- A post-fix **stock PdfJS** confirmation passes with **score 998**,
+  mean **1014245.166015625 us**, **20.19 s / 123772 KiB**, exit zero.
+  Adjacent retained baseline was score 887 / 124968 KiB; the intermediate
+  regressed candidate was score 1009 / 180724 KiB. Thus the compiler-storage
+  fix restores stock as well as fixed-work memory without losing the runtime
+  improvement observed in these samples. Do not extrapolate one benchmark
+  into a universal speedup.
+
+All generated images, benchmark logs and profiling samples remain ignored in
+artifacts/. No demo/external corpus/C source changes, threads, downloads or
+native-shell rebuilds were used. Windows/cscript/mishmashvm checks were not
+repeated for this Linux compiler follow-up; their older receipts remain older.
+
+**The ECMA throughput objective is not complete.** No new passes are claimed;
+the accepted full matrix is still 1090/239, and the latest full candidate is
+1089/240 with the single marginal watchdog case and controls recorded above.
+Further work must improve general interpreter call/property/dispatch cost,
+not increase the watchdog, hide failed runs or add corpus-specific behavior.
+Compiler metadata compaction fixes a real memory regression and compilation
+churn, but cannot by itself remove the roughly 176-million-instruction cost
+of the first dictionary partition. No tests remain running for this checkpoint.
