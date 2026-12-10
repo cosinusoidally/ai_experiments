@@ -2,6 +2,19 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### Throughput working point, 2026-12-10 (contract 154)
+
+- Shared basic-block layout, compact intrinsic call-policy metadata, direct
+  String-handler dispatch and separate character access are implemented.
+  JSON parsing avoids unnecessary keyword slices and exact-integer token
+  conversion allocations. See [the work log](guest_vm/ECMA_EXECUTION_THROUGHPUT.md).
+- Node and native js_min core both pass 15 programs / 324 assertions, and
+  standalone language plus 12-file/908-assertion JSON integration pass.
+- Default-watchdog focused dictionary partitions 7/8 remain passes;
+  partition 1 and the huge JSON case remain timeouts. **No new ECMA passes
+  or complete contract-154 pass-set/performance acceptance are claimed.**
+  The full accepted matrix below remains unchanged pending serial validation.
+
 ### Handler-local packing and blocking supervisor, 2026-12-04
 
 - Full source-absent executable: **1090 pass / 239 fail (20 timeouts) /

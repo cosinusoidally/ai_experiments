@@ -13,6 +13,10 @@
      * are guest-heap values and none of these operations crosses to a host. */
     var objectClass = Object.prototype.toString;
     var booleanValue = Boolean.prototype.valueOf;
+    /* Decimal accumulation is exact within the consecutive binary64 integer
+     * range. Larger integers, fractions and exponents retain full conversion
+     * from the original token, never from a rounded intermediate value. */
+    var MAX_EXACT_JSON_INTEGER = 9007199254740991;
     var ordinaryValues = {
         toString: function (value) { return String(value); },
         toNumber: function (value) { return Number(value); },
@@ -169,31 +173,44 @@
             fail();
         }
         function decimalDigitAt(index) {
-            if (index >= text.length) return false;
+            if (index >= text.length) return -1;
             var code = text.charCodeAt(index);
-            return code >= 48 && code <= 57;
+            return code >= 48 && code <= 57 ? code - 48 : -1;
         }
         function numberValue() {
             var start = position;
-            if (text.charAt(position) === "-") position++;
+            var negative = text.charAt(position) === "-";
+            var integer = 0, exactInteger = true, integerOnly = true;
+            if (negative) position++;
             if (text.charAt(position) === "0") position++;
             else {
-                if (!decimalDigitAt(position)) fail();
-                while (decimalDigitAt(position)) position++;
+                var digit = decimalDigitAt(position);
+                if (digit < 0) fail();
+                while (digit >= 0) {
+                    if (exactInteger) {
+                        integer = integer * 10 + digit;
+                        exactInteger = integer <= MAX_EXACT_JSON_INTEGER;
+                    }
+                    position++;
+                    digit = decimalDigitAt(position);
+                }
             }
             if (text.charAt(position) === ".") {
+                integerOnly = false;
                 position++;
-                if (!decimalDigitAt(position)) fail();
-                while (decimalDigitAt(position)) position++;
+                if (decimalDigitAt(position) < 0) fail();
+                while (decimalDigitAt(position) >= 0) position++;
             }
             var exponent = text.charAt(position);
             if (exponent === "e" || exponent === "E") {
+                integerOnly = false;
                 position++;
                 var sign = text.charAt(position);
                 if (sign === "+" || sign === "-") position++;
-                if (!decimalDigitAt(position)) fail();
-                while (decimalDigitAt(position)) position++;
+                if (decimalDigitAt(position) < 0) fail();
+                while (decimalDigitAt(position) >= 0) position++;
             }
+            if (integerOnly && exactInteger) return negative ? -integer : integer;
             return Number(text.substring(start, position));
         }
         function value() {
@@ -203,14 +220,14 @@
             if (character === "[") {
                 position++;
                 var array = support.values.makeArray();
+                var arrayIndex = 0;
                 space();
                 if (text.charAt(position) === "]") {
                     position++;
                     return array;
                 }
                 while (true) {
-                    support.values.arraySet(array,
-                        support.values.arrayLength(array), value());
+                    support.values.arraySet(array, arrayIndex++, value());
                     space();
                     character = text.charAt(position++);
                     if (character === "]") return array;
@@ -238,15 +255,15 @@
                     if (character !== ",") fail();
                 }
             }
-            if (text.substring(position, position + 4) === "true") {
+            if (character === "t" && text.substring(position, position + 4) === "true") {
                 position += 4;
                 return true;
             }
-            if (text.substring(position, position + 5) === "false") {
+            if (character === "f" && text.substring(position, position + 5) === "false") {
                 position += 5;
                 return false;
             }
-            if (text.substring(position, position + 4) === "null") {
+            if (character === "n" && text.substring(position, position + 4) === "null") {
                 position += 4;
                 return null;
             }

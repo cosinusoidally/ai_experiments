@@ -43,6 +43,7 @@
     }
 
     var HeapSizePolicy = HeapRecords.HeapSizePolicy;
+    var IntrinsicCallLayout = NativeIntrinsics.CallMetadata;
 
     /* Runs before the anonymous heap exists. Inspect only shell options;
      * neither script arguments nor -e/-f operands are VM configuration. */
@@ -330,9 +331,9 @@
     RuntimeSupportLayout.BYTE_OFFSET_KEY = RuntimeSupportLayout.COUNT++;
     var RUNTIME_SUPPORT_BYTE_LENGTH_KEY = RuntimeSupportLayout.BYTE_LENGTH_KEY;
     var RUNTIME_SUPPORT_BYTE_OFFSET_KEY = RuntimeSupportLayout.BYTE_OFFSET_KEY;
-    RuntimeSupportLayout.MINIMUM_INTRINSIC_ARGUMENTS = RuntimeSupportLayout.COUNT++;
-    var RUNTIME_SUPPORT_MINIMUM_INTRINSIC_ARGUMENTS =
-        RuntimeSupportLayout.MINIMUM_INTRINSIC_ARGUMENTS;
+    RuntimeSupportLayout.INTRINSIC_CALL_METADATA = RuntimeSupportLayout.COUNT++;
+    var RUNTIME_SUPPORT_INTRINSIC_CALL_METADATA =
+        RuntimeSupportLayout.INTRINSIC_CALL_METADATA;
     RuntimeSupportLayout.DESCRIPTOR_KEYS_BASE = RuntimeSupportLayout.COUNT;
     RuntimeSupportLayout.COUNT += ObjectOperationKernels.descriptorFieldNames.length;
     RuntimeSupportLayout.WRITE_NO_SETTER_MESSAGE = RuntimeSupportLayout.COUNT++;
@@ -6711,11 +6712,12 @@
             setEngineCallRejectReason(
                 heapBase, state, CALL_REJECT_INTRINSIC_CALL_FORM);
         }
+        var intrinsicCallMetadata = 0;
         if (intrinsicCallValid === 1) {
-            var minimumArguments = valueCellReference(0, vectorCellAddress(
-                heapBase, stringSupport, RuntimeSupportLayout.MINIMUM_INTRINSIC_ARGUMENTS));
-            var requiredIntrinsicArguments = valueCellInt32(0, vectorCellAddress(
-                heapBase, minimumArguments, intrinsicId));
+            var callMetadataTable = valueCellReference(0, vectorCellAddress(
+                heapBase, stringSupport, RuntimeSupportLayout.INTRINSIC_CALL_METADATA));
+            intrinsicCallMetadata = integerVectorValue(heapBase, callMetadataTable, intrinsicId);
+            var requiredIntrinsicArguments = intrinsicCallMetadata & IntrinsicCallLayout.MINIMUM_MASK;
             if (intrinsicArgumentCount < requiredIntrinsicArguments) {
                 if (enterGuestBuiltinKernel(heapBase, state, frame, intrinsicFunction,
                         callTargetIndex, currentContext, stringSupport, arrayPrototype,
@@ -6734,6 +6736,24 @@
         var intrinsicTarget = registerAddress +
             callTargetIndex * RecordLayout.VALUE_CELL_BYTES;
         if (explicitTargetCell !== 0) intrinsicTarget = explicitTargetCell;
+        /* Select the handler family once after call forwarding and arity
+         * validation. String calls must not walk object/math/array dispatch
+         * or enter an array handler merely to discover it is inapplicable. */
+        if ((intrinsicCallMetadata >>> IntrinsicCallLayout.FAMILY_SHIFT) ===
+                IntrinsicCallLayout.STRING) {
+            var stringResult = stringIntrinsicKernel(
+                heapBase, state, intrinsicTarget, registerAddress,
+                intrinsicArgumentsVector, intrinsicArgumentCount,
+                stringSupport, arrayPrototype, bytecodeAddress, pc,
+                intrinsicId, platformServices, callReceiverIndex);
+            if (stringResult !== 0) return stringResult;
+            if (enterGuestBuiltinKernel(heapBase, state, frame, intrinsicFunction,
+                    callTargetIndex, currentContext, stringSupport, arrayPrototype,
+                    bytecodeAddress, registerAddress, pc, callReceiverIndex,
+                    intrinsicArgumentsVector) === 1) return INTRINSIC_RESULT_FRAME_ENTERED;
+            return unsupportedDiagnosticExitKernel(
+                heapBase, state, frame, pc, opcode, instructions);
+        }
         var intrinsicHandled = 0;
         if (intrinsicId === NativeIntrinsics.OBJECT_GET_PROTOTYPE_OF) {
             var prototypeSource = programArgumentCellKernel(heapBase, intrinsicArgumentsVector, registerAddress, 0);
@@ -7652,45 +7672,6 @@
                 intrinsicArgumentsVector, stringSupport,
                 bytecodeAddress, pc, callReceiverIndex);
             if (intrinsicHandled === 0) {
-                return unsupportedDiagnosticExitKernel(
-                    heapBase, state, frame, pc, opcode, instructions);
-            }
-        }
-        var isStringIntrinsic = 0;
-        if (intrinsicId === NativeIntrinsics.STRING_INDEX_OF) {
-            isStringIntrinsic = 1;
-        } else if (intrinsicId === NativeIntrinsics.STRING_LAST_INDEX_OF) {
-            isStringIntrinsic = 1;
-        } else if (intrinsicId === NativeIntrinsics.STRING_SPLIT) {
-            isStringIntrinsic = 1;
-        } else if (intrinsicId === NativeIntrinsics.STRING_FROM_CHAR_CODE) {
-            isStringIntrinsic = 1;
-        } else if (intrinsicId === NativeIntrinsics.STRING_SUBSTR) {
-            isStringIntrinsic = 1;
-        } else if (intrinsicId === NativeIntrinsics.STRING_SUBSTRING) {
-            isStringIntrinsic = 1;
-        } else if (intrinsicId === NativeIntrinsics.STRING_CHAR_AT) {
-            isStringIntrinsic = 1;
-        } else if (intrinsicId === NativeIntrinsics.STRING_CHAR_CODE_AT) {
-            isStringIntrinsic = 1;
-        } else if (intrinsicId === NativeIntrinsics.STRING_VALUE_OF) {
-            isStringIntrinsic = 1;
-        } else if (intrinsicId === NativeIntrinsics.STRING_TO_UPPER_CASE) {
-            isStringIntrinsic = 1;
-        } else if (intrinsicId === NativeIntrinsics.STRING_TO_LOWER_CASE) {
-            isStringIntrinsic = 1;
-        }
-        if (isStringIntrinsic === 1) {
-            intrinsicHandled = stringIntrinsicKernel(
-                heapBase, state, intrinsicTarget, registerAddress,
-                intrinsicArgumentsVector, intrinsicArgumentCount,
-                stringSupport, arrayPrototype, bytecodeAddress, pc,
-                intrinsicId, platformServices, callReceiverIndex);
-            if (intrinsicHandled === 0) {
-                if (enterGuestBuiltinKernel(heapBase, state, frame, intrinsicFunction,
-                        callTargetIndex, currentContext, stringSupport, arrayPrototype,
-                        bytecodeAddress, registerAddress, pc, callReceiverIndex,
-                        intrinsicArgumentsVector) === 1) return INTRINSIC_RESULT_FRAME_ENTERED;
                 return unsupportedDiagnosticExitKernel(
                     heapBase, state, frame, pc, opcode, instructions);
             }
@@ -12975,12 +12956,93 @@
         return 0;
     }
 
+    /* Character reads have no reason to traverse search/replace/case/substring
+     * dispatch. Keep integer indexing in integer representation; floating-point
+     * indices require ToInteger bounds, not modulo-2^32 wrapping. */
+    function stringCharacterIntrinsicKernel(heapBase, state, target, registers,
+            argumentsVector, argumentCount, stringSupport, intrinsicId, receiverIndex) {
+        if (receiverIndex < 0) return 0;
+        var receiver = valueCellAddress(0, registers, receiverIndex);
+        if (valueCellTag(0, receiver) !== RecordLayout.VALUE_TAG_REFERENCE) return 0;
+        var source = valueCellReference(0, receiver);
+        if (recordType(heapBase, source) !== RecordLayout.HEAP_TYPE_STRING) {
+            var wrapped = primitiveWrapperValueCellKernel(heapBase, source, stringSupport);
+            if (wrapped === 0) return 0;
+            if (valueCellTag(0, wrapped) !== RecordLayout.VALUE_TAG_REFERENCE) return 0;
+            source = valueCellReference(0, wrapped);
+            if (recordType(heapBase, source) !== RecordLayout.HEAP_TYPE_STRING) return 0;
+        }
+        var length = stringLength(heapBase, source);
+        var index = 0;
+        var outOfRange = 0;
+        if (argumentCount > 0) {
+            var descriptor = vectorCellAddress(heapBase, argumentsVector, 0);
+            var argument = valueCellAddress(0, registers, valueCellInt32(0, descriptor));
+            var tag = valueCellTag(0, argument);
+            if (tag === VALUE_TAG_INT32) index = valueCellInt32(0, argument);
+            else if (tag === VALUE_TAG_DOUBLE) {
+                if (equalF64(loadNumberF64(argument + RecordLayout.VALUE_CELL_LOW, tag),
+                        loadNumberF64(argument + RecordLayout.VALUE_CELL_LOW, tag)) === 0) {
+                    index = 0;
+                } else {
+                    /* Overflow/infinity map to the native invalid-integer
+                     * sentinel, which the range check rejects. Unlike
+                     * ToInt32, this cannot wrap a large index back to zero. */
+                    index = toNativeI32F64(loadNumberF64(
+                        argument + RecordLayout.VALUE_CELL_LOW, tag));
+                }
+            } else return 0;
+        }
+        if (index < 0 || index >= length) outOfRange = 1;
+        if (intrinsicId === NativeIntrinsics.STRING_CHAR_CODE_AT) {
+            if (outOfRange) setValueCellDoubleBits(target, 0, IEEE754_QUIET_NAN_HIGH);
+            else setValueCellInt32(target, stringCharacterCodeUnit(heapBase, source, index) & 65535);
+            return 1;
+        }
+        var supportIndex = STRING_SUPPORT_EMPTY;
+        if (outOfRange === 0) {
+            var code = stringCharacterCodeUnit(heapBase, source, index) & 65535;
+            if (code <= 255) supportIndex = STRING_SUPPORT_ASCII_BASE + code;
+            else {
+                var bytes = (STRING_CHARS + RecordLayout.STRING_CODE_UNIT_BYTES +
+                    RecordLayout.RECORD_ALIGNMENT - 1) & (0 - RecordLayout.RECORD_ALIGNMENT);
+                if (reserveNativeAllocationKernel(heapBase, state, bytes) === 0) return 0;
+                var result = engineHeapBump(heapBase, state);
+                setRecordType(heapBase, result, RecordLayout.HEAP_TYPE_STRING);
+                setRecordSize(heapBase, result, bytes);
+                setRecordMark(heapBase, result, 0);
+                setRecordFlags(heapBase, result, 0);
+                setStringLength(heapBase, result, 1);
+                initializeUnhashedStringKernel(heapBase, result);
+                setStringCharacterByte(heapBase, result, 0, code & 255);
+                setStringCharacterByte(heapBase, result, 1, code >>> 8);
+                var padding = RecordLayout.STRING_CODE_UNIT_BYTES;
+                while (padding < bytes - STRING_CHARS) {
+                    setStringCharacterByte(heapBase, result, padding, 0);
+                    padding = padding + 1;
+                }
+                setEngineHeapBump(heapBase, state, result + bytes);
+                setValueCellReference(target, result);
+                return 1;
+            }
+        }
+        setValueCellReference(target, valueCellReference(0,
+            vectorCellAddress(heapBase, stringSupport, supportIndex)));
+        return 1;
+    }
+
     function stringIntrinsicKernel(heapBase, state, intrinsicTarget,
                                    registerAddress, intrinsicArgumentsVector,
                                    intrinsicArgumentCount, stringSupport,
                                    arrayPrototype, bytecodeAddress, pc,
                                    intrinsicId, platformServices,
                                    callReceiverIndex) {
+        if (intrinsicId === NativeIntrinsics.STRING_CHAR_AT ||
+                intrinsicId === NativeIntrinsics.STRING_CHAR_CODE_AT) {
+            return stringCharacterIntrinsicKernel(heapBase, state, intrinsicTarget,
+                registerAddress, intrinsicArgumentsVector, intrinsicArgumentCount,
+                stringSupport, intrinsicId, callReceiverIndex);
+        }
         var intrinsicHandled = 0;
     var isCaseConversion = 0;
     if (intrinsicId === NativeIntrinsics.STRING_TO_UPPER_CASE) isCaseConversion = 1;
@@ -13739,155 +13801,6 @@
             if (substrResultAddress === 0) return 0;
         }
         setValueCellReference(intrinsicTarget, substrResultAddress);
-        return 1;
-    }
-    }
-    if (intrinsicHandled === 0) {
-    var isCharacterIntrinsic = 0;
-    if (intrinsicId === NativeIntrinsics.STRING_CHAR_AT) {
-        isCharacterIntrinsic = 1;
-    } else if (intrinsicId === NativeIntrinsics.STRING_CHAR_CODE_AT) {
-        isCharacterIntrinsic = 1;
-    }
-    if (isCharacterIntrinsic === 1) {
-        var charAtReceiverIndex = callReceiverIndex;
-        var charAtValid = 1;
-        if (charAtReceiverIndex < 0) charAtValid = 0;
-        var charAtReceiverCell = registerAddress +
-            charAtReceiverIndex * RecordLayout.VALUE_CELL_BYTES;
-        if (load32(charAtReceiverCell) !== RecordLayout.VALUE_TAG_REFERENCE) {
-            charAtValid = 0;
-        }
-        var charAtString = load32(
-            charAtReceiverCell + RecordLayout.VALUE_CELL_LOW);
-        if (charAtValid === 1) {
-            if (recordType(heapBase, charAtString) !== RecordLayout.HEAP_TYPE_STRING) {
-                var charAtWrapperCell = primitiveWrapperValueCellKernel(
-                    heapBase, charAtString, stringSupport);
-                if (charAtWrapperCell === 0) charAtValid = 0;
-                else if (valueCellTag(0, charAtWrapperCell) !==
-                         RecordLayout.VALUE_TAG_REFERENCE) charAtValid = 0;
-                else {
-                    charAtString = valueCellReference(0, charAtWrapperCell);
-                    if (recordType(heapBase, charAtString) !==
-                            RecordLayout.HEAP_TYPE_STRING) charAtValid = 0;
-                }
-            }
-        }
-        var charAtIndex = 0;
-        if (intrinsicArgumentCount > 0) {
-            var charAtRegisterCell = heapBase +
-                intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS;
-            if (load32(charAtRegisterCell) !== VALUE_TAG_INT32) {
-                charAtValid = 0;
-            }
-            var charAtRegister = load32(
-                charAtRegisterCell + RecordLayout.VALUE_CELL_LOW);
-            var charAtIndexCell = registerAddress +
-                charAtRegister * RecordLayout.VALUE_CELL_BYTES;
-            var charAtIndexTag = load32(charAtIndexCell);
-            if (charAtIndexTag !== VALUE_TAG_INT32) {
-                if (charAtIndexTag !== VALUE_TAG_DOUBLE) {
-                    charAtValid = 0;
-                }
-            }
-            if (charAtValid === 1) {
-                if (equalF64(loadNumberF64(
-                    charAtIndexCell + RecordLayout.VALUE_CELL_LOW,
-                    charAtIndexTag), loadNumberF64(
-                    charAtIndexCell + RecordLayout.VALUE_CELL_LOW,
-                    charAtIndexTag)) === 0) {
-                    charAtIndex = 0;
-                } else {
-                    charAtIndex = toInt32F64(loadNumberF64(
-                        charAtIndexCell + RecordLayout.VALUE_CELL_LOW,
-                        charAtIndexTag));
-                }
-            }
-        }
-        var charAtSupportIndex = STRING_SUPPORT_EMPTY;
-        var charAtResultAddress = 0;
-        var charAtInRange = 0;
-        var charAtCode = 0;
-        if (charAtValid === 1) {
-            if (charAtIndex >= 0) {
-                if (charAtIndex < stringLength(
-                    heapBase, charAtString)) {
-                    charAtInRange = 1;
-                    charAtCode = stringCharacterCodeUnit(
-                        heapBase, charAtString, charAtIndex) & 65535;
-                    if (intrinsicId === NativeIntrinsics.STRING_CHAR_AT) {
-                        if (charAtCode > 255) {
-                            var charAtStringBytes =
-                                (STRING_CHARS + 2 + 7) & -8;
-                            if (reserveNativeAllocationKernel(
-                                    heapBase, state,
-                                    charAtStringBytes) === 0) {
-                                charAtValid = 0;
-                                setEngineCallRejectReason(heapBase, state,
-                                    CALL_REJECT_HEAP_SPACE);
-                            }
-                            charAtResultAddress = engineHeapBump(
-                                heapBase, state);
-                            if (charAtResultAddress + charAtStringBytes >
-                                    engineHeapLimit(heapBase, state)) {
-                                charAtValid = 0;
-                                setEngineCallRejectReason(heapBase, state,
-                                    CALL_REJECT_HEAP_SPACE);
-                            } else {
-                                setRecordType(heapBase, charAtResultAddress,
-                                    RecordLayout.HEAP_TYPE_STRING);
-                                setRecordSize(heapBase, charAtResultAddress,
-                                    charAtStringBytes);
-                                setRecordMark(heapBase, charAtResultAddress, 0);
-                                setRecordFlags(heapBase, charAtResultAddress, 0);
-                                setStringLength(heapBase,
-                                    charAtResultAddress, 1);
-                                setStringCharacterByte(heapBase,
-                                    charAtResultAddress, 0,
-                                    charAtCode & 255);
-                                setStringCharacterByte(heapBase,
-                                    charAtResultAddress, 1,
-                                    (charAtCode >>> 8) & 255);
-                                initializeUnhashedStringKernel(heapBase, charAtResultAddress);
-                                setEngineHeapBump(heapBase, state,
-                                    charAtResultAddress + charAtStringBytes);
-                            }
-                        } else charAtSupportIndex =
-                            STRING_SUPPORT_ASCII_BASE + charAtCode;
-                    }
-                }
-            }
-        }
-        if (charAtValid === 0) {
-            return 0;
-        }
-        if (intrinsicId === NativeIntrinsics.STRING_CHAR_CODE_AT) {
-            if (charAtInRange === 1) {
-                store32(intrinsicTarget, VALUE_TAG_INT32);
-                store32(intrinsicTarget + RecordLayout.VALUE_CELL_LOW,
-                        charAtCode);
-                store32(intrinsicTarget + RecordLayout.VALUE_CELL_HIGH, 0);
-            } else {
-                store32(intrinsicTarget, VALUE_TAG_DOUBLE);
-                store32(intrinsicTarget + RecordLayout.VALUE_CELL_LOW, 0);
-                store32(intrinsicTarget + RecordLayout.VALUE_CELL_HIGH,
-                        2146959360);
-            }
-        } else {
-            store32(intrinsicTarget, RecordLayout.VALUE_TAG_REFERENCE);
-            if (charAtResultAddress !== 0) {
-                store32(intrinsicTarget + RecordLayout.VALUE_CELL_LOW,
-                    charAtResultAddress);
-            } else {
-                var charAtResultCell = heapBase + stringSupport +
-                    RecordLayout.VECTOR_CELLS + charAtSupportIndex * RecordLayout.VALUE_CELL_BYTES;
-                store32(intrinsicTarget + RecordLayout.VALUE_CELL_LOW,
-                    load32(charAtResultCell + RecordLayout.VALUE_CELL_LOW));
-            }
-            store32(intrinsicTarget + RecordLayout.VALUE_CELL_HIGH, 0);
-        }
-        store32(intrinsicTarget + RecordLayout.VALUE_CELL_AUX, 0);
         return 1;
     }
     }
@@ -19580,6 +19493,7 @@
             stringKeysEqualKernel: stringKeysEqualKernel,
             equalLengthStringKeysEqualKernel: equalLengthStringKeysEqualKernel,
             stringIntrinsicKernel: stringIntrinsicKernel,
+            stringCharacterIntrinsicKernel: stringCharacterIntrinsicKernel,
             stringConstructorKernel: stringConstructorKernel,
             stringCharacterCodeUnit: stringCharacterCodeUnit,
             stringTreeDepthKernel: stringTreeDepthKernel,
@@ -19792,6 +19706,7 @@
                     DiagnosticLayout: DiagnosticLayout,
                     Bytecode: Bytecode,
                     NativeIntrinsics: NativeIntrinsics,
+                    IntrinsicCallLayout: IntrinsicCallLayout,
                     RuntimeSupportLayout: RuntimeSupportLayout,
                     CollectorLayout: HeapSweeper.kernelNamespaces.CollectorLayout,
                     MarkStatus: HeapSweeper.kernelNamespaces.MarkStatus,
@@ -19977,16 +19892,11 @@
             Bytecode.NAMES.length * BYTECODE_LAYOUT_STRIDE);
         runtime.valueCells.writeReferenceAt(runtime.heapRecords.vectorCell(
             this.stringSupportAddress, RuntimeSupportLayout.BYTECODE_LAYOUT), bytecodeLayout);
-        var minimumArguments = NativeIntrinsics.createMinimumCallArguments();
-        var minimumArgumentTable = runtime.heapRecords.allocateValueVector(minimumArguments.length);
-        for (var intrinsicIndex = 0; intrinsicIndex < minimumArguments.length; intrinsicIndex++) {
-            runtime.valueCells.writePrimitiveAt(runtime.heapRecords.vectorCell(
-                minimumArgumentTable, intrinsicIndex), minimumArguments[intrinsicIndex]);
-        }
-        runtime.heapRecords.setVectorLength(minimumArgumentTable, minimumArguments.length);
+        var callMetadataTable = runtime.heapRecords.allocateIntegerVectorFromValues(
+            NativeIntrinsics.createCallMetadata());
         runtime.valueCells.writeReferenceAt(runtime.heapRecords.vectorCell(
-            this.stringSupportAddress, RuntimeSupportLayout.MINIMUM_INTRINSIC_ARGUMENTS),
-            minimumArgumentTable);
+            this.stringSupportAddress, RuntimeSupportLayout.INTRINSIC_CALL_METADATA),
+            callMetadataTable);
         runtime.valueCells.writeReferenceAt(runtime.heapRecords.vectorCell(
             this.stringSupportAddress, RuntimeSupportLayout.CHAR_AT_KEY),
             runtime.internStringAddress("charAt"));

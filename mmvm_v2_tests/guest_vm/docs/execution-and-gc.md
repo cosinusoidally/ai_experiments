@@ -128,6 +128,20 @@ recover its actual home context, not substitute the caller's context.
 
 ## Calls and built-ins
 
+Native calls validate the callable and call form, follow Call/Apply forwarding,
+then read one program-independent call-policy word indexed by intrinsic ID.
+The INTEGER_VECTOR is traced through the runtime-support vector; its words
+contain minimum arity and a handler-family classification, not references.
+NativeIntrinsics owns the encoding and table construction. String-handler
+operations go directly to their handler after arity validation, rather than
+walking unrelated object/math cases and calling the array handler. This is
+contract 154; older minimum-arity value-vector images are not compatible.
+
+Character reads have a small dedicated helper with a direct tagged-int path.
+Double indices use nonwrapping integer truncation and explicit NaN handling.
+Unsupported observable receiver/index conversions still enter the existing
+guest continuation. No outer JS function implements standalone conversion.
+
 Embedding root discovery has three shared ownership walks in runtime.js:
 visitRuntimeRecordRoots for runtime-owned heap records, visitEmbeddingRoots
 for retain tokens and active embedding stacks, and visitExecutionRoots for

@@ -43,8 +43,8 @@
     }
 
     function optimizeInt32(program) {
-        var code = program.code, boundaries = {}, blocks = [], byPC = {};
-        var pc, opcode, index, block, target, candidate = false;
+        var code = program.code, boundaries, blocks = [], byPC = {};
+        var pc, opcode, index, block, candidate = false;
         var constantRegisters = program.constantRegisters || [], zeroRegisters = {};
         var constants = program.constants, pagedConstants = !!constants.pages;
         var pagedRegisters = !!constantRegisters.pages;
@@ -65,22 +65,11 @@
             }
         }
         if (!candidate) return program;
-        boundaries[0] = true;
-        for (pc = 0; pc < code.length; pc += op.WIDTHS[opcode]) {
-            opcode = code[pc];
-            /* Exception edges and dynamically exposed scopes need a richer
-             * CFG. Leave these functions unchanged rather than guess. */
-            if (opcode === op.PUSH_CATCH || opcode === op.PUSH_CATCH_SCOPE || opcode === op.POP_CATCH ||
-                opcode === op.ENTER_WITH || opcode === op.LEAVE_WITH) return program;
-            if (opcode === op.JUMP || opcode === op.JUMP_IF_FALSE) {
-                target = code[pc + (opcode === op.JUMP ? 1 : 2)];
-                boundaries[target] = true;
-                boundaries[pc + op.WIDTHS[opcode]] = true;
-            } else if (opcode === op.RETURN || opcode === op.THROW ||
-                       opcode === op.INVALID_ASSIGNMENT) {
-                boundaries[pc + op.WIDTHS[opcode]] = true;
-            }
-        }
+        /* Must-analysis still declines handlers until exceptional predecessor
+         * facts are modeled. Local packing/coalescing need only boundaries. */
+        var layout = op.basicBlockLayout(code, false);
+        if (!layout) return program;
+        boundaries = layout.boundaries;
         for (pc = 0; pc < code.length; pc += op.WIDTHS[code[pc]]) {
             if (boundaries[pc]) {
                 if (blocks.length) blocks[blocks.length - 1].end = pc;
@@ -325,7 +314,7 @@
      * if no branch can enter between the two instructions. This is ordinary
      * register coalescing, independent of source names or object shapes. */
     function coalesceCopies(program, bindingRegisterCount) {
-        var code = program.code, targets = {}, occurrences = [], definitions = [];
+        var code = program.code, targets, occurrences = [], definitions = [];
         var constantRegisters = {}, replacements = {}, previous = -1;
         var pc, opcode, index, candidate = false, merged = 0;
         for (pc = 0; pc < code.length; pc += op.WIDTHS[code[pc]]) {
@@ -335,14 +324,15 @@
                      code[pc + 2] >= bindingRegisterCount &&
                      code[previous + 1] === code[pc + 2] &&
                      coalescibleProducer(code[previous])) candidate = true;
-            if (opcode === op.PUSH_CATCH || opcode === op.PUSH_CATCH_SCOPE || opcode === op.POP_CATCH ||
-                opcode === op.ENTER_WITH || opcode === op.LEAVE_WITH) return program;
-            if (opcode === op.JUMP || opcode === op.JUMP_IF_FALSE) {
-                targets[code[pc + (opcode === op.JUMP ? 1 : 2)]] = true;
-            }
             previous = pc;
         }
         if (!candidate) return program;
+        /* No producer/copy pair may cross a branch, handler or scope boundary.
+         * Handler-local pairs have the same single-definition/use proof as
+         * ordinary blocks; no facts propagate along exceptional edges. */
+        var layout = op.basicBlockLayout(code, true);
+        if (!layout) return program;
+        targets = layout.boundaries;
         var preloadedRegisters = program.constantRegisters || [];
         var pagedPreloads = !!preloadedRegisters.pages;
         for (index = 0; index < preloadedRegisters.length; index++) {
@@ -367,8 +357,12 @@
                     temporary >= bindingRegisterCount && !constantRegisters[temporary] &&
                     definitions[temporary] === 1 && occurrences[temporary] === 2 &&
                     /* ToInt32 can invoke user code or throw. Its intermediate
-                     * value must not overwrite an observable named binding. */
-                    (opcode !== op.TO_INT32 || destination >= bindingRegisterCount) &&
+                     * value must not overwrite a named binding, or a private
+                     * value observed by a handler on exceptional completion.
+                     * Handler-aware liveness is needed before enabling this
+                     * coercing transformation in protected functions. */
+                    (opcode !== op.TO_INT32 || (!layout.hasHandlers &&
+                        destination >= bindingRegisterCount)) &&
                     (producerSnapshotsInputs(producer) ||
                      (destination !== code[previous + 2] && destination !== code[previous + 3]))) {
                     var rewritten = replacements[previous] ||

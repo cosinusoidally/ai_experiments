@@ -139,7 +139,8 @@ local-looking change can require a wider ownership or execution refactor.
 7. **Bytecode optimizer control-flow work is incomplete.** Handler-local
    single-definition register packing is implemented. Named, constant and
    cross-block values stay pinned; actual `with` programs remain conservative.
-   A shared full CFG enabling all optimizer passes across exception handlers
+   Block boundaries are shared with adjacent copy coalescing; numeric analysis
+   still declines handlers. A full CFG enabling all passes across handlers
    is a proposed next step, not a landed feature. Do not describe local packing
    as unrestricted optimization of every try/catch/finally program.
 8. **Resource bounds are not RSS caps.** Linear reservation, external backing

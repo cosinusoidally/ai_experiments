@@ -49,6 +49,17 @@ if ("abc"[1] !== "b" || "\u20ac"[0] !== "\u20ac" ||
     "abc"[9] !== undefined) {
     throw new Error("native string index access is incorrect");
 }
+/* Character methods use ToInteger, not modulo-2^32 indexing. Exercise the
+ * integer/float paths and independently allocated non-Latin-1 result too. */
+var standaloneCharacters = "A\u20ac";
+if (standaloneCharacters.charAt(4294967296) !== "" ||
+    standaloneCharacters.charAt(-4294967296) !== "" ||
+    !isNaN(standaloneCharacters.charCodeAt(Infinity)) ||
+    standaloneCharacters.charAt(-0.5) !== "A" ||
+    standaloneCharacters.charAt(1.9) !== "\u20ac" ||
+    standaloneCharacters.charCodeAt(NaN) !== 65) {
+    throw new Error("native character conversion or bounds are incorrect");
+}
 if (typeof Date.now() !== "number") {
     throw new Error("Date.now did not return a number");
 }

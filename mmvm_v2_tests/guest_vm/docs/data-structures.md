@@ -39,7 +39,7 @@ prototype, global binding name or property shape. Changing those public
 properties cannot change `[[Class]]`. `Records.ObjectClassNames` is the
 authoritative native tag-string inventory; the runtime-support vector reserves
 its length dynamically. Adding class tags changes the native interpreter
-contract (currently 153), so old compiled snapshots cannot silently reuse an
+contract (currently 154), so old compiled snapshots cannot silently reuse an
 incompatible support-vector layout.
 
 `Heap` tracks the logical allocation limit, reserved maximum, bump, reusable
@@ -651,6 +651,14 @@ They do not dirty an unused inline shadow span. See
 [runtime memory reduction](MEMORY_REDUCTION.md).
 
 ## Engine and platform records
+
+The runtime-support vector owns an INTEGER_VECTOR of intrinsic call metadata.
+Each word contains minimum arity and a handler-family ID, using the named
+NativeIntrinsics.CallMetadata layout. These words are scalars, not GC edges;
+the containing vector is traced normally. Contract 154 replaces the older
+tagged minimum-arity vector in that slot. The family describes a handler's
+protocol, not merely the public method prefix: constructors and regexp-backed
+replacement do not share the ordinary String-handler entry.
 
 `ENGINE_STATE` holds current frame, exit/result/instruction fields, scratch
 cells, allocator regions and bins, pointer-free property-slot hints, collector root heads,

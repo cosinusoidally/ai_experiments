@@ -53,9 +53,13 @@ paged scratch analysis and can bypass optional packing. Optimizer passes in
 [`bytecode_optimizer.js`](../bytecode_optimizer.js) likewise must preserve
 observable order and mutation semantics.
 
-Local handler packing is not full exception-edge liveness or a shared CFG for
-every optimizer. The coalescing/numeric passes still conservatively reject
-handler/dynamic-scope cases. Removing those exclusions is future work. Packing
+Bytecode.basicBlockLayout now supplies one boundary policy for packing,
+adjacent copy coalescing and numeric analysis. Local packing/coalescing allow
+handlers but never carry a temporary pair across a handler or scope boundary.
+Coercing copy coalescing also remains disabled in handler functions: a thrown
+conversion can expose the old destination value in a handler. Numeric
+must-analysis still declines handlers; a boundary set is not a full
+exception-edge CFG. Actual with programs remain excluded. Packing
 reduces the register image copied at call entry without changing instruction
 PCs, exception destinations, source positions, native ABI or GC roots. See
 [the measurement history](../ECMA_HANDLER_REGISTER_PACKING.md) and

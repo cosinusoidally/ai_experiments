@@ -457,6 +457,37 @@
         return result;
     };
 
+    /* Boundaries for analyses confined to straight-line basic blocks. Handler
+     * landing sites and scope/handler changes must split blocks even when an
+     * analysis does not propagate facts over exceptional edges. A null result
+     * means the caller must decline its optional transformation. This is not
+     * a complete exception-edge CFG or permission to carry facts into a catch. */
+    op.basicBlockLayout = function (code, allowHandlers) {
+        var boundaries = {0: true}, hasHandlers = false, pc, opcode, next;
+        for (pc = 0; pc < code.length; pc = next) {
+            opcode = code[pc];
+            if (!op.SOURCE_OPERANDS[opcode] || opcode === op.ENTER_WITH) return null;
+            next = pc + op.WIDTHS[opcode];
+            if (opcode === op.PUSH_CATCH || opcode === op.PUSH_CATCH_SCOPE) {
+                if (!allowHandlers) return null;
+                hasHandlers = true;
+                boundaries[code[pc + 1]] = true;
+                boundaries[next] = true;
+            } else if (opcode === op.POP_CATCH || opcode === op.LEAVE_WITH) {
+                if (!allowHandlers) return null;
+                hasHandlers = true;
+                boundaries[next] = true;
+            } else if (opcode === op.JUMP || opcode === op.JUMP_IF_FALSE) {
+                boundaries[code[pc + (opcode === op.JUMP ? 1 : 2)]] = true;
+                boundaries[next] = true;
+            } else if (opcode === op.RETURN || opcode === op.THROW ||
+                    opcode === op.INVALID_ASSIGNMENT) {
+                boundaries[next] = true;
+            }
+        }
+        return {boundaries: boundaries, hasHandlers: hasHandlers};
+    };
+
     root.GuestVMBytecode = op;
     if (typeof module !== "undefined" && module.exports) module.exports = op;
 }(this));

@@ -37,7 +37,9 @@
     function pack(program, bindingCount) {
         var code = program.code, count = program.registerCount;
         if (count > MAX_PACKING_REGISTERS) return program;
-        var boundaries = {0: true};
+        var layout = op.basicBlockLayout(code, true);
+        if (!layout) return program;
+        var boundaries = layout.boundaries;
         var metadata;
         var data, entry;
         var pc, opcode, index, reads, destination, vector, argument;
@@ -46,24 +48,6 @@
          * temporary-register reads. An exceptional transfer enters at its
          * handler's block boundary; any value read on both sides is pinned
          * by the ordinary cross-block access check below. */
-        for (pc = 0; pc < code.length; pc += op.WIDTHS[opcode]) {
-            opcode = code[pc];
-            if (!op.SOURCE_OPERANDS[opcode] || opcode === op.ENTER_WITH) return program;
-            if (opcode === op.PUSH_CATCH || opcode === op.PUSH_CATCH_SCOPE) {
-                boundaries[code[pc + 1]] = true;
-                boundaries[pc + op.WIDTHS[opcode]] = true;
-            } else if (opcode === op.POP_CATCH || opcode === op.LEAVE_WITH) {
-                /* Catch scopes share the environment-exit instruction with
-                 * with. ENTER_WITH still excludes actual with statements. */
-                boundaries[pc + op.WIDTHS[opcode]] = true;
-            } else if (opcode === op.JUMP || opcode === op.JUMP_IF_FALSE) {
-                boundaries[code[pc + (opcode === op.JUMP ? 1 : 2)]] = true;
-                boundaries[pc + op.WIDTHS[opcode]] = true;
-            } else if (opcode === op.RETURN || opcode === op.THROW ||
-                    opcode === op.INVALID_ASSIGNMENT) {
-                boundaries[pc + op.WIDTHS[opcode]] = true;
-            }
-        }
         metadata = scratchPages(count, ANALYSIS_WORDS);
         var constants = program.constants, pagedConstants = !!constants.pages;
         var block = -1;

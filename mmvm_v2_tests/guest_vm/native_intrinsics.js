@@ -239,6 +239,33 @@
         counts[Intrinsics.PROGRAM_CREATE] = 12;
         return counts;
     };
+    /* One compact word per intrinsic. Keep call policy independent of the
+     * order/spacing of IDs: unrelated families share historical ID ranges. */
+    Intrinsics.CallMetadata = {MINIMUM_MASK: 255, FAMILY_SHIFT: 8,
+        GENERIC: 0, STRING: 1};
+    Intrinsics.createCallMetadata = function () {
+        var words = Intrinsics.createMinimumCallArguments();
+        /* These are the operations owned by stringIntrinsicKernel, not every
+         * intrinsic whose public name begins with String. Constructors and
+         * regexp-backed replacement have separate call protocols. */
+        var stringMethods = [Intrinsics.STRING_INDEX_OF,
+            Intrinsics.STRING_LAST_INDEX_OF, Intrinsics.STRING_SPLIT,
+            Intrinsics.STRING_FROM_CHAR_CODE, Intrinsics.STRING_SUBSTR,
+            Intrinsics.STRING_SUBSTRING, Intrinsics.STRING_CHAR_AT,
+            Intrinsics.STRING_CHAR_CODE_AT, Intrinsics.STRING_VALUE_OF,
+            Intrinsics.STRING_TO_UPPER_CASE, Intrinsics.STRING_TO_LOWER_CASE];
+        for (var index = 0; index < words.length; index++) {
+            if (words[index] < 0 || words[index] > Intrinsics.CallMetadata.MINIMUM_MASK) {
+                throw new RangeError("intrinsic minimum arity does not fit call metadata");
+            }
+        }
+        for (index = 0; index < stringMethods.length; index++) {
+            words[stringMethods[index]] |= Intrinsics.CallMetadata.STRING <<
+                Intrinsics.CallMetadata.FAMILY_SHIFT;
+        }
+        return words;
+    };
+
     root.GuestVMNativeIntrinsics = Intrinsics;
     if (typeof module !== "undefined" && module.exports) {
         module.exports = Intrinsics;
