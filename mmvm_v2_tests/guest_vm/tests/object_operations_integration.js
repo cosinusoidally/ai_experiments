@@ -340,6 +340,27 @@
         Array.prototype.length = prototypeLength;
     }
     check(inheritedArray[173] === undefined, "prototype deletion restores the hole");
+    var orderedKeys = {z: "first string"}, keyReads = [];
+    orderedKeys[4294967294] = "wide index";
+    Object.defineProperty(orderedKeys, "10", {enumerable: true,
+        get: function () { keyReads.push("10"); return "getter"; }});
+    orderedKeys["01"] = "not an index";
+    orderedKeys[2] = "small index";
+    orderedKeys[0] = "zero";
+    orderedKeys[4294967295] = "not an index either";
+    var expectedKeys = "0,2,10,4294967294,z,01,4294967295";
+    check(Object.keys(orderedKeys).join(",") === expectedKeys &&
+          Object.getOwnPropertyNames(orderedKeys).join(",") === expectedKeys && keyReads.length === 0,
+          "own keys sort uint32 indices without invoking getters or reordering string names");
+    check(JSON.stringify(orderedKeys) ===
+          '{"0":"zero","2":"small index","10":"getter","4294967294":"wide index","z":"first string","01":"not an index","4294967295":"not an index either"}' &&
+          keyReads.join(",") === "10",
+          "JSON follows own-key order and invokes each getter only for its value");
+    var sparseKeys = [0, 1];
+    sparseKeys[4294967294] = 2;
+    sparseKeys.label = 3;
+    check(Object.getOwnPropertyNames(sparseKeys).join(",") === "0,1,4294967294,length,label",
+          "sparse high array indices precede length and other names without dense allocation");
     function makeWithReader(value) {
         var scope = {value: value, declaredReader: "unchanged object property"};
         with (scope) {

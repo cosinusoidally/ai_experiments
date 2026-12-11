@@ -53,12 +53,13 @@ Then read the topic relevant to your work:
 [Call setup](call-setup-refactor.md) ·
 [Binding indexes](binding-name-index.md) ·
 [Number conversion](number-conversion.md) ·
+[JSON implementation and bring-up](json-bringup.md) ·
 [RegExp and String](regexp-and-string.md) ·
 [Windows mishmashvm](windows-mishmashvm.md)
 
 ## Versions and historical reports
 
-The current native interpreter contract is **155**; standalone file format is
+The current native interpreter contract is **156**; standalone file format is
 **2**. The contract describes executable compatibility, not language compliance.
 The [throughput work log](../ECMA_EXECUTION_THROUGHPUT.md) records the current
 call-dispatch change and its validation scope. The last completed broad matrix

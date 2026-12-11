@@ -1,5 +1,24 @@
 # Everyday JSON checks
 
+## 2026-12-11 JSON bring-up checkpoint
+
+The unchanged ECMA JSON directory currently runs **35 pass / one timeout /
+zero skips** under the ordinary standalone runner. `stringify.js` is a new
+pass: own-key ordering and numeric accessor reads are fixed. Its existing
+Date serialization assertion passes without changing Date. The large-array
+case no longer exhausts the worker's 128 MiB heap in a longer diagnostic,
+but has not yet passed the unchanged ten-second watchdog. Do not count that
+diagnostic as a suite pass. Implementation and ongoing measurements are in
+[JSON bring-up](guest_vm/docs/json-bringup.md).
+
+The shared parser now uses an explicit container stack. Array backing growth
+uses a shared 3/2 policy, can extend at allocation frontiers, and uses checked
+bulk copying on the reference path. These are general operations, not
+recognition of test inputs. The bounded selection below still passes all
+908 assertions under Node; current standalone/core checks are recorded in
+the bring-up report. A new whole-ECMA matrix has not yet been accepted for
+this checkpoint.
+
 The standalone VM now runs the same character-by-character JSON parser and
 serializer as the embedding implementation, using an adapter for ordinary
 guest values rather than host callbacks. No host JSON implementation is used

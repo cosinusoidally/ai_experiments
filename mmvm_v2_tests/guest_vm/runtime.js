@@ -2075,20 +2075,7 @@
         if (!capacity) throw new RangeError("array backing exceeds guest heap limits");
         var newVector = this.heapRecords.allocateValueVector(capacity);
         var length = this.heapRecords.vectorLength(oldVector);
-        var index = 0;
-        while (index < length) {
-            var oldCell = this.heapRecords.vectorCell(oldVector, index);
-            var newCell = this.heapRecords.vectorCell(newVector, index);
-            this.linearHeap.memory.writeU32(newCell,
-                this.linearHeap.memory.readU32(oldCell));
-            this.linearHeap.memory.writeU32(newCell + 4,
-                this.linearHeap.memory.readU32(oldCell + 4));
-            this.linearHeap.memory.writeU32(newCell + 8,
-                this.linearHeap.memory.readU32(oldCell + 8));
-            this.linearHeap.memory.writeU32(newCell + 12,
-                this.linearHeap.memory.readU32(oldCell + 12));
-            index++;
-        }
+        this.heapRecords.copyValueVectorCells(newVector, oldVector, length);
         this.heapRecords.setVectorLength(newVector, length);
         this.heapRecords.setArrayElements(array.heapAddress, newVector);
         array.arrayStructureVersion++;
@@ -5115,7 +5102,7 @@
 
     /* One representation adapter for Object.keys, own names and for-in's
      * per-owner candidates. Inclusion policy is shared with native kernels. */
-    Runtime.prototype.collectOwnKeys = function (object, mode) {
+    Runtime.prototype.collectOwnKeys = function (object, mode, preserveInsertionOrder) {
         this.assertOwned(object);
         var values = [], index, indexedLength = 0, virtualLength = false;
         var wrappedString = this.stringWrapperValue(object);
@@ -5163,6 +5150,9 @@
                 }
             }
         }
+        if (!preserveInsertionOrder && mode !== PropertySemantics.enumerationModes.INHERITED_ENUMERABLE) {
+            values = PropertySemantics.orderOwnKeys(values);
+        }
         return this.arrayFrom(values);
     };
 
@@ -5178,7 +5168,7 @@
         var values = [];
         var seen = {};
         while (current) {
-            var names = this.ownPropertyNames(current);
+            var names = this.ownPropertyNames(current, true);
             var index = 0;
             while (index < this.arrayLength(names)) {
                 var key = this.arrayGet(names, index++);
@@ -5203,8 +5193,9 @@
         return this.arrayFrom(values);
     };
 
-    Runtime.prototype.ownPropertyNames = function (object) {
-        var result = this.collectOwnKeys(object, PropertySemantics.enumerationModes.OWN_NAMES);
+    Runtime.prototype.ownPropertyNames = function (object, preserveInsertionOrder) {
+        var result = this.collectOwnKeys(object, PropertySemantics.enumerationModes.OWN_NAMES,
+            preserveInsertionOrder);
         if ((object.guestType === "function" || object.guestType === "bytecodeFunction") &&
                 !this.heapOwnProperty(object, "length", false)) this.arraySet(result, this.arrayLength(result), "length");
         return result;

@@ -20,6 +20,46 @@
         STRING_INDEX: 3, INDEXED_ELEMENT: 4};
     var EnumerationMode = {OWN_ENUMERABLE: 0, INHERITED_ENUMERABLE: 1, OWN_NAMES: 2};
 
+    /* Canonical array-index names precede other names. Their signed words
+     * encode uint32 indices; -1 is reserved for non-index names. Original
+     * positions break ties, preserving insertion order for all other keys. */
+    function ownKeyBeforeKernel(leftIndex, leftPosition, rightIndex, rightPosition) {
+        if (leftIndex === rightIndex) {
+            if (leftPosition < rightPosition) return 1;
+            return 0;
+        }
+        if (leftIndex === -1) return 0;
+        if (rightIndex === -1) return 1;
+        if (leftIndex < 0 && rightIndex >= 0) return 0;
+        if (leftIndex >= 0 && rightIndex < 0) return 1;
+        if (leftIndex < rightIndex) return 1;
+        return 0;
+    }
+
+    function indexWord(key) {
+        var number = Number(key);
+        return number >= 0 && number < 4294967295 &&
+            number === Math.floor(number) && String(number) === key ? number | 0 : -1;
+    }
+
+    function orderOwnKeys(keys) {
+        var index = 0, previous = -1, ordered = true;
+        while (index < keys.length) {
+            var current = indexWord(keys[index]);
+            if (index && ownKeyBeforeKernel(current, index, previous, index - 1)) ordered = false;
+            previous = current;
+            index++;
+        }
+        if (ordered) return keys;
+        var numeric = [], other = [];
+        for (index = 0; index < keys.length; index++) {
+            if (indexWord(keys[index]) === -1) other.push(keys[index]);
+            else numeric.push(keys[index]);
+        }
+        numeric.sort(function (left, right) { return Number(left) - Number(right); });
+        return numeric.concat(other);
+    }
+
     function enumerationIncludeEntryKernel(mode, attributes, privateEntry, virtualEntry) {
         if (privateEntry !== 0 || virtualEntry !== 0) return 0;
         if (mode === EnumerationMode.OWN_NAMES || (attributes & PropertyAttributes.ENUMERABLE) !== 0) return 1;
@@ -120,6 +160,7 @@
     }
 
     var exports = {fields: DescriptorFields, reject: DescriptorReject,
+        orderOwnKeys: orderOwnKeys,
         enumerationModes: EnumerationMode, includeEnumerationEntry: enumerationIncludeEntryKernel,
         indexedViewDescriptorAllowed: indexedViewDescriptorAllowedKernel,
         descriptorPresence: descriptorPresenceKernel,
@@ -129,7 +170,8 @@
         writeAction: ordinaryWriteActionKernel,
         createNamedPropertyOwnerResolver: createNamedPropertyOwnerResolver,
         decision: ordinaryDescriptorDecisionKernel,
-        functions: {ordinaryDescriptorDecisionKernel: ordinaryDescriptorDecisionKernel,
+        functions: {ownKeyBeforeKernel: ownKeyBeforeKernel,
+                    ordinaryDescriptorDecisionKernel: ordinaryDescriptorDecisionKernel,
                     virtualPropertyAttributesKernel: virtualPropertyAttributesKernel,
                     enumerationIncludeEntryKernel: enumerationIncludeEntryKernel,
                     indexedViewDescriptorAllowedKernel: indexedViewDescriptorAllowedKernel,

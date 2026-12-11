@@ -1336,7 +1336,15 @@
                     else arrayGetSupported = numericPropertyAccessKernel(
                         heapBase, state, arrayGetTarget, arrayGetObject, arrayGetIndex, 0, NUMERIC_PROPERTY_READ);
                     if (arrayGetSupported === 1) arrayGetSupported = 4;
-                    else arrayGetSupported = 0;
+                    else {
+                        /* Numeric probes handle data properties only. An
+                         * accessor still needs ordinary lookup so its getter
+                         * executes with the original receiver. */
+                        namedGetKey = propertyNameReferenceKernel(heapBase,
+                            state, arrayGetKeyCell, stringSupport, platformServices);
+                        arrayGetSupported = 0;
+                        if (namedGetKey !== 0) arrayGetSupported = 3;
+                    }
                 }
                 if (arrayGetSupported === 3) {
                     var normalizedGetKey = engineScratchLeftAddress(heapBase, state);
@@ -8434,6 +8442,46 @@
         if (grownCapacity === 0) return 0;
         var grownBytes = RecordLayout.VECTOR_CELLS +
             grownCapacity * RecordLayout.VALUE_CELL_BYTES;
+        var inlineVector = (recordFlags(heapBase, vector) & RecordLayout.VECTOR_BACKED_FLAG) === 0;
+        if (inlineVector && grownBytes <= recordSize(heapBase, vector)) {
+            /* A whole free span may have supplied more bytes than the
+             * original logical capacity. Keep its physical record boundary. */
+            var reused = clearAbsentValueCellsKernel(heapBase, vector, capacity, grownCapacity);
+            setVectorCapacity(heapBase, vector, grownCapacity);
+            return 1;
+        }
+        /* A vector at the active allocation frontier can grow without
+         * retaining a second full backing. This is especially important for
+         * large append-only arrays: copying requires both capacities to fit
+         * simultaneously and leaves large fragmented free regions behind.
+         * Respect the same arena/pressure limit as ordinary reservations. */
+        var vectorEnd = vector + recordSize(heapBase, vector);
+        var growthBytes = grownBytes - recordSize(heapBase, vector);
+        var frontier = engineHeapBump(heapBase, state);
+        var frontierLimit = engineHeapLimit(heapBase, state);
+        var growTail = 0;
+        if (engineNativeRegionActive(heapBase, state) === 0) {
+            frontierLimit = nativeTailAllocationLimitKernel(
+                heapBase, state, growthBytes, frontierLimit);
+        } else if (vectorEnd === engineNativeTailBump(heapBase, state)) {
+            /* Small intervening allocations can use an interior free arena
+             * while the vector remains the last record of the global tail.
+             * Growing that tail must not disturb the active arena cursor. */
+            growTail = 1;
+            frontier = engineNativeTailBump(heapBase, state);
+            frontierLimit = nativeTailAllocationLimitKernel(heapBase, state,
+                growthBytes, engineNativeTailLimit(heapBase, state));
+        }
+        if (inlineVector && vectorEnd === frontier && frontier <= frontierLimit &&
+                growthBytes <= frontierLimit - frontier) {
+            var extended = clearAbsentValueCellsKernel(
+                heapBase, vector, capacity, grownCapacity);
+            setVectorCapacity(heapBase, vector, grownCapacity);
+            setRecordSize(heapBase, vector, grownBytes);
+            if (growTail !== 0) setEngineNativeTailBump(heapBase, state, vector + grownBytes);
+            else setEngineHeapBump(heapBase, state, vector + grownBytes);
+            return 1;
+        }
         if (reserveNativeAllocationKernel(
                 heapBase, state, grownBytes) === 0) return 0;
         var grownVector = engineHeapBump(heapBase, state);
@@ -12074,6 +12122,71 @@
         return 1;
     }
 
+    function ownKeyPositionBeforeKernel(heapBase, keys, left, right) {
+        var leftKey = valueCellReference(0, vectorCellAddress(heapBase, keys, left));
+        var rightKey = valueCellReference(0, vectorCellAddress(heapBase, keys, right));
+        return ownKeyBeforeKernel(arrayIndexWordKernel(heapBase, leftKey), left,
+            arrayIndexWordKernel(heapBase, rightKey), right);
+    }
+
+    function siftOwnKeyOrderKernel(heapBase, keys, order, root, length) {
+        var child = root * 2 + 1;
+        while (child < length) {
+            if (child + 1 < length && ownKeyPositionBeforeKernel(heapBase, keys,
+                    integerVectorValue(heapBase, order, child),
+                    integerVectorValue(heapBase, order, child + 1)) !== 0) child = child + 1;
+            var value = integerVectorValue(heapBase, order, root);
+            var childValue = integerVectorValue(heapBase, order, child);
+            if (ownKeyPositionBeforeKernel(heapBase, keys, value, childValue) === 0) break;
+            setIntegerVectorValue(heapBase, order, root, childValue);
+            setIntegerVectorValue(heapBase, order, child, value);
+            root = child;
+            child = root * 2 + 1;
+        }
+        return 0;
+    }
+
+    /* Sort positions, not guest keys: original positions give non-index names
+     * stable insertion order. Reserved integer scratch needs no allocation or
+     * guest callback while sorting and applying the permutation. */
+    function orderOwnKeyVectorKernel(heapBase, keys, order, length) {
+        var index = 0;
+        while (index < length) {
+            setIntegerVectorValue(heapBase, order, index, index);
+            index = index + 1;
+        }
+        var root = length >>> 1;
+        while (root > 0) {
+            root = root - 1;
+            siftOwnKeyOrderKernel(heapBase, keys, order, root, length);
+        }
+        var end = length - 1;
+        while (end > 0) {
+            var first = integerVectorValue(heapBase, order, 0);
+            setIntegerVectorValue(heapBase, order, 0, integerVectorValue(heapBase, order, end));
+            setIntegerVectorValue(heapBase, order, end, first);
+            siftOwnKeyOrderKernel(heapBase, keys, order, 0, end);
+            end = end - 1;
+        }
+        index = 0;
+        while (index < length) {
+            var position = index;
+            var saved = valueCellReference(0, vectorCellAddress(heapBase, keys, position));
+            var next = integerVectorValue(heapBase, order, position);
+            while (next !== index) {
+                setValueCellReference(vectorCellAddress(heapBase, keys, position),
+                    valueCellReference(0, vectorCellAddress(heapBase, keys, next)));
+                setIntegerVectorValue(heapBase, order, position, position);
+                position = next;
+                next = integerVectorValue(heapBase, order, position);
+            }
+            setValueCellReference(vectorCellAddress(heapBase, keys, position), saved);
+            setIntegerVectorValue(heapBase, order, position, position);
+            index = index + 1;
+        }
+        return 1;
+    }
+
     function getKeysKernel(heapBase, state, targetCell, sourceCell,
                            arrayPrototype, arrayLengthKey, mode, stringSupport) {
         var object = 0;
@@ -12145,11 +12258,24 @@
         if (mode === EnumerationMode.OWN_NAMES &&
                 ((type === RecordLayout.HEAP_TYPE_ARRAY && arrayReserved(heapBase, object) === 0) ||
                  (privateWrapperKey !== 0 && virtualElements !== 0))) virtualLength = 1;
+        var keyOrderNeeded = 0, laterIndexWord = -1;
         if (object !== 0) {
             property = lastOwnPropertyEntryKernel(heapBase, object);
             while (property !== 0) {
-                ownCount = ownCount + enumerationOwnEntryIncludedKernel(heapBase, object, property,
+                var includedOwnEntry = enumerationOwnEntryIncludedKernel(heapBase, object, property,
                     mode, privateWrapperKey, sourceLength, virtualIndices, arrayLengthKey, virtualLength);
+                ownCount = ownCount + includedOwnEntry;
+                if (includedOwnEntry !== 0 && mode !== EnumerationMode.INHERITED_ENUMERABLE) {
+                    var indexWord = arrayIndexWordKernel(heapBase,
+                        ownPropertyEntryKeyKernel(heapBase, object, property));
+                    if (indexWord === -1) {
+                        if (laterIndexWord !== -1) keyOrderNeeded = 1;
+                    } else {
+                        if (virtualLength !== 0 || (laterIndexWord !== -1 &&
+                                ownKeyBeforeKernel(laterIndexWord, 0, indexWord, 0) !== 0)) keyOrderNeeded = 1;
+                        laterIndexWord = indexWord;
+                    }
+                }
                 property = previousOwnPropertyEntryKernel(heapBase, object, property);
             }
             ancestor = objectPrototypeReferenceKernel(heapBase, object);
@@ -12173,11 +12299,17 @@
         if (vectorBytes < VECTOR_FIXED_BYTES) return 0;
         var getKeysAllocationBytes = vectorBytes + ARRAY_RECORD_BYTES;
         if (getKeysAllocationBytes < vectorBytes) return 0;
+        var keyOrderBytes = 0;
+        if (keyOrderNeeded !== 0) {
+            keyOrderBytes = integerVectorRecordBytesKernel(count);
+            getKeysAllocationBytes = getKeysAllocationBytes + keyOrderBytes;
+            if (getKeysAllocationBytes < keyOrderBytes) return 0;
+        }
         if (reserveNativeAllocationKernel(
                 heapBase, state, getKeysAllocationBytes) === 0) return 0;
         var vector = engineHeapBump(heapBase, state);
         var array = vector + vectorBytes;
-        if (array + ARRAY_RECORD_BYTES > engineHeapLimit(heapBase, state)) {
+        if (array + ARRAY_RECORD_BYTES + keyOrderBytes > engineHeapLimit(heapBase, state)) {
             return 0;
         }
         setRecordType(heapBase, vector, RecordLayout.HEAP_TYPE_VALUE_VECTOR);
@@ -12221,8 +12353,10 @@
         }
         initializeArrayHeaderKernel(heapBase, array, vector, arrayPrototype,
             vectorLength(heapBase, vector));
+        var keyOrder = array + ARRAY_RECORD_BYTES;
+        if (keyOrderBytes !== 0) initializeIntegerVectorKernel(heapBase, keyOrder, count, 0);
         setValueCellReference(targetCell, array);
-        setEngineHeapBump(heapBase, state, array + ARRAY_RECORD_BYTES);
+        setEngineHeapBump(heapBase, state, array + ARRAY_RECORD_BYTES + keyOrderBytes);
         if (virtualLength !== 0) setValueCellReference(
             vectorCellAddress(heapBase, vector, indexedCount), arrayLengthKey);
         /* Publish the result before allocating index strings. The ordinary
@@ -12240,6 +12374,7 @@
             }
             elementIndex = elementIndex + 1;
         }
+        if (keyOrderBytes !== 0) orderOwnKeyVectorKernel(heapBase, vector, keyOrder, count);
         return 1;
     }
 
@@ -19365,6 +19500,9 @@
             functionToStringKernel: functionToStringKernel,
             formatDoubleStringKernel: formatDoubleStringKernel,
             getKeysKernel: getKeysKernel,
+            ownKeyPositionBeforeKernel: ownKeyPositionBeforeKernel,
+            siftOwnKeyOrderKernel: siftOwnKeyOrderKernel,
+            orderOwnKeyVectorKernel: orderOwnKeyVectorKernel,
             growNativeHeapLimitKernel: growNativeHeapLimitKernel,
             clearNativePropertyCacheKernel: clearNativePropertyCacheKernel,
             findCachedOwnObjectPropertyKernel: findCachedOwnObjectPropertyKernel,

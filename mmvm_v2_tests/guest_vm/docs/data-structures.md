@@ -214,11 +214,19 @@ Hole-only constructor preallocation uses shared `initialArrayCapacity`:
 at most `MAX_INITIAL_DENSE_ARRAY_CAPACITY` cells (16 MiB of cells), and at
 most one eighth of the runtime's maximum heap. Ordinary randomly filled
 numeric work buffers therefore stay dense without exhausting small heaps.
-Sequential writes can grow past the initial threshold geometrically.
+Sequential writes can grow past the initial threshold geometrically, using
+the shared 3/2 capacity policy. This bounds unused tagged-cell storage more
+tightly than doubling while retaining amortized constant-time append.
 Dense indexed assignment and array intrinsics share
-`ensureArrayCapacityKernel` for growth. The new vector is initialized and
-copied before its owner is updated; unused cells use the common absent-tag
-clearer. A reservation-pressure failure leaves the assignment uncommitted and
+`ensureArrayCapacityKernel` for growth. Inline vectors first reuse any unused
+physical record space, then try extending at their active arena frontier or
+the global tail. Extending the global tail while an interior arena is active
+does not change that arena's cursor. These paths preserve physical record
+boundaries and the allocator's region limits. Otherwise the new vector is
+initialized and copied before its owner is updated; unused cells use the
+common absent-tag clearer. Reference-runtime backing replacement uses the
+checked `copyValueVectorCells` operation rather than per-word JS accessors.
+A reservation-pressure failure leaves the assignment uncommitted and
 returns to collection/growth/retry. It must not demote an otherwise dense
 write into a named descriptor: that makes subsequent sequential appends scan
 and extend a large descriptor set, depending on transient allocator placement.

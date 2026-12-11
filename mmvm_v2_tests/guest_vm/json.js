@@ -13,6 +13,7 @@
      * are guest-heap values and none of these operations crosses to a host. */
     var objectClass = Object.prototype.toString;
     var booleanValue = Boolean.prototype.valueOf;
+    var objectKeys = Object.keys;
     /* Decimal accumulation is exact within the consecutive binary64 integer
      * range. Larger integers, fractions and exponents retain full conversion
      * from the original token, never from a rounded intermediate value. */
@@ -54,11 +55,13 @@
             return Array.isArray(value) ? "array" : "object";
         },
         keys: function (object) {
+            if (typeof objectKeys === "function") return objectKeys(object);
             var keys = [], key;
             for (key in object) {
                 if (Object.prototype.hasOwnProperty.call(object, key)) keys.push(key);
             }
-            return keys;
+            var policy = root.GuestVMPropertySemanticsKernel;
+            return policy ? policy.orderOwnKeys(keys) : keys;
         }
     };
 
@@ -128,11 +131,11 @@
             throw new SyntaxError("invalid JSON at character " + position);
         }
         function space() {
-            while (position < text.length) {
-                var code = text.charCodeAt(position);
-                if (code !== 32 && code !== 9 && code !== 10 && code !== 13) break;
-                position++;
+            var code = text.charCodeAt(position);
+            while (code === 32 || code === 9 || code === 10 || code === 13) {
+                code = text.charCodeAt(++position);
             }
+            return code;
         }
         function stringValue() {
             if (text.charAt(position++) !== '"') fail();
@@ -172,104 +175,104 @@
             }
             fail();
         }
-        function decimalDigitAt(index) {
-            if (index >= text.length) return -1;
-            var code = text.charCodeAt(index);
-            return code >= 48 && code <= 57 ? code - 48 : -1;
+        function objectKey() {
+            if (space() !== 34) fail(); // quote
+            var name = stringValue();
+            if (space() !== 58) fail(); // colon
+            position++;
+            return name;
         }
-        function numberValue() {
-            var start = position;
-            var negative = text.charAt(position) === "-";
-            var integer = 0, exactInteger = true, integerOnly = true;
-            if (negative) position++;
-            if (text.charAt(position) === "0") position++;
-            else {
-                var digit = decimalDigitAt(position);
-                if (digit < 0) fail();
-                while (digit >= 0) {
-                    if (exactInteger) {
-                        integer = integer * 10 + digit;
-                        exactInteger = integer <= MAX_EXACT_JSON_INTEGER;
-                    }
-                    position++;
-                    digit = decimalDigitAt(position);
-                }
-            }
-            if (text.charAt(position) === ".") {
-                integerOnly = false;
-                position++;
-                if (decimalDigitAt(position) < 0) fail();
-                while (decimalDigitAt(position) >= 0) position++;
-            }
-            var exponent = text.charAt(position);
-            if (exponent === "e" || exponent === "E") {
-                integerOnly = false;
-                position++;
-                var sign = text.charAt(position);
-                if (sign === "+" || sign === "-") position++;
-                if (decimalDigitAt(position) < 0) fail();
-                while (decimalDigitAt(position) >= 0) position++;
-            }
-            if (integerOnly && exactInteger) return negative ? -integer : integer;
-            return Number(text.substring(start, position));
+        /* Only containers need saved parser state. Primitive elements stay
+         * in this one token loop; they do not allocate recursive parser
+         * activations. The explicit parent stack also bounds JS call depth
+         * independently of JSON nesting depth. */
+        var parents = [], container = null, arrayContainer = false;
+        var arrayIndex = 0, key, result, finished = false;
+        function finishContainer() {
+            var completed = container, parent = parents.pop();
+            container = parent.container;
+            arrayContainer = parent.arrayMode;
+            arrayIndex = parent.index;
+            key = parent.key;
+            return completed;
         }
-        function value() {
-            space();
-            var character = text.charAt(position);
-            if (character === '"') return stringValue();
-            if (character === "[") {
+        while (!finished) {
+            var code = space(), item;
+            if (code === 34) item = stringValue(); // quote
+            else if (code === 91 || code === 123) { // [ or {
+                parents.push({container: container, arrayMode: arrayContainer,
+                    index: arrayIndex, key: key});
+                arrayContainer = code === 91;
+                container = arrayContainer ? support.values.makeArray() : support.values.makeObject();
+                arrayIndex = 0;
                 position++;
-                var array = support.values.makeArray();
-                var arrayIndex = 0;
-                space();
-                if (text.charAt(position) === "]") {
+                if (space() === (arrayContainer ? 93 : 125)) { // ] or }
                     position++;
-                    return array;
+                    item = finishContainer();
+                } else {
+                    if (!arrayContainer) key = objectKey();
+                    continue;
                 }
-                while (true) {
-                    support.values.arraySet(array, arrayIndex++, value());
-                    space();
-                    character = text.charAt(position++);
-                    if (character === "]") return array;
-                    if (character !== ",") fail();
-                }
-            }
-            if (character === "{") {
-                position++;
-                var object = support.values.makeObject();
-                space();
-                if (text.charAt(position) === "}") {
-                    position++;
-                    return object;
-                }
-                while (true) {
-                    space();
-                    if (text.charAt(position) !== '"') fail();
-                    var key = stringValue();
-                    space();
-                    if (text.charAt(position++) !== ":") fail();
-                    support.values.defineProperty(object, key, value());
-                    space();
-                    character = text.charAt(position++);
-                    if (character === "}") return object;
-                    if (character !== ",") fail();
-                }
-            }
-            if (character === "t" && text.substring(position, position + 4) === "true") {
+            } else if (code === 116 && text.substring(position, position + 4) === "true") {
                 position += 4;
-                return true;
-            }
-            if (character === "f" && text.substring(position, position + 5) === "false") {
+                item = true;
+            } else if (code === 102 && text.substring(position, position + 5) === "false") {
                 position += 5;
-                return false;
-            }
-            if (character === "n" && text.substring(position, position + 4) === "null") {
+                item = false;
+            } else if (code === 110 && text.substring(position, position + 4) === "null") {
                 position += 4;
-                return null;
+                item = null;
+            } else {
+                /* The remaining token must be a JSON number. */
+                var start = position;
+                var negative = code === 45; // minus
+                var integer = 0, integerOnly = true;
+                if (negative) code = text.charCodeAt(++position);
+                if (code === 48) code = text.charCodeAt(++position); // zero
+                else {
+                    if (!(code >= 49 && code <= 57)) fail();
+                    while (code >= 48 && code <= 57) {
+                        integer = integer * 10 + (code - 48);
+                        code = text.charCodeAt(++position);
+                    }
+                }
+                if (code === 46) { // decimal point
+                    integerOnly = false;
+                    code = text.charCodeAt(++position);
+                    if (!(code >= 48 && code <= 57)) fail();
+                    while (code >= 48 && code <= 57) code = text.charCodeAt(++position);
+                }
+                if (code === 101 || code === 69) { // e or E
+                    integerOnly = false;
+                    code = text.charCodeAt(++position);
+                    if (code === 43 || code === 45) code = text.charCodeAt(++position);
+                    if (!(code >= 48 && code <= 57)) fail();
+                    while (code >= 48 && code <= 57) code = text.charCodeAt(++position);
+                }
+                item = integerOnly && integer <= MAX_EXACT_JSON_INTEGER ?
+                    (negative ? -integer : integer) : Number(text.substring(start, position));
             }
-            return numberValue();
+            /* Attach a completed value, closing as many enclosing containers
+             * as necessary before expecting the next value token. */
+            while (true) {
+                if (container === null) {
+                    result = item;
+                    finished = true;
+                    break;
+                }
+                if (arrayContainer) support.values.arraySet(container, arrayIndex++, item);
+                else support.values.defineProperty(container, key, item);
+                code = space();
+                position++;
+                if (code === (arrayContainer ? 93 : 125)) { // ] or }
+                    item = finishContainer();
+                    continue;
+                }
+                if (code !== 44) fail(); // comma
+                if (!arrayContainer) key = objectKey();
+                break;
+            }
         }
-        var result = value();
         space();
         if (position !== text.length) fail();
         if (support.values.callable(reviver)) {

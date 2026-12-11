@@ -66,13 +66,15 @@
         return entry;
     }
 
-    /* Shared geometric growth policy for both execution backends. Validate
-     * the bound before multiplication so a large index cannot wrap capacity. */
+    /* Shared 3/2 geometric growth policy for both execution backends. Large
+     * tagged-cell vectors otherwise reserve nearly a second array's worth of
+     * unused cells, in addition to keeping the old backing live during copy.
+     * Validate before addition so a large index cannot wrap capacity. */
     function grownArrayCapacityKernel(capacity, required) {
         if (required > MAX_VECTOR_LENGTH) return 0;
         if (capacity < INITIAL_ARRAY_CAPACITY) capacity = INITIAL_ARRAY_CAPACITY;
         while (capacity < required) {
-            var growth = capacity;
+            var growth = capacity >>> 1;
             if (growth > MAX_VECTOR_LENGTH - capacity) capacity = required;
             else capacity = capacity + growth;
         }
@@ -443,7 +445,7 @@
     /* Executable compatibility changes independently of the heap layout.
      * Bump when native kernel/backend semantics change: loaders deliberately
      * do not fingerprint current sources at startup. */
-    Records.NativeInterpreterContractVersion = 155;
+    Records.NativeInterpreterContractVersion = 156;
     Records.ProgramFlags = {USES_ARGUMENTS: 1, STRICT: 2, EVAL_CODE: 4};
     Records.HeapSizePolicy = Heap.SizePolicy;
     Records.ProgramDebugLayout = ProgramDebugLayout;
@@ -1801,6 +1803,18 @@
     Records.prototype.vectorCapacity = function (vector) {
         return this.heap.readTrustedFieldU32(vector, VECTOR_CAPACITY,
                                       Heap.Types.VALUE_VECTOR);
+    };
+
+    /* Backing replacement preserves complete tagged cells, including holes.
+     * Validate the logical ranges once, then use the memory layer's checked
+     * disjoint bulk copy instead of revalidating every word of every cell. */
+    Records.prototype.copyValueVectorCells = function (target, source, count) {
+        if (count < 0 || count !== Math.floor(count) ||
+                count > this.vectorLength(source) || count > this.vectorCapacity(target)) {
+            throw new RangeError("value-vector copy is out of bounds");
+        }
+        this.heap.memory.copyDisjointRange(this.vectorCellsAddress(target),
+            this.vectorCellsAddress(source), count * CELL_BYTES);
     };
 
     Records.prototype.vectorCell = function (vector, index) {
