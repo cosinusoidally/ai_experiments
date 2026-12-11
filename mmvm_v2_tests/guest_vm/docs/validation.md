@@ -1,5 +1,24 @@
 # Validation scope and current limitations
 
+## Legacy with declarations, 2026-12-11
+
+[Implementation and validation](../LEGACY_WITH_DECLARATIONS.md): exactly two
+new passes, no lost baseline passes, in the full UTC ECMA run: **1092 pass /
+237 fail (20 timeouts) / four skips / zero unrun**. The requested files are
+ecma_3/Function/scope-001.js and ecma_5/Function/10.2.1.1.6.js. Node overlap is
+1058 common, 160 Node-only, 34 guest-only and 77 common failures. Date and
+Unicode implementations remain postponed and unchanged.
+
+Full Test262 passes 3292/3292. Native validation then exposed a predecoded
+dynamic-scope operand-addressing bug, fixed with schema-aware accessors under
+contract **155**. Default-mode native code remains byte-identical to the
+full-suite image, rather than relabeling its earlier run as contract 155.
+Final Node/js_min core, three-host snapshot identity, 22/22 bounded demo/server
+outcomes, structural GC and all fifteen quick Octane groups pass. Both target
+files additionally pass in the final Win32 executable under Wine. Fresh full
+stock Octane/cscript/mishmashvm checks below belong to the preceding source
+checkpoint; they were not repeated for this compatibility change.
+
 ## Linux throughput follow-up, 2026-12-10
 
 Native contract 154, implementation f202fa4 and compiler-scratch follow-up

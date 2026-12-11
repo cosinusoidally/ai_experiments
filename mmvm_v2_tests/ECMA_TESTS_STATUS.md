@@ -14,10 +14,15 @@
   remain passes at 7764.235/9527.487 ms.
 - Node overlap: **1058 common / 160 Node-only / 34 guest-only / 77 common
   failures**. Exact outcomes are in matrix column with_declarations_2026_12_11.
-- Node core, standalone object integration and full Test262 (3292/3292,
-  zero failures/timeouts) pass. Broader native/build checks remain in progress;
-  this is a full ECMA result, not
-  a completed all-platform acceptance claim. See
+- Node and native js_min core, expanded standalone object integration and
+  full Test262 (3292/3292, zero failures/timeouts) pass. The new integration
+  exposed a predecode operand-addressing bug, fixed with schema-aware accessors
+  and cache contract 155. All 820597 default native code bytes remain identical
+  to the full-suite image; those earlier receipts are not relabeled.
+- Node/js_min/genuine self-build snapshots are byte-identical; 22/22 bounded
+  demo/server outcomes, structural GC and all fifteen quick Octane groups pass.
+  Both target files additionally pass under the final Win32 executable in Wine.
+  This is not a new full-stock/cscript/mishmashvm acceptance sweep. See
   [implementation and receipts](guest_vm/LEGACY_WITH_DECLARATIONS.md).
 
 ### Packed-analysis working point, 2026-12-10 (5dcb43b, acceptance pending)

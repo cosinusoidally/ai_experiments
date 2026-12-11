@@ -438,6 +438,14 @@ before `kernel_compiler.js` when using this accessor; CommonJS loads that
 dependency automatically. Legacy address accessors remain available
 while instruction families migrate; they do not perform this validation.
 
+Dynamic-scope operations now use the instruction-aware form too: ENTER_WITH,
+GET_NAME_RECEIVER, named/global lookup fallback, SET_NAME, TYPEOF_NAME and
+non-own global stores. Their schema operands remain indices, not predecoded
+offsets. GET_LOCAL/SET_LOCAL use the same checked ownership convention.
+Contract 155 invalidates older predecoded native code with the mixed-addressing
+bug; normal-mode generated code is unchanged. See the
+[caught failure and final checks](../LEGACY_WITH_DECLARATIONS.md).
+
 A shared branch may pass a literal array of constant opcodes. Every family
 member must declare that register operand and the same representation in the
 private execution view, even when the current build does not enable predecode.

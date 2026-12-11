@@ -8,8 +8,13 @@
 - Full ECMA gains exactly the two requested with/declaration compatibility
   targets, with zero lost baseline passes: **1092 pass / 237 fail (20 timeouts)
   / four skips / zero unrun**. Date and Unicode implementations are unchanged.
-- Native core/build/application validation is still in progress. See
-  guest_vm/LEGACY_WITH_DECLARATIONS.md for implementation, scope and receipts.
+- Final native core/build/application checks pass. Broader validation exposed
+  a predecode addressing defect, fixed under contract 155; all 820597 ordinary
+  native code bytes remain identical to the full-suite image above. Those full
+  receipts are not relabeled as later-contract runs. Node/js_min core, three-host
+  build identity, structural GC, 22/22 applications and fifteen quick Octane
+  groups pass; both target files also pass under the final Win32 PE in Wine.
+  See guest_vm/LEGACY_WITH_DECLARATIONS.md for exact scope and receipts.
 
 2026-12-10, packed-analysis fix 5dcb43b (contract 154), full Linux executable:
 
