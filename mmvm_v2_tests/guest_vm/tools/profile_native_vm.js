@@ -4,6 +4,8 @@
  * Usage: node .../profile_native_vm.js [--after-seconds N]
  *        [--executable] IMAGE SECONDS PROGRAM [ARGS...]
  * --direct-entry --symbols FILE runs a profiling-aware guest entry directly.
+ * --guest-frames SNAPSHOT reads the outer VM's published guest stack at each
+ * sampling stop. Use an in-process entry, not a worker/fork supervisor.
  * It emits NATIVE_PROFILE_SYMBOLS JSON for the actual measured kernel; the
  * parent writes FILE, then consumes the usual profiling-buffer marker.
  * The optional warmup is excluded by subtracting two counter reads. */
@@ -11,7 +13,7 @@ var fs = require("fs");
 var spawn = require("child_process").spawn;
 var Bytecode = require("../bytecode.js");
 var args = process.argv.slice(2), afterSeconds = 0;
-var executable = false, directEntry = false, symbolsFile = null;
+var executable = false, directEntry = false, symbolsFile = null, guestFramesSnapshot = null;
 while (args.length && args[0].substring(0, 2) === "--") {
     var option = args.shift();
     if (option === "--after-seconds") {
@@ -21,6 +23,7 @@ while (args.length && args[0].substring(0, 2) === "--") {
         }
     } else if (option === "--executable") executable = true;
     else if (option === "--direct-entry") directEntry = true;
+    else if (option === "--guest-frames") guestFramesSnapshot = args.shift();
     else if (option === "--symbols") symbolsFile = args.shift();
     else throw new Error("unknown profiler option: " + option);
 }
@@ -72,7 +75,14 @@ function readStopped(address, length, attempt, warmup) {
     try {
         var memory = fs.openSync("/proc/" + child.pid + "/mem", "r");
         var counters = Buffer.alloc(length);
-        try { fs.readSync(memory, counters, 0, length, address); }
+        try {
+            fs.readSync(memory, counters, 0, length, address);
+            if (guestFramesSnapshot) {
+                var frames = require("./remote_guest_frames.js").read(memory, child.pid, guestFramesSnapshot);
+                console.log("Stopped guest frames (heap-published call sites, not live CPU PCs):");
+                frames.forEach(function (frame) { console.log(JSON.stringify(frame)); });
+            }
+        }
         finally { fs.closeSync(memory); }
         if (warmup) baseline = counters;
         else {

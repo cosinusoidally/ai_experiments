@@ -36,6 +36,32 @@ execution retains the original receiver.
 
 ## Validation and remaining work
 
+### Allocation-recovery checkpoint
+
+The ordinary standalone ECMA runner now passes **36/36 JSON files, zero
+failures, zero timeouts, zero skips**. The large-array case takes **9127.320
+ms** under the unchanged ten-second watchdog. Its worker still has the same
+128 MiB maximum. Whole-ECMA regression validation is running separately; this
+focused result is not a new accepted whole-suite matrix.
+
+The decisive issue was not JSON token recognition. A native reservation that
+failed again after collection was immediately sent to semantic fallback. That
+fallback reloaded operands, decoding a multi-megabyte guest rope into the
+surrounding VM. A five-second sample found 476 outer-kernel samples, with both
+stopped guest stacks inside `readString` / `readHeapString` /
+`readHeapReference` / `reloadNativeOperand` / `reloadNativeOperands`.
+
+`NativeInterpreter.recoverAllocationHeadroom` now reads the failed operation's
+recorded byte request after collection and retry. It grants sufficient
+pressure headroom or grows the existing logical heap limit before retrying
+native execution. It changes neither references nor allocator ownership. It
+returns success only if a limit actually advances, and refuses malformed or
+out-of-maximum requests, preventing a non-progressing retry loop. Only a
+request which remains unsatisfiable reaches the existing semantic/OOM path.
+This general recovery rule avoids materializing strings merely to continue
+an already supported native operation. Standalone native collection/growth
+retains its existing compiled dispatcher; the fix covers the embedding path.
+
 The shared parser retains the next token code from whitespace scanning and
 uses it directly in token/number recognition. Decimal scanning reads each
 boundary once; exact integer accumulation retains the original-token binary64
@@ -64,8 +90,8 @@ backing replacement uses the memory layer's checked disjoint bulk copy. See
   after the normal ten-second watchdog had already expired. With the array
   changes, it completes correctly under that same heap bound: 27.82 seconds
   in a diagnostic using a longer watchdog. This is not a normal-watchdog
-  acceptance pass. Reducing the remaining nested-execution overhead remains
-  outstanding; the normal ten-second watchdog has not changed.
+  acceptance pass. The recovery checkpoint above subsequently passes the
+  normal watchdog; the longer diagnostic remains historical evidence only.
 
 Experiments with eager contiguous-string preparation and synchronous worker
 slices did not materially improve this case and are not retained. The test

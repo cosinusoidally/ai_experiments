@@ -574,7 +574,12 @@
                             nativeFrame.nativeHeapCurrent = true;
                             continue;
                         }
-                        /* A collection could not make this operation native.
+                        if (this.runtime.nativeInterpreter.recoverAllocationHeadroom()) {
+                            nativeFrame.nativeHeapCurrent = true;
+                            continue;
+                        }
+                        /* Collection and request-sized headroom could not
+                         * make this operation native.
                          * Clear the retry guard and let the semantic path
                          * either allocate from the rebuilt free list or report
                          * a genuine out-of-memory error. */

@@ -20862,6 +20862,29 @@
                    MIN_NATIVE_ALLOCATION_REGION_BYTES;
     };
 
+    /* Called only after collection and a failed retry of the same native
+     * instruction. Recovery must use its actual reservation request, not
+     * the minimum arena size: a useful small free block does not mean a
+     * larger transaction can fit. Keep operands on the guest heap while
+     * granting pressure headroom or growing the existing reservation's
+     * logical limit. No references move and allocator ownership is unchanged.
+     * Return true only on progress, so an unsatisfiable request cannot spin. */
+    NativeInterpreter.prototype.recoverAllocationHeadroom = function () {
+        var heap = this.runtime.linearHeap;
+        var bytes = this.runtime.heapRecords.engineAllocationRequestBytes(this.stateAddress);
+        if (bytes < RecordLayout.HEAP_HEADER_BYTES ||
+                (bytes & RecordLayout.RECORD_ALIGNMENT_MASK) !== 0 ||
+                bytes > heap.maximumAllocationLimit - heap.bump) return false;
+        var required = heap.bump + bytes;
+        var previousLimit = heap.allocationLimit;
+        var previousPressure = this.runtime.gcHeapPressureBump;
+        if (required <= previousLimit && required <= previousPressure) return false;
+        if (!heap.growToFit(required)) return false;
+        this.runtime.resetHeapPressureBump(required);
+        return heap.allocationLimit > previousLimit ||
+            this.runtime.gcHeapPressureBump > previousPressure;
+    };
+
     /* Execution owns the returned frame until its result has been consumed.
      * Unpublish that ownership before storage is reclaimed; another context
      * may collect before the next native invocation replaces this root. */

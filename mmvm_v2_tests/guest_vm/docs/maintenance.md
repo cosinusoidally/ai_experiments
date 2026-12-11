@@ -220,6 +220,30 @@ measurements, not an isolated before/after build-performance comparison.
 
 ## Diagnostics
 
+The Linux outer-VM profiler can optionally print heap-published guest call
+stacks at its sampling stops. This identifies embedding work which a nested
+VM's native counters do not measure. The decoder reuses `Heap`/`HeapRecords`
+field accessors, validates the snapshot/engine/mapping, and reads only the
+required remote words and short source previews. It does not copy the heap,
+run target code, or require binutils/gdb. These are saved call-site PCs, not
+the live CPU's exact bytecode PC. It is Node-based supervisory tooling, not a
+VM runtime or build dependency.
+
+```sh
+node guest_vm/tools/build_profile_image.js --vm-native --snapshot artifacts/profile.snap
+node guest_vm/tools/snapshot_to_exe.js artifacts/profile.snap artifacts/profile.exe
+node guest_vm/tools/profile_native_vm.js --executable --after-seconds 25 \
+  --guest-frames artifacts/profile.snap --symbols artifacts/profile.snap.symbols.json \
+  artifacts/profile.exe 5 guest_vm/tools/profile_ecma_entry.js --run \
+  ecma_5/JSON/parse-mega-huge-array.js
+```
+
+Use an in-process profiling entry as above. Sampling a forking test supervisor
+would inspect the waiting parent, not the worker which executes the test.
+The supervisor pauses its single child, reads `/proc/PID/mem`, resumes it,
+and terminates it after the bounded sample. This is diagnostic CPU attribution,
+not a correctness completion or an ordinary-watchdog acceptance run.
+
 - `inspectHeapRecord`, `inspectExecution` and `inspectNativeFrames` expose
   bounded, structured state without arbitrary guest coercion; see [API](api.md).
 - `tools/inspect_native_exit.js` stops at an unsupported native instruction
