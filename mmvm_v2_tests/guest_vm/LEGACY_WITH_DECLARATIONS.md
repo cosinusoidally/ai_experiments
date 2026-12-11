@@ -97,3 +97,21 @@ All **820597 default-mode native code bytes compare identical** to the image
 used for the full 1092-pass ECMA and 3292-pass Test262 runs above. Those runs
 are not relabeled as runs of the later cache contract. Final js_min core and
 build/application validation continue serially.
+
+## Final native core and build identity
+
+Final js_min core passes **15 programs / 324 assertions**, including the
+expanded object integration in ordinary and predecoded native modes and the
+existing kernel/embedding/GC checks: **278.57 s / 272940 KiB**, exit zero.
+The previously caught predecode failure is fixed, not skipped.
+
+- Final Node source build: **6.28 s / 318692 KiB**.
+- Final js_min source build: **105.47 s / 297504 KiB**.
+- Genuine final-image self-build: **85.99 s / 274908 KiB**.
+
+All three outputs compare byte for byte, SHA-256
+326440be5ceb98cf9563c9d06e32af08c0ea4deffa544d571d41db94a3dd8155.
+These are single-run measurements, not a claim of a universal performance
+gain. The existing js_min binary was used with LD_LIBRARY_PATH, not rebuilt.
+No C source was changed; the unchanged js_runner loader was compiled for
+the two-launcher application acceptance harness. Application checks follow.
