@@ -25,6 +25,12 @@
         strictArgumentsRejected = restrictedArgumentsError instanceof TypeError;
     }
     check(strictArgumentsRejected, "strict Function.arguments remains restricted");
+    strictArgumentsRejected = false;
+    try { strictArgumentsProbe.arguments = 1; }
+    catch (restrictedArgumentsWriteError) {
+        strictArgumentsRejected = restrictedArgumentsWriteError instanceof TypeError;
+    }
+    check(strictArgumentsRejected, "strict Function.arguments setter throws even in sloppy caller code");
     var retainedLegacyArguments;
     function legacyArgumentsProbe(value) {
         value = 40;

@@ -30,7 +30,7 @@ by user code must remain valid after return, exception unwinding and GC.
 Descriptor queries must expose a nonwritable, nonenumerable, nonconfigurable
 own data property, including its current value; strict access must still throw.
 
-## Implementation (native contract 161)
+## Implementation (native contract 162)
 
 Both guest function constructors now install the immutable own null property
 for non-strict bytecode functions. Strict construction keeps its two poison
@@ -49,6 +49,10 @@ The compiler already captures environment/global reads in temporary registers;
 borrowed binding registers are nonescaping and cannot be changed by a nested
 callee. The suspended caller therefore owns stable input values until return.
 Closure/mapped-arguments mutation is covered by the expanded integration.
+Call-source validation marks eligible register sources BORROWED_REGISTERS
+once. Entry consumes that ownership protocol instead of repeating the bank
+classification. KIND_MASK selects the underlying source kind independently
+of the borrowed-ownership flag; it is an internal enum, not guest JS semantics.
 
 Mutable apply lists and synthetic register banks without this guarantee copy
 original value cells after the ordinary register bank. They are not executable
@@ -76,8 +80,9 @@ without turning the property into an exposed accessor. Redefinition with a
 value during an invocation is rejected: every read produces a distinct
 snapshot, so no supplied object is SameValue with the dynamic current value.
 Inactive null redefinition follows ordinary immutable-data rules. Standard
-poison getters now throw/unwind directly inside standalone named lookup,
-rather than requiring portable fallback for their native getter callable.
+poison accessors now throw/unwind directly inside standalone named reads and
+writes, rather than requiring portable fallback for their native callable.
+The same predicate identifies the restricted native accessor in both paths.
 
 ## Validation in progress
 
@@ -98,6 +103,17 @@ The increased time is recorded, not called performance parity. Further work
 will remove repeated argument-ownership classification during call setup and
 complete standalone poison-setter handling. Broad remaining validation and
 the final performance acceptance are still outstanding.
+
+Contract-162 follow-up implements both of those changes. The reproduced
+sloppy-caller assignment to a strict function's arguments property previously
+exited with unsupported SET_PROPERTY_CONST; it now catches TypeError entirely
+inside the standalone VM. Expanded object integration additionally covers
+bound-call input concatenation, bound restrictions, inherited reads, exception
+unwinding and simultaneously live closures sharing one program. Node core
+passes 15 programs / 324 assertions; standalone integration and all 19 focused
+ECMA files pass. Large Function: 9679.054 ms. Native-root GC: 24 rounds / 65
+collections, 0.85 s / 28288 KiB. Full final ECMA and Test262 are running
+serially; the contract-161 full totals above are not relabeled as that run.
 
 - Node core passes 15 programs / 324 assertions, including expanded object
   integration in portable, JS-kernel and predecoded JS-kernel modes.

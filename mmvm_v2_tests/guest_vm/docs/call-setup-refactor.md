@@ -35,6 +35,9 @@ preparation is reused rather than decoding the callsite a second time.
 CallArgumentMode describes argument sources explicitly:
 
 - REGISTERS: a validated descriptor vector plus its actual register bank.
+- BORROWED_REGISTERS: validated registers owned by the suspended caller;
+  original arguments can refer to them until return. This ownership flag is
+  selected once during source validation, not rederived at frame publication.
 - VALUES: a vector containing argument value cells directly.
 - SINGLE_CELL: one explicit cell, used by accessor/continuation entry.
 - ARRAY: a validated apply list, preserving mapped arguments and holes.

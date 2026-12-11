@@ -54,12 +54,13 @@ Then read the topic relevant to your work:
 [Binding indexes](binding-name-index.md) ·
 [Number conversion](number-conversion.md) ·
 [JSON implementation and bring-up](json-bringup.md) ·
+[Legacy Function.arguments](function-arguments-compatibility.md) ·
 [RegExp and String](regexp-and-string.md) ·
 [Windows mishmashvm](windows-mishmashvm.md)
 
 ## Versions and historical reports
 
-The current native interpreter contract is **161**; standalone file format is
+The current native interpreter contract is **162**; standalone file format is
 **2**. The contract describes executable compatibility, not language compliance.
 The [throughput work log](../ECMA_EXECUTION_THROUGHPUT.md) records earlier
 call-dispatch work. Consult [validation.md](validation.md) and the
