@@ -4,6 +4,14 @@
 
 ### Function.arguments working checkpoint, 2026-12-11
 
+- **Final contract-162 full repeat (56a6250):** the same **1102 pass / 227
+  fail (19 timeouts) / four existing skips / zero unrun**, with identical
+  per-file outcomes to the first complete checkpoint. Eight gains and zero
+  lost pre-feature passes. Matrix column function_arguments162_2026_12_11.
+  **481.67 s / 381360 KiB**, harness 481366.970 ms. This is 6.0% faster than
+  the first implementation's 512.40 s and 2.5% above the retained pre-feature
+  469.94 s. Peak RSS is essentially unchanged. Broader gates continue serially.
+
 - Complete native-contract-161c run: **1102 pass / 227 fail (19 timeouts) /
   four existing skips / zero unrun**, 1333 selected / 1329 executed.
 - **Eight new passes, zero lost baseline passes** versus json157: the six

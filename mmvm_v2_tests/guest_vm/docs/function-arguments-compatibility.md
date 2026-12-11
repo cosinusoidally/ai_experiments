@@ -112,8 +112,17 @@ bound-call input concatenation, bound restrictions, inherited reads, exception
 unwinding and simultaneously live closures sharing one program. Node core
 passes 15 programs / 324 assertions; standalone integration and all 19 focused
 ECMA files pass. Large Function: 9679.054 ms. Native-root GC: 24 rounds / 65
-collections, 0.85 s / 28288 KiB. Full final ECMA and Test262 are running
-serially; the contract-161 full totals above are not relabeled as that run.
+collections, 0.85 s / 28288 KiB.
+
+Final contract-162 full ECMA repeat (56a6250): **1102 pass / 227 fail (19
+timeouts) / four existing skips / zero unrun**, with identical outcomes for
+every file to the first checkpoint and zero lost pre-feature passes. Harness
+481366.970 ms; process **481.67 s / 381360 KiB**. This is 6.0% faster than
+the first implementation and 2.5% above the retained pre-feature wall time;
+RSS is essentially unchanged. No universal performance-parity claim is made
+from one comparison. Final matrix column function_arguments162_2026_12_11;
+receipt artifacts/arguments162-ecma-all.log. Test262 and remaining broad gates
+continue serially, not inferred from these ECMA passes.
 
 - Node core passes 15 programs / 324 assertions, including expanded object
   integration in portable, JS-kernel and predecoded JS-kernel modes.
