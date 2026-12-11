@@ -59,8 +59,19 @@ executing packaged images, and verify image bytes remain unchanged.
 - Clean Linux SpiderMonkey reference bootstrap: PASS, 15.621 seconds,
   79680 KiB peak RSS; all eight outputs match the established four goldens,
   and all four in-tree checksum checks print OK.
-- Linux guest bootstrap is running. No full-stock Octane result is claimed
-  yet. The preceding
+- Clean Linux guest bootstrap: PASS, 258.475 seconds, 279928 KiB peak RSS.
+  All eight objects compare byte for byte with the clean Linux reference,
+  all golden SHA-256 values match, all four in-tree checks print OK.
+- Clean Win32 SpiderMonkey reference bootstrap under Wine: PASS, 24.966
+  seconds. All eight golden object hashes match.
+- Clean Win32 guest bootstrap under Wine: PASS, 248.726 seconds, using the
+  fresh cscript-built executable. All eight outputs compare byte for byte
+  with both clean SpiderMonkey reference runs and the Linux guest run.
+  All four in-tree checks print OK. Wine launcher RSS is not reported as
+  guest peak RSS. The original jsshell/js.exe was restored and its SHA-256
+  rechecked; mishmashvm has no tracked changes.
+- The fifteen-group full-stock Octane sweep is running serially, RegExp
+  last. No completed full-stock result is claimed yet. The preceding
   fifteen quick groups are not substituted for this requested full run.
 
 ## Prior comparison points
@@ -73,3 +84,22 @@ cscript result. The prior full-stock comparison is
 [contract-153 final validation](HANDLER_PACKING_FINAL_VALIDATION_2026-12-04.md#full-stock-octane).
 Prior mishmashvm hashes and procedures are in
 [the previous full bootstrap report](guest_vm/MISHMASH_VALIDATION_2026-12-04.md).
+
+## Mishmashvm output identity
+
+Each row below also applies to the corresponding `.new` file. All eight
+objects agree in four freshly cleaned full bootstraps: Linux SpiderMonkey,
+Linux guest, Win32 SpiderMonkey and Win32 guest. The external checkout was
+not copied or modified; only generated outputs were moved into recoverable
+`before/` receipt directories before each run.
+
+| Object below libc_portable_proto/ | SHA-256 |
+| --- | --- |
+| my_libc.o | 0e8e02c852a11ebec585650d3c6fa5917fb51d7b66dd1d458d3e51680c660964 |
+| stubs.o | 0cdb519efb42f22eba96bf90407e10b87868355e1d793d3a70271f09d47aa403 |
+| tcc_bin/libtcc1.o | 59483d03266a9eadb84ceafaf4ed8a37e5a5231aaf773f296a7ca097679307b3 |
+| tcc_bin/tcc_boot3.o | b64ff3010f2de6eb50762169fc5309b66ef704924cfc21648e7b75f088af3365 |
+
+Fresh raw bootstrap receipts: `artifacts/validate162-mishmash-{linux,win}-{reference,guest}/`.
+Each contains bootstrap.log, result.json, preserved before/ and verified after/.
+This gate checks full bootstrap output, not a fresh interactive SDL test(16).
