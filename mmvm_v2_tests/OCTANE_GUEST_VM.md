@@ -1,5 +1,14 @@
 # Octane guest-VM bring-up and performance approach
 
+2026-12-11, JSON/allocation follow-up (`bcfc9fc`, native contract 157):
+**15/15 quick correctness groups pass**, each in a fresh serial Linux
+executable process, including RegExp, Mandreel, PdfJS, zlib and Typescript.
+Receipts are temporary `artifacts/json157-quick-*.log` files. This is a
+regression gate, **not** a new full-stock score/RSS comparison; the historical
+stock measurements below retain their original source and scope. Full ECMA
+gains exactly two JSON passes with none lost; Test262 remains 3292/3292.
+See [final validation](guest_vm/docs/json-bringup.md).
+
 2026-12-04, handler-local packing (`0ca023f`, contract 153 unchanged):
 **15/15 full stock groups pass**, each exit zero, including full RegExp,
 Mandreel, zlib and Typescript. Serial fresh-process execution uses the

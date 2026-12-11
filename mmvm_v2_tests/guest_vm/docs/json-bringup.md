@@ -56,9 +56,23 @@ change.
 Build CPU times improve in these observations, while Node/js_min peak build
 RSS is somewhat higher; self-build and Test262 peak RSS remain essentially
 unchanged. Do not turn these receipts into a blanket resource-improvement
-claim. Final standalone program and Octane quick-correctness gates are still
-finishing serially; their receipts are added below when complete. No Windows,
+claim. Final standalone program gates pass **14/14** (seven through each
+launcher), with the packaging snapshot deleted before executable execution.
+All **15/15 Octane quick-correctness groups** pass in serial fresh processes,
+including RegExp, Mandreel, PdfJS, zlib and Typescript. These are not new stock
+scores. Native-root GC also passes 24 rounds with 65 collections under a
+64-MiB maximum. No Windows,
 cscript or mishmashvm run from an older checkpoint is relabeled as fresh here.
+
+Final runtime cross-checks: the C snapshot loader passes all 36 JSON files
+(35.08 s / 255172 KiB). Existing js_min, explicitly loading the matching native
+code snapshot with `--with-snapshot`, passes object integration (6.28 s /
+97492 KiB) and the selected JSON suite (12 files / 908 assertions, 6.45 s /
+100708 KiB). This explicit runtime cache check is separate from the fresh
+three-host source builds above; caching has not become default behavior.
+Receipts: `artifacts/json157-loader-json.log`, `json157-jsmin-objects.log`,
+`json157-jsmin-json.log`, `json157-native-gc.log`, `json157-programs/`,
+`json157-apps/`, and `json157-quick-*.log` (all temporary, not checked in).
 
 ## Key enumeration
 

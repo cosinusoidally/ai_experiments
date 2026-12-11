@@ -18,8 +18,10 @@
   skips / zero unrun**. Exactly two new JSON passes and no lost baseline
   passes. Full JSON is 36/36; Date and Unicode code are unchanged.
 - Node/js_min/genuine self-build snapshots compare bit for bit. Source build
-  times are 5.60 / 99.07 / 81.46 seconds. Application and remaining regression
-  gates are recorded in guest_vm/docs/json-bringup.md as they complete.
+  times are 5.60 / 99.07 / 81.46 seconds. Final application gates pass 22/22,
+  standalone program gates 14/14, and Octane quick correctness 15/15 groups.
+  Structural and native-root GC checks pass. Scope and receipts are recorded
+  in guest_vm/docs/json-bringup.md; no new stock Octane scores are claimed.
 
 2026-12-11, legacy with declarations (7a8b882), native contract 154:
 

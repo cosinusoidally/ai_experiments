@@ -6,9 +6,10 @@ The unchanged ECMA JSON directory currently runs **36 pass / zero failures /
 zero timeouts / zero skips** under the ordinary standalone runner.
 `stringify.js` is a new pass: own-key ordering and numeric accessor reads are
 fixed. Its existing Date serialization assertion passes without changing
-Date. The large-array case passes in **9127.320 ms**, below the unchanged
+Date. The final large-array case passes in **7169.841 ms**, below the unchanged
 ten-second watchdog and within the unchanged 128 MiB worker heap maximum.
-This adds two focused passes; whole-ECMA acceptance is still pending.
+The complete ECMA run confirms exactly two new passes and zero lost baseline
+passes: **1094 pass / 235 fail (19 timeouts) / four existing skips / zero unrun**.
 Implementation and ongoing measurements are in
 [JSON bring-up](guest_vm/docs/json-bringup.md).
 
@@ -17,8 +18,7 @@ uses a shared 3/2 policy, can extend at allocation frontiers, and uses checked
 bulk copying on the reference path. These are general operations, not
 recognition of test inputs. The bounded selection below still passes all
 908 assertions under Node; current standalone/core checks are recorded in
-the bring-up report. A new whole-ECMA matrix has not yet been accepted for
-this checkpoint.
+the bring-up report. The accepted matrix column is `json157_2026_12_11`.
 
 The standalone VM now runs the same character-by-character JSON parser and
 serializer as the embedding implementation, using an adapter for ordinary
@@ -63,7 +63,8 @@ invalid numeric/octal syntax, truncated arrays/objects/escapes, trailing
 commas, control characters, escaping, omitted elements and missing arguments.
 Stock Node, our codec in Node, the js_min-hosted guest and the standalone
 image each pass **908 assertions** in those files.
-This is a selected subset, not a claim that all 36 external test files pass.
+This runner's default is a selected subset; the separate full ECMA run also
+confirms all 36 external JSON test files pass.
 The multi-million-element stress test and optional JSON-feature tests are
 not part of this bounded selection; they remain in the full ECMA run.
 Individual external filenames may be supplied

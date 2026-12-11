@@ -26,7 +26,12 @@ Node, js_min and genuine self-build snapshots are bit identical and nonsparse,
 GC passes 30 audits / 164187 edges within its 8-MiB cap; bounded application
 checks pass 22/22 through both launchers, including demo8 garage/free-drive
 and all three servers. Packaging snapshots are deleted before executable
-phases. Further program/Octane gate receipts follow in the implementation report.
+phases. All 14 standalone program outcomes and all fifteen Octane quick
+correctness groups pass. Native-root GC passes 24 rounds / 65 collections
+under a 64-MiB maximum. The C loader passes the full JSON directory; js_min
+passes object integration and 908 selected JSON assertions with explicitly
+loaded matching native code. These are not fresh stock Octane scores or
+Windows/cscript/mishmashvm receipts; exact scope is in the implementation report.
 
 ## Legacy with declarations, 2026-12-11
 
