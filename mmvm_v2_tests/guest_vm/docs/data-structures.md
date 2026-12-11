@@ -218,7 +218,9 @@ Sequential writes can grow past the initial threshold geometrically, using
 the shared 3/2 capacity policy. This bounds unused tagged-cell storage more
 tightly than doubling while retaining amortized constant-time append.
 Dense indexed assignment and array intrinsics share
-`ensureArrayCapacityKernel` for growth. Inline vectors first reuse any unused
+`ensureArrayCapacityKernel` for capacity checks. Its small no-growth guard can
+be inlined normally; `growArrayCapacityKernel` owns the cold backing-placement
+and copy transaction. Growing inline vectors first reuse unused
 physical record space, then try extending at their active arena frontier or
 the global tail. Extending the global tail while an interior arena is active
 does not change that arena's cursor. These paths preserve physical record

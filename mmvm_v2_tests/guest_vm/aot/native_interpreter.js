@@ -8434,9 +8434,17 @@
 
     function ensureArrayCapacityKernel(
             heapBase, state, array, requiredCapacity) {
+        /* Keep the common no-growth check independent of backing-placement
+         * machinery. The kernel compiler can inline this small guard into
+         * array methods without duplicating the cold growth transaction. */
+        var vector = arrayElements(heapBase, array);
+        if (requiredCapacity <= vectorCapacity(heapBase, vector)) return 1;
+        return growArrayCapacityKernel(heapBase, state, array, requiredCapacity);
+    }
+
+    function growArrayCapacityKernel(heapBase, state, array, requiredCapacity) {
         var vector = arrayElements(heapBase, array);
         var capacity = vectorCapacity(heapBase, vector);
-        if (requiredCapacity <= capacity) return 1;
         if (requiredCapacity > RecordLayout.MAX_VECTOR_LENGTH) return 0;
         var grownCapacity = grownArrayCapacityKernel(capacity, requiredCapacity);
         if (grownCapacity === 0) return 0;
@@ -19491,6 +19499,7 @@
             ffiCallKernel: ffiCallKernel,
             emptyEvalSourceKernel: emptyEvalSourceKernel,
             ensureArrayCapacityKernel: ensureArrayCapacityKernel,
+            growArrayCapacityKernel: growArrayCapacityKernel,
             evalIntrinsicKernel: evalIntrinsicKernel,
             compileEvalKernel: compileEvalKernel,
             enterCompiledEvalKernel: enterCompiledEvalKernel,

@@ -59,8 +59,39 @@ execution retains the original receiver.
 - Fresh direct-Node JSON directory: **36/36**, **2826.859 ms** total test
   elapsed. Bounded shared-codec Node checks remain **12 files / 908 assertions**.
 
-Fresh Test262, final build identity, application and Octane follow-ups are
-still in progress; no older receipt is represented as current validation.
+The first fresh Test262 follow-up passes **3292/3292**, zero failures,
+timeouts or unrun, **356094.525 ms** elapsed / **303356 KiB** maximum RSS.
+Its heavy lexical/eval cases take 66.94–69.34 seconds versus 58.12–61.11
+seconds in the historical receipt. A same-machine adjacent retained-image
+control takes **66768.446 ms** for S7.8.5_A1.1_T2, versus **65436.826 ms**
+for the balanced-growth candidate, so the historical increase cannot simply
+be attributed to a code regression. Keep both observations, not just the
+faster historical comparison.
+
+An experimental ordinary-array doubling / large-array 3/2 policy also passes
+3292/3292 and reduces elapsed time to **324841.159 ms**, but increases the
+full-run peak to **427756 KiB**. That memory result is not accepted as an
+improvement. Cold ch06 runs of both images peak at **177536 KiB**; a monitored
+ch09–13-only run peaks at **264576 KiB**, with no swap and no guard failure.
+The higher full-run peak therefore arises from corpus execution history, not
+merely cold VM construction.
+
+The current candidate retains uniform 3/2 growth and separates the tiny
+`ensureArrayCapacityKernel` guard from the cold `growArrayCapacityKernel`
+placement/copy transaction, allowing normal kernel inlining without duplicating
+the slow path. Contract **157** invalidates older native-code caches for that
+graph change. Final full-suite, build identity, application and Octane
+follow-ups are still in progress; no older receipt is represented as current
+validation.
+
+The retained contract-157 combination now passes the complete Test262 run:
+**3292/3292**, zero failures/timeouts/unrun, **315212.607 ms** elapsed,
+**315.76 s / 303488 KiB** process wall/maximum RSS. The retained pre-JSON
+receipt is **314950.552 ms**, **315.57 s / 303140 KiB**. This restores the
+historical whole-suite time and memory envelope rather than accepting the
+doubling experiment's larger peak. Its four heavy cases take **58926.871,
+59674.885, 63067.059, 60768.479 ms**. Node core also passes 15 programs /
+324 assertions. The implementation is frozen for the remaining gates.
 
 ### Allocation-recovery checkpoint
 
@@ -130,6 +161,7 @@ Experiments with eager contiguous-string preparation and synchronous worker
 slices did not materially improve this case and are not retained. The test
 harness, its execution slices, and public VM APIs remain unchanged.
 
-Native interpreter contract 156 invalidates images compiled before these
-native implementation changes. Generated images and diagnostic logs belong
+Native interpreter contracts 156 (initial fixes) and 157 (balanced growth)
+invalidate images compiled before their native implementation changes.
+Generated images and diagnostic logs belong
 under ignored `artifacts/` and are not checked in.

@@ -59,11 +59,12 @@ Then read the topic relevant to your work:
 
 ## Versions and historical reports
 
-The current native interpreter contract is **156**; standalone file format is
+The current native interpreter contract is **157**; standalone file format is
 **2**. The contract describes executable compatibility, not language compliance.
-The [throughput work log](../ECMA_EXECUTION_THROUGHPUT.md) records the current
-call-dispatch change and its validation scope. The last completed broad matrix
-in [validation.md](validation.md) is the earlier contract-153 checkpoint.
+The [throughput work log](../ECMA_EXECUTION_THROUGHPUT.md) records earlier
+call-dispatch work. Consult [validation.md](validation.md) and the
+[JSON bring-up report](json-bringup.md) for exact completed checkpoints and
+current follow-ups; do not treat a contract number as a conformance claim.
 
 Current explanations live in the topic references above. Dated reports and
 original plans are retained as historical evidence and are
