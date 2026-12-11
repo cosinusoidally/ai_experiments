@@ -64,7 +64,7 @@ The current native interpreter contract is **162**; standalone file format is
 **2**. The contract describes executable compatibility, not language compliance.
 The [throughput work log](../ECMA_EXECUTION_THROUGHPUT.md) records earlier
 call-dispatch work. Consult [validation.md](validation.md) and the
-[JSON bring-up report](json-bringup.md) for exact completed checkpoints and
+[Function.arguments report](function-arguments-compatibility.md) for exact completed checkpoints and
 current follow-ups; do not treat a contract number as a conformance claim.
 
 Current explanations live in the topic references above. Dated reports and

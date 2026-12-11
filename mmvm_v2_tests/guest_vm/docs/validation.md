@@ -1,5 +1,28 @@
 # Validation scope and current limitations
 
+## Function.arguments compatibility, 2026-12-11
+
+[Design and detailed receipts](function-arguments-compatibility.md), native
+contract 162 (56a6250): **1102 pass / 227 fail (19 timeouts) / four existing
+skips / zero unrun** in complete ECMA, eight gains and zero lost pre-feature
+passes. Matrix function_arguments162_2026_12_11. The final run is 481.67 s /
+381360 KiB versus retained 469.94 s / 381356 KiB; no blanket speedup is claimed.
+All 3292 imported Test262 variants pass, zero failures/timeouts/unrun, at
+356.32 s / 303344 KiB. Its higher raw full time is recorded alongside an
+adjacent retained-image heavy-case control (68.48 s versus current 66.61 s),
+not assumed to be either a universal regression or proof of universal parity.
+Core, focused integration and GC gates pass. Fresh Node/js_min/self-builds
+and an adjacent old-seed build of current sources are bit identical,
+8288304 nonsparse bytes. New/old-seed source builds take 90.33/89.44 seconds
+and 275312/275116 KiB. js_min host-build peak RSS is higher than its retained
+receipt (395940 versus 321672 KiB); this caveat is recorded, not called a
+memory improvement. All 22 application and 14 standalone program outcomes
+pass through both launchers, with actual packaging snapshots deleted before
+executable phases. All fifteen Octane quick correctness groups pass; no new
+stock scores or Windows/cscript/mishmashvm receipt is claimed. The direct
+Node reference passes 19/19 focused files, and the expanded integration passes
+the C loader and existing js_min as well as the executable and JS backend.
+
 ## JSON fixes, 2026-12-11
 
 [Implementation and scope](json-bringup.md): **1094 pass / 235 fail (19

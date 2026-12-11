@@ -1,5 +1,14 @@
 # Octane guest-VM bring-up and performance approach
 
+2026-12-11, Function.arguments compatibility (`56a6250`, native contract 162):
+**15/15 quick correctness groups pass** in serial fresh Linux executable
+processes, including RegExp, Mandreel, PdfJS, zlib and Typescript. Temporary
+receipts: artifacts/arguments162-quick-*.log. This is a regression gate, not
+a new stock-score or Node-jitless comparison. Full ECMA gains eight specific
+Node-passing files with none lost; imported Test262 remains 3292/3292.
+All source-build identity, GC and bounded application/program gates pass.
+See [scope and measured resource caveats](guest_vm/docs/function-arguments-compatibility.md).
+
 2026-12-11, JSON/allocation follow-up (`bcfc9fc`, native contract 157):
 **15/15 quick correctness groups pass**, each in a fresh serial Linux
 executable process, including RegExp, Mandreel, PdfJS, zlib and Typescript.

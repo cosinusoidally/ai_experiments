@@ -10,7 +10,9 @@
   lost pre-feature passes. Matrix column function_arguments162_2026_12_11.
   **481.67 s / 381360 KiB**, harness 481366.970 ms. This is 6.0% faster than
   the first implementation's 512.40 s and 2.5% above the retained pre-feature
-  469.94 s. Peak RSS is essentially unchanged. Broader gates continue serially.
+  469.94 s. Peak RSS is essentially unchanged. Final Test262 passes 3292/3292;
+  build identity holds across Node/js_min/self-host/old-seed builds. All 22
+  application and 14 program outcomes and fifteen Octane quick groups pass.
 
 - Complete native-contract-161c run: **1102 pass / 227 fail (19 timeouts) /
   four existing skips / zero unrun**, 1333 selected / 1329 executed.

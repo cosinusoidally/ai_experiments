@@ -459,6 +459,11 @@ Function records contain prototype, named properties, closure, metadata,
 home context and a native-function GC-link field. Bytecode-function metadata
 points to a `PROGRAM`; native-function metadata identifies an intrinsic.
 Guest built-ins attach a guest implementation through a closure vector.
+Ordinary non-strict functions share one immutable null arguments-property
+tail. Reads and descriptor queries materialize the active invocation's
+detached Arguments snapshot; the shared descriptor itself never stores an
+activation or its values. Strict/bound functions retain their poison
+accessors. See [legacy compatibility](function-arguments-compatibility.md).
 Bound functions also use a traced closure vector, with target, bound `this`
 and bound arguments defined by `NativeIntrinsics.BoundFunctionLayout`; they
 are not untraceable host closures around a target handle.

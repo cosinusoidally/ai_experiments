@@ -1,5 +1,27 @@
 # Test262 status
 
+2026-12-11, Function.arguments compatibility (56a6250), native contract 162:
+
+- Full Linux executable: **3292/3292 pass**, zero failures/timeouts/unrun,
+  unchanged manifest, harness and authored strict/sloppy policy.
+- **356.32 s / 303344 KiB**, harness **355710.870 ms**, summed tests
+  **334288.435 ms**. Retained pre-feature: 315.76 s / 303488 KiB,
+  harness 315212.607 ms. The slower raw full-run time is retained, not hidden.
+- Heavy lexical tests: **66605.907, 66755.411, 71982.372, 67172.165 ms**.
+  A fresh adjacent retained contract-157 executable control takes **68481.450
+  ms** for the first case, versus the new image's 66605.907 ms. This does not
+  reproduce a regression on that measured case; it is not proof of universal
+  performance parity. Receipt: artifacts/arguments162-baseline-heavy-control.log.
+- Final ECMA: **1102 pass / 227 fail (19 timeouts) / four existing skips /
+  zero unrun**, eight specific Node-parity gains and zero lost baseline passes.
+  Matrix function_arguments162_2026_12_11. GC and focused/core checks pass.
+- Final Node/js_min/genuine self-build snapshots are bit identical, as is an
+  adjacent old-seed build of current sources. All 22 application and 14 program
+  outcomes pass through both launchers, with actual packaging inputs deleted
+  before executable phases. Octane quick correctness passes 15/15 groups;
+  these are not fresh stock scores or Windows/cscript/mishmashvm receipts.
+- [Design, caught failures and validation scope](guest_vm/docs/function-arguments-compatibility.md).
+
 2026-12-11, JSON/allocation follow-up (bcfc9fc), native contract 157:
 
 - Full Linux executable: **3292/3292 pass**, zero failures/timeouts/unrun,
