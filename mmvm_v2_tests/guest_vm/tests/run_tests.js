@@ -107,7 +107,24 @@
         var testPath = test.path;
         var vm = new VM(test.options || {});
         if (test.standardLibrary) vm.installStandardLibrary(readLibrarySource);
-        vm.run(readSource(testPath), testPath);
+        try {
+            vm.run(readSource(testPath), testPath);
+        } catch (error) {
+            /* Native exceptions are guest-heap objects, not host Errors.
+             * Print their fields before throwing across the shell boundary,
+             * where an otherwise useful failure becomes [object Object]. */
+            if (!error || !error.guestType) throw error;
+            var errorRuntime = vm.runtime;
+            var errorFile = error.guestFilename || errorRuntime.getProperty(error, "fileName") || testPath;
+            var errorLine = error.guestLine || errorRuntime.getProperty(error, "lineNumber") || 0;
+            var errorColumn = error.guestColumn || errorRuntime.getProperty(error, "columnNumber") || 0;
+            var errorName = errorRuntime.getProperty(error, "name") || "Error";
+            var errorMessage = errorRuntime.getProperty(error, "message") || "";
+            throw new Error(errorFile + ":" + errorLine + ":" + errorColumn + ": " +
+                errorName + ": " + errorMessage + " [native=" +
+                !!(test.options && test.options.nativeInterpreter) + ", predecode=" +
+                !!(test.options && test.options.nativeOperandPredecode) + "]");
+        }
         totalAssertions += vm.runtime.assertions;
         var result = testPath + ": passed " + vm.runtime.assertions +
                      " assertion(s)";

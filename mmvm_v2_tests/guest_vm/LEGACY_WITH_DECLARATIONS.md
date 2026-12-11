@@ -31,7 +31,8 @@ for its caller-owned variable environment; this change does not claim a new,
 complete ES2015 Annex B block-function implementation or let/const support.
 
 No new opcode, native ABI, C code, host-language semantics or test-budget
-change is required. Native contract remains 154. Ordinary declarations retain
+change is required by the declaration fix (initial native contract 154).
+Ordinary declarations retain
 their previous scope-entry policy. With-free statement compilation adds no
 declaration scan; with-specific work runs only while compiling with statements.
 
@@ -68,3 +69,31 @@ Full Test262 also passes **3292/3292**, zero failures/timeouts/unrun, exit zero:
 **315.57 s / 303140 KiB**, harness 314950.552 ms, tests 294146.373 ms. The
 imported manifest, harness, instruction limits and strict/sloppy policy remain
 unchanged. Native core/build/application acceptance remains in progress.
+
+## Predecoded-operand bug found by broader native validation
+
+The expanded existing integration passes portable and ordinary native modes,
+but initially fails native predecode mode. This is retained as a caught failure,
+not treated as passing core acceptance. The original core runner printed only
+an opaque guest object; it now formats guest error fields and operand mode.
+
+ENTER_WITH, GET_NAME_RECEIVER, dynamic/global lookup fallback, SET_NAME,
+TYPEOF_NAME and the non-own global-store path used the global bytecode-offset
+scale accessor even though the schema leaves their operands as register
+indices. Replacing those sites with instructionRegisterCellAddress lets the
+canonical opcode/operand schema choose the representation at compile time.
+GET_LOCAL/SET_LOCAL also use that accessor for explicit schema ownership.
+Remaining legacy-scale sites were audited: they belong to families whose
+register operands are actually predecoded. No run-time representation branch,
+new opcode or physical heap assumption is added.
+
+Native contract is now **155** to reject stale code-only predecoded caches;
+standalone file format remains unchanged. Focused native predecoded integration
+passes after the correction. Final Node core, including the expanded integration
+in all three configurations, passes **15 programs / 324 assertions**. Final
+Node build is **6.28 s / 318692 KiB**.
+
+All **820597 default-mode native code bytes compare identical** to the image
+used for the full 1092-pass ECMA and 3292-pass Test262 runs above. Those runs
+are not relabeled as runs of the later cache contract. Final js_min core and
+build/application validation continue serially.

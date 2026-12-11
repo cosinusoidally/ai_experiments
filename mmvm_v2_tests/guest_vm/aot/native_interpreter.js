@@ -878,7 +878,8 @@
                 pc = pc + TWO_WORD_INSTRUCTION;
             } else if (opcode === Bytecode.ENTER_WITH) {
                 var withSourceIndex = load32(bytecodeAddress + (pc + FIRST_OPERAND) * WORD_BYTES);
-                var withSource = bytecodeRegisterCellAddress(0, registerAddress, withSourceIndex);
+                var withSource = instructionRegisterCellAddress(0, registerAddress,
+                    Bytecode.ENTER_WITH, FIRST_OPERAND, withSourceIndex);
                 var withSourceTag = valueCellTag(0, withSource);
                 var withObject = 0;
                 if (withSourceTag === VALUE_TAG_REFERENCE &&
@@ -916,7 +917,8 @@
                 var resolvedReceiver = namedBindingObjectKernel(heapBase, state, environment, receiverNameCell, stringSupport, 1);
                 if (resolvedReceiver === RecordLayout.LEXICAL_LOOKUP_UNSUPPORTED) return unsupportedDiagnosticExitKernel(
                     heapBase, state, frame, pc, opcode, initialBudget - budget);
-                var receiverDestination = bytecodeRegisterCellAddress(0, registerAddress, receiverTargetIndex);
+                var receiverDestination = instructionRegisterCellAddress(0, registerAddress,
+                    Bytecode.GET_NAME_RECEIVER, FIRST_OPERAND, receiverTargetIndex);
                 if (resolvedReceiver === 0) setValueCellUndefined(receiverDestination);
                 else setValueCellReference(receiverDestination, resolvedReceiver);
                 pc = pc + THREE_WORD_INSTRUCTION;
@@ -943,7 +945,8 @@
                         setValueCellReference(bindingObjectCell, bindingObject);
                         var bindingGet = executeNamedPropertyGetKernel(heapBase, state, frame, pc, opcode,
                             initialBudget - budget, bindingObjectCell, globalKeyCell,
-                            bytecodeRegisterCellAddress(0, registerAddress, globalTargetIndex),
+                            instructionRegisterCellAddress(0, registerAddress,
+                                [Bytecode.GET_GLOBAL, Bytecode.GET_NAME], FIRST_OPERAND, globalTargetIndex),
                             stringSupport, arrayLengthKey, arrayPrototype, OwnDataProbeResult.NEEDS_FULL_LOOKUP);
                         if (bindingGet === PropertyInstructionResult.FRAME_ENTERED) return resumeEnteredPropertyFrameKernel(
                             heapBase, state, initialBudget - budget);
@@ -956,7 +959,8 @@
                     }
                 }
                 if (namedBindingCell !== 0) {
-                    copyValueCell(bytecodeRegisterCellAddress(0, registerAddress, globalTargetIndex), namedBindingCell);
+                    copyValueCell(instructionRegisterCellAddress(0, registerAddress,
+                        [Bytecode.GET_GLOBAL, Bytecode.GET_NAME], FIRST_OPERAND, globalTargetIndex), namedBindingCell);
                     globalProperty = PROPERTY_FOUND_SENTINEL;
                 } else if (globalProperty === 0) globalProperty = findCachedOwnObjectPropertyKernel(
                     heapBase, state, globalObject, globalKey);
@@ -983,7 +987,8 @@
                         setValueCellReference(globalReceiver, globalObject);
                         var globalGet = executeNamedPropertyGetKernel(heapBase, state, frame, pc, opcode,
                             initialBudget - budget, globalReceiver, globalKeyCell,
-                            bytecodeRegisterCellAddress(0, registerAddress, globalTargetIndex),
+                            instructionRegisterCellAddress(0, registerAddress,
+                                [Bytecode.GET_GLOBAL, Bytecode.GET_NAME], FIRST_OPERAND, globalTargetIndex),
                             stringSupport, arrayLengthKey, arrayPrototype, OwnDataProbeResult.NEEDS_FULL_LOOKUP);
                         if (globalGet === PropertyInstructionResult.FRAME_ENTERED) return resumeEnteredPropertyFrameKernel(
                             heapBase, state, initialBudget - budget);
@@ -1029,7 +1034,8 @@
                 var bindingSetNameIndex = load32(bytecodeAddress + (pc + FIRST_OPERAND) * WORD_BYTES);
                 var bindingSetSourceIndex = load32(bytecodeAddress + (pc + SECOND_OPERAND) * WORD_BYTES);
                 var bindingSetName = heapBase + constantCells + bindingSetNameIndex * RecordLayout.VALUE_CELL_BYTES;
-                var bindingSetSource = bytecodeRegisterCellAddress(0, registerAddress, bindingSetSourceIndex);
+                var bindingSetSource = instructionRegisterCellAddress(0, registerAddress,
+                    Bytecode.SET_NAME, SECOND_OPERAND, bindingSetSourceIndex);
                 var bindingSetResult = setNamedBindingKernel(heapBase, state, frame, pc, opcode,
                     initialBudget - budget, environment, bindingSetName, bindingSetSource,
                     globalObject, stringSupport, arrayLengthKey, arrayPrototype);
@@ -1069,7 +1075,8 @@
                      * raw append would bypass [[CanPut]] and extensibility. */
                     var globalSet = setNamedBindingKernel(heapBase, state, frame, pc, opcode,
                         initialBudget - budget, 0, setGlobalKeyCell,
-                        bytecodeRegisterCellAddress(0, registerAddress, setGlobalSourceIndex),
+                        instructionRegisterCellAddress(0, registerAddress,
+                            Bytecode.SET_GLOBAL, SECOND_OPERAND, setGlobalSourceIndex),
                         globalObject, stringSupport, arrayLengthKey, arrayPrototype);
                     if (globalSet === PropertyInstructionResult.FRAME_ENTERED) return resumeEnteredPropertyFrameKernel(
                         heapBase, state, initialBudget - budget);
@@ -3860,7 +3867,8 @@
                 var typeofNameTargetIndex = load32(bytecodeAddress + (pc + FIRST_OPERAND) * WORD_BYTES);
                 var typeofNameIndex = load32(bytecodeAddress + (pc + SECOND_OPERAND) * WORD_BYTES);
                 var typeofNameCell = heapBase + constantCells + typeofNameIndex * RecordLayout.VALUE_CELL_BYTES;
-                var typeofNameTarget = bytecodeRegisterCellAddress(0, registerAddress, typeofNameTargetIndex);
+                var typeofNameTarget = instructionRegisterCellAddress(0, registerAddress,
+                    Bytecode.TYPEOF_NAME, FIRST_OPERAND, typeofNameTargetIndex);
                 var typeofNameResult = typeofNamedBindingKernel(heapBase, state, frame, pc, opcode,
                     initialBudget - budget, environment, typeofNameCell, typeofNameTarget,
                     globalObject, stringSupport, arrayPrototype);
@@ -4076,8 +4084,8 @@
                     bytecodeAddress + (pc + SECOND_OPERAND) * WORD_BYTES);
                 var localSlot = load32(
                     bytecodeAddress + (pc + THIRD_OPERAND) * WORD_BYTES);
-                var localDestination = bytecodeRegisterCellAddress(
-                    0, registerAddress, localTargetOperand);
+                var localDestination = instructionRegisterCellAddress(
+                    0, registerAddress, Bytecode.GET_LOCAL, FIRST_OPERAND, localTargetOperand);
                 var localBinding = resolveLocalBindingCellKernel(
                     heapBase, environment, localDepth, localSlot);
                 if (localBinding === 0) {
@@ -4093,8 +4101,8 @@
                     bytecodeAddress + (pc + SECOND_OPERAND) * WORD_BYTES);
                 var setLocalSourceOperand = load32(
                     bytecodeAddress + (pc + THIRD_OPERAND) * WORD_BYTES);
-                var setLocalSource = bytecodeRegisterCellAddress(
-                    0, registerAddress, setLocalSourceOperand);
+                var setLocalSource = instructionRegisterCellAddress(
+                    0, registerAddress, Bytecode.SET_LOCAL, THIRD_OPERAND, setLocalSourceOperand);
                 var setLocalBinding = resolveLocalBindingCellKernel(
                     heapBase, environment, setLocalDepth, setLocalSlot);
                 if (setLocalBinding === 0) {
