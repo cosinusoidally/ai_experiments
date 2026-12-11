@@ -51,3 +51,17 @@ declaration scan; with-specific work runs only while compiling with statements.
 
 Full-suite and broader native/build validation follow serially. Raw receipts
 and generated images remain ignored under artifacts/with-*.
+
+## Full ECMA result
+
+Full UTC executable run: **1092 pass / 237 fail (20 timeouts) / four skips /
+zero unrun**, 1333 selected / 1329 executed, **497.09 s / 341284 KiB**.
+Comparison of every filename establishes **exactly the two requested gains,
+zero losses, no other status changes** versus the accepted 1090-pass baseline.
+Dictionary partitions 7/8 pass at 7764.235/9527.487 ms. No watchdog or skip
+change was used. The outcome matrix appends with_declarations_2026_12_11.
+Node overlap is now 1058 common, 160 Node-only, 34 guest-only and 77 common
+failures. These counts use the recorded whole-Node baseline; the two targets
+were additionally rerun directly under Node for this change.
+
+Full Test262 and native/build acceptance remain in progress.

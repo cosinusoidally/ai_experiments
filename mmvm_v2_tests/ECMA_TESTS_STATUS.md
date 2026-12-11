@@ -2,6 +2,23 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### Legacy with declarations, 2026-12-11 (7a8b882)
+
+- **Two new passes, zero lost baseline passes** in the full UTC run:
+  ecma_3/Function/scope-001.js and ecma_5/Function/10.2.1.1.6.js. Both also
+  pass a fresh direct-Node reference. Compatibility is explicitly requested;
+  Date and Unicode implementations remain unchanged.
+- **1092 pass / 237 fail (20 timeouts) / four skips / zero unrun**;
+  1333 selected / 1329 executed, **497.09 s / 341284 KiB**. Every other
+  per-file status matches the accepted 1090-pass baseline. Dictionary 7/8
+  remain passes at 7764.235/9527.487 ms.
+- Node overlap: **1058 common / 160 Node-only / 34 guest-only / 77 common
+  failures**. Exact outcomes are in matrix column with_declarations_2026_12_11.
+- Node core and standalone object integration pass. Full Test262 and broader
+  native/build checks remain in progress; this is a full ECMA result, not
+  a completed all-platform acceptance claim. See
+  [implementation and receipts](guest_vm/LEGACY_WITH_DECLARATIONS.md).
+
 ### Packed-analysis working point, 2026-12-10 (5dcb43b, acceptance pending)
 
 - Fixes the PdfJS compiler-scratch RSS regression found during the sweep:
