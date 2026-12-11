@@ -36,6 +36,32 @@ execution retains the original receiver.
 
 ## Validation and remaining work
 
+### Complete ECMA and final parser follow-up
+
+- Full UTC ECMA: **1094 pass / 235 fail (19 timeouts) / four existing skips /
+  zero unrun**, 1333 selected / 1329 executed. Exactly two gains, zero lost
+  accepted passes: JSON/stringify.js and JSON/parse-mega-huge-array.js.
+- Node overlap: **1060 common / 158 Node-only / 34 guest-only / 77 common
+  failures**. Matrix column: json_headroom_2026_12_11.
+- Test elapsed **491442.683 ms**, process **491.76 s / 381480 KiB** maximum
+  RSS. Previous accepted run: **496801.108 ms**, **497.09 s / 341284 KiB**.
+  The larger peak is reported explicitly, not called a general memory
+  reduction; the previously timed-out large-array case now completes.
+- Large array in the full run: **7443.960 ms**. Dictionary partitions 7/8
+  remain passes at **7423.639 / 8469.050 ms**, versus **7764.235 / 9527.487
+  ms** in the earlier accepted run. These are individual observations, not
+  a universal speedup claim.
+- The full-run image contains the headroom fix and numeric lookahead. The
+  following private linked-stack safeguard repeats **36/36 JSON files**,
+  large array **8824.427 ms**, Node core **15 programs / 324 assertions** and
+  standalone object integration. Replacing Array push/pop with throwing
+  functions does not expose the parser's private control state.
+- Fresh direct-Node JSON directory: **36/36**, **2826.859 ms** total test
+  elapsed. Bounded shared-codec Node checks remain **12 files / 908 assertions**.
+
+Fresh Test262, final build identity, application and Octane follow-ups are
+still in progress; no older receipt is represented as current validation.
+
 ### Allocation-recovery checkpoint
 
 The ordinary standalone ECMA runner now passes **36/36 JSON files, zero
@@ -72,6 +98,13 @@ primitive elements are recognized and attached in the same loop. Parsing
 does not consume the JS call stack in proportion to JSON nesting. Reviver
 traversal retains its existing separate callback traversal. Negative zero
 remains negative zero.
+
+Saved container frames form a private linked stack of literal own fields.
+They never call user-replaceable `Array.prototype.push` or `pop`; the existing
+object-operations integration verifies parsing with both methods replaced by
+throwing functions. Numeric token recognition also reuses an already-read
+grammatical delimiter instead of scanning that boundary twice. These remain
+ordinary ES3-compatible JS control structures shared by all parser adapters.
 
 Array growth uses the shared 3/2 policy, reuses physical record slack, and can
 extend a frontier backing without retaining a second complete copy. Portable

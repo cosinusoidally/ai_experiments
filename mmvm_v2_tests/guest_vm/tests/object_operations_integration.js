@@ -361,6 +361,20 @@
     sparseKeys.label = 3;
     check(Object.getOwnPropertyNames(sparseKeys).join(",") === "0,1,4294967294,length,label",
           "sparse high array indices precede length and other names without dense allocation");
+    var jsonPush = Array.prototype.push, jsonPop = Array.prototype.pop, jsonStackCalls = 0;
+    var parsedWithChangedArrayMethods;
+    try {
+        Array.prototype.push = Array.prototype.pop = function () {
+            jsonStackCalls++;
+            throw new Error("JSON parser exposed its internal stack");
+        };
+        parsedWithChangedArrayMethods = JSON.parse('{"items":[1,{"ok":true}]}');
+    } finally {
+        Array.prototype.push = jsonPush;
+        Array.prototype.pop = jsonPop;
+    }
+    check(parsedWithChangedArrayMethods.items[1].ok === true && jsonStackCalls === 0,
+          "JSON parser control state does not invoke user-replaced array methods");
     function makeWithReader(value) {
         var scope = {value: value, declaredReader: "unchanged object property"};
         with (scope) {

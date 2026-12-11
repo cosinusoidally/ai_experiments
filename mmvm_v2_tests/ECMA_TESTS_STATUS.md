@@ -2,6 +2,31 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### JSON fixes, 2026-12-11
+
+- **Two new passes, zero lost baseline passes** in the full UTC run:
+  ecma_5/JSON/stringify.js and ecma_5/JSON/parse-mega-huge-array.js.
+- **1094 pass / 235 fail (19 timeouts) / four existing skips / zero unrun**;
+  1333 selected / 1329 executed. Exact outcomes are in matrix column
+  json_headroom_2026_12_11. No tests, watchdog limits, or external corpus
+  files were changed.
+- Node overlap: **1060 common / 158 Node-only / 34 guest-only / 77 common
+  failures**. The improvement is in the specific Node-passing files, not just
+  a numerically equal pass count. Date and Unicode remain unchanged.
+- Full-run test elapsed **491.44 s** versus **496.80 s** previously; process
+  wall time **491.76 s**, maximum reported RSS **381480 KiB** versus
+  **341284 KiB** previously. This is not a blanket memory improvement claim;
+  the previously timed-out large-array test now runs to completion.
+- JSON is **36/36, zero skips/timeouts** in the full-run image. The large
+  array takes **7443.960 ms**. Final linked private parser frames, avoiding
+  user-replaceable Array methods, repeat **36/36** in the focused directory
+  run (**8824.427 ms** for the large array) and pass Node core and standalone
+  object integration. The fresh direct-Node JSON reference also passes
+  **36/36**, **2826.859 ms** for its complete focused run.
+- [Implementation, profiling evidence, and validation scope](guest_vm/docs/json-bringup.md).
+  Remaining broad validation is recorded there as it completes; older
+  Windows/cscript/Octane receipts are not relabeled as fresh runs.
+
 ### Legacy with declarations, 2026-12-11 (7a8b882)
 
 - **Two new passes, zero lost baseline passes** in the full UTC run:

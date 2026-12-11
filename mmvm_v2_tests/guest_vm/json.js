@@ -186,10 +186,11 @@
          * in this one token loop; they do not allocate recursive parser
          * activations. The explicit parent stack also bounds JS call depth
          * independently of JSON nesting depth. */
-        var parents = [], container = null, arrayContainer = false;
+        var parents = null, container = null, arrayContainer = false;
         var arrayIndex = 0, key, result, finished = false;
         function finishContainer() {
-            var completed = container, parent = parents.pop();
+            var completed = container, parent = parents;
+            parents = parent.parent;
             container = parent.container;
             arrayContainer = parent.arrayMode;
             arrayIndex = parent.index;
@@ -197,11 +198,13 @@
             return completed;
         }
         while (!finished) {
-            var code = space(), item;
+            var code = space(), item, boundaryReady = false;
             if (code === 34) item = stringValue(); // quote
             else if (code === 91 || code === 123) { // [ or {
-                parents.push({container: container, arrayMode: arrayContainer,
-                    index: arrayIndex, key: key});
+                /* Private linked frames use only literal own fields, never
+                 * user-replaceable Array.prototype.push/pop methods. */
+                parents = {parent: parents, container: container, arrayMode: arrayContainer,
+                    index: arrayIndex, key: key};
                 arrayContainer = code === 91;
                 container = arrayContainer ? support.values.makeArray() : support.values.makeObject();
                 arrayIndex = 0;
@@ -251,6 +254,10 @@
                 }
                 item = integerOnly && integer <= MAX_EXACT_JSON_INTEGER ?
                     (negative ? -integer : integer) : Number(text.substring(start, position));
+                /* Number recognition already read its terminating code unit.
+                 * Reuse grammatical delimiters; whitespace and malformed
+                 * boundaries still go through the ordinary scanner below. */
+                boundaryReady = code === 44 || code === 93 || code === 125;
             }
             /* Attach a completed value, closing as many enclosing containers
              * as necessary before expecting the next value token. */
@@ -262,7 +269,8 @@
                 }
                 if (arrayContainer) support.values.arraySet(container, arrayIndex++, item);
                 else support.values.defineProperty(container, key, item);
-                code = space();
+                if (!boundaryReady) code = space();
+                boundaryReady = false;
                 position++;
                 if (code === (arrayContainer ? 93 : 125)) { // ] or }
                     item = finishContainer();

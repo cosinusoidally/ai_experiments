@@ -1,5 +1,23 @@
 # Validation scope and current limitations
 
+## JSON fixes, 2026-12-11
+
+[Implementation and scope](json-bringup.md): **1094 pass / 235 fail (19
+timeouts) / four existing skips / zero unrun** in the complete UTC ECMA run,
+exactly two new passes and no lost baseline passes. Matrix column:
+json_headroom_2026_12_11. The gains are JSON/stringify.js and
+JSON/parse-mega-huge-array.js. JSON is 36/36 under the unchanged ten-second
+watchdog and 128 MiB worker maximum; Date and Unicode code are unchanged.
+
+The complete run uses the allocation-headroom fix and numeric lookahead;
+the subsequent private linked-parser-stack safeguard repeats the entire
+36-file JSON directory, Node core and standalone object integration, and
+matches the fresh direct-Node JSON result. Test elapsed is 491.44 s versus
+496.80 s; maximum reported RSS is 381480 versus 341284 KiB. More of the
+large-array workload now completes, so do not advertise the whole-suite
+peak as a like-for-like memory reduction. Further gate receipts are recorded
+in the implementation report rather than assuming older broad receipts apply.
+
 ## Legacy with declarations, 2026-12-11
 
 [Implementation and validation](../LEGACY_WITH_DECLARATIONS.md): exactly two
