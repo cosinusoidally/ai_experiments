@@ -75,6 +75,15 @@ avoiding an ordinary temporary array per instruction while retaining bulk
 typed-array copying for packed inputs. Rewritten branches, handler targets and
 source locations still follow the same old-PC to new-PC mapping.
 
+Legacy declarations collected under with instantiate after ENTER_WITH, so
+MAKE_FUNCTION captures the live object environment. The binding is published
+separately to the enclosing variable scope; it is not assigned through a with
+object's same-named property. Local-name collection includes these declarations.
+Ordinary declarations keep their existing scope-entry instantiation. This is
+legacy compatibility, not complete ES2015 block-function/let semantics; sloppy
+eval retains its existing live-name publication policy. See
+[implementation and validation](../LEGACY_WITH_DECLARATIONS.md).
+
 [`verifier.js`](../verifier.js) validates compiler products before execution
 or adoption. Runtime registration then materializes a traced program graph.
 This is not the same as keeping the AST alive. Compact bytecode, constant

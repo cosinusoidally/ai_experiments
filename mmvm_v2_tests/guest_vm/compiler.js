@@ -63,6 +63,7 @@
             this.scopes.push(makeCompileScope(this, scopeBindings,
                                               !!registerBindings));
         }
+        this.variableScope = scopeBindings ? this.scopes[0] : null;
         this.bindingRegisterCount = this.registerCount;
         var scopeIndex = 0;
         while (outerScopes && scopeIndex < outerScopes.length) {
@@ -220,13 +221,8 @@
                 globalFunctionDeclarations.push(declaration.name);
             }
             this.currentLocation = declaration.location || program.location;
-            var declaredFunction = this.allocate();
-            var declarationProgram = this.compileFunction(declaration);
-            var declarationConstant = this.constant(declarationProgram);
-            declaration.guestProgramConstant = declarationConstant;
-            this.emit(op.MAKE_FUNCTION, declaredFunction,
-                      declarationConstant);
-            this.storeReference(this.referenceForName(declaration.name), declaredFunction);
+            this.emitFunctionDeclaration(declaration,
+                this.referenceForName(declaration.name));
         }
         var index = 0;
         if (preserveCompletionValue) {
@@ -270,6 +266,15 @@
                 globalDeclarations: globalDeclarations,
                 globalFunctionDeclarations: globalFunctionDeclarations,
                 strict: !!program.strict}, this.bindingRegisterCount);
+    };
+
+    Compiler.prototype.emitFunctionDeclaration = function (declaration, reference) {
+        if (declaration.location) this.currentLocation = declaration.location;
+        var declaredFunction = this.allocate();
+        var declarationConstant = this.constant(this.compileFunction(declaration));
+        declaration.guestProgramConstant = declarationConstant;
+        this.emit(op.MAKE_FUNCTION, declaredFunction, declarationConstant);
+        this.storeReference(reference, declaredFunction);
     };
 
     Compiler.prototype.compileFunction = function (expression) {
@@ -523,6 +528,17 @@
             this.scopes.unshift({bindings: {}, createsEnvironment: true,
                                  dynamic: true});
             this.unwindRegions.push(LEXICAL_ENVIRONMENT_REGION);
+            /* Legacy declarations under with must capture its live object
+             * environment, not the environment at script/function entry.
+             * Nested with statements instantiate their own declarations.
+             * Publish in the variable scope, not on the with object. */
+            var withDeclarations = [];
+            collectFunctionDeclarations([statement.body], withDeclarations);
+            for (index = 0; index < withDeclarations.length; index++) {
+                var withDeclaration = withDeclarations[index];
+                this.emitFunctionDeclaration(withDeclaration,
+                    this.referenceForVariableBinding(withDeclaration.name));
+            }
             this.compileStatement(statement.body);
             this.unwindRegions.pop();
             this.scopes.shift();
@@ -982,6 +998,24 @@
             return {kind: "local", depth: binding.depth, slot: binding.slot};
         }
         return {kind: "global", name: this.constant(name)};
+    };
+
+    /* Declaration publication bypasses intervening with/catch scopes while
+     * closure creation still captures them. Sloppy eval retains the existing
+     * live-name policy for its caller-owned variable environment. */
+    Compiler.prototype.referenceForVariableBinding = function (name) {
+        var depth = 0, index = 0, key = "$" + name;
+        while (index < this.scopes.length) {
+            var scope = this.scopes[index++];
+            if (scope === this.variableScope) {
+                var binding = scope.bindings[key];
+                if (!binding) throw new Error("missing declaration binding: " + name);
+                if (binding.kind === "register") return binding;
+                return {kind: "local", depth: depth, slot: binding.slot};
+            }
+            if (scope.createsEnvironment) depth++;
+        }
+        return {kind: this.evalThis ? "dynamic" : "global", name: this.constant(name)};
     };
 
     Compiler.prototype.resolveBinding = function (name) {
@@ -1520,7 +1554,8 @@
                 add(statement.name);
             } else if (statement.type === "BlockStatement") {
                 for (index = 0; index < statement.body.length; index++) visit(statement.body[index]);
-            } else if (statement.type === "LabeledStatement") {
+            } else if (statement.type === "LabeledStatement" ||
+                       statement.type === "WithStatement") {
                 visit(statement.body);
             } else if (statement.type === "IfStatement") {
                 visit(statement.consequent);

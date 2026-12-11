@@ -1,4 +1,5 @@
-/* End-to-end ES5.1 property operations, run via guest_runner on either host
+/* End-to-end ES5.1 properties and legacy with-declaration compatibility,
+ * run via guest_runner on either host
  * or a standalone image. Modern Node differs on reference-conversion timing.
  * No host-language semantic helpers. */
 (function () {
@@ -339,6 +340,20 @@
         Array.prototype.length = prototypeLength;
     }
     check(inheritedArray[173] === undefined, "prototype deletion restores the hole");
+    function makeWithReader(value) {
+        var scope = {value: value, declaredReader: "unchanged object property"};
+        with (scope) {
+            function declaredReader() { return value; }
+        }
+        scope.value++;
+        return {read: declaredReader, scope: scope};
+    }
+    var firstReader = makeWithReader(40), secondReader = makeWithReader(80);
+    check(firstReader.read() === 41 && secondReader.read() === 81 &&
+          firstReader.scope.declaredReader === "unchanged object property" &&
+          secondReader.scope.declaredReader === "unchanged object property" &&
+          typeof declaredReader === "undefined",
+          "with declarations capture independent live scopes, publish locally and do not overwrite object properties");
     var message = "object operations integration passed";
     if (typeof print === "function") print(message);
     else console.log(message);
