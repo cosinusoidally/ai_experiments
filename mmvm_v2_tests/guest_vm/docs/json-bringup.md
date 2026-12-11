@@ -8,6 +8,58 @@ Date support is in scope only where serialization requires it. The existing
 Date case in `ecma_5/JSON/stringify.js` passes without a Date implementation
 change.
 
+## Current accepted results (bcfc9fc, native contract 157)
+
+- Final complete UTC ECMA: **1094 pass / 235 fail (19 timeouts) / four
+  existing skips / zero unrun**, 1333 selected / 1329 executed. Exactly two
+  specific Node-parity gains, zero lost baseline passes. All final outcomes
+  match the earlier JSON checkpoint. Matrix: json157_2026_12_11.
+- Final JSON: **36/36**, zero failures/timeouts/skips. Large array
+  **7169.841 ms**, stringify **106.533 ms**; unchanged ten-second watchdog
+  and 128 MiB worker maximum. Date and Unicode implementations are unchanged.
+- Full ECMA test elapsed **469643.123 ms**, process **469.94 s / 381356
+  KiB** maximum RSS, versus retained **496801.108 ms**, **497.09 s / 341284
+  KiB**. The full peak includes a newly completed large-array workload; this
+  is not advertised as a general RSS reduction.
+- Node overlap: **1060 common / 158 Node-only / 34 guest-only / 77 common
+  failures**. Final dictionary partitions 7/8 pass at **6784.042 / 7974.814
+  ms**, preserving those previously accepted passes.
+- Final Test262: **3292/3292**, zero failures/timeouts/unrun,
+  **315212.607 ms**, **315.76 s / 303488 KiB**. Retained comparison:
+  **314950.552 ms**, **315.57 s / 303140 KiB**. The imported manifest,
+  variant policy and harness are unchanged.
+- Node core: **15 programs / 324 assertions** plus integration checks.
+  Final structural GC: **30 audits / 164187 edges**, 254 property-index and
+  57 binding-index audits, 78 embedding collections, maximum observed bump
+  3641216 bytes within the 8388608-byte cap; **22.95 s / 316824 KiB** for the
+  Node process. This is not a comparison against earlier executable-host RSS.
+- Demos 1–8 and net.js/node_web.js/node_hello.js: **22/22 bounded outcomes**
+  through snapshot and executable, including garage/free-drive transitions,
+  text, directory, index and binary HTTP checks. The actual packaging input
+  snapshot is deleted before the executable phase; image bytes stay unchanged.
+  These are bounded correctness checks, not long demo soaks or a new FPS claim.
+
+### Final three-host build identity
+
+- Node from source: **5.60 s / 327304 KiB** (retained: 6.28 s / 318692 KiB).
+- Existing js_min from source, with LD_LIBRARY_PATH: **99.07 s / 321672 KiB**
+  (retained: 105.47 s / 297504 KiB). The shell was not rebuilt.
+- Genuine executable-hosted source rebuild: **81.46 s / 275076 KiB**
+  (retained: 85.99 s / 274908 KiB). The log includes source loading, parsing,
+  lowering and assembly; this is not copying the seed snapshot.
+- All three snapshots compare byte for byte, **8245200 bytes** each, below
+  8 MiB without compression. Each has 16104 allocated 512-byte blocks,
+  sufficient to store every byte; none is sparse.
+- SHA-256:
+  `09ffb97cf24fb2dd2e7e69e0b9f0575d020ba697bd6ffbdf63a20153ffd4227c`.
+
+Build CPU times improve in these observations, while Node/js_min peak build
+RSS is somewhat higher; self-build and Test262 peak RSS remain essentially
+unchanged. Do not turn these receipts into a blanket resource-improvement
+claim. Final standalone program and Octane quick-correctness gates are still
+finishing serially; their receipts are added below when complete. No Windows,
+cscript or mishmashvm run from an older checkpoint is relabeled as fresh here.
+
 ## Key enumeration
 
 `Object.keys`, `Object.getOwnPropertyNames`, and JSON serialization now use

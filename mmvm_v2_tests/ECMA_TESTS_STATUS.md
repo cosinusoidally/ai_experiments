@@ -4,11 +4,21 @@
 
 ### JSON fixes, 2026-12-11
 
+- **Final contract-157 repeat (bcfc9fc):** the same **1094 pass / 235 fail
+  (19 timeouts) / four existing skips / zero unrun**, with identical per-file
+  outcomes to the first JSON checkpoint. Matrix column json157_2026_12_11.
+  Test elapsed **469643.123 ms**, process **469.94 s / 381356 KiB**.
+  JSON large array: **7169.841 ms**; dictionary partitions 7/8 remain passes
+  at **6784.042 / 7974.814 ms**. Final Test262 remains **3292/3292** at
+  **315212.607 ms / 303488 KiB**. All three build hosts produce an identical
+  snapshot; see the implementation report for complete resource receipts.
+
 - **Two new passes, zero lost baseline passes** in the full UTC run:
   ecma_5/JSON/stringify.js and ecma_5/JSON/parse-mega-huge-array.js.
 - **1094 pass / 235 fail (19 timeouts) / four existing skips / zero unrun**;
-  1333 selected / 1329 executed. Exact outcomes are in matrix column
-  json_headroom_2026_12_11. No tests, watchdog limits, or external corpus
+  1333 selected / 1329 executed. Earlier checkpoint outcomes are in matrix
+  column json_headroom_2026_12_11; the final column is identified above.
+  No tests, watchdog limits, or external corpus
   files were changed.
 - Node overlap: **1060 common / 158 Node-only / 34 guest-only / 77 common
   failures**. The improvement is in the specific Node-passing files, not just

@@ -5,18 +5,28 @@
 [Implementation and scope](json-bringup.md): **1094 pass / 235 fail (19
 timeouts) / four existing skips / zero unrun** in the complete UTC ECMA run,
 exactly two new passes and no lost baseline passes. Matrix column:
-json_headroom_2026_12_11. The gains are JSON/stringify.js and
+json157_2026_12_11 (bcfc9fc, native contract 157). The gains are JSON/stringify.js and
 JSON/parse-mega-huge-array.js. JSON is 36/36 under the unchanged ten-second
 watchdog and 128 MiB worker maximum; Date and Unicode code are unchanged.
 
-The complete run uses the allocation-headroom fix and numeric lookahead;
-the subsequent private linked-parser-stack safeguard repeats the entire
-36-file JSON directory, Node core and standalone object integration, and
-matches the fresh direct-Node JSON result. Test elapsed is 491.44 s versus
-496.80 s; maximum reported RSS is 381480 versus 341284 KiB. More of the
+The final complete run includes the private linked-parser-stack safeguard,
+headroom recovery, numeric lookahead and separated capacity guard. All its
+per-file statuses match the first JSON checkpoint. Node core and standalone
+object integration pass, and JSON matches the fresh direct-Node result.
+Test elapsed is 469.64 s versus 496.80 s; maximum reported RSS is 381356
+versus 341284 KiB. More of the
 large-array workload now completes, so do not advertise the whole-suite
 peak as a like-for-like memory reduction. Further gate receipts are recorded
 in the implementation report rather than assuming older broad receipts apply.
+
+Full final Test262 remains 3292/3292, zero failures/timeouts/unrun, at
+315.21 s / 303488 KiB, preserving the retained 314.95 s / 303140 KiB envelope.
+Node, js_min and genuine self-build snapshots are bit identical and nonsparse,
+8245200 bytes. Build times are 5.60 / 99.07 / 81.46 seconds. Final structural
+GC passes 30 audits / 164187 edges within its 8-MiB cap; bounded application
+checks pass 22/22 through both launchers, including demo8 garage/free-drive
+and all three servers. Packaging snapshots are deleted before executable
+phases. Further program/Octane gate receipts follow in the implementation report.
 
 ## Legacy with declarations, 2026-12-11
 

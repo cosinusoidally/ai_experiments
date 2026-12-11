@@ -1,5 +1,26 @@
 # Test262 status
 
+2026-12-11, JSON/allocation follow-up (bcfc9fc), native contract 157:
+
+- Full Linux executable: **3292/3292 pass**, zero failures/timeouts/unrun,
+  unchanged imported manifest, harness and authored strict/sloppy policy.
+- **315.76 s / 303488 KiB**, harness **315212.607 ms**, summed tests
+  **297813.171 ms**. Retained pre-JSON receipt: 315.57 s / 303140 KiB,
+  harness 314950.552 ms. Time and memory remain in that envelope.
+- Four heavy lexical/eval tests: **58926.871, 59674.885, 63067.059,
+  60768.479 ms**. The adjacent old-image control for the first case takes
+  66768.446 ms; individual historical timings vary, so no universal speedup
+  is inferred from one comparison.
+- A doubling-policy experiment also passed but peaked at 427756 KiB; it was
+  not retained. The final implementation uses uniform 3/2 growth and a small
+  inlinable capacity guard separate from the cold growth transaction.
+- Final complete ECMA: **1094 pass / 235 fail (19 timeouts) / four existing
+  skips / zero unrun**. Exactly two new JSON passes and no lost baseline
+  passes. Full JSON is 36/36; Date and Unicode code are unchanged.
+- Node/js_min/genuine self-build snapshots compare bit for bit. Source build
+  times are 5.60 / 99.07 / 81.46 seconds. Application and remaining regression
+  gates are recorded in guest_vm/docs/json-bringup.md as they complete.
+
 2026-12-11, legacy with declarations (7a8b882), native contract 154:
 
 - Full Linux executable: **3292/3292 pass**, zero failures/timeouts/unrun,
