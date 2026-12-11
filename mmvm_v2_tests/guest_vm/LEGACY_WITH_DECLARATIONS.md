@@ -64,4 +64,7 @@ Node overlap is now 1058 common, 160 Node-only, 34 guest-only and 77 common
 failures. These counts use the recorded whole-Node baseline; the two targets
 were additionally rerun directly under Node for this change.
 
-Full Test262 and native/build acceptance remain in progress.
+Full Test262 also passes **3292/3292**, zero failures/timeouts/unrun, exit zero:
+**315.57 s / 303140 KiB**, harness 314950.552 ms, tests 294146.373 ms. The
+imported manifest, harness, instruction limits and strict/sloppy policy remain
+unchanged. Native core/build/application acceptance remains in progress.

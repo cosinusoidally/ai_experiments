@@ -1,5 +1,16 @@
 # Test262 status
 
+2026-12-11, legacy with declarations (7a8b882), native contract 154:
+
+- Full Linux executable: **3292/3292 pass**, zero failures/timeouts/unrun,
+  exit zero. Imported manifest and harness remain unchanged.
+- **315.57 s / 303140 KiB**, harness 314950.552 ms, tests 294146.373 ms.
+- Full ECMA gains exactly the two requested with/declaration compatibility
+  targets, with zero lost baseline passes: **1092 pass / 237 fail (20 timeouts)
+  / four skips / zero unrun**. Date and Unicode implementations are unchanged.
+- Native core/build/application validation is still in progress. See
+  guest_vm/LEGACY_WITH_DECLARATIONS.md for implementation, scope and receipts.
+
 2026-12-10, packed-analysis fix 5dcb43b (contract 154), full Linux executable:
 
 - **3292/3292 pass**, zero failures/timeouts/unrun; exit zero. Complete

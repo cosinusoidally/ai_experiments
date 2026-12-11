@@ -14,8 +14,9 @@
   remain passes at 7764.235/9527.487 ms.
 - Node overlap: **1058 common / 160 Node-only / 34 guest-only / 77 common
   failures**. Exact outcomes are in matrix column with_declarations_2026_12_11.
-- Node core and standalone object integration pass. Full Test262 and broader
-  native/build checks remain in progress; this is a full ECMA result, not
+- Node core, standalone object integration and full Test262 (3292/3292,
+  zero failures/timeouts) pass. Broader native/build checks remain in progress;
+  this is a full ECMA result, not
   a completed all-platform acceptance claim. See
   [implementation and receipts](guest_vm/LEGACY_WITH_DECLARATIONS.md).
 
