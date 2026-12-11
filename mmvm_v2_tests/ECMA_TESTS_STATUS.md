@@ -2,6 +2,20 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### Function.arguments working checkpoint, 2026-12-11
+
+- Complete native-contract-161c run: **1102 pass / 227 fail (19 timeouts) /
+  four existing skips / zero unrun**, 1333 selected / 1329 executed.
+- **Eight new passes, zero lost baseline passes** versus json157: the six
+  inactive FunctionObjects cases, ecma_3/Function/regress-85880.js and
+  ecma_5/extensions/arguments-property-access-in-function.js.
+- Matrix column function_arguments_2026_12_11. Node overlap is 1068 common /
+  150 Node-only / 34 guest-only / 77 common failures.
+- **512.40 s / 381360 KiB**, versus retained 469.94 s / 381356 KiB. The CPU
+  increase is not accepted as parity; call-entry ownership classification,
+  standalone strict-setter handling and broader gates remain in progress.
+- [Design, caught failures and validation scope](guest_vm/docs/function-arguments-compatibility.md).
+
 ### JSON fixes, 2026-12-11
 
 - **Final contract-157 repeat (bcfc9fc):** the same **1094 pass / 235 fail

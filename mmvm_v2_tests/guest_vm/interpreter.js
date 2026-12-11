@@ -25,7 +25,9 @@
         frame.heapAddress = runtime.heapRecords.allocateFrame(
             runtime.programAddress(program), environment ? environment.heapAddress : 0,
             caller ? caller.heapAddress : 0, returnRegister,
-            program.registerCount || 0, context ? context.heapAddress : 0);
+            program.registerCount || 0, context ? context.heapAddress : 0,
+            callable ? callable.heapAddress : 0,
+            callable && !program.strict ? args.length : 0);
         /* Publishing must precede register spilling: converting a register
          * value can allocate (notably when interning a string) and therefore
          * collect. The new frame is otherwise only a host local at that point
@@ -33,6 +35,14 @@
         if (context) {
             runtime.heapRecords.setContextActiveFrame(context.heapAddress,
                                                       frame.heapAddress);
+        }
+        if (callable && !program.strict) {
+            var incomingIndex = 0;
+            while (incomingIndex < args.length) {
+                runtime.writeHeapValue(runtime.heapRecords.frameIncomingArgumentCell(
+                    frame.heapAddress, incomingIndex), args[incomingIndex]);
+                incomingIndex++;
+            }
         }
         if (runtime.nativeInterpreter) {
             runtime.heapRecords.setFramePC(frame.heapAddress, 0);

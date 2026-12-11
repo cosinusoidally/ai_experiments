@@ -6,6 +6,109 @@
     function check(condition, message) {
         if (!condition) throw new Error(message);
     }
+    function inactiveArgumentsProbe() {}
+    var inactiveArgumentsDescriptor = Object.getOwnPropertyDescriptor(
+        inactiveArgumentsProbe, "arguments");
+    check(inactiveArgumentsProbe.arguments === null &&
+          inactiveArgumentsDescriptor.value === null &&
+          inactiveArgumentsDescriptor.writable === false &&
+          inactiveArgumentsDescriptor.enumerable === false &&
+          inactiveArgumentsDescriptor.configurable === false,
+          "inactive non-strict Function.arguments is an immutable own null property");
+    inactiveArgumentsProbe.arguments = 7;
+    check(inactiveArgumentsProbe.arguments === null,
+          "sloppy assignment cannot replace Function.arguments");
+    var strictArgumentsProbe = function () { "use strict"; };
+    var strictArgumentsRejected = false;
+    try { strictArgumentsProbe.arguments; }
+    catch (restrictedArgumentsError) {
+        strictArgumentsRejected = restrictedArgumentsError instanceof TypeError;
+    }
+    check(strictArgumentsRejected, "strict Function.arguments remains restricted");
+    var retainedLegacyArguments;
+    function legacyArgumentsProbe(value) {
+        value = 40;
+        var first = legacyArgumentsProbe.arguments;
+        var second = legacyArgumentsProbe.arguments;
+        check(first !== second && first !== arguments && first[0] === 2 &&
+              first[1] === 3 && first.length === 2 && first.callee === legacyArgumentsProbe,
+              "Function.arguments snapshots original actuals, including extra arguments");
+        first[0] = 90;
+        check(value === 40 && arguments[0] === 40 && second[0] === 2 &&
+              legacyArgumentsProbe.arguments[0] === 2,
+              "legacy snapshots are independent of formals, arguments and one another");
+        check(Object.prototype.toString.call(first) === "[object Arguments]" &&
+              Object.getOwnPropertyDescriptor(legacyArgumentsProbe, "arguments").value[0] === 2,
+              "legacy snapshot branding and descriptor queries");
+        check(Object.create(legacyArgumentsProbe).arguments[0] === 2,
+              "inherited arguments data is resolved at the function owner");
+        var redefineRejected = false;
+        try { Object.defineProperty(legacyArgumentsProbe, "arguments", {value: null}); }
+        catch (redefineError) { redefineRejected = redefineError instanceof TypeError; }
+        check(redefineRejected, "active Function.arguments cannot be redefined as null");
+        retainedLegacyArguments = second;
+    }
+    legacyArgumentsProbe(2, 3);
+    check(legacyArgumentsProbe.arguments === null && retainedLegacyArguments[1] === 3,
+          "legacy snapshots outlive the activation without keeping it active");
+    function recursiveLegacyProbe(depth) {
+        var before = recursiveLegacyProbe.arguments;
+        if (depth > 0) recursiveLegacyProbe(depth - 1);
+        check(before[0] === depth && recursiveLegacyProbe.arguments[0] === depth,
+              "nested calls restore the correct active recursive invocation");
+    }
+    recursiveLegacyProbe(3);
+    var legacyApplyInputs = [7, 8];
+    function appliedLegacyProbe() {
+        legacyApplyInputs[0] = 99;
+        check(appliedLegacyProbe.arguments[0] === 7,
+              "legacy original inputs do not alias a mutable apply array");
+    }
+    appliedLegacyProbe.apply(null, legacyApplyInputs);
+    function legacyCallerCapture(value) {
+        var callerArguments = arguments;
+        function changeCaller() { value = 9; callerArguments[0] = 10; }
+        function observeOriginal(actual) {
+            changeCaller();
+            check(observeOriginal.arguments[0] === 6 && actual === 6,
+                  "original inputs survive caller mutations through closures and mapped arguments");
+        }
+        observeOriginal(value);
+    }
+    legacyCallerCapture(6);
+    function boundLegacyProbe(a, b) {
+        var snapshot = boundLegacyProbe.arguments;
+        check(snapshot[0] === 4 && snapshot[1] === 5 && snapshot.length === 2,
+              "bound forwarding retains both bound and supplied original arguments");
+    }
+    var boundLegacy = boundLegacyProbe.bind(null, 4);
+    boundLegacy(5);
+    var boundArgumentsRejected = false;
+    try { boundLegacy.arguments; }
+    catch (boundArgumentsError) { boundArgumentsRejected = boundArgumentsError instanceof TypeError; }
+    check(boundArgumentsRejected, "bound Function.arguments remains restricted");
+    var failedLegacySnapshot;
+    function failingLegacyProbe(value) {
+        failedLegacySnapshot = failingLegacyProbe.arguments;
+        throw value;
+    }
+    try { failingLegacyProbe(11); }
+    catch (expectedLegacyError) { check(expectedLegacyError === 11, "legacy snapshot preserves exception value"); }
+    check(failingLegacyProbe.arguments === null && failedLegacySnapshot[0] === 11,
+          "exception unwinding ends the invocation but preserves retained snapshots");
+    function makeLegacyClosure() {
+        return function legacyClosure() {
+            if (legacyClosure !== secondLegacyClosure) {
+                check(secondLegacyClosure.arguments === null,
+                      "another closure sharing the active program is not the active callable");
+            }
+            return legacyClosure.arguments;
+        };
+    }
+    var firstLegacyClosure = makeLegacyClosure(), secondLegacyClosure = makeLegacyClosure();
+    check(firstLegacyClosure(5).callee === firstLegacyClosure &&
+          secondLegacyClosure.arguments === null,
+          "legacy invocation identity is the function object, not just its program");
     check(String() === "" && String(undefined) === "undefined", "String conversion distinguishes a missing argument");
     var stringConversionOrder = [];
     var stringReceiver = {toString: function () { stringConversionOrder.push("receiver"); return "abc"; }};

@@ -300,6 +300,7 @@
     RuntimeSupportLayout.STRICT_ARGUMENTS_THROWER = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.CALLER_KEY = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.ARGUMENTS_KEY = RuntimeSupportLayout.COUNT++;
+    RuntimeSupportLayout.LEGACY_ARGUMENTS_PROPERTY = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.RESTRICTED_PROPERTY_MESSAGE = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.NULL_PROPERTY_MESSAGE = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.TO_OBJECT_NULL_MESSAGE = RuntimeSupportLayout.COUNT++;
@@ -4892,8 +4893,13 @@
                 }
                 var calleeRegisterCount = programRegisterCount(
                     heapBase, calleeProgram);
+                var calleeIncomingCount = bytecodeArgumentCount;
+                if ((calleeProgramFlags & PROGRAM_FLAG_STRICT) !== 0) calleeIncomingCount = 0;
+                var calleeInlineIncomingCount = calleeIncomingCount;
+                if (borrowedIncomingDescriptorsKernel(heapBase, frame, argumentSource,
+                        argumentMode, registerAddress) !== 0) calleeInlineIncomingCount = 0;
                 var calleeFrameBytes = FRAME_FIXED_BYTES +
-                    calleeRegisterCount * RecordLayout.VALUE_CELL_BYTES;
+                    (calleeRegisterCount + calleeInlineIncomingCount) * RecordLayout.VALUE_CELL_BYTES;
                 var calleeContext = functionHomeContext(heapBase, bytecodeCallable);
                 if (calleeContext === 0) calleeContext = currentContext;
                 var calleeFrameFlags = FRAME_FLAG_NATIVE_CALL;
@@ -4915,7 +4921,7 @@
                             calleeProgram, functionClosure(heapBase, bytecodeCallable), calleeContext,
                             callTargetIndex, pc + callerAdvance, calleeFrameFlags,
                             argumentSource, argumentMode, bytecodeArgumentOffset, bytecodeArgumentCount,
-                            registerAddress, receiverToNormalize, 0, 0);
+                            registerAddress, receiverToNormalize, 0, 0, bytecodeCallable);
                     }
                 }
                 var calleeFrame = 0;
@@ -5303,7 +5309,7 @@
                     calleeProgram, calleeEnvironment, calleeContext,
                     callTargetIndex, pc + callerAdvance, calleeFrameFlags,
                     argumentSource, argumentMode, bytecodeArgumentOffset, bytecodeArgumentCount,
-                    registerAddress, receiverToNormalize, boxedReceiver, calleeArgumentsArray);
+                    registerAddress, receiverToNormalize, boxedReceiver, calleeArgumentsArray, bytecodeCallable);
             }
         }
         return 0;
@@ -5320,7 +5326,7 @@
     function enterBytecodeFrameKernel(heapBase, state, caller, frame, program,
             environment, context, destination, continuationPC, frameFlags,
             source, sourceMode, sourceOffset, argumentCount, callerRegisters,
-            receiver, boxedReceiver, argumentsArray) {
+            receiver, boxedReceiver, argumentsArray, callable) {
         /* Cached frames are FREE records until acquired. Restore their type
          * before publishing them, just as for the allocating entry route. */
         setRecordType(heapBase, frame, RecordLayout.HEAP_TYPE_FRAME);
@@ -5334,8 +5340,24 @@
         setFrameRegisterCount(heapBase, frame, programRegisterCount(heapBase, program));
         setFrameHandler(heapBase, frame, 0);
         setFrameContext(heapBase, frame, context);
+        setFrameCallable(heapBase, frame, callable);
+        var incomingCount = argumentCount;
+        if ((programFlags(heapBase, program) & PROGRAM_FLAG_STRICT) !== 0) incomingCount = 0;
+        setFrameIncomingCount(heapBase, frame, incomingCount);
+        var borrowedIncoming = 0;
+        if (incomingCount !== 0) borrowedIncoming = borrowedIncomingDescriptorsKernel(
+            heapBase, caller, source, sourceMode, callerRegisters);
+        setFrameIncomingDescriptors(heapBase, frame, borrowedIncoming);
+        setFrameIncomingOffset(heapBase, frame, sourceOffset);
         copyProgramRegisterTemplateKernel(heapBase, program,
             frameRegisterCellAddress(heapBase, frame, 0));
+        var incomingIndex = 0;
+        while (incomingIndex < incomingCount && borrowedIncoming === 0) {
+            copyValueCell(frameIncomingArgumentCellKernel(heapBase, frame, incomingIndex),
+                callArgumentSourceCellKernel(heapBase, state, source, sourceMode,
+                    sourceOffset, callerRegisters, incomingIndex));
+            incomingIndex++;
+        }
         var bindings = programBindingRegisters(heapBase, program);
         var parameters = programParameterSlots(heapBase, program);
         var parameterCount = integerVectorLength(heapBase, parameters);
@@ -5372,6 +5394,93 @@
         setFramePC(heapBase, caller, continuationPC);
         setContextActiveFrame(heapBase, context, frame);
         setEngineCurrentFrame(heapBase, state, frame);
+        return 1;
+    }
+
+    function frameIncomingArgumentCellKernel(heapBase, frame, index) {
+        var descriptors = frameIncomingDescriptors(heapBase, frame);
+        if (descriptors !== 0) {
+            var descriptor = vectorCellAddress(heapBase, descriptors,
+                index + frameIncomingOffset(heapBase, frame));
+            return frameRegisterCellAddress(heapBase, frameCaller(heapBase, frame),
+                valueCellInt32(0, descriptor));
+        }
+        return frameRegisterCellAddress(heapBase, frame,
+            frameRegisterCount(heapBase, frame) + index);
+    }
+
+    /* The compiler captures observable environment/global reads in temporary
+     * registers. Borrowed local bindings are nonescaping: a nested callee
+     * cannot mutate their register bank. Thus a suspended caller owns stable
+     * actual values until return. Synthetic banks and apply arrays do not
+     * carry this guarantee and must use the inline-copy representation. */
+    function borrowedIncomingDescriptorsKernel(heapBase, caller, source, mode, registers) {
+        if (mode !== CallArgumentMode.REGISTERS) return 0;
+        if (registers !== frameRegisterCellAddress(heapBase, caller, 0)) return 0;
+        return source;
+    }
+
+    function isLegacyArgumentsDescriptorKernel(heapBase, descriptor, stringSupport) {
+        if (descriptor === legacyPropertyDescriptorAddress(heapBase, valueCellReference(0,
+                vectorCellAddress(heapBase, stringSupport, RuntimeSupportLayout.LEGACY_ARGUMENTS_PROPERTY)))) return 1;
+        return 0;
+    }
+
+    function findFunctionInvocationKernel(heapBase, frame, callable) {
+        while (frame !== 0) {
+            if (frameCallable(heapBase, frame) === callable) return frame;
+            frame = frameCaller(heapBase, frame);
+        }
+        return 0;
+    }
+
+    function legacyFunctionInvocationKernel(heapBase, state, callable) {
+        var invocation = findFunctionInvocationKernel(heapBase,
+            engineCurrentFrame(heapBase, state), callable);
+        var context = engineGCContextHead(heapBase, state);
+        while (invocation === 0 && context !== 0) {
+            invocation = findFunctionInvocationKernel(heapBase,
+                contextActiveFrame(heapBase, context), callable);
+            context = contextNext(heapBase, context);
+        }
+        return invocation;
+    }
+
+    /* Read-only compatibility data property. Original inputs belong to the
+     * activation, not to mutable formals, mapped arguments or an apply array.
+     * Each read creates an independent, unmapped Arguments snapshot. Reserve
+     * the complete graph before construction; no collection occurs mid-copy. */
+    function legacyFunctionArgumentsKernel(heapBase, state, callable, target, stringSupport) {
+        var invocation = legacyFunctionInvocationKernel(heapBase, state, callable);
+        if (invocation === 0) { setValueCellNull(target); return 1; }
+        var count = frameIncomingCount(heapBase, invocation);
+        var vectorBytes = VECTOR_FIXED_BYTES + count * RecordLayout.VALUE_CELL_BYTES;
+        var bytes = ARRAY_RECORD_BYTES + vectorBytes + 2 * RecordLayout.PROPERTY_RECORD_BYTES;
+        if (reserveNativeAllocationKernel(heapBase, state, bytes) === 0) return 0;
+        var array = engineHeapBump(heapBase, state);
+        var vector = array + ARRAY_RECORD_BYTES;
+        var lengthProperty = vector + vectorBytes;
+        var calleeProperty = lengthProperty + RecordLayout.PROPERTY_RECORD_BYTES;
+        var initialized = initializeProgramVectorKernel(heapBase, vector, count, INVALID_PROGRAM_INTEGER);
+        initializeArrayHeaderKernel(heapBase, array, vector, valueCellReference(0,
+            vectorCellAddress(heapBase, stringSupport, RuntimeSupportLayout.OBJECT_PROTOTYPE)), count);
+        setArrayReserved(heapBase, array, RecordLayout.ARGUMENTS_UNMAPPED_ENVIRONMENT);
+        setArrayPropertyHead(heapBase, array, calleeProperty);
+        var index = 0;
+        while (index < count) {
+            copyValueCell(vectorCellAddress(heapBase, vector, index),
+                frameIncomingArgumentCellKernel(heapBase, invocation, index));
+            index++;
+        }
+        initialized = initializeDataPropertyKernel(heapBase, lengthProperty, 0,
+            vectorCellAddress(heapBase, stringSupport, RuntimeSupportLayout.ARGUMENTS_LENGTH_KEY),
+            PROPERTY_ATTRIBUTE_WRITABLE | PROPERTY_ATTRIBUTE_CONFIGURABLE, VALUE_TAG_INT32, count);
+        initialized = initializeDataPropertyKernel(heapBase, calleeProperty, lengthProperty,
+            vectorCellAddress(heapBase, stringSupport, RuntimeSupportLayout.ARGUMENTS_CALLEE_KEY),
+            PROPERTY_ATTRIBUTE_WRITABLE | PROPERTY_ATTRIBUTE_CONFIGURABLE,
+            RecordLayout.VALUE_TAG_REFERENCE, callable);
+        setEngineHeapBump(heapBase, state, array + bytes);
+        setValueCellReference(target, array);
         return 1;
     }
 
@@ -6319,6 +6428,14 @@
                             propertyTargetCell);
                         propertyRecord = PROPERTY_FOUND_SENTINEL;
                     } else {
+                        if (valueCellTag(0, getterCell) === RecordLayout.VALUE_TAG_REFERENCE) {
+                            var restrictedGetter = valueCellReference(0, getterCell);
+                            if (recordType(heapBase, restrictedGetter) === RecordLayout.HEAP_TYPE_NATIVE_FUNCTION &&
+                                    nativeFunctionMetadata(heapBase, restrictedGetter) === NativeIntrinsics.THROW_TYPE_ERROR) {
+                                return typeErrorAtInstructionKernel(heapBase, state, frame, pc, opcode,
+                                    instructions, stringSupport, RuntimeSupportLayout.RESTRICTED_PROPERTY_MESSAGE);
+                            }
+                        }
                         propertyAccessorEntered = enterPropertyGetterKernel(
                             heapBase, state, frame, getterCell,
                             propertyTargetCell, currentContext,
@@ -6343,7 +6460,11 @@
         if (propertyRecord !== PROPERTY_FOUND_SENTINEL) {
             var propertySource = propertyDescriptorValueCell(0, resolvedPropertyDescriptor);
             var propertyTarget = propertyTargetCell;
-            copyValueCell(propertyTarget, propertySource);
+            if (isLegacyArgumentsDescriptorKernel(heapBase, resolvedPropertyDescriptor, stringSupport) !== 0) {
+                if (legacyFunctionArgumentsKernel(heapBase, state, propertyOwner,
+                        propertyTarget, stringSupport) === 0) return unsupportedExitKernel(
+                    heapBase, state, frame, pc, opcode, instructions);
+            } else copyValueCell(propertyTarget, propertySource);
         }
         if (propertyAccessorEntered === 1) return PropertyInstructionResult.FRAME_ENTERED;
         return PropertyInstructionResult.COMPLETED;
@@ -11971,6 +12092,7 @@
         if (valueTag === RecordLayout.VALUE_TAG_REFERENCE) setValueCellReference(valueCell, valuePayload);
         else if (valueTag === VALUE_TAG_TRUE) setValueCellTrue(valueCell);
         else if (valueTag === VALUE_TAG_FALSE) setValueCellFalse(valueCell);
+        else if (valueTag === VALUE_TAG_NULL) setValueCellNull(valueCell);
         else setValueCellInt32(valueCell, valuePayload);
         return 1;
     }
@@ -15045,6 +15167,11 @@
         if (existingProperty !== 0) attributes = ownPropertyEntryAttributesKernel(heapBase, object, existingProperty);
         var exists = existingProperty;
         var oldValueCell = 0, mappedArgument = 0;
+        if (valueCell !== 0 && existingProperty !== 0 && isLegacyArgumentsDescriptorKernel(
+                heapBase, ownPropertyEntryDescriptorKernel(heapBase, object, existingProperty), stringSupport) !== 0 &&
+                legacyFunctionInvocationKernel(heapBase, state, object) !== 0) {
+            return DEFINE_PROPERTY_REJECTED;
+        }
         if (existingProperty !== 0) oldValueCell = ownPropertyEntryValueCellKernel(heapBase, object, existingProperty);
         var stringKind = stringVirtualPropertyKindKernel(heapBase, object, key, stringSupport);
         if (stringKind !== 0) {
@@ -16573,8 +16700,13 @@
         initializeOwnPropertyStorageKernel(heapBase, callablePrototype, constructorStorage, 1);
         setObjectExtensible(heapBase, callablePrototype, 1);
         setObjectReserved(heapBase, callablePrototype, 0);
+        var sharedArgumentsTail = 0;
+        if ((programFlags(heapBase, program) & PROGRAM_FLAG_STRICT) === 0) {
+            sharedArgumentsTail = valueCellReference(0, vectorCellAddress(heapBase,
+                stringSupport, RuntimeSupportLayout.LEGACY_ARGUMENTS_PROPERTY));
+        }
         var initializedProperty = initializeDataPropertyKernel(
-            heapBase, lengthProperty, 0,
+            heapBase, lengthProperty, sharedArgumentsTail,
             vectorCellAddress(heapBase, stringSupport,
                 RuntimeSupportLayout.ARGUMENTS_LENGTH_KEY), 0, VALUE_TAG_INT32,
             integerVectorLength(heapBase, programParameterSlots(heapBase, program)));
@@ -19479,6 +19611,12 @@
             bufferIntrinsicKernel: bufferIntrinsicKernel,
             bytecodeCallKernel: bytecodeCallKernel,
             enterBytecodeFrameKernel: enterBytecodeFrameKernel,
+            frameIncomingArgumentCellKernel: frameIncomingArgumentCellKernel,
+            borrowedIncomingDescriptorsKernel: borrowedIncomingDescriptorsKernel,
+            isLegacyArgumentsDescriptorKernel: isLegacyArgumentsDescriptorKernel,
+            findFunctionInvocationKernel: findFunctionInvocationKernel,
+            legacyFunctionInvocationKernel: legacyFunctionInvocationKernel,
+            legacyFunctionArgumentsKernel: legacyFunctionArgumentsKernel,
             callBindingCellKernel: callBindingCellKernel,
             dateAddIntegerComponentKernel: dateAddIntegerComponentKernel,
             dateArgumentIntegerKernel: dateArgumentIntegerKernel,
@@ -20128,6 +20266,9 @@
         runtime.valueCells.writeReferenceAt(runtime.heapRecords.vectorCell(
             this.stringSupportAddress, RuntimeSupportLayout.ARGUMENTS_KEY),
             runtime.internStringAddress("arguments"));
+        runtime.valueCells.writeReferenceAt(runtime.heapRecords.vectorCell(
+            this.stringSupportAddress, RuntimeSupportLayout.LEGACY_ARGUMENTS_PROPERTY),
+            runtime.ensureLegacyFunctionArgumentsProperty());
         runtime.valueCells.writeReferenceAt(runtime.heapRecords.vectorCell(
             this.stringSupportAddress, RuntimeSupportLayout.RESTRICTED_PROPERTY_MESSAGE),
             runtime.internStringAddress("restricted arguments property"));

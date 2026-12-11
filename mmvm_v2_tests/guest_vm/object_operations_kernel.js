@@ -226,6 +226,11 @@
             attributes = ownPropertyEntryAttributesKernel(heapBase, owner, entry);
             value = ownPropertyEntryValueCellKernel(heapBase, owner, entry);
             setter = ownPropertyEntrySetterKernel(heapBase, owner, entry);
+            if (isLegacyArgumentsDescriptorKernel(heapBase,
+                    ownPropertyEntryDescriptorKernel(heapBase, owner, entry), stringSupport) !== 0) {
+                value = engineScratchRightAddress(heapBase, state);
+                if (legacyFunctionArgumentsKernel(heapBase, state, owner, value, stringSupport) === 0) return 0;
+            }
             if (type === HEAP_TYPE_ARRAY && index >= 0) {
                 var mapped = argumentsMappedCellKernel(heapBase, owner, index);
                 if (mapped !== 0) value = mapped;

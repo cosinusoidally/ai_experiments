@@ -162,6 +162,9 @@
                 itemCount = vectorLength(heapBase, address);
             } else if (type === CollectorLayout.HEAP_TYPE_FRAME) {
                 itemCount = frameRegisterCount(heapBase, address);
+                if (frameIncomingDescriptors(heapBase, address) === 0) {
+                    itemCount = itemCount + frameIncomingCount(heapBase, address);
+                }
             } else if (type === CollectorLayout.HEAP_TYPE_PROPERTY_STORAGE) {
                 itemCount = propertyStorageLength(heapBase, address);
             }
@@ -344,6 +347,8 @@
                     else if (referenceIndex === 2) target = frameCaller(heapBase, address);
                     else if (referenceIndex === 3) target = frameHandler(heapBase, address);
                     else if (referenceIndex === 4) target = frameContext(heapBase, address);
+                    else if (referenceIndex === 5) target = frameCallable(heapBase, address);
+                    else if (referenceIndex === 6) target = frameIncomingDescriptors(heapBase, address);
                     else if (itemIndex < itemCount) {
                         cellAddress = address + CollectorLayout.FRAME_REGISTERS +
                                       itemIndex * CollectorLayout.VALUE_CELL_BYTES;

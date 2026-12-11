@@ -46,6 +46,17 @@ call/construct decisions use the existing named operation constants. No
 temporary heap object, persistent activation pointer, native byte blob or
 application-specific shortcut is added.
 
+Legacy Function.arguments support (contract 161) additionally retains the
+exact callable and original argument ownership. Ordinary descriptor/register
+sources can borrow the suspended caller's stable inputs; the descriptor
+vector is traced and the caller remains an ordinary frame edge. Apply arrays
+and synthetic banks are copied inline because their source may be mutable or
+otherwise cease to be rooted after entry. This does not assume every register
+bank is the caller's frame: borrowing requires an exact bank-address check.
+Arguments snapshots themselves are allocated only on an introspection read,
+not for each ordinary call. See
+[ownership, compatibility and validation](function-arguments-compatibility.md).
+
 ## Ownership and lifecycle
 
 The program's former reserved payload word became the named

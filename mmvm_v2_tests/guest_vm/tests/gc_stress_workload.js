@@ -8,6 +8,14 @@
         __guestVMGCStress() : 0;
     if (typeof __guestVMGCStress === "function") __guestVMGCStress(50000);
 
+    /* The original input is no longer reachable through the mutated formal.
+     * A retained introspection snapshot must own it after the call returns. */
+    function makeLegacyArguments(input) {
+        input = null;
+        return makeLegacyArguments.arguments;
+    }
+    var legacyArguments = makeLegacyArguments({seed: 73});
+
     /* Two evals at setup, not a repeated compilation workload. Keep both
      * declaration-order variants alive through the ordinary graph audits. */
     function makeEvalArguments(seed, detachFirst) {
@@ -182,6 +190,10 @@
         }
     }
     for (var round = 0; round < rounds; round++) {
+        if (legacyArguments[0].seed !== 73 || legacyArguments.callee !== makeLegacyArguments ||
+                makeLegacyArguments.arguments !== null) {
+            throw new Error("GC stress: legacy arguments snapshot lost its input or retained an active invocation");
+        }
         if (indexedBinding("binding37", 1) !== 138 + round) {
             throw new Error("GC stress: declarative binding layout or live value was lost");
         }

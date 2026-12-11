@@ -207,7 +207,11 @@
     var FRAME_REGISTER_COUNT = 20;
     var FRAME_HANDLER = 24;
     var FRAME_CONTEXT = 28;
-    var FRAME_REGISTERS = 32;
+    var FRAME_CALLABLE = 32;
+    var FRAME_INCOMING_COUNT = 36;
+    var FRAME_INCOMING_DESCRIPTORS = 40;
+    var FRAME_INCOMING_OFFSET = 44;
+    var FRAME_REGISTERS = 48;
 
     var HANDLER_NEXT = 0;
     var HANDLER_TARGET = 4;
@@ -445,7 +449,7 @@
     /* Executable compatibility changes independently of the heap layout.
      * Bump when native kernel/backend semantics change: loaders deliberately
      * do not fingerprint current sources at startup. */
-    Records.NativeInterpreterContractVersion = 157;
+    Records.NativeInterpreterContractVersion = 161;
     Records.ProgramFlags = {USES_ARGUMENTS: 1, STRICT: 2, EVAL_CODE: 4};
     Records.HeapSizePolicy = Heap.SizePolicy;
     Records.ProgramDebugLayout = ProgramDebugLayout;
@@ -693,6 +697,10 @@
         FRAME_REGISTER_COUNT: Heap.HEADER_SIZE + FRAME_REGISTER_COUNT,
         FRAME_HANDLER: Heap.HEADER_SIZE + FRAME_HANDLER,
         FRAME_CONTEXT: Heap.HEADER_SIZE + FRAME_CONTEXT,
+        FRAME_CALLABLE: Heap.HEADER_SIZE + FRAME_CALLABLE,
+        FRAME_INCOMING_COUNT: Heap.HEADER_SIZE + FRAME_INCOMING_COUNT,
+        FRAME_INCOMING_DESCRIPTORS: Heap.HEADER_SIZE + FRAME_INCOMING_DESCRIPTORS,
+        FRAME_INCOMING_OFFSET: Heap.HEADER_SIZE + FRAME_INCOMING_OFFSET,
         FRAME_REGISTERS: Heap.HEADER_SIZE + FRAME_REGISTERS,
         PROGRAM_BYTECODE: Heap.HEADER_SIZE + PROGRAM_BYTECODE,
         PROGRAM_CONSTANTS: Heap.HEADER_SIZE + PROGRAM_CONSTANTS,
@@ -1472,9 +1480,24 @@
         return property;
     };
 
+    /* A shared immutable tail for function property lists. Only null data
+     * with no writable/configurable bits can be shared: neither deletion nor
+     * successful descriptor redefinition can change its observable state. */
+    Records.prototype.allocateImmutableNullProperty = function (keyAddress) {
+        this.heap.requireRecord(keyAddress, Heap.Types.STRING);
+        var property = this.heap.allocateRecordWords(Heap.Types.PROPERTY,
+            PROPERTY_BYTES, 0, keyAddress, 0, 0);
+        this.cells.writePrimitiveAt(this.propertyValueCell(property), null);
+        return property;
+    };
+
     Records.prototype.propertyValueCell = function (property) {
         return this.heap.trustedPayloadAddress(property, PROPERTY_VALUE, CELL_BYTES,
                                         Heap.Types.PROPERTY);
+    };
+
+    Records.prototype.legacyPropertyDescriptorAddress = function (property) {
+        return this.heap.trustedPayloadAddress(property, PROPERTY_KEY, 0, Heap.Types.PROPERTY);
     };
 
     Records.prototype.propertyAttributes = function (property) {
@@ -2342,9 +2365,10 @@
 
     Records.prototype.allocateFrame = function (program, environment, caller,
                                                   returnSlot, registerCount,
-                                                  context) {
+                                                  context, callable, incomingCount) {
+        incomingCount = incomingCount || 0;
         var address = this.heap.allocateRecordWords(Heap.Types.FRAME,
-            FRAME_REGISTERS + registerCount * CELL_BYTES,
+            FRAME_REGISTERS + (registerCount + incomingCount) * CELL_BYTES,
             program || 0, environment || 0, caller || 0, 0);
         this.heap.writeTrustedFieldU32(address, FRAME_RETURN_SLOT, returnSlot >>> 0,
                                 Heap.Types.FRAME);
@@ -2352,10 +2376,18 @@
                                 Heap.Types.FRAME);
         this.heap.writeTrustedFieldU32(address, FRAME_CONTEXT, context || 0,
                                 Heap.Types.FRAME);
+        this.heap.writeTrustedFieldU32(address, FRAME_CALLABLE, callable || 0,
+                                Heap.Types.FRAME);
+        this.heap.writeTrustedFieldU32(address, FRAME_INCOMING_COUNT, incomingCount,
+                                Heap.Types.FRAME);
         var index = 0;
         while (index < registerCount) {
             this.cells.writePrimitiveAt(this.frameRegisterCell(address, index), undefined);
             index++;
+        }
+        index = 0;
+        while (index < incomingCount) {
+            this.cells.writePrimitiveAt(this.frameIncomingArgumentCell(address, index++), undefined);
         }
         if (this.frameHandler(address) !== 0) {
             throw new Error("fresh guest frame has a nonempty handler chain: " +
@@ -2390,6 +2422,36 @@
 
     Records.prototype.frameRegisterCount = function (frame) {
         return this.heap.readTrustedFieldU32(frame, FRAME_REGISTER_COUNT, Heap.Types.FRAME);
+    };
+
+    Records.prototype.frameCallable = function (frame) {
+        return this.heap.readTrustedFieldU32(frame, FRAME_CALLABLE, Heap.Types.FRAME);
+    };
+
+    Records.prototype.frameIncomingCount = function (frame) {
+        return this.heap.readTrustedFieldU32(frame, FRAME_INCOMING_COUNT, Heap.Types.FRAME);
+    };
+
+    Records.prototype.frameIncomingDescriptors = function (frame) {
+        return this.heap.readTrustedFieldU32(frame, FRAME_INCOMING_DESCRIPTORS, Heap.Types.FRAME);
+    };
+
+    Records.prototype.frameIncomingOffset = function (frame) {
+        return this.heap.readTrustedFieldU32(frame, FRAME_INCOMING_OFFSET, Heap.Types.FRAME);
+    };
+
+    Records.prototype.frameIncomingArgumentCell = function (frame, index) {
+        if (index < 0 || index >= this.frameIncomingCount(frame) || index !== Math.floor(index)) {
+            throw new RangeError("incoming argument is out of bounds");
+        }
+        var descriptors = this.frameIncomingDescriptors(frame);
+        if (descriptors) {
+            var register = this.cells.readPrimitiveAt(this.vectorCell(descriptors,
+                index + this.frameIncomingOffset(frame)));
+            return this.frameRegisterCell(this.frameCaller(frame), register);
+        }
+        return this.heap.trustedPayloadAddress(frame, FRAME_REGISTERS +
+            (this.frameRegisterCount(frame) + index) * CELL_BYTES, CELL_BYTES, Heap.Types.FRAME);
     };
 
     Records.prototype.frameEnvironment = function (frame) {
@@ -3928,9 +3990,15 @@
             visitHeapReference(visit, records.frameCaller(address));
             visitHeapReference(visit, records.frameHandler(address));
             visitHeapReference(visit, records.frameContext(address));
+            visitHeapReference(visit, records.frameCallable(address));
+            visitHeapReference(visit, records.frameIncomingDescriptors(address));
             var registerIndex = 0;
             while (registerIndex < records.frameRegisterCount(address)) {
                 visitHeapCell(records, visit, records.frameRegisterCell(address, registerIndex++));
+            }
+            var incomingIndex = 0;
+            while (incomingIndex < records.frameIncomingCount(address)) {
+                visitHeapCell(records, visit, records.frameIncomingArgumentCell(address, incomingIndex++));
             }
         } else if (type === Heap.Types.BYTECODE) {
             visitHeapReference(visit, records.bytecodeExecutionCache(address));

@@ -514,7 +514,18 @@ neither marker. Declaration-owner lookup must skip that stub rather than
 mistake it for a local variable environment.
 
 A `FRAME` holds program, environment, caller, PC, return destination,
-register count, handler chain, context and inline tagged registers. A handler
+register count, handler chain, context, exact callable identity, an incoming
+argument count and optional argument-descriptor vector/offset, followed by
+inline tagged registers. From native contract 161 the fixed frame is 64 bytes.
+Ordinary native calls borrow stable argument registers in the suspended
+caller, retaining the descriptor vector as a traced edge. Mutable apply lists,
+synthetic banks and portable frames instead retain inline originals after the
+register bank. Both collectors trace the appropriate ownership; incoming
+cells are not included in the executable register count. Strict frames have
+no incoming snapshot cells. Legacy Function.arguments reads
+materialize independent unmapped Arguments objects from these cells, never
+from mutated formals or mutable apply sources. See
+[compatibility and validation](function-arguments-compatibility.md). A handler
 records target/binding/continuation scope information. The context points to
 its published active frame. A native frame chain is executable state, not a
 debug-only copy of the portable `Execution.frames` array.

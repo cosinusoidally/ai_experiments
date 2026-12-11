@@ -665,6 +665,10 @@
         frameRegisterCount: "FRAME_REGISTER_COUNT",
         frameHandler: "FRAME_HANDLER",
         frameContext: "FRAME_CONTEXT",
+        frameCallable: "FRAME_CALLABLE",
+        frameIncomingCount: "FRAME_INCOMING_COUNT",
+        frameIncomingDescriptors: "FRAME_INCOMING_DESCRIPTORS",
+        frameIncomingOffset: "FRAME_INCOMING_OFFSET",
         programBytecode: "PROGRAM_BYTECODE",
         programConstants: "PROGRAM_CONSTANTS",
         programConstantRegisters: "PROGRAM_CONSTANT_REGISTERS",
@@ -869,6 +873,10 @@
         setFrameReturnSlot: "FRAME_RETURN_SLOT",
         setFrameRegisterCount: "FRAME_REGISTER_COUNT",
         setFrameContext: "FRAME_CONTEXT",
+        setFrameCallable: "FRAME_CALLABLE",
+        setFrameIncomingCount: "FRAME_INCOMING_COUNT",
+        setFrameIncomingDescriptors: "FRAME_INCOMING_DESCRIPTORS",
+        setFrameIncomingOffset: "FRAME_INCOMING_OFFSET",
         setContextActiveFrame: "CONTEXT_ACTIVE_FRAME",
         setVectorCapacity: "VECTOR_CAPACITY",
         setBytecodeLength: "BYTECODE_LENGTH",
@@ -1645,6 +1653,7 @@
                                           expression.arguments[1], symbols);
             }
             if ((callName === "setValueCellUndefined" ||
+                 callName === "setValueCellNull" ||
                  callName === "setValueCellFalse" ||
                  callName === "setValueCellTrue" ||
                  callName === "setValueCellInt32" ||
@@ -1850,7 +1859,8 @@
 
     function setValueCellBlock(name, argumentsList, symbols) {
         var tagName = name === "setValueCellUndefined" ?
-            "VALUE_TAG_UNDEFINED" : name === "setValueCellFalse" ?
+            "VALUE_TAG_UNDEFINED" : name === "setValueCellNull" ?
+            "VALUE_TAG_NULL" : name === "setValueCellFalse" ?
             "VALUE_TAG_FALSE" : name === "setValueCellTrue" ?
             "VALUE_TAG_TRUE" : name === "setValueCellInt32" ?
             "VALUE_TAG_INT32" : name === "setValueCellDoubleBits" ?
@@ -1860,6 +1870,7 @@
             throw new SyntaxError("value-cell operation requires " + tagName);
         }
         var tagOnly = name === "setValueCellUndefined" ||
+                      name === "setValueCellNull" ||
                       name === "setValueCellFalse" ||
                       name === "setValueCellTrue";
         var doubleBits = name === "setValueCellDoubleBits";

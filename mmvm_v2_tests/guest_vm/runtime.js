@@ -823,6 +823,8 @@
                 HeapRecords.EnvironmentFlags.SINGLE_BINDING | HeapRecords.EnvironmentFlags.IMMUTABLE_BINDING);
             this.heapRecords.setFunctionClosure(callable.heapAddress, selfEnvironment.heapAddress);
         }
+        if (!program.strict) this.heapRecords.setObjectPropertyHead(callable.heapAddress,
+            this.ensureLegacyFunctionArgumentsProperty());
         this.defineDataProperty(this.functionConstructionCallable, "length",
             program.parameters.length, 0);
         this.defineDataProperty(this.functionConstructionCallable, "prototype",
@@ -836,6 +838,18 @@
         this.functionConstructionPrototype = null;
         this.functionConstructionProgram = 0;
         return callable;
+    };
+
+    Runtime.prototype.ensureLegacyFunctionArgumentsProperty = function () {
+        if (!this.legacyFunctionArgumentsProperty) {
+            this.legacyFunctionArgumentsKey = this.internStringAddress("arguments");
+            this.legacyFunctionArgumentsProperty = this.heapRecords.allocateImmutableNullProperty(
+                this.legacyFunctionArgumentsKey);
+            this.legacyFunctionArgumentsDescriptor = this.heapRecords.legacyPropertyDescriptorAddress(
+                this.legacyFunctionArgumentsProperty);
+            this.legacyFunctionArgumentsKey = 0;
+        }
+        return this.legacyFunctionArgumentsProperty;
     };
 
     Runtime.prototype.poisonFunctionProperties = function (callable) {
@@ -1669,6 +1683,11 @@
             var oldAccessor = !!(attributes & HeapRecords.Attributes.ACCESSOR);
             var oldValue = entry ? this.readHeapValue(
                 this.heapRecords.resolvedOwnPropertyEntryValueCell(object.heapAddress, entry)) : undefined;
+            if (entry && own(desc, "value") &&
+                    this.heapRecords.resolvedOwnPropertyEntryDescriptor(object.heapAddress, entry) ===
+                        this.legacyFunctionArgumentsDescriptor) {
+                oldValue = this.legacyFunctionArguments(object);
+            }
             if (virtualStringKind) oldValue = virtualStringValue;
             if (indexedArray && !oldAccessor) {
                 var currentMapping = this.argumentsMappedCell(object, elementIndex);
@@ -1805,6 +1824,9 @@
     Runtime.prototype.readPropertyEntry = function (
             owner, entry, receiver) {
         var descriptor = this.heapRecords.resolvedOwnPropertyEntryDescriptor(owner.heapAddress, entry);
+        if (descriptor === this.legacyFunctionArgumentsDescriptor) {
+            return this.legacyFunctionArguments(owner);
+        }
         if (this.heapRecords.propertyDescriptorAttributes(descriptor) &
             HeapRecords.Attributes.ACCESSOR) {
             var getter = this.readHeapValue(
@@ -1813,6 +1835,34 @@
                 this.invokePropertyFunction(getter, receiver, []);
         }
         return this.readHeapValue(this.heapRecords.propertyDescriptorValueCell(descriptor));
+    };
+
+    Runtime.prototype.legacyFunctionArguments = function (callable) {
+        var records = this.heapRecords, selected = 0;
+        function find(frame) {
+            while (frame) {
+                if (records.frameCallable(frame) === callable.heapAddress) return frame;
+                frame = records.frameCaller(frame);
+            }
+            return 0;
+        }
+        var index = this.activeExecutions.length;
+        while (!selected && index > 0) {
+            var frames = this.activeExecutions[--index].frames;
+            if (frames.length) selected = find(frames[frames.length - 1].heapAddress);
+        }
+        index = this.contexts.length;
+        while (!selected && index > 0) {
+            selected = find(records.contextActiveFrame(this.contexts[--index].heapAddress));
+        }
+        if (!selected) return null;
+        var values = [], count = records.frameIncomingCount(selected);
+        for (index = 0; index < count; index++) {
+            values.push(this.readHeapValue(records.frameIncomingArgumentCell(selected, index)));
+        }
+        var result = this.makeArgumentsObject(values, callable, false, null);
+        records.setArrayReserved(result.heapAddress, HeapRecords.ArgumentsLayout.UNMAPPED_ENVIRONMENT);
+        return result;
     };
 
     Runtime.prototype.writePropertyEntry = function (
@@ -3761,8 +3811,13 @@
                             var mapped = runtime.argumentsMappedCell(object, Number(key));
                             if (mapped) descriptorValueCell = mapped;
                         }
+                        var descriptorValue = runtime.readHeapValue(descriptorValueCell);
+                        if (runtime.heapRecords.resolvedOwnPropertyEntryDescriptor(object.heapAddress, property) ===
+                                runtime.legacyFunctionArgumentsDescriptor) {
+                            descriptorValue = runtime.legacyFunctionArguments(object);
+                        }
                         runtime.defineDataProperty(descriptor, "value",
-                            runtime.readHeapValue(descriptorValueCell), HeapRecords.Attributes.DEFAULT);
+                            descriptorValue, HeapRecords.Attributes.DEFAULT);
                         runtime.defineDataProperty(descriptor, "writable",
                             !!(attributes & HeapRecords.Attributes.WRITABLE), HeapRecords.Attributes.DEFAULT);
                     }
@@ -6058,6 +6113,8 @@
             result.returnSlot = this.heapRecords.frameReturnSlot(address);
             result.registerCount = this.heapRecords.frameRegisterCount(address);
             result.context = this.heapRecords.frameContext(address);
+            result.callable = this.heapRecords.frameCallable(address);
+            result.incomingCount = this.heapRecords.frameIncomingCount(address);
         } else if (type === Heap.Types.PROGRAM) {
             result.bytecode = this.heapRecords.programBytecode(address);
             result.constants = this.heapRecords.programConstants(address);
@@ -6300,6 +6357,8 @@
             while (rootIndex < snapshot.roots.length) record(snapshot.roots[rootIndex++], "heap snapshot");
         }
         record(runtime.functionConstructionProgram, "constructing program");
+        record(runtime.legacyFunctionArgumentsProperty, "immutable function arguments property");
+        record(runtime.legacyFunctionArgumentsKey, "constructing function arguments property key");
         record(runtime.functionConstructionCallable ? runtime.functionConstructionCallable.heapAddress : 0, "constructing callable");
         record(runtime.functionConstructionPrototype ? runtime.functionConstructionPrototype.heapAddress : 0, "constructing prototype");
     }
