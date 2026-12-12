@@ -231,3 +231,20 @@ two cross-host comparisons were repeated. Actual Node/cscript packaging
 snapshot inputs were moved into artifacts/reuse163-snapshots/ before
 application/bootstrap execution. A clean full Linux mishmashvm bootstrap
 is now in progress, followed by Win32 with the fresh cscript-produced PE.
+
+## Clean mishmashvm bootstrap validation
+
+Linux full bootstrap: **PASS**, **261.560 seconds**, process **261.78 seconds /
+229712 KiB** peak RSS. Previous contract-162 receipt: 258.475 seconds /
+279928 KiB. Thus observed peak drops about 17.9% with similar wall time;
+this is not a paired CPU-speedup claim. All eight generated outputs match
+the established four SHA-256 goldens, including each .new counterpart, and
+all four in-tree checks print OK. Receipt:
+artifacts/reuse163-mishmash-linux/{bootstrap.log,result.json,before/,after/}.
+
+Only the exact eight generated outputs were moved recoverably before the
+clean run. The original external checkout and unmodified bootstrap.sh are
+used; no copied workspace or source edits. Default heap maximum throughout.
+The Win32 full bootstrap is now running under Wine with the fresh cscript PE,
+with original jsshell/js.exe protected by an EXIT restoration trap and actual
+js.exe process memory monitored. No Win32 result is claimed before completion.
