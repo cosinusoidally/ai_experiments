@@ -22,6 +22,9 @@ Then read the topic relevant to your work:
   values, object properties, strings, arrays, frames and external storage.
 - [Execution and GC](execution-and-gc.md): calls, continuations, exceptions,
   roots, allocation, collection and allocator handoff.
+- [Allocation-driven heap growth](allocation-driven-heap-growth.md): why
+  post-GC fit failures and live pressure request different headroom, with
+  controlled memory measurements and regression-validation scope.
 - [Compilation](compilation.md): bytecode compilation, kernel dialect,
   shared IR, optimizations and JS/i386 backends.
 - [Self-hosting and snapshots](self-hosting.md): the bootstrap stages, actual

@@ -12,24 +12,24 @@ a 655464-byte Scanner.lineMap backing cannot fit immediately after GC,
 despite 240003784 indexed free bytes, largest span 294760. Existing retry
 growth increases the logical heap from 364.5 to 512 MiB.
 
-## Candidate placement change
+## Rejected placement experiments
 
 The allocator already prefers small allocations below the final address
 reserve, but its ordinary-address-domain search admits every span size.
 Consequently a small allocation can split a large ordinary reclaimed span
 before the allocator considers available tail storage.
 
-Apply the existing arena-sized upper search class to **both** address
-domains on the preferred pass for small requests. Reuse small/arena-sized
-holes first, use allowed tail storage next, and preserve larger indexed
-spans for larger allocations. The existing unrestricted final pass still
-admits any suitable reclaimed span before requesting collection. This is
-a placement preference, never artificial exhaustion or permanent reservation.
+The first candidate applied the existing arena-sized upper search class to
+**both** address domains on the preferred pass for small requests. It reused
+small/arena-sized holes first, used allowed tail storage next, and attempted
+to preserve larger indexed spans for larger allocations. The unrestricted
+final pass still admitted any suitable span before requesting collection.
 
-The existing size-class indexes, unlink/split logic, address-domain policy
-and schema-owned constants remain authoritative. No second free list,
-record kind, per-array flag or extra heap field. Native contract 163
-invalidates pre-change native kernels; the record layout is unchanged.
+Those experiments used existing size-class indexes and schema-owned
+constants. Neither is retained: the final implementation leaves the free
+index and placement policy unchanged. It adds no second free list, record
+kind, per-array flag or extra heap field. Native contract 163 invalidates
+pre-change native kernels; the record layout is unchanged.
 
 ## Acceptance work
 
@@ -56,7 +56,7 @@ does not solve this workload. Receipt: artifacts/reuse163b-typescript.log.
 Neither experimental placement change is retained in the working candidate;
 adding unhelpful placement complexity would not be an improvement.
 
-## Allocation-driven candidate
+## Allocation-driven implementation
 
 Keep the existing allocator/free-index policy and distinguish the two
 callers of the shared limit-growth transaction. A mostly-live graph still
@@ -136,3 +136,17 @@ Prior contract-162 measurements: Node 6.41 s / 319216 KiB, js_min 109.58 s /
 in these observations; Node host-build RSS is somewhat higher and js_min
 RSS essentially unchanged. Do not claim universal memory improvement.
 All raw build receipts are under artifacts/.
+
+## Bounded application and standalone-program gates
+
+All **22/22** application outcomes pass through the C snapshot loader and
+standalone executable: demos 1–8, net.js, node_web.js and node_hello.js.
+Includes demo8 garage/free-drive transitions and text/directory/index/binary
+HTTP checks. All **14/14** standalone program outcomes pass through those
+two launchers: structural GC, raw FFI, frontend, net.js compilation, native
+compiler dependency graph, demo8 I/O and multiplexed contexts.
+
+Each matrix removes its actual packaging snapshot before its executable
+phase; both finished results report sourceAbsent=true and unchanged input
+hashes. These are bounded correctness checks, not a new FPS benchmark or
+long soak. Receipts: artifacts/reuse163-{apps,programs}/results.json.
