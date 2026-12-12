@@ -55,6 +55,27 @@ native execution. This is what the code's “semantic exit” means: not an
 unimplemented CALL opcode in general, but a particular operation/value case
 not completed by that kernel path.
 
+### Callable routing and boolean successors
+
+CALL classifies the callable once for validation and diagnostics. Ordinary
+native intrinsics proceed directly to intrinsic dispatch. Bytecode call setup
+is attempted for bytecode functions and native Function.call/Function.apply
+forwarding, which can resolve to a bytecode target. This does not bypass
+receiver normalization, argument ownership, construction or exception handling.
+
+After completing a comparison, the kernel may consume an immediately
+following JUMP_IF_FALSE that reads its result. `booleanBranchMatchesKernel`
+checks the complete lookahead instruction's bounds and encoded source operand.
+The producer's result remains in its register. Both instructions consume budget
+and opcode-profile counts; a one-instruction slice never consumes the branch.
+The combination is disabled in aggressive-GC mode so each original safepoint
+is observed. The portable interpreter remains an independent-instruction
+reference, and the existing native integration fixture exercises the same
+control-flow program under multiple slice sizes and both operand encodings.
+The decoded bytecode address and word count are execution-local caches;
+both refresh on frame changes and program-code invalidation. Comparison and
+typed-read lookahead therefore do not repeatedly chase program metadata.
+
 ### Enumeration candidates and live membership (contract 118)
 
 For-in captures its source once and takes an internal candidate-key snapshot.

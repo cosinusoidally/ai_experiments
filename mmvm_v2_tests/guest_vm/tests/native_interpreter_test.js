@@ -184,6 +184,35 @@
                     integratedReturn.instructions !== 1) {
                     throw new Error("native Execution return integration mismatch");
                 }
+                /* Exercise the same control-flow program with boundaries
+                 * before, within and after boolean/branch pairs. Values
+                 * retained across a branch must remain observable. This
+                 * fixture also runs with each execution operand encoding. */
+                var branchProgram = context.compileEval(
+                    "(function () { var object = {hit: 1}, count = 0, kept = false;" +
+                    "for (var i = 0; i < 12; i++) {" +
+                    "var present = 'hit' in object; if (!i) kept = present;" +
+                    "if ('hit' in object) count++;" +
+                    "if (!('hit' in object)) count += 100;" +
+                    "if (i === 4) delete object.hit; if (i === 8) object.hit = 1;" +
+                    "} return count + (kept ? 100 : 0); }())",
+                    "native-control-flow-slices.js");
+                var branchBudgets = [1, 2, 7, 100000];
+                for (var branchBudgetIndex = 0; branchBudgetIndex < branchBudgets.length; branchBudgetIndex++) {
+                    var branchBudget = branchBudgets[branchBudgetIndex];
+                    var branchExecution = context.startProgram(branchProgram);
+                    var branchResult;
+                    do {
+                        branchResult = branchExecution.resume(branchBudget);
+                        if (branchResult.instructions > branchBudget) {
+                            throw new Error("boolean branch exceeded execution slice budget");
+                        }
+                    } while (branchResult.status === "budget");
+                    if (branchResult.status !== "completed" || branchResult.value !== 508) {
+                        throw new Error("boolean branch changed sliced program result: budget=" +
+                            branchBudget + ", status=" + branchResult.status + ", value=" + branchResult.value);
+                    }
+                }
                 var counterFallbacks = integratedVM.runtime.nativeInterpreter.
                     unsupportedExitCount;
                 if (context.run("__guestVMOpcodeCounterWord(0)") !== undefined ||

@@ -1745,12 +1745,7 @@
             }
             var alternateLabel = "kernel_else_" + state.nextLabel;
             var endLabel = "kernel_if_end_" + state.nextLabel++;
-            if (!emitIntegerComparisonFalseJump(
-                    assembler, node.test, alternateLabel, state)) {
-                emitControlExpression(assembler, node.test, state);
-                assembler.testEaxEax();
-                assembler.jumpEqual(alternateLabel);
-            }
+            emitConditionJump(assembler, node.test, alternateLabel, false, state);
             emitStatement(assembler, node.consequent, state);
             assembler.jump(endLabel);
             assembler.label(alternateLabel);
@@ -1769,11 +1764,7 @@
             var loopLabel = "kernel_loop_" + state.nextLabel;
             var exitLabel = "kernel_loop_exit_" + state.nextLabel++;
             assembler.label(loopLabel);
-            if (!emitIntegerComparisonFalseJump(assembler, node.test, exitLabel, state)) {
-                emitControlExpression(assembler, node.test, state);
-                assembler.testEaxEax();
-                assembler.jumpEqual(exitLabel);
-            }
+            emitConditionJump(assembler, node.test, exitLabel, false, state);
             if (!state.loopExits) state.loopExits = [];
             state.loopExits.push(exitLabel);
             emitStatement(assembler, node.body, state);
@@ -1789,30 +1780,69 @@
         throw new Error("unsupported i386 control-flow statement " + node.op);
     }
 
-    function emitIntegerComparisonFalseJump(assembler, node, label, state) {
+    function emitDirectConditionJump(assembler, node, label, whenTrue, state) {
         /* Conditions need control flow, not a materialized boolean. Preserve
          * JavaScript short-circuit order while branching directly from each
          * comparison's flags. Expression contexts still produce their value. */
+        if (node.op === "inline_call_i32" && node.bindings.length === 0 &&
+                node.body.length === 1 && node.body[0].op === "return") {
+            /* A single return is an expression, not an extra control-flow
+             * join. Scalar actuals have already been substituted; bindings
+             * would require their ordinary ordered evaluation instead. Keep
+             * the inline scope/source positions without materializing a
+             * boolean or introducing a private return jump just to test it. */
+            var returned = node.body[0], outerLocation = state.debugLocation;
+            var predicateDebug = state.debug ? {name: node.name, start: assembler.length,
+                callLocation: outerLocation} : null;
+            if (returned.debugLocation) state.debugLocation = returned.debugLocation;
+            if (state.debug) {
+                if (returned.debugLocation) state.debug.lines.push({offset: assembler.length,
+                    filename: returned.debugLocation.filename,
+                    line: returned.debugLocation.line, column: returned.debugLocation.column});
+                DebugLocations.observe(state.debug, assembler.length, returned.debugDefinedBefore);
+            }
+            emitConditionJump(assembler, returned.value, label, whenTrue, state);
+            if (predicateDebug) {
+                DebugLocations.observe(state.debug, assembler.length, returned.debugDefinedAfter);
+                predicateDebug.end = assembler.length;
+                state.debug.inlines.push(predicateDebug);
+            }
+            state.debugLocation = outerLocation;
+            return true;
+        }
         if (node.op === "logical_and_i32") {
-            emitConditionJump(assembler, node.left, label, false, state);
-            emitConditionJump(assembler, node.right, label, false, state);
+            if (whenTrue) {
+                var failure = "kernel_condition_false_" + state.nextLabel++;
+                emitConditionJump(assembler, node.left, failure, false, state);
+                emitConditionJump(assembler, node.right, label, true, state);
+                assembler.label(failure);
+            } else {
+                emitConditionJump(assembler, node.left, label, false, state);
+                emitConditionJump(assembler, node.right, label, false, state);
+            }
             return true;
         }
         if (node.op === "logical_or_i32") {
-            var success = "kernel_condition_true_" + state.nextLabel++;
-            emitConditionJump(assembler, node.left, success, true, state);
-            emitConditionJump(assembler, node.right, label, false, state);
-            assembler.label(success);
+            if (whenTrue) {
+                emitConditionJump(assembler, node.left, label, true, state);
+                emitConditionJump(assembler, node.right, label, true, state);
+            } else {
+                var success = "kernel_condition_true_" + state.nextLabel++;
+                emitConditionJump(assembler, node.left, success, true, state);
+                emitConditionJump(assembler, node.right, label, false, state);
+                assembler.label(success);
+            }
             return true;
         }
         if (node.op === "logical_not_i32") {
-            emitConditionJump(assembler, node.value, label, true, state);
+            emitConditionJump(assembler, node.value, label, !whenTrue, state);
             return true;
         }
         if (node.op !== "eq_i32" && node.op !== "ne_i32" &&
             node.op !== "lt_i32" && node.op !== "le_i32" &&
             node.op !== "gt_i32" && node.op !== "ge_i32") return false;
         var operation = node.op;
+        if (whenTrue) operation = invertIntegerComparison(operation);
         var expression;
         var immediate;
         if (isSimpleIntegerOperand(node.right)) {
@@ -1834,20 +1864,20 @@
     }
 
     function emitConditionJump(assembler, node, label, whenTrue, state) {
-        if (whenTrue) {
-            var falseLabel = "kernel_condition_false_" + state.nextLabel++;
-            if (emitIntegerComparisonFalseJump(assembler, node, falseLabel, state)) {
-                assembler.jump(label);
-                assembler.label(falseLabel);
-                return;
-            }
-        } else if (emitIntegerComparisonFalseJump(assembler, node, label, state)) {
-            return;
-        }
+        if (emitDirectConditionJump(assembler, node, label, whenTrue, state)) return;
         emitControlExpression(assembler, node, state);
         assembler.testEaxEax();
         if (whenTrue) assembler.jumpNotZero(label);
         else assembler.jumpEqual(label);
+    }
+
+    function invertIntegerComparison(operation) {
+        if (operation === "eq_i32") return "ne_i32";
+        if (operation === "ne_i32") return "eq_i32";
+        if (operation === "lt_i32") return "ge_i32";
+        if (operation === "le_i32") return "gt_i32";
+        if (operation === "gt_i32") return "le_i32";
+        return "lt_i32";
     }
 
     function reverseIntegerComparison(operation) {
@@ -1944,12 +1974,7 @@
         var suffix = body.slice(dispatchIndex + 1);
         function nextIteration(afterHandler) {
             if (afterHandler) emitStatements(assembler, suffix, state);
-            if (!emitIntegerComparisonFalseJump(
-                    assembler, loop.test, exitLabel, state)) {
-                emitControlExpression(assembler, loop.test, state);
-                assembler.testEaxEax();
-                assembler.jumpEqual(exitLabel);
-            }
+            emitConditionJump(assembler, loop.test, exitLabel, false, state);
             emitStatements(assembler, prefix, state);
             emitControlExpression(assembler, dispatch.value, state);
             emitIndexedDispatchJump(assembler, dispatch, state, id, defaultLabel);

@@ -13,6 +13,9 @@
     }
 
     function KernelCompiler() {}
+    /* Binary64 represents every integer through 2^53 - 1 exactly. Larger
+     * products must remain runtime word operations, not rounded host folds. */
+    var MAX_EXACT_INTEGER = Math.pow(2, 53) - 1;
 
     /* Immutable compiler vocabulary, shared by both expression front ends.
      * Keep the older straight-line grammar's supported subset explicit rather
@@ -37,6 +40,13 @@
         ["+", "-", "*", "%", "&", "|", "^", "<<", ">>"]);
     var STRAIGHT_LINE_FLOAT_OPERATIONS = operatorSubset(FLOAT_OPERATIONS,
         ["addF64", "subtractF64", "multiplyF64", "divideF64"]);
+    var FOLDABLE_INTEGER_OPERATIONS = {};
+    var integerOperator;
+    for (integerOperator in INTEGER_OPERATIONS) {
+        if (Object.prototype.hasOwnProperty.call(INTEGER_OPERATIONS, integerOperator)) {
+            FOLDABLE_INTEGER_OPERATIONS[INTEGER_OPERATIONS[integerOperator]] = true;
+        }
+    }
 
     function operatorSubset(catalog, names) {
         var subset = {}, index = 0;
@@ -526,10 +536,22 @@
             return array;
         }
         if (node.op === "arg_i32") return parameters[node.index];
+        /* Literal actual arguments can expose constant tests only after
+         * substitution. Do not expand a branch that cannot execute. Argument
+         * evaluation still occurs in the inline site's preceding bindings. */
+        if (node.op === "if") {
+            var test = cloneInlineBody(node.test, parameters, locals);
+            if (test.op === "const_i32") {
+                var selected = test.value ? node.consequent : node.alternate;
+                return selected ? cloneInlineBody(selected, parameters, locals) :
+                    {op: "block", body: []};
+            }
+        }
         var result = {}, key;
         for (key in node) {
             if (Object.prototype.hasOwnProperty.call(node, key)) {
-                result[key] = cloneInlineBody(node[key], parameters, locals);
+                result[key] = node.op === "if" && key === "test" ? test :
+                    cloneInlineBody(node[key], parameters, locals);
             }
         }
         if (node.op === "local_i32" || node.op === "set_local") {
@@ -537,6 +559,10 @@
         } else if (node.op === "set_argument") {
             result.op = "set_local";
             result.index = parameters[node.index].index;
+        }
+        if (FOLDABLE_INTEGER_OPERATIONS[result.op] &&
+                result.left.op === "const_i32" && result.right.op === "const_i32") {
+            return foldIntegerOperation(result.op, result.left.value, result.right.value);
         }
         return result;
     }
@@ -1828,6 +1854,9 @@
      * Fold their static displacements without moving or repeating evaluation
      * of the base expression. Both backends receive the same simplified IR. */
     function offsetAddress(address, displacement) {
+        if (address.op === "const_i32") {
+            return {op: "const_i32", value: (address.value + displacement) | 0, type: "i32"};
+        }
         if (address.op === "add_i32" && address.right.op === "const_i32") {
             displacement = (address.right.value + displacement) | 0;
             address = address.left;
@@ -1836,6 +1865,15 @@
         return {op: "add_i32", left: address,
                 right: {op: "const_i32", value: displacement, type: "i32"},
                 type: "i32"};
+    }
+
+    /* Address operands are already typed words. Remove neutral additions
+     * before inline eligibility/storage analysis, not only in the emitter.
+     * Keep nonconstant operands in their original evaluation order. */
+    function sumAddresses(left, right) {
+        if (left.op === "const_i32") return offsetAddress(right, left.value);
+        if (right.op === "const_i32") return offsetAddress(left, right.value);
+        return {op: "add_i32", left: left, right: right, type: "i32"};
     }
 
     function lowerValueCellCopy(target, source, symbols) {
@@ -2229,7 +2267,14 @@
         var value;
         if (operation === "add_i32") value = left + right;
         else if (operation === "sub_i32") value = left - right;
-        else if (operation === "mul_i32") value = left * right;
+        else if (operation === "mul_i32") {
+            value = left * right;
+            if (Math.abs(value) > MAX_EXACT_INTEGER) {
+                return {op: operation,
+                    left: {op: "const_i32", value: left, type: "i32"},
+                    right: {op: "const_i32", value: right, type: "i32"}, type: "i32"};
+            }
+        }
         else if (operation === "rem_i32") value = left % right;
         else if (operation === "div_i32") value = (left / right) | 0;
         else if (operation === "and_i32") value = left & right;
@@ -2254,13 +2299,9 @@
             throw new SyntaxError("kernel field accessor " + name +
                                   " requires " + fieldName);
         }
-        return {op: "add_i32",
-            left: {op: "add_i32",
-                left: lowerKernelExpression(argumentsList[0], symbols),
-                right: lowerKernelExpression(argumentsList[1], symbols),
-                type: "i32"},
-            right: {op: "const_i32", value: field.value, type: "i32"},
-            type: "i32"};
+        return offsetAddress(sumAddresses(
+            lowerKernelExpression(argumentsList[0], symbols),
+            lowerKernelExpression(argumentsList[1], symbols)), field.value);
     }
 
     function fieldAddress(name, argumentsList, symbols) {
@@ -2270,13 +2311,9 @@
             throw new SyntaxError("kernel address accessor " + name +
                                   " requires " + fieldName);
         }
-        return {op: "add_i32",
-            left: {op: "add_i32",
-                left: lowerKernelExpression(argumentsList[0], symbols),
-                right: lowerKernelExpression(argumentsList[1], symbols),
-                type: "i32"},
-            right: {op: "const_i32", value: field.value, type: "i32"},
-            type: "i32"};
+        return offsetAddress(sumAddresses(
+            lowerKernelExpression(argumentsList[0], symbols),
+            lowerKernelExpression(argumentsList[1], symbols)), field.value);
     }
 
     function indexedAddress(name, argumentsList, symbols) {
@@ -2333,24 +2370,16 @@
             throw new SyntaxError(
                 "kernel indexed field accessor requires layout constants");
         }
-        return {op: "add_i32",
-            left: {op: "add_i32",
-                left: lowerKernelExpression(argumentsList[0], symbols),
-                right: lowerKernelExpression(argumentsList[1], symbols),
-                type: "i32"},
-            right: {op: "add_i32",
-                left: {op: "const_i32",
-                    value: descriptor.fieldValue === undefined ?
-                        field.value : descriptor.fieldValue,
-                    type: "i32"},
-                right: {op: "mul_i32",
-                    left: lowerKernelExpression(argumentsList[2], symbols),
-                    right: {op: "const_i32",
-                        value: descriptor.strideValue || stride.value,
-                        type: "i32"},
-                    type: "i32"},
-                type: "i32"},
-            type: "i32"};
+        var base = sumAddresses(lowerKernelExpression(argumentsList[0], symbols),
+            lowerKernelExpression(argumentsList[1], symbols));
+        var index = lowerKernelExpression(argumentsList[2], symbols);
+        var scale = descriptor.strideValue || stride.value;
+        var scaled = index.op === "const_i32" ?
+            foldIntegerOperation("mul_i32", index.value, scale) :
+            {op: "mul_i32", left: index,
+                right: {op: "const_i32", value: scale, type: "i32"}, type: "i32"};
+        return offsetAddress(sumAddresses(base, scaled),
+            descriptor.fieldValue === undefined ? field.value : descriptor.fieldValue);
     }
 
     function opcodeCounterAddress(argumentsList, symbols) {

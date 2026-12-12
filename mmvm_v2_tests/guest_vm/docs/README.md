@@ -54,6 +54,7 @@ Then read the topic relevant to your work:
 [Semantic continuations](semantic-unification.md) ·
 [with and dynamic references](with-references.md) ·
 [Call setup](call-setup-refactor.md) ·
+[ECMA execution work](ecma-execution-batch164.md) ·
 [Binding indexes](binding-name-index.md) ·
 [Number conversion](number-conversion.md) ·
 [JSON implementation and bring-up](json-bringup.md) ·
@@ -63,8 +64,11 @@ Then read the topic relevant to your work:
 
 ## Versions and historical reports
 
-The current native interpreter contract is **162**; standalone file format is
+The current native interpreter contract is **165**; standalone file format is
 **2**. The contract describes executable compatibility, not language compliance.
+Contract 165 is an in-progress conditional-lowering/performance checkpoint;
+see [its validation worklog](ecma-execution-batch164.md). Do not relabel earlier
+contract-163 full-suite/Windows results as validation of this candidate.
 The [throughput work log](../ECMA_EXECUTION_THROUGHPUT.md) records earlier
 call-dispatch work. Consult [validation.md](validation.md) and the
 [Function.arguments report](function-arguments-compatibility.md) for exact completed checkpoints and

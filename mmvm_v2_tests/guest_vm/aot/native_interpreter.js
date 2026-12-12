@@ -727,6 +727,17 @@
         return unsupportedExitKernel(heapBase, state, frame, pc, opcode, instructions);
     }
 
+    /* Recognize a following conditional that reads this boolean result.
+     * Operands here are the execution bytecode's encoded register operands,
+     * not decoded register numbers. The producer has already published its
+     * boolean value; consuming the branch must not discard that value. */
+    function booleanBranchMatchesKernel(bytecodeAddress, codeLength,
+            nextPC, resultOperand) {
+        return nextPC + THREE_WORD_INSTRUCTION <= codeLength &&
+            bytecodePayloadWord(0, bytecodeAddress, nextPC) === Bytecode.JUMP_IF_FALSE &&
+            bytecodePayloadWord(0, bytecodeAddress, nextPC + FIRST_OPERAND) === resultOperand;
+    }
+
     function interpreterKernel(heapBase, frame, platformServices,
                                arrayLengthKey,
                                arrayPrototype, stringSupport, budget, state) {
@@ -743,6 +754,10 @@
          * No absolute code/heap pointer is stored in a guest program record. */
         var bytecodeAddress = executionBytecodeAddressKernel(
             heapBase, state, currentProgram, stringSupport);
+        var bytecodeWordCount = bytecodeLength(heapBase, programBytecode(heapBase, currentProgram));
+        /* The decoded view and its bounds travel together. Refresh both on
+         * frame changes and explicit program-code invalidation, not on each
+         * lookahead. This is execution-local metadata, not a persisted pointer. */
         if (bytecodeAddress === 0) return bytecodePreparationExitKernel(
             heapBase, state, frame, 0);
         var constantCells = executionProgramConstantsKernel(
@@ -1018,6 +1033,7 @@
                     currentProgram = frameProgram(heapBase, frame);
                     bytecodeAddress = executionBytecodeAddressKernel(
                         heapBase, state, currentProgram, stringSupport);
+                    bytecodeWordCount = bytecodeLength(heapBase, programBytecode(heapBase, currentProgram));
                     if (bytecodeAddress === 0) return bytecodePreparationExitKernel(
                         heapBase, state, frame, initialBudget - budget + 1);
                     constantCells = executionProgramConstantsKernel(
@@ -1473,8 +1489,7 @@
                     var indexedConversionPC = pc + FOUR_WORD_INSTRUCTION;
                     if (budget > 1 && gcStressInterval === 0 &&
                         indexedConversionPC + THREE_WORD_INSTRUCTION <=
-                            bytecodeLength(heapBase,
-                                programBytecode(heapBase, currentProgram))) {
+                            bytecodeWordCount) {
                         if (bytecodePayloadWord(0, bytecodeAddress,
                                 indexedConversionPC) === Bytecode.TO_INT32 &&
                             bytecodePayloadWord(0, bytecodeAddress,
@@ -1533,6 +1548,7 @@
                     currentProgram = frameProgram(heapBase, frame);
                     bytecodeAddress = executionBytecodeAddressKernel(
                         heapBase, state, currentProgram, stringSupport);
+                    bytecodeWordCount = bytecodeLength(heapBase, programBytecode(heapBase, currentProgram));
                     if (bytecodeAddress === 0) return bytecodePreparationExitKernel(
                         heapBase, state, frame, initialBudget - budget + 1);
                     constantCells = executionProgramConstantsKernel(
@@ -3166,28 +3182,19 @@
                     store32(comparisonTarget + RecordLayout.VALUE_CELL_LOW, 0);
                     store32(comparisonTarget + RecordLayout.VALUE_CELL_HIGH, 0);
                     store32(comparisonTarget + RecordLayout.VALUE_CELL_AUX, 0);
-                    var comparisonNextPC = pc + FOUR_WORD_INSTRUCTION;
-                    var comparisonNextOpcode = load32(
-                        bytecodeAddress +
-                        comparisonNextPC * WORD_BYTES);
-                    if (budget > 1) {
-                        if (comparisonNextOpcode === Bytecode.JUMP_IF_FALSE) {
-                            var comparisonConditionIndex = load32(
-                                bytecodeAddress +
-                                (comparisonNextPC + FIRST_OPERAND) * WORD_BYTES);
-                            if (comparisonConditionIndex === comparisonTargetOperand) {
-                                if (comparisonValue === 0) {
-                                    pc = load32(bytecodeAddress +
-                                        (comparisonNextPC + SECOND_OPERAND) *
-                                        WORD_BYTES);
-                                } else {
-                                    pc = comparisonNextPC +
-                                         THREE_WORD_INSTRUCTION;
-                                }
-                                budget = budget - 1;
-                            } else pc = comparisonNextPC;
-                        } else pc = comparisonNextPC;
-                    } else pc = comparisonNextPC;
+                    pc = pc + FOUR_WORD_INSTRUCTION;
+                    if (budget > 1 && gcStressInterval === 0 &&
+                            booleanBranchMatchesKernel(bytecodeAddress, bytecodeWordCount,
+                                pc, comparisonTargetOperand)) {
+                        if (comparisonValue === 0) {
+                            pc = bytecodePayloadWord(0, bytecodeAddress, pc + SECOND_OPERAND);
+                        } else pc = pc + THREE_WORD_INSTRUCTION;
+                        budget = budget - 1;
+                        if (PROFILE_OPCODES !== 0) {
+                            setOpcodeExecutionCount(heapBase, state, Bytecode.JUMP_IF_FALSE,
+                                opcodeExecutionCount(heapBase, state, Bytecode.JUMP_IF_FALSE) + 1);
+                        }
+                    }
                 } else {
                     return unsupportedExitKernel(
                         heapBase, state, frame, pc, opcode, (initialBudget - budget));
@@ -3360,6 +3367,7 @@
                 currentProgram = frameProgram(heapBase, frame);
                 bytecodeAddress = executionBytecodeAddressKernel(
                     heapBase, state, currentProgram, stringSupport);
+                bytecodeWordCount = bytecodeLength(heapBase, programBytecode(heapBase, currentProgram));
                 if (bytecodeAddress === 0) return bytecodePreparationExitKernel(
                     heapBase, state, frame, initialBudget - budget + 1);
                 constantCells = executionProgramConstantsKernel(
@@ -3395,6 +3403,7 @@
                     0, callFunctionCell);
                 var diagnosticCallableKind =
                     CALL_DIAGNOSTIC_VALUE_TAG_BASE + diagnosticCallableTag;
+                var callIntrinsicId = NativeIntrinsics.NONE;
                 if (diagnosticCallableTag === RecordLayout.VALUE_TAG_REFERENCE) {
                     var diagnosticCallable = valueCellReference(
                         0, callFunctionCell);
@@ -3405,10 +3414,10 @@
                         diagnosticCallableType;
                     if (diagnosticCallableType ===
                             RecordLayout.HEAP_TYPE_NATIVE_FUNCTION) {
+                        callIntrinsicId = nativeFunctionMetadata(
+                            heapBase, diagnosticCallable);
                         diagnosticCallableKind =
-                            CALL_DIAGNOSTIC_INTRINSIC_BASE +
-                            nativeFunctionMetadata(
-                                heapBase, diagnosticCallable);
+                            CALL_DIAGNOSTIC_INTRINSIC_BASE + callIntrinsicId;
                     }
                 }
                 setEngineCallRejectReason(
@@ -3446,6 +3455,7 @@
                     currentProgram = frameProgram(heapBase, frame);
                     bytecodeAddress = executionBytecodeAddressKernel(
                         heapBase, state, currentProgram, stringSupport);
+                    bytecodeWordCount = bytecodeLength(heapBase, programBytecode(heapBase, currentProgram));
                     if (bytecodeAddress === 0) return bytecodePreparationExitKernel(
                         heapBase, state, frame, initialBudget - budget + 1);
                     constantCells = executionProgramConstantsKernel(
@@ -3457,7 +3467,13 @@
                     environment = frameEnvironment(heapBase, frame);
                     pc = frameSavedPC(heapBase, frame);
                     bytecodeCallHandled = 2;
-                } else {
+                } else if (diagnosticCallableType === RecordLayout.HEAP_TYPE_BYTECODE_FUNCTION ||
+                        callIntrinsicId === NativeIntrinsics.FUNCTION_CALL ||
+                        callIntrinsicId === NativeIntrinsics.FUNCTION_APPLY) {
+                    /* Classification above already established the callable
+                     * kind. Only bytecode functions and call/apply forwarding
+                     * can enter a bytecode frame here; ordinary intrinsics go
+                     * directly to their dispatcher without a failed setup. */
                     bytecodeCallHandled = bytecodeCallKernel(
                         heapBase, state, frame, callFunctionCell,
                         callArgumentsCell, callOperation, callTargetIndex,
@@ -3497,6 +3513,7 @@
                     currentProgram = frameProgram(heapBase, frame);
                     bytecodeAddress = executionBytecodeAddressKernel(
                         heapBase, state, currentProgram, stringSupport);
+                    bytecodeWordCount = bytecodeLength(heapBase, programBytecode(heapBase, currentProgram));
                     if (bytecodeAddress === 0) return bytecodePreparationExitKernel(
                         heapBase, state, frame, initialBudget - budget + 1);
                     constantCells = executionProgramConstantsKernel(
@@ -3519,6 +3536,7 @@
                     setFramePC(heapBase, frame, pc);
                     bytecodeAddress = executionBytecodeAddressKernel(
                         heapBase, state, currentProgram, stringSupport);
+                    bytecodeWordCount = bytecodeLength(heapBase, programBytecode(heapBase, currentProgram));
                     if (bytecodeAddress === 0) return bytecodePreparationExitKernel(
                         heapBase, state, frame, initialBudget - budget + 1);
                 }
@@ -3582,6 +3600,7 @@
                 currentProgram = frameProgram(heapBase, frame);
                 bytecodeAddress = executionBytecodeAddressKernel(
                     heapBase, state, currentProgram, stringSupport);
+                bytecodeWordCount = bytecodeLength(heapBase, programBytecode(heapBase, currentProgram));
                 if (bytecodeAddress === 0) return bytecodePreparationExitKernel(
                     heapBase, state, frame, initialBudget - budget + 1);
                 constantCells = executionProgramConstantsKernel(
@@ -19693,6 +19712,7 @@
             initializeRegisterBankKernel: initializeRegisterBankKernel,
             prepareProgramRegisterTemplateKernel: prepareProgramRegisterTemplateKernel,
             copyProgramRegisterTemplateKernel: copyProgramRegisterTemplateKernel,
+            booleanBranchMatchesKernel: booleanBranchMatchesKernel,
             copyProgramRegisterConstantsKernel: copyProgramRegisterConstantsKernel,
             executionProgramConstantsKernel: executionProgramConstantsKernel,
             prepareConstantPoolKernel: prepareConstantPoolKernel,

@@ -2,6 +2,18 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### In-progress conditional lowering, 2026-12-12
+
+Contract 165 is a WIP performance checkpoint, not a new accepted matrix column.
+The preceding contract-164 full run preserves all 1333 baseline statuses:
+**1102 pass / 227 fail (19 timeouts) / four skips / zero unrun**, with zero
+gains/losses. Its paired Test262 performance regressed, so it was not accepted
+on correctness alone. The fix-forward compiler changes and focused timings
+are recorded in [the execution worklog](guest_vm/docs/ecma-execution-batch164.md).
+A focused partition-6 pass under contract 165 remains near the watchdog and
+is not counted as a full-suite parity gain. Final full-suite validation is
+pending; the accepted Node-parity denominator remains unchanged.
+
 ### Allocation-driven growth validation, 2026-12-12
 
 Contract 163 (d081a7f) full UTC run: **1102 pass / 227 fail (19 timeouts) /

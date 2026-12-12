@@ -193,7 +193,34 @@ before any caller is rewritten, so expansion is independent of graph order.
 Computed arguments are evaluated once in source order into fresh caller
 slots; simple scalar operands can be substituted when the callee does not
 assign its parameter. Assigned parameters and private locals also receive
-fresh caller slots. Calls that remain out of line preserve the same
+fresh caller slots. Literal substitution folds newly constant integer
+expressions using the initial lowering's operation catalog and folding routine.
+Products outside binary64's consecutive exact-integer range remain runtime
+word operations rather than being folded through rounded host multiplication.
+A newly constant conditional selects its executable branch; the site's ordered
+argument-evaluation bindings remain intact. This adds no whole-graph pass or
+special compile-time semantics for ordinary JS locals.
+
+Named field/index accessors use shared address constructors. Neutral base
+additions, constant scaled indices and adjacent displacements are simplified
+while constructing the IR, before inline eligibility and storage analysis.
+This prevents descriptive accessors from paying an inflated node-budget cost
+for expressions such as `0 + address + 0`. Nonconstant operands retain their
+evaluation order; i32 address addition is associative modulo the word size.
+The existing 96-node inline budget is unchanged.
+
+The i386 backend distinguishes expression values from branch conditions.
+`emitConditionJump` and `emitDirectConditionJump` compose integer comparisons,
+short-circuit AND/OR and logical negation for either branch polarity. A simple
+inlined return without argument-evaluation bindings can supply its expression
+directly to that conditional lowering, retaining its inline source/debug scope.
+It need not materialize a return value or add a private return join merely to
+test the result. Helpers with bindings retain their existing ordered emission;
+value-expression uses still produce their ordinary i32 value. True comparisons
+use their opposite false comparison directly rather than a false-label jump
+followed by another unconditional jump. JS reference execution is unchanged.
+
+Calls that remain out of line preserve the same
 left-to-right operand evaluation: cdecl controls stack layout, not expression
 evaluation order. When operands contain calls, the backend reserves argument
 slots and fills them in source order; effect-free operands retain the compact
