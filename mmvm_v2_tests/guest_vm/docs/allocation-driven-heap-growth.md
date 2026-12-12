@@ -107,3 +107,13 @@ incomplete log preserved as reuse163c-test262-interrupted.log. No overlap
 result is counted as a Test262 pass. Dictionary 7/8 still pass (8010.899 /
 8841.375 ms), and the complete ECMA status comparison has zero differences.
 The restarted full Test262 run is serial. Receipt: artifacts/reuse163c-ecma-all.log.
+
+## Complete Test262 validation
+
+**3292/3292 pass**, zero failures/timeouts/unrun. Harness **338279.902 ms**,
+summed tests **316318.115 ms**, process **338.84 seconds / 230848 KiB**.
+Previous contract-162 receipt: 356.32 seconds / 303344 KiB. Memory is lower
+and the observed full run is faster; this historical comparison is not a
+paired CPU proof. Manifest, authored strict/sloppy policy and harness are
+unchanged. The incomplete stopped-overlap run is excluded. Receipt:
+artifacts/reuse163c-test262.log.

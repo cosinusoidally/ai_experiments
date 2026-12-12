@@ -1,5 +1,17 @@
 # Test262 status
 
+2026-12-12, allocation-driven heap growth (d081a7f), native contract 163:
+
+- Full Linux executable: **3292/3292 pass**, zero failures/timeouts/unrun;
+  unchanged manifest, harness, skips policy and authored strict/sloppy policy.
+- **338.84 seconds / 230848 KiB**, harness **338279.902 ms**, summed tests
+  **316318.115 ms**. Prior contract-162 receipt: 356.32 seconds / 303344 KiB.
+  These are historical full-run comparisons, not paired CPU controls.
+- This completed run was serial. An earlier brief accidental overlap with
+  unfinished ECMA was terminated and is not counted as a suite result.
+- Receipt: artifacts/reuse163c-test262.log. Growth implementation, memory
+  measurements and other gates: [allocation-driven heap growth](guest_vm/docs/allocation-driven-heap-growth.md).
+
 2026-12-11, Function.arguments compatibility (56a6250), native contract 162:
 
 - Full Linux executable: **3292/3292 pass**, zero failures/timeouts/unrun,
