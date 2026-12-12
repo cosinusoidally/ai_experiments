@@ -145,6 +145,11 @@ in these observations; Node host-build RSS is somewhat higher and js_min
 RSS essentially unchanged. Do not claim universal memory improvement.
 All raw build receipts are under artifacts/.
 
+The [Node-specific memory investigation](node-build-memory.md) subsequently
+repeats ordinary old/current builds and measures the host/target split.
+The original single-run Node RSS difference is not stable across pairs;
+default V8 headroom and preparation/serialization dominate that host's peak.
+
 Adjacent retained contract-162 executable building the **same current source**:
 **87.12 seconds / 275312 KiB**, output byte-identical to all three builds.
 New self-build is 83.79 seconds / 239272 KiB: about 3.8% less wall time and
