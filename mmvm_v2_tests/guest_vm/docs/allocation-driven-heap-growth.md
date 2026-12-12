@@ -2,8 +2,9 @@
 
 ## Goal and scope
 
-Reduce heap high-water residency by improving general allocation placement,
-not by recognizing Typescript or changing its workload. Keep array growth
+Reduce heap high-water residency through general allocation policy,
+not by recognizing Typescript or changing its workload. Investigate placement
+first, retaining only measured improvements. Keep array growth
 at 1.5x, the collector non-moving, and allocation/collection limit-growth
 rules unchanged initially. No page advice, larger heap or moving GC.
 
@@ -76,6 +77,8 @@ claim a CPU speedup or exact performance parity. Receipts:
 artifacts/reuse163c-typescript.log and reuse163c-baseline-typescript.log.
 The actual candidate packaging snapshot pathname is absent.
 
+### Initial implementation checkpoint (d081a7f)
+
 Initial correctness gates pass: Node core 15 programs / 324 assertions,
 standalone object integration, structural GC 30 audits / 167613 edges /
 254 property-index and 57 binding-index audits within the 8-MiB cap, and
@@ -88,7 +91,7 @@ separately measured, not inferred from the embedding collector. Receipts:
 artifacts/reuse163c-{node-core,gc-structural,gc-native,objects,json}.log.
 
 Full corpus, Octane, build identity and application regression validation
-remain outstanding at this checkpoint. This is a working implementation
+were outstanding at that checkpoint. It was a working implementation
 checkpoint, not final broad acceptance.
 
 ## Complete ECMA validation
@@ -156,3 +159,38 @@ Each matrix removes its actual packaging snapshot before its executable
 phase; both finished results report sourceAbsent=true and unchanged input
 hashes. These are bounded correctness checks, not a new FPS benchmark or
 long soak. Receipts: artifacts/reuse163-{apps,programs}/results.json.
+
+## Full-stock Octane validation (in progress)
+
+Fresh serial executable processes, stock workload/warmup/iteration policies
+and correctness checks, default maximum, actual original packaging snapshot
+pathname absent. No --quick or benchmark modifications. --diagnostics prints
+the stock completed measurements after timing, not instrumentation inside
+the timed functions. Receipts: artifacts/reuse163-stock-<Group>.log.
+
+| Group | Stock group score | Wall seconds | Peak RSS KiB | Result |
+| --- | ---: | ---: | ---: | --- |
+| Richards | 100 | 3.33 | 24064 | PASS |
+| DeltaBlue | 102 | 3.45 | 55040 | PASS |
+| Crypto | 177 | 26.49 | 39808 | PASS |
+| RayTrace | 232 | 11.64 | 59008 | PASS |
+| EarleyBoyer | 441 | 28.15 | 59008 | PASS |
+| Splay | 646 | 4.03 | 383104 | PASS |
+| NavierStokes | 246 | 11.19 | 28032 | PASS |
+| PdfJS | 964 | 20.34 | 103316 | PASS |
+| Mandreel | 326 | 135.51 | 448116 | PASS |
+| Gameboy | 855 | 16.37 | 75520 | PASS |
+| CodeLoad | 97.1 | 30.42 | 75392 | PASS |
+| Box2D | 403 | 14.69 | 59008 | PASS |
+| zlib | 520 | 294.27 | 60416 | PASS |
+| Typescript | pending | | | running |
+| RegExp | pending | | | not run yet |
+
+Scores are each group's final stock Score(version 9), including the stock
+throughput/latency combination for Splay/Mandreel, not an invented combined
+fifteen-group score. Compared with the complete contract-162 receipt,
+Mandreel RSS falls from 575060 to 448116 KiB, PdfJS from 123940 to 103316,
+Gameboy from 83456 to 75520, and CodeLoad from 83584 to 75392. Splay remains
+383104 KiB. Do not infer a universal reduction or causal CPU improvement
+from isolated historical scores. The paired Typescript and same-input
+source-build controls above retain their separate scope.
