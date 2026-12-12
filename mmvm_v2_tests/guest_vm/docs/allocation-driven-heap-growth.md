@@ -117,3 +117,22 @@ and the observed full run is faster; this historical comparison is not a
 paired CPU proof. Manifest, authored strict/sloppy policy and harness are
 unchanged. The incomplete stopped-overlap run is excluded. Receipt:
 artifacts/reuse163c-test262.log.
+
+## Fresh source-build identity
+
+All outputs compare byte for byte, including the initial tested seed:
+
+- Node: **5.57 seconds / 328532 KiB**, receipt reuse163-node-build.log.
+- Existing js_min with LD_LIBRARY_PATH: **101.15 seconds / 396048 KiB**,
+  receipt reuse163-jsmin-build.log. No shell rebuild.
+- Genuine self-hosted source build: **83.79 seconds / 239272 KiB**, receipt
+  reuse163-self-build.log. It loads sources, lowers/assembles the kernel,
+  constructs/prepares the runtime and writes a fresh image; no copy/cache.
+
+Snapshot: **8288768 bytes**, 16192 allocated 512-byte blocks (nonsparse),
+SHA-256 `69657f014442cb8efcca69f5fa8b0cb91d0d91604ed5f442a918e318bb215ab6`.
+Prior contract-162 measurements: Node 6.41 s / 319216 KiB, js_min 109.58 s /
+395940 KiB, self-build 90.33 s / 275312 KiB. Self-build time/memory improve
+in these observations; Node host-build RSS is somewhat higher and js_min
+RSS essentially unchanged. Do not claim universal memory improvement.
+All raw build receipts are under artifacts/.
