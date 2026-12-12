@@ -4,15 +4,18 @@
 
 ### In-progress conditional lowering, 2026-12-12
 
-Contract 165 is a WIP performance checkpoint, not a new accepted matrix column.
-The preceding contract-164 full run preserves all 1333 baseline statuses:
+Contract 165's full run preserves all 1333 baseline file statuses:
 **1102 pass / 227 fail (19 timeouts) / four skips / zero unrun**, with zero
-gains/losses. Its paired Test262 performance regressed, so it was not accepted
-on correctness alone. The fix-forward compiler changes and focused timings
-are recorded in [the execution worklog](guest_vm/docs/ecma-execution-batch164.md).
-A focused partition-6 pass under contract 165 remains near the watchdog and
-is not counted as a full-suite parity gain. Final full-suite validation is
-pending; the accepted Node-parity denominator remains unchanged.
+gains/losses. Runtime is **482.04 s**, peak RSS **266196 KiB**. Node parity
+remains **1068 common passes / 150 Node-only passes / 34 guest-only passes**.
+A focused partition-6 pass did not survive the full run and is not counted
+as a gain. Test262 passes **3292/3292**, zero failures/timeouts/unrun, in
+**320.46 s / 214304 KiB**, versus a fresh retained control's
+350.63 s / 230844 KiB (8.6% less wall time). The preceding contract-164
+candidate was rejected for its Test262 performance regression; contract 165
+fixes forward through general conditional lowering. Build, application and
+benchmark gates are still pending. Details and trial history are recorded
+in [the execution worklog](guest_vm/docs/ecma-execution-batch164.md).
 
 ### Allocation-driven growth validation, 2026-12-12
 

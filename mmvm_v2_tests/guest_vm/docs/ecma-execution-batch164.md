@@ -180,3 +180,22 @@ passed before that final cleanup. Final structural GC passes: 24 rounds,
 30 audits, 167613 edges, 254 property-index audits, 57 binding-index audits,
 86 embedding collections, maximum observed bump 521168 bytes, 8 MiB cap.
 Final i386 fixture/corpus/benchmark/application gates are still pending.
+
+### Final contract-165 corpus results
+
+The frozen c6991d3 implementation passes the actual i386 interpreter fixture
+in both operand modes and structural GC stress (the figures above). Its full
+ECMA run preserves all 1333 file statuses: **1102 pass / 227 fail (19 timeouts)
+/ four configured skips / zero unrun**. Filename comparison reports no
+gains, losses or missing files. Wall time **482.04 s**, harness
+481757.945 ms, peak RSS **266196 KiB**. In particular, the near-watchdog
+focused partition-6 result is not a full-suite gain.
+
+Full Test262: **3292/3292 pass**, zero failures/timeouts/unrun; wall time
+**320.46 s**, harness 319911.783 ms, individual-test sum 302457.177 ms,
+peak RSS **214304 KiB**. The fresh retained contract-163 control takes
+350.63 s / 230844 KiB, so the full-suite wall reduction is **8.6%**, with
+16540 KiB lower peak RSS. Both runs are serial. This does not imply that
+every individual test speeds up, or that outstanding ECMA timeout cases
+are fixed. Cross-host builds, application and stock benchmark gates remain
+pending; earlier contract-164 application passes are not substituted for them.
