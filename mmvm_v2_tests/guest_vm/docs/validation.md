@@ -1,5 +1,27 @@
 # Validation scope and current limitations
 
+## Allocation-driven growth, 2026-12-12
+
+Native contract 163 (d081a7f) separates request-sized no-progress allocation
+growth from mostly-live proportional growth, using the same minimum/clamping
+transaction. No record-layout, array-growth-factor, placement or language
+semantics change. See [implementation and full receipts](allocation-driven-heap-growth.md).
+
+- Full ECMA retains exactly all 1333 baseline file statuses: 1102 pass /
+  227 fail (19 timeouts) / four existing skips / zero unrun; 266192 KiB peak.
+- Test262 passes 3292/3292, zero failures/timeouts/unrun; 230848 KiB peak.
+- Core, structural/native GC, object and JSON checks pass; original large
+  JSON array remains within its unchanged watchdog and worker maximum.
+- All 22 application and 14 program outcomes pass through snapshot/executable
+  launchers, with actual packaging inputs removed for executable phases.
+- All 15 full-stock Octane groups pass. Typescript 292288 KiB, Mandreel
+  448116 KiB. The paired nondiagnostic Typescript result has 42.2% lower
+  RSS with a small 2.3% higher wall time; retain that caveat.
+- Node/js_min/genuine self-build/old-seed builds produce identical snapshots.
+  The new runtime builds the same source faster with less peak memory than
+  the retained runtime in an adjacent control (83.79 s / 239272 KiB versus
+  87.12 s / 275312 KiB). Fresh cscript/Windows/mishmashvm follow-up is pending.
+
 ## Cross-host and full-stock follow-up, 2026-12-11–12
 
 [Fresh cscript, clean bootstraps and full-stock Octane](../../FULL_VALIDATION_CONTRACT162_2026-12-11.md)

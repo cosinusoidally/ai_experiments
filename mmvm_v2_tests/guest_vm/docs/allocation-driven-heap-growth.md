@@ -160,13 +160,16 @@ phase; both finished results report sourceAbsent=true and unchanged input
 hashes. These are bounded correctness checks, not a new FPS benchmark or
 long soak. Receipts: artifacts/reuse163-{apps,programs}/results.json.
 
-## Full-stock Octane validation (in progress)
+## Full-stock Octane validation
 
 Fresh serial executable processes, stock workload/warmup/iteration policies
 and correctness checks, default maximum, actual original packaging snapshot
 pathname absent. No --quick or benchmark modifications. --diagnostics prints
 the stock completed measurements after timing, not instrumentation inside
 the timed functions. Receipts: artifacts/reuse163-stock-<Group>.log.
+**15/15 groups PASS**, every process exit zero. Summed serial process wall
+time **1231.82 seconds** (20m31.82s), versus the previous 1255.90 seconds.
+Neither number includes separate build, corpus or application checks.
 
 | Group | Stock group score | Wall seconds | Peak RSS KiB | Result |
 | --- | ---: | ---: | ---: | --- |
@@ -184,7 +187,7 @@ the timed functions. Receipts: artifacts/reuse163-stock-<Group>.log.
 | Box2D | 403 | 14.69 | 59008 | PASS |
 | zlib | 520 | 294.27 | 60416 | PASS |
 | Typescript | 1362 | 104.90 | 292288 | PASS |
-| RegExp | pending | | | running |
+| RegExp | 3.13 | 527.04 | 59136 | PASS |
 
 Scores are each group's final stock Score(version 9), including the stock
 throughput/latency combination for Splay/Mandreel, not an invented combined

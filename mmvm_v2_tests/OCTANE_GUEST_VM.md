@@ -1,5 +1,18 @@
 # Octane guest-VM bring-up and performance approach
 
+2026-12-12, allocation-driven growth (d081a7f, native contract 163):
+**15/15 full-stock groups pass**, every process exit zero in serial fresh
+standalone Linux processes, with the original packaging snapshot pathname
+absent. No quick mode, larger maximum or benchmark edits. Typescript
+**1362 / 292288 KiB**, Mandreel **326 / 448116 KiB**, zlib **520**,
+RegExp **3.13**. Full sweep process wall sum **1231.82 seconds**.
+See [complete measurements and CPU/memory caveats](guest_vm/docs/allocation-driven-heap-growth.md#full-stock-octane-validation).
+The same-session nondiagnostic Typescript pair records 42.2% less RSS with
+2.3% higher candidate wall time; the stock sweep records about 45.3% less
+RSS at essentially unchanged Typescript score. Do not replace the paired
+control with the more favorable historical comparison or claim that
+fragmentation itself is eliminated. The 1.5x array policy remains unchanged.
+
 2026-12-11–12, contract-162 full-stock follow-up (VM source `56a6250`):
 **15/15 full-stock groups pass**, every process exit zero, using fresh serial
 standalone Linux processes with the actual packaging snapshot path absent.
