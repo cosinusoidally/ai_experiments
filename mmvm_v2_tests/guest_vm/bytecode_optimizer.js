@@ -43,7 +43,7 @@
     }
 
     function optimizeInt32(program) {
-        var code = program.code, boundaries, blocks = [], byPC = {};
+        var code = program.code, starts, blocks = [], byPC = {};
         var pc, opcode, index, block, candidate = false;
         var constantRegisters = program.constantRegisters || [], zeroRegisters = {};
         var constants = program.constants, pagedConstants = !!constants.pages;
@@ -69,14 +69,13 @@
          * facts are modeled. Local packing/coalescing need only boundaries. */
         var layout = op.basicBlockLayout(code, false);
         if (!layout) return program;
-        boundaries = layout.boundaries;
-        for (pc = 0; pc < code.length; pc += op.WIDTHS[code[pc]]) {
-            if (boundaries[pc]) {
-                if (blocks.length) blocks[blocks.length - 1].end = pc;
-                block = {start: pc, end: code.length, input: null, queued: false};
-                byPC[pc] = blocks.length;
-                blocks.push(block);
-            }
+        starts = layout.starts;
+        for (index = 0; index < starts.length && starts[index] < code.length; index++) {
+            pc = starts[index];
+            if (blocks.length) blocks[blocks.length - 1].end = pc;
+            block = {start: pc, end: code.length, input: null, queued: false};
+            byPC[pc] = blocks.length;
+            blocks.push(block);
         }
         program.optimizationStats = {int32AnalysisBlocks: blocks.length,
             int32AnalysisRegisters: program.registerCount};
@@ -315,7 +314,7 @@
      * if no branch can enter between the two instructions. This is ordinary
      * register coalescing, independent of source names or object shapes. */
     function coalesceCopies(program, bindingRegisterCount) {
-        var code = program.code, targets;
+        var code = program.code, starts;
         var occurrences = new op.PagedTable(true), definitions = new op.PagedTable(true);
         var constantRegisters = new op.PagedTable(true), replacements = {}, previous = -1;
         var pc, opcode, index, candidate = false, merged = 0;
@@ -334,7 +333,7 @@
          * ordinary blocks; no facts propagate along exceptional edges. */
         var layout = op.basicBlockLayout(code, true);
         if (!layout) return program;
-        targets = layout.boundaries;
+        starts = layout.starts;
         var preloadedRegisters = program.constantRegisters || [];
         var pagedPreloads = !!preloadedRegisters.pages;
         for (index = 0; index < preloadedRegisters.length; index++) {
@@ -343,9 +342,13 @@
         }
         if (!countRegisterUses(program, occurrences, definitions)) return program;
         previous = -1;
+        var boundaryIndex = 0, nextBoundary = starts[boundaryIndex++];
         for (pc = 0; pc < code.length; pc += op.WIDTHS[code[pc]]) {
             opcode = code[pc];
-            if (targets[pc]) previous = -1;
+            if (pc === nextBoundary) {
+                previous = -1;
+                nextBoundary = starts[boundaryIndex++];
+            }
             if (opcode === op.MOVE && code[pc + 1] === code[pc + 2]) {
                 replacements[pc] = [];
                 merged++;

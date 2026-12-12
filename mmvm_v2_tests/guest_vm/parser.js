@@ -180,24 +180,33 @@
     };
 
     Parser.prototype.parseStatementWithoutLocation = function () {
-        if (this.isPunctuator(";")) {
-            this.advance(true);
-            return {type: "EmptyStatement"};
+        var token = this.current;
+        if (token.kind === "punctuator") {
+            if (token.value === ";") {
+                this.advance(true);
+                return {type: "EmptyStatement"};
+            }
+            if (token.value === "{") return this.parseBlock();
+        } else if (token.kind === "keyword") {
+            /* Dispatch once on the lexical class. An identifier expression
+             * must not traverse a chain of keyword-predicate calls before
+             * entering the expression grammar. Expression-starting keywords
+             * (this/new/etc.) still fall through to that same grammar. */
+            var keyword = token.value;
+            if (keyword === "var") return this.parseVariableStatement(true);
+            if (keyword === "for") return this.parseForStatement();
+            if (keyword === "while") return this.parseWhileStatement();
+            if (keyword === "if") return this.parseIfStatement();
+            if (keyword === "return") return this.parseReturnStatement();
+            if (keyword === "function") return this.parseFunction(true);
+            if (keyword === "break") return this.parseBreakStatement();
+            if (keyword === "continue") return this.parseContinueStatement();
+            if (keyword === "do") return this.parseDoWhileStatement();
+            if (keyword === "throw") return this.parseThrowStatement();
+            if (keyword === "try") return this.parseTryStatement();
+            if (keyword === "switch") return this.parseSwitchStatement();
+            if (keyword === "with") return this.parseWithStatement();
         }
-        if (this.isPunctuator("{")) return this.parseBlock();
-        if (this.isKeyword("var")) return this.parseVariableStatement(true);
-        if (this.isKeyword("for")) return this.parseForStatement();
-        if (this.isKeyword("while")) return this.parseWhileStatement();
-        if (this.isKeyword("if")) return this.parseIfStatement();
-        if (this.isKeyword("return")) return this.parseReturnStatement();
-        if (this.isKeyword("function")) return this.parseFunction(true);
-        if (this.isKeyword("break")) return this.parseBreakStatement();
-        if (this.isKeyword("continue")) return this.parseContinueStatement();
-        if (this.isKeyword("do")) return this.parseDoWhileStatement();
-        if (this.isKeyword("throw")) return this.parseThrowStatement();
-        if (this.isKeyword("try")) return this.parseTryStatement();
-        if (this.isKeyword("switch")) return this.parseSwitchStatement();
-        if (this.isKeyword("with")) return this.parseWithStatement();
         if (this.current.kind === "identifier" &&
             this.peek(false).kind === "punctuator" &&
             this.lookahead.value === ":") {
@@ -623,7 +632,9 @@
             return {type: "UpdateExpression", operator: updateOperator,
                     argument: updateArgument, prefix: true};
         }
-        if (this.isKeyword("new")) return this.parseNewExpression();
+        if (this.current.kind === "keyword" && this.current.value === "new") {
+            return this.parseNewExpression();
+        }
         if ((this.current.kind === "punctuator" &&
              (this.current.value === "!" || this.current.value === "+" ||
               this.current.value === "-" || this.current.value === "~")) ||
@@ -720,20 +731,21 @@
 
     Parser.prototype.parseLeftHandSide = function () {
         var expression = this.parsePrimary();
-        while (true) {
-            if (this.isPunctuator(".")) {
+        while (this.current.kind === "punctuator") {
+            var suffix = this.current.value;
+            if (suffix === ".") {
                 this.advance(false);
                 var property = this.expectIdentifierName().value;
                 expression = {type: "MemberExpression", object: expression,
                               property: this.makeLiteral(property),
                               computed: false};
-            } else if (this.isPunctuator("[")) {
+            } else if (suffix === "[") {
                 this.advance(true);
                 var key = this.parseExpression();
                 this.expectPunctuator("]", false);
                 expression = {type: "MemberExpression", object: expression,
                               property: key, computed: true};
-            } else if (this.isPunctuator("(")) {
+            } else if (suffix === "(") {
                 this.advance(true);
                 var args = [];
                 if (!this.isPunctuator(")")) {
@@ -774,7 +786,9 @@
 
     Parser.prototype.parsePrimary = function () {
         var token = this.current;
-        if (this.isKeyword("function")) return this.parseFunction(false);
+        if (token.kind === "keyword" && token.value === "function") {
+            return this.parseFunction(false);
+        }
         if (token.kind === "regexp") {
             try {
                 new RegExpParser(token.value.pattern).parse();

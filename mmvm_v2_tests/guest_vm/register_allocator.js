@@ -39,7 +39,8 @@
         if (count > MAX_PACKING_REGISTERS) return program;
         var layout = op.basicBlockLayout(code, true);
         if (!layout) return program;
-        var boundaries = layout.boundaries;
+        var starts = layout.starts, boundaryIndex = 0;
+        var nextBoundary = starts[boundaryIndex++];
         var metadata;
         var data, entry;
         var pc, opcode, index, reads, destination, vector, argument;
@@ -54,7 +55,10 @@
         var register, isDefinition, callCount, accessCount;
         for (pc = 0; pc < code.length; pc += op.WIDTHS[opcode]) {
             opcode = code[pc];
-            if (boundaries[pc]) block++;
+            if (pc === nextBoundary) {
+                block++;
+                nextBoundary = starts[boundaryIndex++];
+            }
             reads = op.SOURCE_OPERANDS[opcode];
             callCount = 0;
             if (opcode === op.CALL || opcode === op.CALL_EVAL || opcode === op.CONSTRUCT) {

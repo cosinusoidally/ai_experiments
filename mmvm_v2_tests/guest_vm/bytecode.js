@@ -478,6 +478,8 @@
      * analysis does not propagate facts over exceptional edges. A null result
      * means the caller must decline its optional transformation. This is not
      * a complete exception-edge CFG or permission to carry facts into a catch. */
+    function compareBytecodePositions(left, right) { return left - right; }
+
     op.basicBlockLayout = function (code, allowHandlers) {
         var boundaries = {0: true}, hasHandlers = false, pc, opcode, next;
         for (pc = 0; pc < code.length; pc = next) {
@@ -501,7 +503,17 @@
                 boundaries[next] = true;
             }
         }
-        return {boundaries: boundaries, hasHandlers: hasHandlers};
+        /* Sequential analyses should not perform a missing-property lookup
+         * for every non-boundary instruction. Keep the deduplicated map for
+         * random access, and publish ordered positions for cursor walks. */
+        var starts = [], key;
+        for (key in boundaries) {
+            if (Object.prototype.hasOwnProperty.call(boundaries, key)) {
+                starts.push(Number(key));
+            }
+        }
+        starts.sort(compareBytecodePositions);
+        return {boundaries: boundaries, starts: starts, hasHandlers: hasHandlers};
     };
 
     root.GuestVMBytecode = op;

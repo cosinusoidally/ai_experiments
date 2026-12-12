@@ -36,7 +36,11 @@
         this.temporaryScopeActive = false;
         this.statementTemporaries = this.reuseStatementTemps ? [] : null;
         this.freeTemporaryRegisters = this.reuseStatementTemps ? [] : null;
-        if (this.reuseStatementTemps) this.allocate = this.allocateReusable;
+        if (this.reuseStatementTemps) {
+            this.allocate = this.allocateReusable;
+            this.compileStatement = this.compileScopedStatement;
+            this.scopedStatementBody = this.compileOrdinaryStatement;
+        }
         this.wordArena = this.packedWords && options && options.wordArena || null;
         this.code = new op.WordBuffer(this.packedWords, this.wordArena);
         this.constants = this.pagedTables ? new op.PagedTable() : [];
@@ -104,8 +108,9 @@
     };
     Compiler.prototype.allocatePersistentRegister = Compiler.prototype.allocate;
 
-    /* Only whole statements release temporaries. Loop/handler/switch state
-     * remains live throughout its containing statement. Named bindings and
+    /* A statement owns only the temporaries allocated after its entry mark.
+     * Nested statements may recycle their scratch slots, but never a parent's
+     * loop/handler/switch or pending-completion state. Named bindings and
      * preloaded constants always receive persistent, non-reused slots. */
     Compiler.prototype.allocateReusable = function () {
         if (!this.temporaryScopeActive) return this.allocatePersistentRegister();
@@ -115,11 +120,15 @@
         return register;
     };
 
-    Compiler.prototype.releaseStatementTemporaries = function () {
-        this.temporaryScopeActive = false;
-        while (this.statementTemporaries.length) {
+    Compiler.prototype.compileScopedStatement = function (statement) {
+        var mark = this.statementTemporaries.length;
+        var previousActive = this.temporaryScopeActive;
+        this.temporaryScopeActive = true;
+        this.scopedStatementBody(statement);
+        while (this.statementTemporaries.length > mark) {
             this.freeTemporaryRegisters.push(this.statementTemporaries.pop());
         }
+        this.temporaryScopeActive = previousActive;
     };
 
     Compiler.prototype.allocateBlock = function (count) {
@@ -188,8 +197,8 @@
         return index;
     };
 
-    Compiler.prototype.emit = function () {
-        var position = this.code.length;
+    Compiler.prototype.emit = function (opcode, first, second, third, fourth) {
+        var code = this.code, position = code.length;
         if (this.captureLocations && this.currentLocation) {
             if (!this.compactLocations) this.sourceLocations[position] = this.currentLocation;
             else if (this.currentLocation !== this.lastSourceLocation) {
@@ -197,7 +206,22 @@
                 this.lastSourceLocation = this.currentLocation;
             }
         }
-        this.code.appendKnownWords(arguments);
+        /* Instruction arity belongs to the opcode schema, not an Arguments
+         * object. Keep semantic instruction emission here, next to locations
+         * and patching; WordBuffer owns growth and generic bulk word copying.
+         * Packed and ordinary-array storage use the same producer path. */
+        var width = op.WIDTHS[opcode];
+        if (!width) throw new Error("unknown bytecode instruction " + opcode);
+        var required = position + width;
+        if (code.packed && required > code.capacity) code.grow(required);
+        var words = code.words;
+        words[position] = opcode;
+        if (width > 1) words[position + 1] = first;
+        if (width > 2) words[position + 2] = second;
+        if (width > 3) words[position + 3] = third;
+        if (width > 4) words[position + 4] = fourth;
+        code.length = required;
+        if (code.arena) code.arena.used = code.arenaStart + required;
         return position;
     };
 
@@ -205,14 +229,15 @@
         this.code.words[position] = value;
     };
 
-    Compiler.prototype.compile = function (program, preserveCompletionValue) {
+    Compiler.prototype.compile = function (program, preserveCompletionValue, declarationInfo) {
         this.filename = program.filename || this.filename;
         var globalDeclarations = [];
-        if (this.scopes.length === 0) {
-            collectVariableDeclarations(program.body, globalDeclarations);
-        }
         var declarations = [];
-        collectFunctionDeclarations(program.body, declarations);
+        if (declarationInfo) {
+            if (this.scopes.length === 0) globalDeclarations = declarationInfo.variables;
+            declarations = declarationInfo.functions;
+        } else collectDeclarations(program.body,
+            this.scopes.length === 0 ? globalDeclarations : null, declarations);
         var globalFunctionDeclarations = [];
         var declarationIndex = 0;
         while (declarationIndex < declarations.length) {
@@ -227,7 +252,9 @@
         var index = 0;
         if (preserveCompletionValue) {
             this.completionRegister = this.allocate();
-            this.compileStatement = this.compileStatementWithCompletion;
+            if (this.reuseStatementTemps) {
+                this.scopedStatementBody = this.compileStatementWithCompletion;
+            } else this.compileStatement = this.compileStatementWithCompletion;
             /* A leading expression assigns a non-empty completion on every
              * normal path; if it throws, no completion is returned. Do not
              * first materialize an undefined constant/register which that
@@ -241,9 +268,7 @@
         }
         while (index < program.body.length) {
             var statement = program.body[index];
-            if (this.reuseStatementTemps) this.temporaryScopeActive = true;
             this.compileStatement(statement);
-            if (this.reuseStatementTemps) this.releaseStatementTemporaries();
             /* All whole-body analyses precede lowering. Release completed
              * root statements only; nested finally bodies may be replayed
              * along multiple control-flow paths and must remain intact. */
@@ -1536,51 +1561,8 @@
     }
 
     function collectLocals(body) {
-        var names = {};
         var result = [];
-        function add(name) {
-            if (name && !names["$" + name]) {
-                names["$" + name] = true;
-                result.push(name);
-            }
-        }
-        function visit(statement) {
-            var index;
-            if (statement.type === "VariableStatement") {
-                for (index = 0; index < statement.declarations.length; index++) {
-                    add(statement.declarations[index].name);
-                }
-            } else if (statement.type === "FunctionDeclaration") {
-                add(statement.name);
-            } else if (statement.type === "BlockStatement") {
-                for (index = 0; index < statement.body.length; index++) visit(statement.body[index]);
-            } else if (statement.type === "LabeledStatement" ||
-                       statement.type === "WithStatement") {
-                visit(statement.body);
-            } else if (statement.type === "IfStatement") {
-                visit(statement.consequent);
-                if (statement.alternate) visit(statement.alternate);
-            } else if (statement.type === "WhileStatement" || statement.type === "ForStatement" ||
-                       statement.type === "DoWhileStatement" ||
-                       statement.type === "ForInStatement") {
-                if (statement.initial && statement.initial.type === "VariableStatement") visit(statement.initial);
-                if (statement.left && statement.left.type === "VariableStatement") visit(statement.left);
-                visit(statement.body);
-            } else if (statement.type === "TryStatement") {
-                visit(statement.block);
-                if (statement.handler) visit(statement.handler);
-                if (statement.finalizer) visit(statement.finalizer);
-            } else if (statement.type === "SwitchStatement") {
-                for (index = 0; index < statement.cases.length; index++) {
-                    var consequentIndex = 0;
-                    var consequent = statement.cases[index].consequent;
-                    while (consequentIndex < consequent.length) {
-                        visit(consequent[consequentIndex++]);
-                    }
-                }
-            }
-        }
-        visit(body);
+        collectDeclarations([body], result, null);
         return result;
     }
 
@@ -1820,102 +1802,66 @@
     }
 
     function collectFunctionDeclarations(statements, result) {
-        var index = 0;
-        while (index < statements.length) {
-            var statement = statements[index++];
-            if (statement.type === "FunctionDeclaration") {
-                result.push(statement);
-            } else if (statement.type === "BlockStatement") {
-                collectFunctionDeclarations(statement.body, result);
-            } else if (statement.type === "LabeledStatement") {
-                collectFunctionDeclarations([statement.body], result);
-            } else if (statement.type === "IfStatement") {
-                collectFunctionDeclarations([statement.consequent], result);
-                if (statement.alternate) {
-                    collectFunctionDeclarations([statement.alternate], result);
-                }
-            } else if (statement.type === "WhileStatement" ||
-                       statement.type === "DoWhileStatement" ||
-                       statement.type === "ForStatement" ||
-                       statement.type === "ForInStatement") {
-                collectFunctionDeclarations([statement.body], result);
-            } else if (statement.type === "TryStatement") {
-                collectFunctionDeclarations(statement.block.body, result);
-                if (statement.handler) {
-                    collectFunctionDeclarations(statement.handler.body, result);
-                }
-                if (statement.finalizer) {
-                    collectFunctionDeclarations(statement.finalizer.body, result);
-                }
-            } else if (statement.type === "SwitchStatement") {
-                var caseIndex = 0;
-                while (caseIndex < statement.cases.length) {
-                    collectFunctionDeclarations(
-                        statement.cases[caseIndex++].consequent, result);
-                }
-            }
-        }
+        collectDeclarations(statements, null, result);
     }
 
-    function collectVariableDeclarations(statements, result) {
+    /* One statement-only traversal supplies variable bindings and entry-time
+     * function declarations. Never traverse nested function bodies. A with
+     * body contributes variable names, but instantiates its functions later
+     * under the live object environment, as before. Eval can carry this small
+     * summary into lowering instead of scanning its entire tree again. */
+    function collectDeclarations(statements, variables, functions) {
         var seen = {};
         function add(name) {
             var key = "$" + name;
             if (!seen[key]) {
                 seen[key] = true;
-                result.push(name);
+                variables.push(name);
             }
         }
-        function visit(statement) {
-            var index;
+        function visitList(list, includeFunctions) {
+            var index = 0;
+            while (index < list.length) visit(list[index++], includeFunctions);
+        }
+        function visit(statement, includeFunctions) {
             if (!statement) return;
-            if (statement.type === "VariableStatement") {
-                index = 0;
-                while (index < statement.declarations.length) {
-                    add(statement.declarations[index++].name);
-                }
-            } else if (statement.type === "FunctionDeclaration") {
-                add(statement.name);
-            } else if (statement.type === "LabeledStatement" ||
-                       statement.type === "WithStatement") {
-                visit(statement.body);
-            } else if (statement.type === "BlockStatement") {
-                index = 0;
-                while (index < statement.body.length) {
-                    visit(statement.body[index++]);
-                }
-            } else if (statement.type === "IfStatement") {
-                visit(statement.consequent);
-                visit(statement.alternate);
-            } else if (statement.type === "WhileStatement" ||
-                       statement.type === "DoWhileStatement") {
-                visit(statement.body);
-            } else if (statement.type === "ForStatement") {
-                visit(statement.initial);
-                visit(statement.body);
-            } else if (statement.type === "ForInStatement") {
-                visit(statement.left);
-                visit(statement.body);
-            } else if (statement.type === "TryStatement") {
-                visit(statement.block);
-                if (statement.handler) visit(statement.handler);
-                if (statement.finalizer) visit(statement.finalizer);
-            } else if (statement.type === "SwitchStatement") {
-                index = 0;
-                while (index < statement.cases.length) {
-                    var consequentIndex = 0;
-                    var consequent = statement.cases[index++].consequent;
-                    while (consequentIndex < consequent.length) {
-                        visit(consequent[consequentIndex++]);
+            var type = statement.type, index;
+            if (type === "VariableStatement") {
+                if (variables) {
+                    index = 0;
+                    while (index < statement.declarations.length) {
+                        add(statement.declarations[index++].name);
                     }
                 }
+            } else if (type === "FunctionDeclaration") {
+                if (variables) add(statement.name);
+                if (includeFunctions) functions.push(statement);
+            } else if (type === "LabeledStatement") {
+                visit(statement.body, includeFunctions);
+            } else if (type === "WithStatement") {
+                if (variables) visit(statement.body, false);
+            } else if (type === "BlockStatement") {
+                visitList(statement.body, includeFunctions);
+            } else if (type === "IfStatement") {
+                visit(statement.consequent, includeFunctions);
+                visit(statement.alternate, includeFunctions);
+            } else if (type === "WhileStatement" || type === "DoWhileStatement") {
+                visit(statement.body, includeFunctions);
+            } else if (type === "ForStatement" || type === "ForInStatement") {
+                visit(type === "ForStatement" ? statement.initial : statement.left, false);
+                visit(statement.body, includeFunctions);
+            } else if (type === "TryStatement") {
+                visit(statement.block, includeFunctions);
+                visit(statement.handler, includeFunctions);
+                visit(statement.finalizer, includeFunctions);
+            } else if (type === "SwitchStatement") {
+                index = 0;
+                while (index < statement.cases.length) {
+                    visitList(statement.cases[index++].consequent, includeFunctions);
+                }
             }
-            /* Function bodies have their own variable environment. */
         }
-        var statementIndex = 0;
-        while (statementIndex < statements.length) {
-            visit(statements[statementIndex++]);
-        }
+        visitList(statements, !!functions);
     }
 
     Compiler.compileDirectEval = function (ast, options) {
@@ -1930,8 +1876,8 @@
     };
 
     Compiler.compileSloppyDirectEval = function (ast, outerScopes, options) {
-        var declarations = [];
-        collectVariableDeclarations(ast.body, declarations);
+        var declarationInfo = {variables: [], functions: []};
+        collectDeclarations(ast.body, declarationInfo.variables, declarationInfo.functions);
         /* A direct sloppy eval can introduce bindings into the caller's
          * variable environment. Name bytecodes perform the required dynamic
          * lookup after those bindings have been instantiated. */
@@ -1943,18 +1889,19 @@
         }
         var compiler = new Compiler(null, scopes, false, options);
         compiler.evalThis = true;
-        var program = compiler.compile(ast, true);
-        program.evalDeclarations = declarations;
+        var program = compiler.compile(ast, true, declarationInfo);
+        program.evalDeclarations = declarationInfo.variables;
         program.evalFunctionDeclarations = program.globalFunctionDeclarations;
         return program;
     };
 
     Compiler.compileStrictEval = function (ast, outerScopes, options) {
-        var block = {type: "BlockStatement", body: ast.body};
-        var locals = collectLocals(block);
+        var declarationInfo = {variables: [], functions: []};
+        collectDeclarations(ast.body, declarationInfo.variables, declarationInfo.functions);
+        var locals = declarationInfo.variables;
         var bindings = locals.slice(0);
         var compiler = new Compiler(bindings, outerScopes, false, options);
-        var program = compiler.compile(ast, true);
+        var program = compiler.compile(ast, true, declarationInfo);
         program.parameters = [];
         program.locals = locals;
         program.bindings = bindings;

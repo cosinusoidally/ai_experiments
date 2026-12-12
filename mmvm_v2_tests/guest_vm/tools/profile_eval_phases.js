@@ -86,6 +86,12 @@
     method(Runtime.prototype, "registerProgram", phase("register_program"));
     state.phases.push(state.verification);
     if (detail) {
+        var Optimizer = node ? require("../bytecode_optimizer.js") :
+            GuestVMBytecodeOptimizer;
+        var RegisterAllocator = node ? require("../register_allocator.js") :
+            GuestVMRegisterAllocator;
+        method(Optimizer, "optimize", phase("optimize_bytecode", "lowering"));
+        method(RegisterAllocator, "pack", phase("pack_registers", "optimize_bytecode"));
         var details = ["internProgramIntegerVector", "internProgramSource",
             "programArgumentConstants", "writeConstantHeapValue"];
         for (var index = 0; index < details.length; index++) {

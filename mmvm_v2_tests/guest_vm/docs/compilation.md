@@ -34,6 +34,23 @@ order and lowers structured exception/finally behavior into executable
 control flow. Register-backed locals avoid unnecessary environment traffic;
 dynamic scope and closures use explicit lexical environments.
 
+The execution compiler's statement temporary stack uses nested ownership
+marks: each child releases only its own scratch slots, while enclosing loop,
+switch, handler and completion state stays reserved. Persistent bindings and
+constants are not released by a statement. Ordinary and eval-completion
+compilation share this allocator. See the
+[scoped-temporary worklog](scoped-compiler-temporaries.md) for the ownership
+rules, measurements and validation status.
+
+Statement dispatch is grouped by token class. Instruction emission uses fixed
+operands and the shared opcode width table instead of materializing a variadic
+Arguments object for each instruction. One declaration walker supplies variable
+names and entry-time function declarations, with an explicit with-scope policy;
+eval can pass its precomputed private summary into lowering. Basic-block layouts
+also provide ordered starts for sequential analysis cursors. See the
+[frontend throughput worklog](frontend-throughput-cleanup.md) for implementation
+boundaries and validation status, rather than treating diagnostics as passes.
+
 [`bytecode.js`](../bytecode.js) defines opcode numbers, widths and operand
 metadata. PCs address the logical word stream, not instruction ordinals or
 machine-code offsets. A CALL includes a constant-table argument-register
