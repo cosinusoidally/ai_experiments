@@ -248,3 +248,24 @@ used; no copied workspace or source edits. Default heap maximum throughout.
 The Win32 full bootstrap is now running under Wine with the fresh cscript PE,
 with original jsshell/js.exe protected by an EXIT restoration trap and actual
 js.exe process memory monitored. No Win32 result is claimed before completion.
+
+Initial Win32 full bootstrap: **PASS**, checker **278.987 seconds**, monitored
+command **279.066 seconds**. All eight outputs compare byte for byte with
+the Linux run and goldens; all four checks print OK. Actual js.exe VmHWM and
+maximum aggregate selected-process RSS **227196 KiB**, private peak **223380
+KiB**, 15 sequential selected guest processes, zero process/mapped swap;
+minimum host available **1694388 KiB**. The original shell was restored and
+its SHA-256 checked. Receipts: artifacts/reuse163-mishmash-win/ and
+reuse163-win-bootstrap-memory.*. This is Wine validation, not physical XP.
+
+This wall time exceeds the historical contract-162 observation (248.726 s).
+Therefore an adjacent retained contract-162 snapshot was packaged as PE
+using the same converter, with its input snapshot removed, and run through
+the same clean bootstrap and memory supervisor. It also passes all hashes:
+**272.233 seconds / 284932 KiB**, 15 selected processes. The initial candidate
+is about 2.5% slower and 20.3% lower peak RSS against that control, not a
+proven 12% runtime regression inferred from the historical wall time.
+A candidate repeat is in progress under the same warmed Wine setup.
+Receipts: artifacts/reuse163-mishmash-win-old-control/ and
+reuse163-win-old-control-memory.*. No failed receipt is discarded and no
+golden changed to accommodate either image.
