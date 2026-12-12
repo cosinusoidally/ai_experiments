@@ -20,7 +20,9 @@ semantics change. See [implementation and full receipts](allocation-driven-heap-
 - Node/js_min/genuine self-build/old-seed builds produce identical snapshots.
   The new runtime builds the same source faster with less peak memory than
   the retained runtime in an adjacent control (83.79 s / 239272 KiB versus
-  87.12 s / 275312 KiB). Fresh cscript/Windows/mishmashvm follow-up is pending.
+  87.12 s / 275312 KiB). Fresh Microsoft cscript 5.7 source build and Win32
+  packaging also pass and compare byte for byte with Node. Actual cscript
+  peak 1180088 KiB with zero swap; clean mishmashvm follow-up is pending.
 
 ## Cross-host and full-stock follow-up, 2026-12-11–12
 

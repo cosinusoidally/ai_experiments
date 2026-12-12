@@ -206,3 +206,28 @@ reduction and 2.3% higher candidate wall time. Keep both measurements:
 the final sweep's headroom/placement differs by roughly one 16-MiB quantum,
 and diagnostics adds wrapper argument/output state, although it does not
 alter benchmark work. Do not substitute it for the paired CPU control.
+
+## Fresh Microsoft cscript build and Win32 packaging
+
+Microsoft Windows Script Host **5.7** confirmed in the supplied 32-bit Wine
+prefix. Fresh source snapshot build passes, **587.668 seconds**, actual
+cscript process VmHWM **1180088 KiB**, private resident maximum **1168432
+KiB**, zero process/mapped swap across 587 samples. Minimum host available
+memory **910100 KiB**; no guard fired. Previous contract-162 observation:
+629.682 seconds / 1179688 KiB. Thus observed build time is lower and actual
+peak RSS essentially unchanged, not a claim that this fixes host JScript
+compiler memory use. Receipt: artifacts/reuse163-cscript-build.{log,memory.jsonl,result.json}.
+
+Cscript Win32 packaging also passes: **46.309 seconds**, actual VmHWM
+**58416 KiB**, zero swap. Its snapshot compares byte for byte with Node,
+js_min, genuine self-build and old-seed source build. Its Win32 executable
+compares byte for byte with Node packaging. PE SHA-256:
+`34cfba3ad1190b586cd5471ddf1e79e627fe9acf341763c496a7926cdef545c4`.
+Receipt: artifacts/reuse163-cscript-package.{log,memory.jsonl,result.json}.
+
+Those complete receipts survived the interruption; no source-build rerun
+was substituted or needed. After restart, native i386 hello passed and the
+two cross-host comparisons were repeated. Actual Node/cscript packaging
+snapshot inputs were moved into artifacts/reuse163-snapshots/ before
+application/bootstrap execution. A clean full Linux mishmashvm bootstrap
+is now in progress, followed by Win32 with the fresh cscript-produced PE.
