@@ -137,6 +137,12 @@ in these observations; Node host-build RSS is somewhat higher and js_min
 RSS essentially unchanged. Do not claim universal memory improvement.
 All raw build receipts are under artifacts/.
 
+Adjacent retained contract-162 executable building the **same current source**:
+**87.12 seconds / 275312 KiB**, output byte-identical to all three builds.
+New self-build is 83.79 seconds / 239272 KiB: about 3.8% less wall time and
+13.1% less peak RSS in this pair. This isolates outer-runtime behavior from
+comparing different build inputs. Receipt: artifacts/reuse163-oldseed-build.log.
+
 ## Bounded application and standalone-program gates
 
 All **22/22** application outcomes pass through the C snapshot loader and
