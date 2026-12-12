@@ -19,6 +19,12 @@ isolates the backing growth-factor change in b5772ec using reciprocal
 single-line diagnostic builds. It records the resident/free-heap breakdown;
 no working VM fix has been applied.
 
+The subsequent [exact expansion trace](heap-growth-tracing.md) records a
+655464-byte Scanner.lineMap backing request failing immediately after GC
+despite 240003784 indexed free bytes (largest span 294760). That selects
+retry growth from 364.5 to 512 MiB, rather than live-pressure growth. The
+optional external debugger-based tool adds no normal VM instrumentation.
+
 ## Function.arguments compatibility, 2026-12-11
 
 [Design and detailed receipts](function-arguments-compatibility.md), native

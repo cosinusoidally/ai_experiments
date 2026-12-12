@@ -77,6 +77,13 @@ leak; it isolates this particular difference.
 
 ## Mechanism and limits of the diagnosis
 
+Follow-up: [exact heap-growth trace](heap-growth-tracing.md) now identifies
+the decisive request and branch. Scanner.lineMap needs a 655464-byte backing;
+after GC, 240003784 indexed free bytes exist but the largest span is 294760.
+The same request fails immediately after GC, selecting retry growth from
+364.5 to 512 MiB. No policy fix has been applied. The initial sampling limits
+below describe what the earlier reciprocal experiments established alone.
+
 Array growth allocates and copies a new tagged-cell backing unless existing
 record slack or frontier extension can satisfy it. Smaller growth steps
 reduce per-backing slack, but require more backing replacements for a
