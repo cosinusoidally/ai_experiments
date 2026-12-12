@@ -15690,11 +15690,14 @@
             MICROSECONDS_PER_SECOND + engineClockMicroseconds(heapBase, state)) | 0;
     }
 
-    function growNativeHeapLimitKernel(heapBase, state) {
+    /* The caller supplies headroom appropriate to its reason for growth:
+     * proportional for a mostly-live graph, request-sized when a contiguous
+     * allocation still cannot fit immediately after collection. Sharing the
+     * minimum/clamping transaction does not conflate those two policies. */
+    function growNativeHeapLimitKernel(heapBase, state, growthBytes) {
         var currentTailLimit = engineNativeTailLimit(heapBase, state);
         var maximumTailLimit = engineNativeMaximumLimit(heapBase, state);
         if (currentTailLimit >= maximumTailLimit) return 0;
-        var growthBytes = currentTailLimit >> 1;
         if (growthBytes < MINIMUM_HEAP_GROWTH_BYTES) {
             growthBytes = MINIMUM_HEAP_GROWTH_BYTES;
         }
@@ -15786,7 +15789,8 @@
                     if (externalExhausted || currentTailLimit >= maximumTailLimit) {
                         collectionCanResume = 0;
                     } else {
-                        var retryLimitGrowth = growNativeHeapLimitKernel(heapBase, state);
+                        var retryLimitGrowth = growNativeHeapLimitKernel(heapBase, state,
+                            engineAllocationRequestBytes(heapBase, state));
                         setEngineAllocationFailed(heapBase, state, 0);
                         collectionJustRan = 0;
                         frame = engineCurrentFrame(heapBase, state);
@@ -15952,7 +15956,7 @@
                     divideI32(collectionTailLimit, 3) * 2;
                 if (collectionLiveBytes >= collectionLiveThreshold) {
                     var pressureLimitGrowth = growNativeHeapLimitKernel(
-                        heapBase, state);
+                        heapBase, state, collectionTailLimit >> 1);
                 }
                 /* Budget headroom against the live graph, counting interior
                  * free records toward that budget. Adding reclaimed bytes to

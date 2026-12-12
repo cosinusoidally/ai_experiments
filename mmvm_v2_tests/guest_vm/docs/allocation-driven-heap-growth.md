@@ -1,0 +1,92 @@
+# Allocation-driven heap growth, 2026-12-12
+
+## Goal and scope
+
+Reduce heap high-water residency by improving general allocation placement,
+not by recognizing Typescript or changing its workload. Keep array growth
+at 1.5x, the collector non-moving, and allocation/collection limit-growth
+rules unchanged initially. No page advice, larger heap or moving GC.
+
+The [exact trace](heap-growth-tracing.md) established the motivating case:
+a 655464-byte Scanner.lineMap backing cannot fit immediately after GC,
+despite 240003784 indexed free bytes, largest span 294760. Existing retry
+growth increases the logical heap from 364.5 to 512 MiB.
+
+## Candidate placement change
+
+The allocator already prefers small allocations below the final address
+reserve, but its ordinary-address-domain search admits every span size.
+Consequently a small allocation can split a large ordinary reclaimed span
+before the allocator considers available tail storage.
+
+Apply the existing arena-sized upper search class to **both** address
+domains on the preferred pass for small requests. Reuse small/arena-sized
+holes first, use allowed tail storage next, and preserve larger indexed
+spans for larger allocations. The existing unrestricted final pass still
+admits any suitable reclaimed span before requesting collection. This is
+a placement preference, never artificial exhaustion or permanent reservation.
+
+The existing size-class indexes, unlink/split logic, address-domain policy
+and schema-owned constants remain authoritative. No second free list,
+record kind, per-array flag or extra heap field. Native contract 163
+invalidates pre-change native kernels; the record layout is unchanged.
+
+## Acceptance work
+
+First measure full stock Typescript at default heap settings against the
+retained executable, then inspect its allocation decisions if necessary.
+Do not accept lower RSS bought by severe extra copying or GC thrashing.
+Check the original large-array JSON case with its ordinary worker maximum
+and watchdog. Run existing core, structural GC, object, build identity,
+application and full corpus/Octane regression gates as the candidate settles.
+Generated images/logs stay under artifacts/. Record negative results too;
+do not advertise this unmeasured candidate as a fix.
+
+First candidate (size-class preference alone): full Typescript passes, score
+1379, 103.83 seconds, 534064 KiB peak RSS. It does **not** solve the high-water
+problem. Receipt: artifacts/reuse163-typescript.log. Retain this negative result.
+
+Second candidate also makes the contiguous-address preference relative to
+the **current logical limit**, rather than the maximum reservation. Otherwise
+the initial 364.5-MiB failure happens before the max-relative reserve begins
+at 448 MiB. This does not change logical-limit growth rules. The unrestricted
+fallback remains available; no storage is permanently withheld. Full
+Typescript passes at score 1413, 101.23 seconds, 534004 KiB peak RSS. It also
+does not solve this workload. Receipt: artifacts/reuse163b-typescript.log.
+Neither experimental placement change is retained in the working candidate;
+adding unhelpful placement complexity would not be an improvement.
+
+## Allocation-driven candidate
+
+Keep the existing allocator/free-index policy and distinguish the two
+callers of the shared limit-growth transaction. A mostly-live graph still
+requests proportional headroom. An instruction that cannot allocate even
+immediately after GC requests headroom based on its recorded contiguous
+allocation size. Both use the existing 16-MiB minimum and maximum clamping.
+No duplicate allocator or separate growth/clamping implementation is added.
+
+This does not claim to eliminate fragmentation. It prevents a fit failure
+from automatically receiving mostly-live proportional growth. The critical
+measurement is whether less tail headroom is eventually consumed without
+repeated ineffective GC. Third full Typescript run passes: score **1427**,
+**100.30 seconds**, peak RSS **308672 KiB**. Retained contract-162 same-session
+full control: score 1464, **98.06 seconds / 533952 KiB**. Thus RSS falls
+**42.2%**, while this pair has **2.3%** higher candidate wall time. Do not
+claim a CPU speedup or exact performance parity. Receipts:
+artifacts/reuse163c-typescript.log and reuse163c-baseline-typescript.log.
+The actual candidate packaging snapshot pathname is absent.
+
+Initial correctness gates pass: Node core 15 programs / 324 assertions,
+standalone object integration, structural GC 30 audits / 167613 edges /
+254 property-index and 57 binding-index audits within the 8-MiB cap, and
+native-counter GC workload 24 rounds / 65 collections (0.80 seconds /
+28416 KiB). JSON passes **36/36** with no timeouts; the original large-array
+case takes **7087.564 ms**, within the unchanged ten-second watchdog and
+128-MiB worker limit. Structural GC process: 39.78 seconds / 155136 KiB;
+complete JSON selection: 33.02 seconds / 232544 KiB. Native-counter GC is
+separately measured, not inferred from the embedding collector. Receipts:
+artifacts/reuse163c-{node-core,gc-structural,gc-native,objects,json}.log.
+
+Full corpus, Octane, build identity and application regression validation
+remain outstanding at this checkpoint. This is a working implementation
+checkpoint, not final broad acceptance.
