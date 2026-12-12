@@ -2,6 +2,19 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### Allocation-driven growth validation, 2026-12-12
+
+Contract 163 (d081a7f) full UTC run: **1102 pass / 227 fail (19 timeouts) /
+four existing skips / zero unrun**. All 1333 statuses match the existing
+function_arguments162_2026_12_11 matrix column exactly; no lost or gained
+passes. Process **494.03 seconds / 266192 KiB**, versus recorded 481.67 /
+381360. A brief accidental Test262 overlap was stopped and its incomplete
+log excluded; the timing is not advertised as a controlled speed comparison.
+Dictionary partitions 7 and 8 retain their passes (8010.899 / 8841.375 ms).
+The focused JSON selection also passes 36/36; the large-array case remains
+inside the original watchdog and worker maximum. Other regression gates
+are tracked in [allocation-driven heap growth](guest_vm/docs/allocation-driven-heap-growth.md).
+
 ### Function.arguments working checkpoint, 2026-12-11
 
 - **Final contract-162 full repeat (56a6250):** the same **1102 pass / 227

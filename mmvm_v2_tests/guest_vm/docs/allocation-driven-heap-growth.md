@@ -90,3 +90,20 @@ artifacts/reuse163c-{node-core,gc-structural,gc-native,objects,json}.log.
 Full corpus, Octane, build identity and application regression validation
 remain outstanding at this checkpoint. This is a working implementation
 checkpoint, not final broad acceptance.
+
+## Complete ECMA validation
+
+PASS-set preserved: **1102 pass / 227 fail (19 timeouts) / four existing
+skips / zero unrun**, 1333 selected / 1329 executed. All 1333 statuses
+compare equal to function_arguments162_2026_12_11, not merely the totals.
+The result matrix records this unchanged status set without duplicating
+the entire column. No harness/corpus or language semantics changed.
+
+Harness 493744.462 ms; process **494.03 seconds / 266192 KiB**. Previous
+contract-162 receipt: 481.67 seconds / 381360 KiB. Keep the higher wall time
+visible; this is not a controlled CPU comparison. Test262 was accidentally
+started briefly before ECMA had exited, immediately terminated, and its
+incomplete log preserved as reuse163c-test262-interrupted.log. No overlap
+result is counted as a Test262 pass. Dictionary 7/8 still pass (8010.899 /
+8841.375 ms), and the complete ECMA status comparison has zero differences.
+The restarted full Test262 run is serial. Receipt: artifacts/reuse163c-ecma-all.log.

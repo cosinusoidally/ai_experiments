@@ -587,6 +587,15 @@ the existing growth rule when live records occupy at least two thirds of the
 logical limit. If an instruction still cannot allocate a contiguous record
 immediately after collection, the no-progress retry grows the logical limit;
 fragmented free space therefore cannot trap the VM in endless collections.
+From native contract 163, the two growth reasons request different amounts:
+mostly-live pressure retains half-limit headroom, whereas an immediate
+post-GC contiguous-fit failure requests its recorded allocation size. The
+shared growNativeHeapLimitKernel applies the existing 16-MiB minimum and
+maximum clamping to either request. A small fit failure no longer
+automatically receives proportional growth of a large heap. Free-span
+placement and 1.5x array backing growth are unchanged. See
+[measurements and validation](allocation-driven-heap-growth.md), including
+the unsuccessful placement experiments and the initial CPU trade-off.
 Maximum heap and external-buffer limits remain unchanged. Object addresses
 stay stable and growth accounting uses the ordinary named engine accessors.
 
