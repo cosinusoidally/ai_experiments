@@ -28,6 +28,9 @@
         return result;
     }
     function selected(pid) {
+        /* A Node target can share both comm and argument substring with this
+         * supervisor. Never count or terminate the observer as its own child. */
+        if (Number(pid) === process.pid) return false;
         try {
             return fs.readFileSync("/proc/" + pid + "/comm", "utf8").trim() === comm &&
                 fs.readFileSync("/proc/" + pid + "/cmdline", "utf8").indexOf(match) >= 0;
