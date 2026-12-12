@@ -183,8 +183,8 @@ the timed functions. Receipts: artifacts/reuse163-stock-<Group>.log.
 | CodeLoad | 97.1 | 30.42 | 75392 | PASS |
 | Box2D | 403 | 14.69 | 59008 | PASS |
 | zlib | 520 | 294.27 | 60416 | PASS |
-| Typescript | pending | | | running |
-| RegExp | pending | | | not run yet |
+| Typescript | 1362 | 104.90 | 292288 | PASS |
+| RegExp | pending | | | running |
 
 Scores are each group's final stock Score(version 9), including the stock
 throughput/latency combination for Splay/Mandreel, not an invented combined
@@ -194,3 +194,12 @@ Gameboy from 83456 to 75520, and CodeLoad from 83584 to 75392. Splay remains
 383104 KiB. Do not infer a universal reduction or causal CPU improvement
 from isolated historical scores. The paired Typescript and same-input
 source-build controls above retain their separate scope.
+
+Typescript's final full-stock sweep has 292288 KiB peak RSS versus the
+previous full sweep's 534084, about 45.3% less, at essentially unchanged
+score (1362 versus 1363) and wall time (104.90 versus 105.34 seconds).
+The earlier same-session nondiagnostic pair above records a 42.2% memory
+reduction and 2.3% higher candidate wall time. Keep both measurements:
+the final sweep's headroom/placement differs by roughly one 16-MiB quantum,
+and diagnostics adds wrapper argument/output state, although it does not
+alter benchmark work. Do not substitute it for the paired CPU control.
