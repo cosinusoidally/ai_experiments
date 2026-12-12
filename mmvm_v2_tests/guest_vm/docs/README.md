@@ -66,9 +66,11 @@ Then read the topic relevant to your work:
 
 The current native interpreter contract is **165**; standalone file format is
 **2**. The contract describes executable compatibility, not language compliance.
-Contract 165 is an in-progress conditional-lowering/performance checkpoint;
-see [its validation worklog](ecma-execution-batch164.md). Do not relabel earlier
-contract-163 full-suite/Windows results as validation of this candidate.
+Contract 165 is a validated Linux conditional-lowering/performance checkpoint;
+see [its validation worklog](ecma-execution-batch164.md). ECMA statuses are
+unchanged; full Test262 runs 8.6% faster than the fresh retained control.
+Do not relabel earlier contract-163 Windows results as validation of this
+checkpoint; Windows/cscript/mishmashvm were not rerun in this batch.
 The [throughput work log](../ECMA_EXECUTION_THROUGHPUT.md) records earlier
 call-dispatch work. Consult [validation.md](validation.md) and the
 [Function.arguments report](function-arguments-compatibility.md) for exact completed checkpoints and

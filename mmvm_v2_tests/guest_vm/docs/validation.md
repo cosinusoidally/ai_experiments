@@ -1,5 +1,24 @@
 # Validation scope and current limitations
 
+## Conditional lowering, 2026-12-12
+
+Native contract 165 preserves every ECMA baseline filename status: **1102
+pass / 227 fail (19 timeouts) / four skips / zero unrun**, 482.04 s and
+266196 KiB peak RSS. There are no additional passes. Node parity remains
+1068 common, 150 Node-only and 34 guest-only passes. Test262 passes
+**3292/3292**, zero failures/timeouts/unrun, in **320.46 s / 214304 KiB**,
+versus fresh retained control 350.63 s / 230844 KiB (8.6% less wall time).
+
+Node/js_min/genuine self-build snapshots are byte-identical. Both full host
+core suites, actual native fixtures, bounded structural GC and optimized/-O0
+debug code identity checks pass. All 22 application and 14 program outcomes
+pass through snapshot and executable launchers with packaging inputs absent
+for executable phases. All fifteen full-stock Octane groups pass; fresh
+Mandreel control reproduces the higher RSS than the historical report.
+Richards retains a small short-run slowdown, not a universal speedup claim.
+See [measurements and implementation history](ecma-execution-batch164.md).
+No fresh Windows/cscript/mishmashvm validation is claimed for this batch.
+
 ## Allocation-driven growth, 2026-12-12
 
 Native contract 163 (d081a7f) separates request-sized no-progress allocation

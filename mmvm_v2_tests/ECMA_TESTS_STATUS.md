@@ -13,8 +13,10 @@ as a gain. Test262 passes **3292/3292**, zero failures/timeouts/unrun, in
 **320.46 s / 214304 KiB**, versus a fresh retained control's
 350.63 s / 230844 KiB (8.6% less wall time). The preceding contract-164
 candidate was rejected for its Test262 performance regression; contract 165
-fixes forward through general conditional lowering. Build, application and
-benchmark gates are still pending. Details and trial history are recorded
+fixes forward through general conditional lowering. Linux build identity,
+both host core suites, structural GC, all 22 application and 14 program
+outcomes, and all 15 full-stock Octane groups pass. This is performance
+progress, not additional ECMA passes. Details and trial history are recorded
 in [the execution worklog](guest_vm/docs/ecma-execution-batch164.md).
 
 ### Allocation-driven growth validation, 2026-12-12

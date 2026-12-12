@@ -199,3 +199,79 @@ peak RSS **214304 KiB**. The fresh retained contract-163 control takes
 every individual test speeds up, or that outstanding ECMA timeout cases
 are fixed. Cross-host builds, application and stock benchmark gates remain
 pending; earlier contract-164 application passes are not substituted for them.
+
+### Final contract-165 reproducibility and application gates
+
+Node, js_min and genuine self-hosted source builds produce byte-identical
+8301376-byte snapshots with SHA-256
+`47bf8dea8ae8c5fa08208ff2fa62d8fe7da8e9a6f50633b21f722e373b533d52`.
+Node takes **5.63 s / 317312 KiB**, js_min **100.51 s / 396872 KiB**,
+self-hosted **82.20 s / 255844 KiB**. The immediately preceding candidate's
+same-source old-seed build was 83.62 s / 255820 KiB; the historical old-source
+build's lower 239272 KiB should not be confused with a same-source control.
+No claim of reduced self-build memory is made.
+
+Both complete core host suites pass, as do the final native fixture in both
+operand modes and debug/non-debug machine-code identity checks in optimized
+and -O0 modes. All **22 application outcomes and 14 program outcomes** pass
+through both the C snapshot loader and executable. Applications cover demos
+1–8 and the three HTTP examples. Programs cover bounded structural GC, raw
+FFI, self-hosted compilation, compiler dependencies, I/O and multiplexed
+contexts. The supplied packaging snapshot is removed before each executable
+phase; the executable's original packaging input is also absent. These are
+bounded checks, not a long graphical soak.
+
+Full stock Octane validation is in progress. In particular, Mandreel passes
+but has higher RSS than its historical record; a fresh retained-control
+measurement is queued. No fresh Windows/cscript/mishmashvm validation has
+been performed for this checkpoint, and prior contract-163 results are not
+relabelled as contract-165 results.
+
+### Stock Octane measurements, 12 December 2026
+
+Each group runs in a fresh standalone executable process, serially, with
+the unmodified stock workload. Scores below are overall group scores;
+Splay and Mandreel include their latency component. The historical control
+column comes from the accepted contract-163 report, not an adjacent paired
+run. Consequently small score differences are not proof of a regression
+or improvement. Fresh outlier controls are recorded below.
+
+| Group | Previous score | Contract 165 score | Wall seconds | Peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: |
+| Richards | 100 | 98.4 | 3.42 | 23936 |
+| DeltaBlue | 102 | 103 | 3.43 | 54784 |
+| Crypto | 177 | 184 | 25.31 | 39936 |
+| RayTrace | 232 | 234 | 11.52 | 58880 |
+| EarleyBoyer | 441 | 451 | 27.68 | 58624 |
+| Splay | 646 | 736 | 3.90 | 382976 |
+| NavierStokes | 246 | 258 | 10.62 | 28032 |
+| PdfJS | 964 | 1089 | 18.21 | 103264 |
+| Mandreel | 326 | 342 | 121.55 | 493144 |
+| Gameboy | 855 | 896 | 15.46 | 75392 |
+| CodeLoad | 97.1 | 103 | 29.13 | 59136 |
+| Box2D | 403 | 416 | 14.12 | 59008 |
+| zlib | 520 | 571 | 267.87 | 60288 |
+| Typescript | 1362 | 1427 | 99.93 | 292556 |
+| RegExp | 3.13 | 3.39 | 485.25 | 58880 |
+
+All fifteen groups pass their stock correctness checks. Zlib's
+recorded runtime is 9.0% lower than its historical 294.27 s; Typescript's
+4.7% lower than 104.90 s. Memory is essentially unchanged for those two.
+Mandreel's historical RSS was 448116 KiB, but a fresh retained-contract-163
+control reaches **493192 KiB**, effectively identical to current **493144**.
+That control scores **341** in **122.75 s**, versus current **342 / 121.55 s**.
+The old report's lower memory is not reproduced by the retained binary;
+it is not evidence of a current-change regression, and its cause remains
+unexplained. Splay control: **715 / 4.02 s / 383104 KiB**, versus current
+736 / 3.90 s / 382976 KiB. Richards control: **100 / 3.31 s / 24064 KiB**,
+versus current 98.4 / 3.42 s / 23936 KiB. Retain that small short-run slowdown;
+do not claim universal improvement. No benchmark, demo, external test,
+watchdog or skip policy was changed.
+
+The checkpoint's planned Linux gates are complete: full ECMA and Test262,
+both host core suites, actual native fixtures and structural GC, debug code
+identity, three-way source-build identity, both application launch paths,
+and all stock Octane groups. Earlier pending statements above describe the
+chronology, not outstanding Linux gates. Windows/cscript and mishmashvm
+were not rerun in this batch. This is a validated performance checkpoint,
+**not a completion of the seven outstanding ECMA performance cases**.
