@@ -22,7 +22,11 @@ semantics change. See [implementation and full receipts](allocation-driven-heap-
   the retained runtime in an adjacent control (83.79 s / 239272 KiB versus
   87.12 s / 275312 KiB). Fresh Microsoft cscript 5.7 source build and Win32
   packaging also pass and compare byte for byte with Node. Actual cscript
-  peak 1180088 KiB with zero swap; clean mishmashvm follow-up is pending.
+  peak 1180088 KiB with zero swap. Clean full mishmashvm bootstraps pass on
+  Linux and Wine, all eight objects bit-identical to the reference goldens.
+  Linux peak 229712 KiB; adjacent Wine controls 284932 KiB / 272.233 s old
+  versus 229932 KiB / 269.131 s new. Original Windows shell restored. No
+  physical Windows retest or fresh interactive mishmashvm SDL soak is claimed.
 
 ## Cross-host and full-stock follow-up, 2026-12-11–12
 

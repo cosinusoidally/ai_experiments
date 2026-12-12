@@ -8,6 +8,11 @@ first, retaining only measured improvements. Keep array growth
 at 1.5x, the collector non-moving, and allocation/collection limit-growth
 rules unchanged initially. No page advice, larger heap or moving GC.
 
+**Final status:** implementation d081a7f, native contract 163, accepted after
+the complete regression gates below. The retained change is the shared
+growth transaction with reason-appropriate requested headroom, not either
+discarded free-span placement experiment. No language pass is gained or lost.
+
 The [exact trace](heap-growth-tracing.md) established the motivating case:
 a 655464-byte Scanner.lineMap backing cannot fit immediately after GC,
 despite 240003784 indexed free bytes, largest span 294760. Existing retry
@@ -229,8 +234,8 @@ Those complete receipts survived the interruption; no source-build rerun
 was substituted or needed. After restart, native i386 hello passed and the
 two cross-host comparisons were repeated. Actual Node/cscript packaging
 snapshot inputs were moved into artifacts/reuse163-snapshots/ before
-application/bootstrap execution. A clean full Linux mishmashvm bootstrap
-is now in progress, followed by Win32 with the fresh cscript-produced PE.
+application/bootstrap execution. Clean full Linux and Win32 bootstraps with
+the fresh cscript-produced PE subsequently passed as recorded below.
 
 ## Clean mishmashvm bootstrap validation
 
@@ -245,9 +250,8 @@ artifacts/reuse163-mishmash-linux/{bootstrap.log,result.json,before/,after/}.
 Only the exact eight generated outputs were moved recoverably before the
 clean run. The original external checkout and unmodified bootstrap.sh are
 used; no copied workspace or source edits. Default heap maximum throughout.
-The Win32 full bootstrap is now running under Wine with the fresh cscript PE,
-with original jsshell/js.exe protected by an EXIT restoration trap and actual
-js.exe process memory monitored. No Win32 result is claimed before completion.
+Win32 validation uses the fresh cscript PE, original jsshell/js.exe protected
+by an EXIT restoration trap, and actual js.exe process memory monitoring.
 
 Initial Win32 full bootstrap: **PASS**, checker **278.987 seconds**, monitored
 command **279.066 seconds**. All eight outputs compare byte for byte with
@@ -265,7 +269,49 @@ the same clean bootstrap and memory supervisor. It also passes all hashes:
 **272.233 seconds / 284932 KiB**, 15 selected processes. The initial candidate
 is about 2.5% slower and 20.3% lower peak RSS against that control, not a
 proven 12% runtime regression inferred from the historical wall time.
-A candidate repeat is in progress under the same warmed Wine setup.
+The candidate repeat under the same warmed Wine setup also passes all hashes:
+**269.131 seconds / 229932 KiB** actual VmHWM and maximum sampled aggregate
+RSS, private resident maximum **228344 KiB**, 15 selected processes, zero
+process/mapped swap, minimum host available **1633856 KiB**. Checker elapsed
+269.046 seconds. Against the adjacent retained control it is about **1.1%
+faster and 19.3% lower peak RSS**. This control does not reproduce a runtime
+slowdown; the initial slower run remains recorded, not discarded.
 Receipts: artifacts/reuse163-mishmash-win-old-control/ and
 reuse163-win-old-control-memory.*. No failed receipt is discarded and no
 golden changed to accommodate either image.
+
+Repeat candidate receipts: artifacts/reuse163-mishmash-win-new-control/
+and reuse163-win-new-control-memory.*. All four new full bootstraps (Linux,
+initial Win32, retained Win32, repeated Win32) reproduce the same eight
+objects. No new physical XP/Win11 or interactive mishmashvm SDL soak is
+claimed. The historical intermittent Windows SDL failure is not explained
+or declared fixed by this allocation change.
+
+## Final artifacts and integrity
+
+Prepared normal names from the tested, byte-identical images:
+
+- artifacts/snap: 8288768 bytes, nonsparse, snapshot hash above.
+- artifacts/guest_vm.exe: Linux, 8298012 bytes, SHA-256
+  `475e5629fcd223ded07602c0a936f0d852b5978cfd7143f7987611f870b8c9da`.
+- artifacts/guest_vm_win32.exe: 8331264 bytes, PE hash above, copied from the
+  cscript-produced executable and hello-tested under Wine.
+
+The Linux canonical executable compares byte for byte with the fully tested
+reuse163c.exe. Its actual artifacts/snap packaging input was temporarily
+moved away for its own hello test, then restored for C-loader use; both hello
+invocations pass. No program state was added to the snapshot. Generated
+artifacts remain ignored, not checked in.
+
+Original external jsshell/js.exe restored, SHA-256
+`3222fb8bb907f4c04d6e25d57aca0253ab47b27f17314a81d4b85906b11c5a3c`.
+External mishmashvm tracked worktree is clean. No C, demo, external corpus,
+mishmashvm source or harness edits; no shell rebuild, downloads or threads.
+The existing C snapshot loader was rebuilt unchanged after artifacts were
+cleared. The one brief terminated test overlap is disclosed above; all
+accepted Test262 and benchmark receipts are complete serial runs.
+
+This reduces growth amplification, not fragmentation itself. Existing 1.5x
+array growth, maximum/reservation sizes, non-moving GC and free-index policy
+remain unchanged. The paired Typescript CPU caveat and unchanged cscript
+peak prevent claiming that every workload becomes faster or smaller.
