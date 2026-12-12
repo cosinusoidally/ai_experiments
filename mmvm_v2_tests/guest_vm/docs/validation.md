@@ -14,6 +14,11 @@ scores, wall time, RSS and comparison controls, including Typescript's
 higher peak than the older contract-153 run. This does not rerun or claim
 to explain the historical intermittent Windows SDL failure.
 
+The [Typescript RSS diagnosis](typescript-rss-investigation.md) subsequently
+isolates the backing growth-factor change in b5772ec using reciprocal
+single-line diagnostic builds. It records the resident/free-heap breakdown;
+no working VM fix has been applied.
+
 ## Function.arguments compatibility, 2026-12-11
 
 [Design and detailed receipts](function-arguments-compatibility.md), native

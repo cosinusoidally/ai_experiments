@@ -178,6 +178,12 @@ recent slowdown reproduced, and no VM source fix was made. The older
 Typescript memory discrepancy is not explained merely by confirming that
 both recent images share it.
 
+Follow-up 2026-12-12: [controlled RSS investigation](guest_vm/docs/typescript-rss-investigation.md)
+identifies the array backing growth-factor change in b5772ec as the trigger.
+Reciprocal single-line diagnostic experiments remove/reintroduce the increase.
+The extra residency is reclaimed linear-heap space, not a matching increase
+in the sampled post-GC graph. No working VM fix has been applied.
+
 ## Final integrity checks
 
 - Fresh cscript snapshot still compares byte for byte with fresh Node and
