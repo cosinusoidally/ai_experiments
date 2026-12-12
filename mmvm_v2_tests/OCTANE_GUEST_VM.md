@@ -1,5 +1,17 @@
 # Octane guest-VM bring-up and performance approach
 
+2026-12-11–12, contract-162 full-stock follow-up (VM source `56a6250`):
+**15/15 full-stock groups pass**, every process exit zero, using fresh serial
+standalone Linux processes with the actual packaging snapshot path absent.
+No quick mode, increased heap or modified workload. RegExp **3.06**, Mandreel
+**313**, zlib **506**, Typescript **1363**. See the
+[complete scores/time/RSS and retained-image controls](FULL_VALIDATION_CONTRACT162_2026-12-11.md#full-stock-octane).
+The same report records fresh Microsoft cscript/Node snapshot and executable
+identity and four clean full mishmashvm bootstraps. Typescript's 534084-KiB
+peak exceeds the older contract-153 observation; the retained contract-157
+image reaches the same range. Do not mistake this for a memory improvement
+or infer universal performance parity from isolated historical scores.
+
 2026-12-11, Function.arguments compatibility (`56a6250`, native contract 162):
 **15/15 quick correctness groups pass** in serial fresh Linux executable
 processes, including RegExp, Mandreel, PdfJS, zlib and Typescript. Temporary

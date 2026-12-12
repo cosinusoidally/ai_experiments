@@ -1,5 +1,19 @@
 # Validation scope and current limitations
 
+## Cross-host and full-stock follow-up, 2026-12-11–12
+
+[Fresh cscript, clean bootstraps and full-stock Octane](../../FULL_VALIDATION_CONTRACT162_2026-12-11.md)
+validate the same contract-162 source, without a VM implementation change.
+Microsoft cscript 5.7 builds a snapshot byte-identical to Node, js_min and
+the genuine self-build; its packaged Win32 executable also matches Node.
+Actual cscript peak RSS is 1179688 KiB, with zero process/mapped swap.
+Fresh clean Linux and Win32 guest mishmashvm bootstraps pass and reproduce
+all eight reference objects byte for byte. All fifteen full-stock Octane
+groups pass, including RegExp and Mandreel. The report retains per-group
+scores, wall time, RSS and comparison controls, including Typescript's
+higher peak than the older contract-153 run. This does not rerun or claim
+to explain the historical intermittent Windows SDL failure.
+
 ## Function.arguments compatibility, 2026-12-11
 
 [Design and detailed receipts](function-arguments-compatibility.md), native
@@ -18,8 +32,8 @@ and 275312/275116 KiB. js_min host-build peak RSS is higher than its retained
 receipt (395940 versus 321672 KiB); this caveat is recorded, not called a
 memory improvement. All 22 application and 14 standalone program outcomes
 pass through both launchers, with actual packaging snapshots deleted before
-executable phases. All fifteen Octane quick correctness groups pass; no new
-stock scores or Windows/cscript/mishmashvm receipt is claimed. The direct
+executable phases. All fifteen Octane quick correctness groups pass; the
+later full-stock and Windows/cscript/mishmashvm receipts are linked above. The direct
 Node reference passes 19/19 focused files, and the expanded integration passes
 the C loader and existing js_min as well as the executable and JS backend.
 

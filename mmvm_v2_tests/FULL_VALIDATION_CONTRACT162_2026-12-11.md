@@ -1,5 +1,8 @@
 # Full cross-host/bootstrap/Octane validation
 
+Runs began 2026-12-11; final receipt review and comparison controls continued
+on 2026-12-12 after restart. No VM source change during this validation.
+
 ## Scope and acceptance order
 
 Requested after the Function.arguments work. VM source implementation:
@@ -70,9 +73,9 @@ executing packaged images, and verify image bytes remain unchanged.
   All four in-tree checks print OK. Wine launcher RSS is not reported as
   guest peak RSS. The original jsshell/js.exe was restored and its SHA-256
   rechecked; mishmashvm has no tracked changes.
-- The fifteen-group full-stock Octane sweep is running serially, RegExp
-  last. No completed full-stock result is claimed yet. The preceding
-  fifteen quick groups are not substituted for this requested full run.
+- The fifteen-group full-stock Octane sweep completed: **15/15 PASS**, every
+  process exit zero, RegExp last. The preceding quick groups were not
+  substituted for this full run. Comparison controls are recorded below.
 
 ## Prior comparison points
 
@@ -103,3 +106,124 @@ not copied or modified; only generated outputs were moved into recoverable
 Fresh raw bootstrap receipts: `artifacts/validate162-mishmash-{linux,win}-{reference,guest}/`.
 Each contains bootstrap.log, result.json, preserved before/ and verified after/.
 This gate checks full bootstrap output, not a fresh interactive SDL test(16).
+
+## Full-stock Octane
+
+All fifteen groups ran in fresh, serial Linux standalone executable
+processes with stock warmup, iteration counts and correctness checks. No
+`--quick`, benchmark edits, larger heap or host-language fallback. Actual
+snapshot packaging input pathnames were absent before execution. Scores
+below are each group's final `Score (version 9)` (including the stock
+latency combination for Splay and Mandreel), not a combined fifteen-group
+score. Raw receipts: `artifacts/validate162-stock-<Group>.log`.
+Summed process wall time: **1255.90 seconds (20m55.90s)**. This excludes
+the separate build/bootstrap jobs and follow-up comparison controls.
+
+The previous full-stock column is the contract-153 run linked above, not
+an adjacent same-machine control. Retain the measured differences rather
+than treating either improvements or slowdowns as established from one run.
+
+| Group | Current score | Previous score | Wall seconds | Peak RSS KiB | Result |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Richards | 98.5 | 87.4 | 3.30 | 24064 | PASS |
+| DeltaBlue | 101 | 86.1 | 4.47 | 58752 | PASS |
+| Crypto | 179 | 157 | 25.89 | 39680 | PASS |
+| RayTrace | 238 | 215 | 11.39 | 58752 | PASS |
+| EarleyBoyer | 452 | 408 | 27.56 | 58880 | PASS |
+| Splay | 611 | 608 | 4.15 | 383104 | PASS |
+| NavierStokes | 225 | 246 | 12.28 | 28032 | PASS |
+| PdfJS | 960 | 862 | 20.68 | 123940 | PASS |
+| Mandreel | 313 | 304 | 134.21 | 575060 | PASS |
+| Gameboy | 819 | 785 | 17.11 | 83456 | PASS |
+| CodeLoad | 91.7 | 91.2 | 32.98 | 83584 | PASS |
+| Box2D | 356 | 370 | 16.48 | 58880 | PASS |
+| zlib | 506 | 511 | 302.36 | 60032 | PASS |
+| Typescript | 1363 | 1259 | 105.34 | 534084 | PASS |
+| RegExp | 3.06 | 2.75 | 537.70 | 58752 | PASS |
+
+The sweep finished before the terminal interruption. After restart, the
+completed score/time/exit receipts were checked rather than unnecessarily
+rerunning the full workload. Native i386 hello still executes normally.
+
+### Adjacent retained-image controls
+
+The retained pre-Function.arguments image is `artifacts/json157-compact.exe`.
+These are additional full-stock controls, not replacements for any sweep
+result. Processes remain serial. Receipts:
+`artifacts/validate162-control-{old,new}-<Group>.log`.
+
+| Group/image | Score | Wall seconds | Peak RSS KiB |
+| --- | ---: | ---: | ---: |
+| NavierStokes / old | 255 | 11.81 | 27904 |
+| NavierStokes / current | 251 | 10.97 | 28032 |
+| Box2D / old | 417 | 14.19 | 58752 |
+| Box2D / current | 426 | 13.78 | 58880 |
+| Typescript / old | 1514 | 94.92 | 534044 |
+| Typescript / current | 1470 | 98.30 | 533952 |
+| Typescript / current, reverse-order pair | 1500 | 95.89 | 534072 |
+| Typescript / old, reverse-order pair | 1517 | 94.85 | 534060 |
+| NavierStokes / current, reverse-order pair | 248 | 11.07 | 28032 |
+| NavierStokes / old, reverse-order pair | 256 | 10.71 | 27904 |
+
+NavierStokes and Box2D do not reproduce a substantial recent slowdown.
+Typescript's roughly 522-MiB peak is already present in the retained
+contract-157 image, rather than introduced by the latest feature. It is
+nevertheless higher than the historical contract-153 result (383032 KiB),
+not a claim that memory improved. Typescript's current score is 2.9% lower
+in the first pair and 1.1% lower in the reversed pair. NavierStokes is 1.6%
+and 3.1% lower respectively; Box2D is 2.2% higher. These small residual
+differences remain visible: this validation does not prove exact performance
+parity or claim to have eliminated them. No correctness regression or large
+recent slowdown reproduced, and no VM source fix was made. The older
+Typescript memory discrepancy is not explained merely by confirming that
+both recent images share it.
+
+## Final integrity checks
+
+- Fresh cscript snapshot still compares byte for byte with fresh Node and
+  preceding js_min/self-hosted outputs.
+- Tested Linux executable SHA-256 remains
+  3376c46fbc5634318583534d713f673b1fd81f63cd7805a3c7555b56e53ed999.
+- Tested cscript Win32 executable SHA-256 remains
+  6017e1b8d7edd06fb1caf7e30f684a547be29139c411b76564da13c09170c93b.
+- Restored external jsshell/js.exe SHA-256 remains its original
+  3222fb8bb907f4c04d6e25d57aca0253ab47b27f17314a81d4b85906b11c5a3c.
+- External mishmashvm tracked worktree remains clean. No demo, C, external
+  suite or VM implementation source was changed by this validation.
+- All requested correctness gates pass. Historical Windows SDL instability,
+  higher historical-to-current Typescript RSS and the small performance
+  differences above are not represented as fixed by these results.
+
+## Reproduction and receipt scope
+
+From mmvm_v2_tests, the fresh source build commands were:
+
+```sh
+source ../../wine/32.sh
+node guest_vm/tools/measure_process_memory.js \
+  artifacts/validate162-cscript-build cscript.exe wsh_runner.js \
+  wine cscript.exe //nologo guest_vm/tools/wsh_runner.js \
+  guest_runner.js --vm-native --snapshot artifacts/validate162-cscript.snap
+node guest_runner.js --vm-native --snapshot artifacts/validate162-node.snap
+```
+
+Each host packages its own snapshot using guest_vm/tools/snapshot_to_exe.js;
+cscript runs it through the same thin wsh_runner.js adapter. Win32 packaging
+uses `--win32`. Fresh outputs are required: tools refuse existing outputs.
+`cmp` verifies both snapshots and both Win32 executable files. The fresh
+snapshot files also compare equal to the preceding accepted js_min and
+genuine self-build outputs of these same sources. Those latter two builds
+were not rerun in this follow-up; neither were ECMA/Test262/application
+suites, since no implementation changed. Their preceding receipts retain
+their original dates and scope.
+
+After moving actual packaging inputs away, each stock group is run as:
+
+```sh
+/usr/bin/time -f 'wall=%e user=%U system=%S rss=%M exit=%x' \
+  ./artifacts/validate162-linux-bin/js octane_runner.js Richards
+```
+
+Use each of the fifteen group names in the table, one process at a time.
+Raw logs, binaries, memory samples and object copies remain temporary under
+artifacts/; only this report and documentation links are checked in.
