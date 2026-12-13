@@ -115,3 +115,29 @@ Image length: **8301576 bytes**. SHA-256:
 Native contract remains 165. Final-image corpus, Octane, cscript and
 mishmashvm gates are still pending; the intermediate ECMA receipt is not a
 substitute for them.
+
+## Cross-host source builds and cscript, 2026-12-13
+
+- Fresh js_min build: **104.71 s / 301616 KiB**, byte-identical to Node and
+  genuine self-build. The preceding result was 105.34 s / 301136 KiB; no
+  significant js_min time or memory change is established.
+- Supplied Wine prefix runs **Microsoft Windows Script Host 5.7**.
+- Fresh cscript source build: **590.689 s**, actual cscript process VmHWM
+  **1088096 KiB**, maximum private resident **1076224 KiB**. All 589 samples
+  have zero process/mapped swap; no guard failure. The final result includes
+  the exit-boundary sample, superseding the slightly lower progress sample.
+- Cscript Win32 packaging: **47.948 s / 58632 KiB** actual process VmHWM,
+  zero process/mapped swap over 47 samples, no guard failure.
+- All four fresh source hosts (Node, js_min, self-build, cscript) produce the
+  exact snapshot SHA-256 above. Independent Node/cscript Win32 packaging also
+  compares byte for byte: SHA-256
+  `1c067f1c0a95feabb36c46db8d2ed1a10fb1cc3f5830645b6d7fe028ffc89143`.
+  The cscript-produced executable prints `Hello, world!` under Wine.
+
+The preceding recorded cscript source build took 629.682 s / 1179688 KiB
+(contract 162), and the later contract-163 memory receipt was 1180088 KiB.
+The present peak is lower, but these are historical comparisons, not adjacent
+controlled proof of the allocator change's effect on WSH. No default heap
+maximum, snapshot policy, generated kernel or host memory adapter changed.
+Raw receipts use `artifacts/pool-cscript-{build,package}.*`. Final-image ECMA
+and Test262 are now running serially; Octane/mishmashvm remain pending.

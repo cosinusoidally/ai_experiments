@@ -2,6 +2,12 @@
 
 ## Goal and current status
 
+Current implementation follow-up: [compiler scratch ownership](compiler-scratch-ownership.md).
+The root-only policy below is retained, but its per-recursive-call scope
+wrapper and allocated/free stacks have been removed. The root list owns a
+single reusable register-number pool and cursor. This page retains the
+rejected nested-recycling experiment and its measurements as history.
+
 Work started 12 December 2026, following the contract-165 execution work.
 The accepted ECMA baseline is 1102 passes, 227 failures (19 timeouts), four
 configured skips and zero unrun. The goal remains additional Node-parity
@@ -79,7 +85,8 @@ retained **388**. Early reuse creates multi-definition virtual registers that
 the conservative packer must pin; those slots cannot participate in its
 single-definition lifetime proof and may retain references until frame exit.
 
-The scope-management helper is retained, but only the root owner releases
+At this intermediate checkpoint the scope-management helper was retained,
+but only the root owner released
 scratch slots. Nested statements keep their definitions distinct for packing.
 No benchmark-specific branch, extra compiler option, skipped analysis or GC
 threshold change is introduced. Persistent bindings/constants remain private.
@@ -89,6 +96,8 @@ This refinement reproduces **every Richards instruction word and frame
 dimension** of the retained compiler (39 programs, 388 registers). Its
 Typescript result is **1472 / 96.98 s / 308808 KiB**, close to retained
 **1472 / 97.24 s / 308328 KiB**, rather than the experimental extra 18 MiB.
-The Node core suite passes. Full corrected-checkpoint gates remain pending;
-earlier whole-suite results apply to the nested-recycling experiment, not
-automatically to the refinement.
+The Node core suite passes. Full corrected-checkpoint gates subsequently
+completed and are recorded in [the frontend throughput worklog](frontend-throughput-cleanup.md).
+Earlier whole-suite results apply to the nested-recycling experiment, not
+automatically to the refinement. The later pool cleanup has its own
+acceptance receipts in the scratch-ownership page linked above.
