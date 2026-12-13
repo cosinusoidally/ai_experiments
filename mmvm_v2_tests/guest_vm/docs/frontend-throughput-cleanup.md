@@ -92,3 +92,36 @@ exception/lifetime proofs rather than skip packing or increase timeouts.
 Porting the analysis's bounded integer workspace to the shared kernel dialect
 is a possible next architectural step, not implemented in this checkpoint.
 First finish the full current regression gates and record actual gains/losses.
+
+## Recovery and completed corpus receipts, 13 December 2026
+
+After system instability, the fresh checkout was missing six commits from
+87b56fc through 02ecb55. Local object-integrity checks and a strict-object
+local Git transfer recovered that ancestry by fast-forward, preserving the
+original commit hashes. The backup had no uncommitted source changes.
+No generated artifacts were added to Git.
+
+The saved pre-crash runs had completed, rather than merely producing partial
+logs:
+
+- Full ECMA: **1102 pass / 227 fail (19 timeouts) / four configured skips /
+  zero unrun**, 1333 selected, 1329 executed. Exact filename comparison:
+  zero gained passes, zero lost passes, zero missing files. **478.07 s /
+  250196 KiB** peak RSS; harness 477730.214 ms.
+- Test262: **3292/3292 pass**, zero failures/timeouts/unrun. **315.05 s /
+  230684 KiB**, harness 314554.194 ms. The preceding checkpoint was
+  320.46 s / 214304 KiB: the small time improvement is accompanied by a
+  **16380 KiB higher peak**, not a claim of universal memory improvement.
+- Genuine self-hosted rebuild: **81.45 s / 257056 KiB**, completed and
+  byte-identical to its Node-built input. This is a completed pre-crash
+  measurement, not a post-reboot repeat.
+
+A new Node source build in the recovered checkout reproduces the saved image
+byte for byte: **8300744 bytes**, SHA-256
+`c23257430593cac9f28f4bd0d461e4dbfd8f6d5e854f45e96238e6aeabedc30c`.
+Post-reboot Node measurement: **6.56 s / 326832 KiB**. Do not compare this
+cold/reboot measurement as though it were an adjacent source-change control
+against the pre-crash 5.48-second run. Native i386 js_min and the newly packaged
+executable's hello.js smoke check work. The interrupted js_min source build,
+core/application/GC/debug gates and stock Octane validation are being resumed
+serially. The completed corpus runs are not needlessly repeated.

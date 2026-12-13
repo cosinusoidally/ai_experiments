@@ -2,6 +2,19 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### Frontend cleanup: completed corpus runs recovered, 2026-12-13
+
+The 02ecb55 compiler cleanup retains all 1333 baseline filename outcomes:
+**1102 pass / 227 fail (19 timeouts) / four configured skips / zero unrun**.
+Zero gains, zero losses, zero missing files; Node parity remains **1068 common
+passes / 150 Node-only passes / 34 guest-only passes**. Full ECMA takes
+**478.07 s / 250196 KiB**. Full Test262 passes **3292/3292** in
+**315.05 s / 230684 KiB**. These are completed pre-crash receipts recovered
+after object-integrity checks; a fresh source build reproduces their snapshot
+byte for byte. Broader unfinished regression gates are resuming, not claimed
+as passed. In particular, Test262 peak RSS is higher than the preceding run.
+See [the frontend worklog](guest_vm/docs/frontend-throughput-cleanup.md).
+
 ### In-progress conditional lowering, 2026-12-12
 
 Contract 165's full run preserves all 1333 baseline file statuses:
