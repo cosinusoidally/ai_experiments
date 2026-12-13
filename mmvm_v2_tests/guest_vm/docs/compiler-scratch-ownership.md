@@ -242,3 +242,31 @@ not an altered native interpreter, benchmark workload or GC policy. Raw
 receipts: `artifacts/pool-octane-GROUP.{log,time}`.
 
 Mishmashvm clean bootstrap and SDL/input validation is the remaining gate.
+
+## Mishmashvm progress after restart
+
+Clean Linux SpiderMonkey reference: **16.184 s**, all eight golden hashes
+match. Clean Linux guest: **238.031 s** (process 238.09 s), peak **229820
+KiB**, all four in-tree OK lines and all eight golden hashes. Every output
+also compares byte for byte with the fresh Linux reference. The unmodified
+bootstrap runs in the original checkout with default maximum; only the eight
+generated outputs are moved recoverably before each run. Receipts:
+`artifacts/pool-mishmash-linux-{reference,guest}/`.
+
+### Windows reference-label correction
+
+The pre-existing Windows shell has SHA-256
+`3222fb8bb907f4c04d6e25d57aca0253ab47b27f17314a81d4b85906b11c5a3c`,
+length 7622656 bytes. It embeds GuestVMCompiler and the source definition of
+interpreterKernel: it is an older guest executable, **not SpiderMonkey**.
+Historical reports calling that exact hash the original/reference shell must
+not be interpreted as an independent SpiderMonkey performance reference.
+The current `pool-mishmash-win-reference` receipt was started before this
+identification and will be classified as a **pre-existing-shell control**.
+Do not silently relabel it a fresh SpiderMonkey run.
+
+A genuine SpiderMonkey executable is available from the already supplied
+local `jsshell-win32.zip` (4705792-byte js.exe); it will receive its own clean
+reference run. No download, alternate workspace or application source edit
+is involved. Temporarily substituted shells must restore the exact original
+3222fb8b bytes/mode/timestamp, even though those original bytes are not SM.
