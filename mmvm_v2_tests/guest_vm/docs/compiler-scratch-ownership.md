@@ -141,3 +141,45 @@ controlled proof of the allocator change's effect on WSH. No default heap
 maximum, snapshot policy, generated kernel or host memory adapter changed.
 Raw receipts use `artifacts/pool-cscript-{build,package}.*`. Final-image ECMA
 and Test262 are now running serially; Octane/mishmashvm remain pending.
+
+Host-memory caveat: the cscript guard measures the selected process and its
+mappings, not all processes. Global swap was zero before the build and about
+232 MiB afterwards; a read-only process audit found swapped desktop/background
+services, not cscript. Minimum host available memory during construction was
+1018776 KiB. Therefore the measured cscript peak is resident (no hidden
+selected-process swap), but this is **not a host-wide swap-free run**. No swap
+settings were changed or pages forcibly flushed. Subsequent heavy jobs remain
+serial, with ample available memory; retain this qualification in comparisons.
+
+## Final-image ECMA
+
+Full UTC ECMA passes **1102**, fails **227** (including **19 timeouts**),
+with **four configured skips and zero unrun** across 1333 files. Exact
+per-filename comparison against `function_arguments162_2026_12_11` finds no
+lost/gained passes, changed statuses or missing files. Node parity remains
+1068 common / 150 Node-only / 34 guest-only passes; this cleanup adds no
+language-feature passes.
+
+Elapsed **498.12 s**, harness 497667.231 ms, peak **250196 KiB**, versus
+shared-walker 503.30 s / 250196 KiB. This is approximately unchanged, not a
+large ECMA speedup. The owner-only intermediate's 266548-KiB peak is not
+present in the final pool run. Test262 is now running; other gates remain
+as explicitly pending above.
+
+## Final-image Test262
+
+Full imported subset: **3292/3292 pass**, zero failures, timeouts or unrun
+tests. Elapsed **335.22 s**, harness 334685.176 ms, summed test time
+316990.994 ms; peak **214428 KiB**. The preceding shared-walker image took
+334.25 s / 230600 KiB. Elapsed time is essentially unchanged (+0.3%), with
+**16172 KiB less peak RSS (7.0%)** in these serial runs. The peak is close to
+the earlier retained control's 214028 KiB. This addresses the reproduced
+Test262/frontend peak increase in the observed workload; it is not proof of
+a universal 16-MiB saving for arbitrary programs. The implementation removes
+an allocation source and preserves allocation order; the precise mapping
+from changed compiler frames/allocations to GC peak thresholds is not fully
+attributed. No GC trigger, heap growth policy or default maximum changed.
+
+Both core hosts, debug identity, application/program gates and full-stock
+Octane are now queued serially. Mishmashvm is still pending. Receipts:
+`artifacts/pool-{ecma,test262}.{log,time}`.

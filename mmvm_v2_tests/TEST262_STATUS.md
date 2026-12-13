@@ -1,5 +1,16 @@
 # Test262 status
 
+2026-12-13, compiler scratch pool (45cd37b), native contract 165 unchanged:
+
+- Full Linux executable: **3292/3292 pass**, zero failures/timeouts/unrun;
+  unchanged manifest, harness and strict/sloppy policy.
+- **335.22 seconds / 214428 KiB**; harness **334685.176 ms**, summed tests
+  **316990.994 ms**. Receipt: artifacts/pool-test262.log.
+- Preceding shared-walker run: 334.25 seconds / 230600 KiB. Time is
+  approximately unchanged; observed peak is 16172 KiB lower (7.0%).
+- All heavy runs are serial. This is the imported subset, not full ES5.1
+  compliance. See [scratch-pool design and acceptance scope](guest_vm/docs/compiler-scratch-ownership.md).
+
 2026-12-13, shared declaration traversal (de7473b), native contract 165:
 
 - Full Linux executable: **3292/3292 pass**, zero failures/timeouts/unrun.

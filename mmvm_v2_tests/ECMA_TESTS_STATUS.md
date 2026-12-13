@@ -2,6 +2,18 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### Compiler scratch pool, 2026-12-13
+
+45cd37b preserves **all 1333 baseline filename statuses**: **1102 pass /
+227 fail (19 timeouts) / four configured skips / zero unrun**. No gains,
+losses, changed statuses or missing files against
+`function_arguments162_2026_12_11`. Runtime **498.12 s / 250196 KiB**.
+Node parity remains **1068 common / 150 Node-only / 34 guest-only passes**.
+Full imported Test262 passes **3292/3292**, **335.22 s / 214428 KiB**.
+Fresh Node/js_min/self-host/cscript snapshots and Node/cscript Win32
+executables compare byte for byte. Broader acceptance is still running;
+see [scratch-pool design and measurements](guest_vm/docs/compiler-scratch-ownership.md).
+
 ### Shared declaration traversal, 2026-12-13
 
 de7473b retains **all 1333 per-file baseline statuses**, verified against
