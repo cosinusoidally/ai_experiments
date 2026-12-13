@@ -150,3 +150,66 @@ Full stock Octane is in progress. Early scores are consistently lower than
 pre-reboot records, so fresh retained-image benchmark controls and adjacent
 old/new source-build controls are queued serially. No attribution to source
 changes or universal performance/memory claim is made before those controls.
+
+## Parked for requested reboot, 13 December 2026
+
+The active RegExp benchmark and the waiting validation/control shell were
+terminated at the user's request. No validation process is intentionally left
+running. No VM source was changed during recovery validation. Recovered source
+ends at 02ecb55; e9247c0 and 4940387 record completed recovery checks.
+
+Fourteen fresh full-stock Octane groups completed successfully. RegExp was
+interrupted after about three minutes and **has no accepted result**. This is
+not a full fifteen-group pass. Scores are overall group scores (including
+latency components where applicable):
+
+| Group | Score | Wall seconds | Peak RSS KiB |
+| --- | ---: | ---: | ---: |
+| Richards | 87.7 | 3.43 | 23552 |
+| DeltaBlue | 93.1 | 4.56 | 58880 |
+| Crypto | 167 | 27.78 | 38016 |
+| RayTrace | 213 | 12.98 | 58880 |
+| EarleyBoyer | 411 | 30.30 | 58880 |
+| Splay | 617 | 4.21 | 383104 |
+| NavierStokes | 234 | 11.74 | 27392 |
+| PdfJS | 910 | 19.84 | 103416 |
+| Mandreel | 314 | 129.68 | 448008 |
+| Gameboy | 819 | 16.81 | 75520 |
+| CodeLoad | 93.5 | 32.00 | 59008 |
+| Box2D | 380 | 15.20 | 58880 |
+| zlib | 523 | 292.61 | 60288 |
+| Typescript | 1299 | 109.71 | 327260 |
+
+These post-reboot measurements are not adjacent source-change controls against
+the earlier report. In particular, Typescript's peak is higher and early scores
+are consistently lower. Do not declare those differences either a confirmed
+source regression or harmless environmental noise without controls.
+
+### Resume order
+
+1. Check native i386 execution with the existing js_min binary and correct
+   LD_LIBRARY_PATH. Do not rebuild js_min or use emulation if it stops working.
+2. Finish only the incomplete stock RegExp group first; preserve its terminated
+   log separately. The other fourteen groups, core/debug/application/program
+   gates, and recovered complete ECMA/Test262 runs need not be repeated just
+   because the machine rebooted, provided source/image identity still holds.
+3. Run fresh retained-image Richards, DeltaBlue, Crypto and Mandreel controls.
+   The verified contract-165 control image is artifacts/control165.snap, hash
+   `47bf8dea8ae8c5fa08208ff2fa62d8fe7da8e9a6f50633b21f722e373b533d52`.
+   **None of these queued controls started before this pause.** Add a focused
+   Typescript control if its higher memory remains material.
+4. Complete adjacent old/new Node and js_min source-build controls. A source
+   control from commit a63c226 was mechanically exported to the ignored
+   artifacts/control165-src directory; it is not a second development checkout
+   and contains no edits. No control build started. Verify its generated image
+   against control165.snap. Compare new builds against the recovered candidate
+   hash above. Existing completed genuine self-build identity remains recorded.
+5. Resolve any reproduced regression, then update the acceptance summary and
+   commit. Keep heavy runs serial. No fresh Windows/cscript/mishmashvm results
+   are claimed by this batch.
+
+Candidate receipts use artifacts/recovery166-*; completed pre-crash corpus logs
+are preserved under artifacts/recovered-bak12. Images and logs remain ignored,
+not checked into Git. The candidate packaging input recovery166.snap is absent;
+the comparison copy is recovery166-retained.snap. The executable is
+artifacts/recovery166.exe. Native contract remains 165; file format remains 2.
