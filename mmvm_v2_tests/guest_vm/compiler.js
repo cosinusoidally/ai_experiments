@@ -108,10 +108,11 @@
     };
     Compiler.prototype.allocatePersistentRegister = Compiler.prototype.allocate;
 
-    /* A statement owns only the temporaries allocated after its entry mark.
-     * Nested statements may recycle their scratch slots, but never a parent's
-     * loop/handler/switch or pending-completion state. Named bindings and
-     * preloaded constants always receive persistent, non-reused slots. */
+    /* A root statement owns the bounded compiler's scratch allocation scope.
+     * Keep nested definitions distinct until the CFG packer sees them: early
+     * recycling creates multi-definition registers that it must pin, which
+     * can enlarge final frames and retain otherwise-dead object references.
+     * Bindings and preloaded constants always have persistent private slots. */
     Compiler.prototype.allocateReusable = function () {
         if (!this.temporaryScopeActive) return this.allocatePersistentRegister();
         var register = this.freeTemporaryRegisters.length ?
@@ -125,8 +126,10 @@
         var previousActive = this.temporaryScopeActive;
         this.temporaryScopeActive = true;
         this.scopedStatementBody(statement);
-        while (this.statementTemporaries.length > mark) {
-            this.freeTemporaryRegisters.push(this.statementTemporaries.pop());
+        if (!previousActive) {
+            while (this.statementTemporaries.length > mark) {
+                this.freeTemporaryRegisters.push(this.statementTemporaries.pop());
+            }
         }
         this.temporaryScopeActive = previousActive;
     };

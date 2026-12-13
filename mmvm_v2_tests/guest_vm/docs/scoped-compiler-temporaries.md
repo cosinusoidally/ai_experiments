@@ -14,13 +14,13 @@ bytecode-call setup. Frame entry copies the program's register template, so
 unnecessarily reserved scratch slots cost both memory and initialization.
 This is not evidence that all dictionary time is spent copying registers.
 
-## Ownership model
+## Rejected nested-recycling experiment
 
 The execution compiler already reuses statement temporaries, but previously
 released them only after a root statement. An entire block, loop or try
 statement therefore retained the temporary slots of all its child statements.
 
-Each recursive statement now records a mark in the compiler's existing
+The initial experiment made each recursive statement record a mark in the compiler's existing
 temporary stack. It may allocate/reuse scratch registers above that mark.
 After emitting the statement it returns only those slots to the free stack.
 Parent-owned slots remain reserved until the parent finishes. Thus a loop's
@@ -38,7 +38,7 @@ native instruction, host callback or new guest-heap record is introduced.
 The later conservative register packer remains responsible for its existing
 single-definition, basic-block-local transformations.
 
-## Initial evidence
+## Initial experimental evidence
 
 Compiling the unchanged dictionary support file with old and new compilers:
 
@@ -67,3 +67,28 @@ cross-host and genuine self-build identity/performance, bounded application
 and program matrices, and stock benchmarks. Do not replace current results
 with older contract-165 evidence. Retain failed experiments and memory/time
 caveats. Generated images, logs and profiling sidecars stay in artifacts.
+
+## Root-scope refinement, 13 December 2026
+
+Fresh paired controls reproduce a Typescript RSS increase with aggressive
+nested recycling: **326848 KiB** versus retained **308328 KiB** (score
+1504 versus 1472). Small raw compiler counts did not predict final allocation
+behaviour. For Richards, the experimental compiler emits the same instruction
+and MOVE counts but uses **400** register slots across 39 programs versus
+retained **388**. Early reuse creates multi-definition virtual registers that
+the conservative packer must pin; those slots cannot participate in its
+single-definition lifetime proof and may retain references until frame exit.
+
+The scope-management helper is retained, but only the root owner releases
+scratch slots. Nested statements keep their definitions distinct for packing.
+No benchmark-specific branch, extra compiler option, skipped analysis or GC
+threshold change is introduced. Persistent bindings/constants remain private.
+The separate distinct-definition embedding policy is unchanged.
+
+This refinement reproduces **every Richards instruction word and frame
+dimension** of the retained compiler (39 programs, 388 registers). Its
+Typescript result is **1472 / 96.98 s / 308808 KiB**, close to retained
+**1472 / 97.24 s / 308328 KiB**, rather than the experimental extra 18 MiB.
+The Node core suite passes. Full corrected-checkpoint gates remain pending;
+earlier whole-suite results apply to the nested-recycling experiment, not
+automatically to the refinement.

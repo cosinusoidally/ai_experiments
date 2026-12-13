@@ -34,11 +34,13 @@ order and lowers structured exception/finally behavior into executable
 control flow. Register-backed locals avoid unnecessary environment traffic;
 dynamic scope and closures use explicit lexical environments.
 
-The execution compiler's statement temporary stack uses nested ownership
-marks: each child releases only its own scratch slots, while enclosing loop,
-switch, handler and completion state stays reserved. Persistent bindings and
-constants are not released by a statement. Ordinary and eval-completion
-compilation share this allocator. See the
+The bounded execution compiler releases temporary slots at root-statement
+boundaries. Nested statements keep distinct definitions until the CFG packer
+has analyzed them; recycling earlier can turn otherwise-packable temporaries
+into pinned multi-definition registers and retain more object references.
+Persistent bindings/constants and enclosing loop/handler/completion state
+remain reserved. Ordinary and eval-completion compilation share the same
+scope-management helper. See the
 [scoped-temporary worklog](scoped-compiler-temporaries.md) for the ownership
 rules, measurements and validation status.
 

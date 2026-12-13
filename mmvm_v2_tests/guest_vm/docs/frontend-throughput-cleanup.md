@@ -18,8 +18,10 @@ regression gates, including build performance, are required before acceptance.
 
 The initial dictionary sample still shows frame entry/call setup as material
 costs. [Scoped statement ownership](scoped-compiler-temporaries.md) reduces
-scratch slots for the bounded bootstrap compiler. The embedding's distinct-
-definition policy remains unchanged because it packs that workload better.
+raw scratch slots in an initial bounded-bootstrap experiment, but later paired
+controls show higher final-frame/retention costs on other programs. The current
+root-scope refinement rejects aggressive nested recycling. The embedding's
+distinct-definition policy remains unchanged because it packs that workload better.
 
 The large-switch test `ecma_3/Statements/regress-444979.js` contains a generated
 case with 64000 update statements. Inner-engine CPU sampling misses most of
@@ -213,3 +215,36 @@ are preserved under artifacts/recovered-bak12. Images and logs remain ignored,
 not checked into Git. The candidate packaging input recovery166.snap is absent;
 the comparison copy is recovery166-retained.snap. The executable is
 artifacts/recovery166.exe. Native contract remains 165; file format remains 2.
+
+## Resumed controls and memory refinement, 13 December 2026
+
+The previously interrupted RegExp stock group completes: **3.32 / 495.60 s /
+59008 KiB**. Together with the fourteen completed groups above, that completes
+all fifteen stock groups for the c2325743 image, not yet for the refinement.
+
+Fresh same-session stock pairs (retained / nested-recycling candidate):
+
+| Group | Score | Wall seconds | Peak RSS KiB |
+| --- | --- | --- | --- |
+| Richards | 99.3 / 98.0 | 3.34 / 3.29 | 23808 / 23296 |
+| DeltaBlue | 104 / 104 | 3.39 / 3.40 | 54528 / 53632 |
+| Crypto | 186 / 184 | 25.05 / 25.13 | 39552 / 37760 |
+| Mandreel | 344 / 347 | 120.89 / 117.21 | 492856 / 447852 |
+| Typescript | 1472 / 1504 | 97.24 / 94.81 | 308328 / 326848 |
+
+These do not reproduce the earlier broad throughput drop, but **do reproduce
+the Typescript memory concern**. It is not dismissed as environmental noise.
+Adjacent source builds all reproduce their expected image hashes. Retained
+Node **5.89 s / 328660 KiB**, candidate **5.61 s / 314580 KiB**; retained
+js_min **99.32 s / 396784 KiB**, candidate **97.40 s / 301512 KiB**. These
+are measurements of the experimental nested-recycling compiler, not promised
+memory/time results for the root-scope refinement.
+
+The [root-scope refinement](scoped-compiler-temporaries.md#root-scope-refinement-13-december-2026)
+restores Typescript to **1472 / 96.98 s / 308808 KiB** while preserving the
+declaration/emission/parser cleanup. It also reproduces retained Richards
+bytecode and frame dimensions exactly. This identifies a real trade-off in the
+initial scratch-reuse experiment; fewer raw virtual slots was not a sufficient
+acceptance criterion. Corrected image hash:
+`d07be2d5d36900177aea1fdc995ffce3e2043567507b7c4a64a3ed33d5e8a86d`.
+Its Node core suite passes; full corrected-checkpoint validation is pending.

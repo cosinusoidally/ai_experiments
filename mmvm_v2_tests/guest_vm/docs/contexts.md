@@ -149,6 +149,14 @@ implementation code and the runtime heap. Execution would select that realm's
 intrinsics, and functions would retain their originating environment. That
 is a possible correction, **not an implemented JSRealm API**.
 
+A concrete pre-existing limit also affects self-hosted eval: replacing
+`Array.prototype.sort` with a throwing function and then evaluating `"1 + 2"`
+reaches that replacement, rather than returning 3. This was observed with both
+the retained contract-165 image and the root-scope compiler candidate on
+13 December 2026. Private frontend code must not be assumed insulated from
+public intrinsic mutation. The current corpus pass counts do not cover that
+case and are not a claim of complete ES5.1 compliance.
+
 Sources: [JSRuntime/JSContext](../vm.js),
 [context recovery and property cloning](../runtime.js),
 [context/function GC edges](../heap_records.js).
