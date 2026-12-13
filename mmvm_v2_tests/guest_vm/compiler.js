@@ -1814,57 +1814,67 @@
      * under the live object environment, as before. Eval can carry this small
      * summary into lowering instead of scanning its entire tree again. */
     function collectDeclarations(statements, variables, functions) {
-        var seen = {};
-        function add(name) {
-            var key = "$" + name;
-            if (!seen[key]) {
-                seen[key] = true;
-                variables.push(name);
-            }
+        var state = {variables: variables, functions: functions,
+            seen: variables ? {} : null};
+        collectDeclarationList(statements, state, !!functions);
+    }
+
+    /* Reentrant traversal state belongs to the invocation, not a closure
+     * factory. Tiny evals must not allocate three helper functions and their
+     * prototypes merely to discover that they declare nothing. */
+    function addDeclarationName(state, name) {
+        var key = "$" + name;
+        if (!state.seen[key]) {
+            state.seen[key] = true;
+            state.variables.push(name);
         }
-        function visitList(list, includeFunctions) {
-            var index = 0;
-            while (index < list.length) visit(list[index++], includeFunctions);
+    }
+
+    function collectDeclarationList(list, state, includeFunctions) {
+        var index = 0;
+        while (index < list.length) {
+            collectDeclarationStatement(list[index++], state, includeFunctions);
         }
-        function visit(statement, includeFunctions) {
-            if (!statement) return;
-            var type = statement.type, index;
-            if (type === "VariableStatement") {
-                if (variables) {
-                    index = 0;
-                    while (index < statement.declarations.length) {
-                        add(statement.declarations[index++].name);
-                    }
-                }
-            } else if (type === "FunctionDeclaration") {
-                if (variables) add(statement.name);
-                if (includeFunctions) functions.push(statement);
-            } else if (type === "LabeledStatement") {
-                visit(statement.body, includeFunctions);
-            } else if (type === "WithStatement") {
-                if (variables) visit(statement.body, false);
-            } else if (type === "BlockStatement") {
-                visitList(statement.body, includeFunctions);
-            } else if (type === "IfStatement") {
-                visit(statement.consequent, includeFunctions);
-                visit(statement.alternate, includeFunctions);
-            } else if (type === "WhileStatement" || type === "DoWhileStatement") {
-                visit(statement.body, includeFunctions);
-            } else if (type === "ForStatement" || type === "ForInStatement") {
-                visit(type === "ForStatement" ? statement.initial : statement.left, false);
-                visit(statement.body, includeFunctions);
-            } else if (type === "TryStatement") {
-                visit(statement.block, includeFunctions);
-                visit(statement.handler, includeFunctions);
-                visit(statement.finalizer, includeFunctions);
-            } else if (type === "SwitchStatement") {
+    }
+
+    function collectDeclarationStatement(statement, state, includeFunctions) {
+        if (!statement) return;
+        var type = statement.type, index;
+        if (type === "VariableStatement") {
+            if (state.variables) {
                 index = 0;
-                while (index < statement.cases.length) {
-                    visitList(statement.cases[index++].consequent, includeFunctions);
+                while (index < statement.declarations.length) {
+                    addDeclarationName(state, statement.declarations[index++].name);
                 }
             }
+        } else if (type === "FunctionDeclaration") {
+            if (state.variables) addDeclarationName(state, statement.name);
+            if (includeFunctions) state.functions.push(statement);
+        } else if (type === "LabeledStatement") {
+            collectDeclarationStatement(statement.body, state, includeFunctions);
+        } else if (type === "WithStatement") {
+            if (state.variables) collectDeclarationStatement(statement.body, state, false);
+        } else if (type === "BlockStatement") {
+            collectDeclarationList(statement.body, state, includeFunctions);
+        } else if (type === "IfStatement") {
+            collectDeclarationStatement(statement.consequent, state, includeFunctions);
+            collectDeclarationStatement(statement.alternate, state, includeFunctions);
+        } else if (type === "WhileStatement" || type === "DoWhileStatement") {
+            collectDeclarationStatement(statement.body, state, includeFunctions);
+        } else if (type === "ForStatement" || type === "ForInStatement") {
+            collectDeclarationStatement(type === "ForStatement" ? statement.initial : statement.left,
+                state, false);
+            collectDeclarationStatement(statement.body, state, includeFunctions);
+        } else if (type === "TryStatement") {
+            collectDeclarationStatement(statement.block, state, includeFunctions);
+            collectDeclarationStatement(statement.handler, state, includeFunctions);
+            collectDeclarationStatement(statement.finalizer, state, includeFunctions);
+        } else if (type === "SwitchStatement") {
+            index = 0;
+            while (index < statement.cases.length) {
+                collectDeclarationList(statement.cases[index++].consequent, state, includeFunctions);
+            }
         }
-        visitList(statements, !!functions);
     }
 
     Compiler.compileDirectEval = function (ast, options) {

@@ -332,3 +332,24 @@ host semantic callback. A function-only scan no longer creates a seen-name
 map. Validate the full Test262 run first before attributing an RSS improvement
 to this change or starting broader acceptance runs. Root-scope receipts remain
 valid evidence for d07be2d5, not automatic validation of this new experiment.
+
+#### 2026-12-13: shared traversal helpers, initial result
+
+The candidate now uses module-scope `addDeclarationName`,
+`collectDeclarationList`, and `collectDeclarationStatement`, with explicit
+per-invocation state. The Node core suite passes (15 guest tests / 324
+assertions plus its embedding and compiler fixtures). Its complete Test262
+run passes **3292/3292**, with no failures, timeouts or unrun tests, in
+**334.25 s / 230600 KiB**. Harness elapsed time is 333715.755 ms.
+
+This does **not** explain or remove the peak-memory increase: root-scope
+Test262 used 230800 KiB and the retained control used 214028 KiB. Retain this
+change as a reentrant, allocation-simplifying traversal, not a demonstrated
+RSS fix. Source traversal order, with-scope function filtering and declaration
+deduplication are unchanged. Full ECMA and self-build checks follow; the
+earlier root-scope broad gates must not be presented as this candidate's
+results.
+
+Node build: **5.94 s / 325384 KiB**. Candidate snapshot SHA-256:
+`d425eaa9b804622319a9c980baff03bf3e5c23270dfd3899a1b73918b4360494`.
+Native contract remains 165; no kernel instruction or layout change is made.
