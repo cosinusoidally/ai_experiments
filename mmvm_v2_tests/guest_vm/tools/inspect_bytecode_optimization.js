@@ -12,6 +12,8 @@
  * --execution uses the shared native-JSContext compiler policy, including
  * unique virtual temporaries before optimization. The default public policy
  * remains available for existing instruction-PC investigations.
+ * Add --reuse-temporaries to inspect the bounded bootstrap compiler policy
+ * instead, including when comparing --seeded images across a refactor.
  */
 (function (shellArguments) {
     var nodeHost = typeof module !== "undefined" && module.exports;
@@ -51,13 +53,16 @@
         report = print;
     }
     var detailed = false, traceErrors = false, executionPolicy = false, pagedPolicy = false;
+    var reuseTemporaries = false;
     var codeDigests = false;
     while (args[0] === "--functions" || args[0] === "--trace-errors" ||
-            args[0] === "--execution" || args[0] === "--paged" || args[0] === "--code-digests") {
+            args[0] === "--execution" || args[0] === "--paged" || args[0] === "--code-digests" ||
+            args[0] === "--reuse-temporaries") {
         if (args[0] === "--functions") detailed = true;
         else if (args[0] === "--execution") executionPolicy = true;
         else if (args[0] === "--paged") pagedPolicy = true;
         else if (args[0] === "--code-digests") codeDigests = true;
+        else if (args[0] === "--reuse-temporaries") reuseTemporaries = true;
         else traceErrors = true;
         args = args.slice(1);
     }
@@ -107,7 +112,10 @@
         args = args.slice(3);
     }
     if (args.length !== 1) throw new Error(
-        "expected [--seeded] [--execution] [--paged] [--functions] [--code-digests] [--trace-errors] [--instruction OPCODE PC] source-file");
+        "expected [--seeded] [--execution] [--reuse-temporaries] [--paged] [--functions] [--code-digests] [--trace-errors] [--instruction OPCODE PC] source-file");
+    if (reuseTemporaries && !executionPolicy) {
+        throw new Error("--reuse-temporaries requires --execution");
+    }
     var totals = {programs: 0, analyzed: 0, stateLimited: 0, workLimited: 0,
                   fused: 0, redundant: 0, conversions: 0,
                   registers: 0, registersBeforePacking: 0, handlerPrograms: 0,
@@ -177,7 +185,7 @@
     var ast = new Parser(source, args[0], executionPolicy ?
         {compactLiterals: true, shareIdentifiers: true} : undefined).parseProgram();
     var compilerOptions = executionPolicy ?
-        Compiler.executionOptions({reuseStatementTemps: false, finishFunction: inspect}) :
+        Compiler.executionOptions({reuseStatementTemps: reuseTemporaries, finishFunction: inspect}) :
         {consumeAst: true, finishFunction: inspect};
     if (pagedPolicy) {
         compilerOptions.pagedTables = true;

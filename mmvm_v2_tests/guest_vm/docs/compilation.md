@@ -39,8 +39,13 @@ boundaries. Nested statements keep distinct definitions until the CFG packer
 has analyzed them; recycling earlier can turn otherwise-packable temporaries
 into pinned multi-definition registers and retain more object references.
 Persistent bindings/constants and enclosing loop/handler/completion state
-remain reserved. Ordinary and eval-completion compilation share the same
-scope-management helper. See the
+remain reserved. The root statement list owns activation/release directly;
+recursive statement lowering has no scratch-scope wrapper. A single pool of
+register numbers and cursor replaces the allocated/free scratch stacks,
+preserving their reuse order without moving entries on root completion.
+Ordinary and eval-completion compilation share that root owner. See the
+[scratch-ownership cleanup](compiler-scratch-ownership.md) for the current
+implementation and acceptance scope, and the
 [scoped-temporary worklog](scoped-compiler-temporaries.md) for the ownership
 rules, measurements and validation status.
 

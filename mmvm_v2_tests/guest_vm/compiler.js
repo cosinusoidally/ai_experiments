@@ -33,9 +33,10 @@
         if (this.reuseStatementTemps && this.captureHints) {
             throw new Error("temporary reuse requires hint capture to be disabled");
         }
-        this.temporaryScopeActive = false;
-        this.statementTemporaries = this.reuseStatementTemps ? [] : null;
-        this.freeTemporaryRegisters = this.reuseStatementTemps ? [] : null;
+        this.temporaryRegisters = this.reuseStatementTemps ? [] : null;
+        /* A negative cursor means persistent allocation (outside a root).
+         * Otherwise the cursor counts scratch slots used by the current root. */
+        this.temporaryRegisterCursor = -1;
         if (this.reuseStatementTemps) this.allocate = this.allocateReusable;
         this.wordArena = this.packedWords && options && options.wordArena || null;
         this.code = new op.WordBuffer(this.packedWords, this.wordArena);
@@ -110,11 +111,14 @@
      * can enlarge final frames and retain otherwise-dead object references.
      * Bindings and preloaded constants always have persistent private slots. */
     Compiler.prototype.allocateReusable = function () {
-        if (!this.temporaryScopeActive) return this.allocatePersistentRegister();
-        var register = this.freeTemporaryRegisters.length ?
-            this.freeTemporaryRegisters.pop() : this.allocatePersistentRegister();
-        this.statementTemporaries.push(register);
-        return register;
+        var cursor = this.temporaryRegisterCursor;
+        if (cursor < 0) return this.allocatePersistentRegister();
+        var registers = this.temporaryRegisters;
+        if (cursor === registers.length) {
+            registers.push(this.allocatePersistentRegister());
+        }
+        this.temporaryRegisterCursor = cursor + 1;
+        return registers[cursor];
     };
 
     Compiler.prototype.allocateBlock = function (count) {
@@ -256,14 +260,9 @@
              * shares the root scope; it neither enters another allocation
              * scope nor releases registers that the enclosing statement uses.
              * A nested function has its own Compiler and scratch lists. */
-            if (this.reuseStatementTemps) this.temporaryScopeActive = true;
+            if (this.reuseStatementTemps) this.temporaryRegisterCursor = 0;
             this.compileStatement(statement);
-            if (this.reuseStatementTemps) {
-                this.temporaryScopeActive = false;
-                while (this.statementTemporaries.length) {
-                    this.freeTemporaryRegisters.push(this.statementTemporaries.pop());
-                }
-            }
+            if (this.reuseStatementTemps) this.temporaryRegisterCursor = -1;
             /* All whole-body analyses precede lowering. Release completed
              * root statements only; nested finally bodies may be replayed
              * along multiple control-flow paths and must remain intact. */

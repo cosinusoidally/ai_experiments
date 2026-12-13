@@ -4,7 +4,9 @@
 
 This cleanup puts root-statement scratch-register lifetime under the compiler
 statement list that owns it. It removes a scope wrapper from every recursive
-statement compilation and two per-instance method assignments. It does not
+statement compilation and two per-instance method assignments, then replaces
+the allocated/free scratch stacks with one reusable register pool and cursor.
+It does not
 change the register allocator, object representation, language semantics,
 native kernel, GC policy or snapshot format.
 
@@ -25,6 +27,23 @@ its recursive calls still propagate completion values exactly as before.
 This preserves the successful root-only policy, rather than returning to
 early recycling of nested definitions. A failed compilation is discarded;
 there is no new recovery/reuse contract for a half-compiled Compiler instance.
+
+## Register pool
+
+`temporaryRegisters` retains register numbers in allocation order, not guest
+values or AST nodes. A negative `temporaryRegisterCursor` selects persistent
+allocation. The root owner sets the cursor to zero before lowering and back
+to negative afterwards. Scratch allocation returns the next existing pool
+entry, appending one newly allocated register only when the pool is exhausted.
+Releasing a root is constant-time; it does not move entries between arrays.
+
+The old free stack returned registers in their original allocation order:
+root completion reversed the allocated list onto a LIFO free list. If a root
+used only part of that list, releasing it reconstructed the same order. The
+pool cursor encodes that same sequence directly. Persistent allocations can
+interleave without entering the pool; block allocation is likewise unchanged.
+Thus reuse order, register identities and final frame dimensions must match,
+not merely produce equivalent output on a small program.
 
 ## Acceptance plan
 
@@ -64,3 +83,12 @@ this candidate automatically. No speedup or memory reduction is assumed.
 - Public versus consuming compiler comparison with temporary reuse: demos
   1--8 and compiler.js agree.
 - Full ECMA and candidate source build started. Remaining gates pending.
+
+The owner-only intermediate passes full ECMA with all 1333 exact baseline
+statuses unchanged: 1102 pass / 227 fail (19 timeouts) / four configured skips /
+zero unrun, 495.57 s / 266548 KiB. This is not a memory improvement over the
+preceding shared-walker run (503.30 s / 250196 KiB). Its genuine self-build
+also reproduces its Node image. Its queued Test262 run was deliberately
+terminated at startup when the pool refinement was selected; it is not a
+completed suite or a failure/regression receipt. Final acceptance must use
+the pool-refinement image, not this intermediate image.
