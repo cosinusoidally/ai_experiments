@@ -2,6 +2,17 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### Root-scope refinement, 2026-12-13
+
+ac0df2d corrects the experimental nested-temporary policy after paired
+Typescript controls reproduced higher RSS. Its full ECMA run retains all
+1333 baseline statuses: **1102 pass / 227 fail (19 timeouts) / four configured
+skips / zero unrun**, no gained/lost passes or missing files. **485.22 s /
+250068 KiB**. Node parity is unchanged: **1068 common / 150 Node-only /
+34 guest-only passes**. Full Test262 passes **3292/3292** in **329.38 s /
+230800 KiB**. Corrected-image build/application/benchmark gates are still
+running; see [the frontend worklog](guest_vm/docs/frontend-throughput-cleanup.md).
+
 ### Frontend cleanup: completed corpus runs recovered, 2026-12-13
 
 The 02ecb55 compiler cleanup retains all 1333 baseline filename outcomes:

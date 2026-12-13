@@ -248,3 +248,20 @@ initial scratch-reuse experiment; fewer raw virtual slots was not a sufficient
 acceptance criterion. Corrected image hash:
 `d07be2d5d36900177aea1fdc995ffce3e2043567507b7c4a64a3ed33d5e8a86d`.
 Its Node core suite passes; full corrected-checkpoint validation is pending.
+
+### Corrected full-corpus checkpoint (ac0df2d)
+
+Full ECMA again retains all 1333 filename statuses: **1102 pass / 227 fail
+(19 timeouts) / four configured skips / zero unrun**, with no gains, losses
+or missing files. Wall **485.22 s**, harness 483202.668 ms, peak **250068 KiB**.
+Full Test262 passes **3292/3292**, zero failures/timeouts/unrun, in **329.38 s /
+230800 KiB**; harness 328808.159 ms, individual-test sum 307864.098 ms.
+The older contract-165 report's lower 214304-KiB peak is not reproduced here;
+a fresh retained-image suite control is queued to distinguish that difference
+from a source-change regression. The earlier 315.05-second experimental run
+is not relabelled as this corrected run.
+
+Genuine self-build completes in **85.48 s / 257008 KiB** and reproduces the
+corrected Node-built image byte for byte. Other corrected-image gates remain
+in progress; this is not yet a claim that the corrected image passed all
+fifteen stock benchmark groups.
