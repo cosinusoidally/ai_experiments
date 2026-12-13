@@ -32,6 +32,11 @@ sloppy null/undefined select the callee's global; boxing and construction
 remain in the allocating preparation route. The receiver selected during
 preparation is reused rather than decoding the callsite a second time.
 
+The current call-throughput investigation changes native argument instruction
+selection, not these interpreter entry semantics. Its proposed parameter-loop
+rewrite did not pass acceptance and was removed. See
+[measurements and rejected alternatives](call-entry-throughput.md).
+
 CallArgumentMode describes argument sources explicitly:
 
 - REGISTERS: a validated descriptor vector plus its actual register bank.
