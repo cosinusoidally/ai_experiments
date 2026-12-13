@@ -2,6 +2,17 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### Shared declaration traversal, 2026-12-13
+
+de7473b retains **all 1333 per-file baseline statuses**, verified against
+`function_arguments162_2026_12_11`: **1102 pass / 227 fail (19 timeouts) /
+four configured skips / zero unrun**. No gained or lost passes, missing files
+or changed failure statuses. **503.30 s / 250196 KiB**; harness elapsed
+502984.900 ms. Node parity remains **1068 common / 150 Node-only /
+34 guest-only passes**. Full imported Test262 passes **3292/3292**.
+This is a traversal simplification, not a demonstrated throughput or RSS
+improvement; see [measurements and remaining checks](guest_vm/docs/frontend-throughput-cleanup.md).
+
 ### Root-scope refinement, 2026-12-13
 
 ac0df2d corrects the experimental nested-temporary policy after paired
@@ -10,8 +21,11 @@ Typescript controls reproduced higher RSS. Its full ECMA run retains all
 skips / zero unrun**, no gained/lost passes or missing files. **485.22 s /
 250068 KiB**. Node parity is unchanged: **1068 common / 150 Node-only /
 34 guest-only passes**. Full Test262 passes **3292/3292** in **329.38 s /
-230800 KiB**. Corrected-image build/application/benchmark gates are still
-running; see [the frontend worklog](guest_vm/docs/frontend-throughput-cleanup.md).
+230800 KiB**. Corrected-image Node/js_min/self-build identity, both core host
+suites, debug identity, 22 application and 14 program outcomes, and all fifteen
+full-stock Octane groups subsequently passed. The frontend still has a
+reproduced Test262/self-build peak-memory increase against the retained
+control; see [the frontend worklog](guest_vm/docs/frontend-throughput-cleanup.md).
 
 ### Frontend cleanup: completed corpus runs recovered, 2026-12-13
 

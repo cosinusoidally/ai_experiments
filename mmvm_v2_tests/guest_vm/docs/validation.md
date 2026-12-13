@@ -1,5 +1,27 @@
 # Validation scope and current limitations
 
+## Frontend cleanup, 2026-12-13
+
+The root-scope refinement (ac0df2d, native contract still 165) preserves all
+1333 ECMA baseline filename statuses: **1102 pass / 227 fail (19 timeouts) /
+four configured skips / zero unrun**. There are no gained passes; Node parity
+remains 1068 common, 150 Node-only and 34 guest-only passes. Full imported
+Test262 passes **3292/3292**, zero failures/timeouts/unrun.
+
+Both core host suites, actual native fixtures, debug machine-code identity,
+22 application and 14 program outcomes, and all fifteen full-stock Octane
+groups pass. Executable application/program phases run with packaging inputs
+absent. Node, js_min and genuine self-build snapshots are byte-identical.
+No fresh Windows/cscript/mishmashvm validation is claimed.
+
+This is not a universal performance/memory acceptance: fresh controls
+reproduce roughly 16 MiB additional peak RSS in Test262 and guest-executed
+frontend work. Moving declaration helpers to module scope (de7473b) passes
+the Node core suite and full Test262 but does not remove that peak. Broader
+checks of that follow-up are in progress. Timings, exact image identities,
+Octane scores and remaining investigation are recorded in
+[the frontend worklog](frontend-throughput-cleanup.md).
+
 ## Conditional lowering, 2026-12-12
 
 Native contract 165 preserves every ECMA baseline filename status: **1102

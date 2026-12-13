@@ -353,3 +353,12 @@ results.
 Node build: **5.94 s / 325384 KiB**. Candidate snapshot SHA-256:
 `d425eaa9b804622319a9c980baff03bf3e5c23270dfd3899a1b73918b4360494`.
 Native contract remains 165; no kernel instruction or layout change is made.
+
+Full UTC ECMA subsequently preserves **all 1333 baseline filename statuses**:
+**1102 pass / 227 fail (19 timeouts) / four configured skips / zero unrun**.
+Comparison against `function_arguments162_2026_12_11` finds zero lost passes,
+gained passes, missing files or changed statuses. Runtime is **503.30 s /
+250196 KiB** (harness 502984.900 ms), versus root-scope 485.22 s / 250068 KiB.
+This single serial comparison is 3.7% slower; there is no demonstrated
+throughput gain and no budget/timeout adjustment to conceal the result.
+Node parity remains 1068 common / 150 Node-only / 34 guest-only passes.

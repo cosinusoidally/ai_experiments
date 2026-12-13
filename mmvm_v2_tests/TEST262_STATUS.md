@@ -1,5 +1,17 @@
 # Test262 status
 
+2026-12-13, shared declaration traversal (de7473b), native contract 165:
+
+- Full Linux executable: **3292/3292 pass**, zero failures/timeouts/unrun.
+  Manifest, harness and strict/sloppy policy are unchanged.
+- **334.25 seconds / 230600 KiB**; harness **333715.755 ms**, summed tests
+  **315706.890 ms**. Receipt: artifacts/stateless-test262.log.
+- Root-scope predecessor: **329.38 seconds / 230800 KiB**. Fresh retained
+  control: **346.94 seconds / 214028 KiB**. The shared traversal does not
+  eliminate the reproduced peak-memory increase; no RSS-fix claim is made.
+- These runs are serial. This is the whole imported 3292-test subset, not
+  a claim of complete ES5.1 coverage. See [the frontend worklog](guest_vm/docs/frontend-throughput-cleanup.md).
+
 2026-12-12, allocation-driven heap growth (d081a7f), native contract 163:
 
 - Full Linux executable: **3292/3292 pass**, zero failures/timeouts/unrun;

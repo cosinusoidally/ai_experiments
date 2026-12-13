@@ -48,6 +48,8 @@ Statement dispatch is grouped by token class. Instruction emission uses fixed
 operands and the shared opcode width table instead of materializing a variadic
 Arguments object for each instruction. One declaration walker supplies variable
 names and entry-time function declarations, with an explicit with-scope policy;
+its recursive helpers are module-scoped and receive per-invocation state,
+rather than allocating traversal closures on every compile;
 eval can pass its precomputed private summary into lowering. Basic-block layouts
 also provide ordered starts for sequential analysis cursors. See the
 [frontend throughput worklog](frontend-throughput-cleanup.md) for implementation
