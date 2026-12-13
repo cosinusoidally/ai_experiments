@@ -265,3 +265,70 @@ Genuine self-build completes in **85.48 s / 257008 KiB** and reproduces the
 corrected Node-built image byte for byte. Other corrected-image gates remain
 in progress; this is not yet a claim that the corrected image passed all
 fifteen stock benchmark groups.
+
+### Completed root-scope gates and remaining memory issue
+
+All root-scope (d07be2d5) Linux correctness gates complete successfully:
+both host core suites, actual i386 operand modes, optimized/-O0 debug code
+identity, structural GC, 22 application outcomes and 14 program outcomes
+through both launchers, and all fifteen full-stock Octane groups. Actual
+packaging inputs are absent during executable application phases. Native
+code is unchanged. No new ECMA pass is claimed.
+
+| Group | Score | Wall seconds | Peak RSS KiB |
+| --- | ---: | ---: | ---: |
+| Richards | 94.1 | 3.29 | 23680 |
+| DeltaBlue | 96.9 | 4.42 | 58880 |
+| Crypto | 175 | 26.54 | 38144 |
+| RayTrace | 220 | 12.60 | 58880 |
+| EarleyBoyer | 429 | 29.08 | 58880 |
+| Splay | 641 | 4.06 | 382976 |
+| NavierStokes | 242 | 11.34 | 27520 |
+| PdfJS | 941 | 18.98 | 103224 |
+| Mandreel | 323 | 125.65 | 509484 |
+| Gameboy | 844 | 16.48 | 75520 |
+| CodeLoad | 93.0 | 31.80 | 59008 |
+| Box2D | 386 | 15.01 | 59008 |
+| zlib | 541 | 283.10 | 60160 |
+| Typescript | 1346 | 105.77 | 308876 |
+| RegExp | 3.22 | 510.47 | 59008 |
+
+These stock scores are not simultaneous paired controls. Typescript's RSS
+fix persists, but this table does not imply universally reduced memory:
+Mandreel's full-run peak is higher than the earlier retained run. Its
+calibration/collection timing was not isolated by this comparison.
+
+Fresh retained-image Test262 passes 3292/3292 in **346.94 s / 214028 KiB**,
+versus corrected **329.38 s / 230800 KiB**. The corrected run is about 5.1%
+faster, but its additional **16772 KiB peak RSS is reproduced**, not dismissed
+as reboot noise. No universal no-memory-regression claim is made.
+
+Adjacent retained/new js_min source builds: **103.27 s / 396768 KiB** versus
+**104.65 s / 301312 KiB**, both reproducing their respective expected image
+hashes. This is about 1.3% more wall time with 24.1% less peak memory, not the
+larger apparent time regression from comparing unrelated runs. An old-seed
+runtime builds the same corrected source in **84.28 s / 239132 KiB** versus
+the corrected runtime's **85.48 s / 257008 KiB**. Both outputs match Node and
+js_min byte for byte. This confirms genuine rebuilding and isolates a second
+roughly 16-MiB peak increase in guest-executed frontend work.
+
+All five corrected images (Node, self-build, first js_min, repeated js_min,
+old-seed same-source build) share the d07be2d5 hash above; image size is
+**8300880 bytes**. No Windows/cscript/mishmashvm retest is claimed.
+
+### Stateless declaration-walker experiment
+
+The combined declaration traversal currently creates add/visit-list/visit
+closures on every invocation, even when it only needs function declarations.
+That introduces per-invocation function/prototype/environment allocations
+that the former function-only scan did not need. This is a concrete allocation
+source, **not yet proof that it explains the entire peak-RSS difference**.
+
+The next candidate moves traversal helpers to module scope and passes a fresh
+explicit state object (variable output, function output, seen-name map). State
+is per call, so recursion/reentrancy and with-scope flags remain independent;
+there is no global mutable accumulator, program cache, new compiler flag or
+host semantic callback. A function-only scan no longer creates a seen-name
+map. Validate the full Test262 run first before attributing an RSS improvement
+to this change or starting broader acceptance runs. Root-scope receipts remain
+valid evidence for d07be2d5, not automatic validation of this new experiment.
