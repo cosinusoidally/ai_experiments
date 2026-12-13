@@ -92,3 +92,26 @@ also reproduces its Node image. Its queued Test262 run was deliberately
 terminated at startup when the pool refinement was selected; it is not a
 completed suite or a failure/regression receipt. Final acceptance must use
 the pool-refinement image, not this intermediate image.
+
+## Pool refinement (45cd37b): initial measurements
+
+The final candidate passes Node core (15 guest programs / 324 assertions and
+the embedding/compiler fixtures), and public/consuming comparisons of demos
+1--8 plus compiler.js. The updated existing bytecode inspector can select
+the bounded policy with `--execution --reuse-temporaries`. Seeded old/new
+image comparisons on identical inputs agree on every reported code digest,
+word count and frame dimension: compiler.js has 71 programs / 2025 register
+slots; demo8.js has 141 programs / 4835 slots. These are compilation
+diagnostics, not benchmark execution or a byte-for-byte metadata proof.
+
+Node source build: **6.03 s / 317644 KiB**. Genuine self-build: **84.34 s /
+239560 KiB**, with byte-identical output to Node. Preceding shared-walker
+measurements were 5.94 s / 325384 KiB and 86.59 s / 256956 KiB respectively.
+The self-build peak is 17396 KiB lower (6.8%) with 2.6% less elapsed time in
+these serial observations; no universal throughput claim is made.
+
+Image length: **8301576 bytes**. SHA-256:
+`6a81f20476679e374d9fcca36f3f4cf8dcdfc222b16c8ecc600242dcb221b037`.
+Native contract remains 165. Final-image corpus, Octane, cscript and
+mishmashvm gates are still pending; the intermediate ECMA receipt is not a
+substitute for them.
