@@ -36,11 +36,7 @@
         this.temporaryScopeActive = false;
         this.statementTemporaries = this.reuseStatementTemps ? [] : null;
         this.freeTemporaryRegisters = this.reuseStatementTemps ? [] : null;
-        if (this.reuseStatementTemps) {
-            this.allocate = this.allocateReusable;
-            this.compileStatement = this.compileScopedStatement;
-            this.scopedStatementBody = this.compileOrdinaryStatement;
-        }
+        if (this.reuseStatementTemps) this.allocate = this.allocateReusable;
         this.wordArena = this.packedWords && options && options.wordArena || null;
         this.code = new op.WordBuffer(this.packedWords, this.wordArena);
         this.constants = this.pagedTables ? new op.PagedTable() : [];
@@ -119,19 +115,6 @@
             this.freeTemporaryRegisters.pop() : this.allocatePersistentRegister();
         this.statementTemporaries.push(register);
         return register;
-    };
-
-    Compiler.prototype.compileScopedStatement = function (statement) {
-        var mark = this.statementTemporaries.length;
-        var previousActive = this.temporaryScopeActive;
-        this.temporaryScopeActive = true;
-        this.scopedStatementBody(statement);
-        if (!previousActive) {
-            while (this.statementTemporaries.length > mark) {
-                this.freeTemporaryRegisters.push(this.statementTemporaries.pop());
-            }
-        }
-        this.temporaryScopeActive = previousActive;
     };
 
     Compiler.prototype.allocateBlock = function (count) {
@@ -255,9 +238,7 @@
         var index = 0;
         if (preserveCompletionValue) {
             this.completionRegister = this.allocate();
-            if (this.reuseStatementTemps) {
-                this.scopedStatementBody = this.compileStatementWithCompletion;
-            } else this.compileStatement = this.compileStatementWithCompletion;
+            this.compileStatement = this.compileStatementWithCompletion;
             /* A leading expression assigns a non-empty completion on every
              * normal path; if it throws, no completion is returned. Do not
              * first materialize an undefined constant/register which that
@@ -271,7 +252,18 @@
         }
         while (index < program.body.length) {
             var statement = program.body[index];
+            /* This list owns scratch lifetime. Recursive statement lowering
+             * shares the root scope; it neither enters another allocation
+             * scope nor releases registers that the enclosing statement uses.
+             * A nested function has its own Compiler and scratch lists. */
+            if (this.reuseStatementTemps) this.temporaryScopeActive = true;
             this.compileStatement(statement);
+            if (this.reuseStatementTemps) {
+                this.temporaryScopeActive = false;
+                while (this.statementTemporaries.length) {
+                    this.freeTemporaryRegisters.push(this.statementTemporaries.pop());
+                }
+            }
             /* All whole-body analyses precede lowering. Release completed
              * root statements only; nested finally bodies may be replayed
              * along multiple control-flow paths and must remain intact. */
