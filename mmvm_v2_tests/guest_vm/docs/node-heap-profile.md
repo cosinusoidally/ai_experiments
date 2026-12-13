@@ -3,6 +3,10 @@
 Measured 12 December 2026, Node v24.14.1, contract 163. This is an investigation,
 not a VM policy change. See [ordinary build RSS measurements](node-build-memory.md).
 
+These diagnostic allocations/peaks belong to that dated, instrumented source
+build. They are not new measurements of 45cd37b; current uninstrumented host
+peaks and measurement limits are in [build memory](self-hosting.md#build-memory-and-resource-limits).
+
 ## Live storage after preparation
 
 The built-in V8 heap snapshot was taken after standalone preparation, before

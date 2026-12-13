@@ -1,5 +1,11 @@
 # Exact allocation/growth decisions: Typescript, 2026-12-12
 
+This is the dated diagnostic trace that motivated
+[allocation-driven heap growth](allocation-driven-heap-growth.md). Statements
+that no production fix was applied refer to this investigation, not the
+current source. Later acceptance and resource measurements are in
+[validation](validation.md) and [the scratch-pool report](compiler-scratch-ownership.md).
+
 ## Scope
 
 This completes diagnosis only. No allocator, GC, array policy, native contract

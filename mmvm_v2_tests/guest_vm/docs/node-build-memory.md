@@ -1,5 +1,12 @@
 # Node snapshot-build memory measurements, 2026-12-12
 
+Historical controlled comparison: "current" below means d081a7f/contract 163,
+not the latest checkout. It remains evidence about V8 working-set variation,
+not a new default flag or an explanation of every later peak. Latest ordinary
+Node build: **6.03 s / 317644 KiB**. See
+[current four-host memory](self-hosting.md#build-memory-and-resource-limits)
+and [accepted receipts](compiler-scratch-ownership.md).
+
 ## Findings
 
 The previously reported 319216 -> 328532 KiB Node build peak was one run of

@@ -1,5 +1,12 @@
 # ECMA parity triage after the JSON fixes
 
+This is the historical contract-157 triage, not the current outstanding-test
+list. Subsequent Function.arguments work reduced Node-only gaps from 158 to
+150; those compatibility cases are implemented. Use
+[current filename parity and limits](validation.md) and
+[the result matrix](../../ECMA_TEST_RESULTS.tsv). Date/Unicode remain deferred;
+do not infer 158 current gaps or seven still-missing arguments cases below.
+
 ## Baseline and scope, 2026-12-11
 
 The accepted implementation is bcfc9fc (native contract 157). The full result

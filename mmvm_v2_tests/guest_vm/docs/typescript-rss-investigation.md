@@ -1,5 +1,14 @@
 # Typescript RSS increase: diagnosis, 2026-12-12
 
+Historical diagnosis of contracts 153/162, not the current memory baseline.
+This investigation deliberately applied no production fix. The subsequent
+[allocation-driven growth change](allocation-driven-heap-growth.md) retains
+1.5x array growth while changing post-GC headroom requests. The latest full
+stock Typescript run is **1343 / 292448 KiB**; see
+[current accepted measurements](compiler-scratch-ownership.md#full-stock-octane).
+Keep the causal counterfactuals below, but do not quote their 522-MiB peak as
+the present implementation's measured peak.
+
 ## Finding — no fix applied
 
 The increase from approximately 374 MiB to 522 MiB peak RSS is triggered by

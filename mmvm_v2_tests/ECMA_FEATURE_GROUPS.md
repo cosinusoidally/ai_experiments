@@ -1,5 +1,14 @@
 # ECMA parity work by feature family
 
+This is a chronological feature-work log, not the latest pass/fail summary.
+Current accepted results are **1102 pass / 227 fail (19 timeouts) / four
+configured skips / zero unrun**, with 150 specific Node-passing gaps and no
+new language passes from the scratch-pool cleanup. Use
+[ECMA_TESTS_STATUS.md](ECMA_TESTS_STATUS.md) and
+[the exact filename matrix](ECMA_TEST_RESULTS.tsv) for current parity;
+[validation scope](guest_vm/docs/validation.md) records completed regression
+gates. Earlier batches below retain their own pass counts and pending notes.
+
 ## Batch 2: arrays and number conversion, 2026-11-23
 
 The number checkpoint (contract 120) passes all 17 selected files, including

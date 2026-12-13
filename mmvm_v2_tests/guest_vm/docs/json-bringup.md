@@ -1,5 +1,11 @@
 # JSON correctness and large-input work
 
+Feature history and acceptance for bcfc9fc/contract 157. The implementation
+description remains relevant, but the corpus totals, RSS and build hashes
+below describe that checkpoint. Current full corpus/resource/platform status
+is in [validation.md](validation.md); the later scratch-pool cleanup does not
+add JSON or Date features.
+
 ## Scope (2026-12-11)
 
 Fix the unchanged ECMA JSON corpus in the standalone guest VM. Do not change
@@ -8,7 +14,7 @@ Date support is in scope only where serialization requires it. The existing
 Date case in `ecma_5/JSON/stringify.js` passes without a Date implementation
 change.
 
-## Current accepted results (bcfc9fc, native contract 157)
+## Accepted JSON checkpoint results (bcfc9fc, native contract 157)
 
 - Final complete UTC ECMA: **1094 pass / 235 fail (19 timeouts) / four
   existing skips / zero unrun**, 1333 selected / 1329 executed. Exactly two

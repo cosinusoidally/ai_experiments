@@ -1,15 +1,17 @@
 # MMVM v2 JavaScript integration tests
 
-This directory contains the JavaScript examples, compatibility layer, and
-framebuffer benchmark developed against `mmvm_v2`. The interpreter and its C
-sources remain in the separate `mmvm_v2` repository.
+This directory contains the JavaScript examples, compatibility layer,
+framebuffer demos and self-hosting guest VM developed against `mmvm_v2`.
+The original js_min shell and its C sources remain in the separate `mmvm_v2`
+repository; the guest VM implementation lives here in `guest_vm/`.
 
 The existing JavaScript-only Node compatibility implementation is described in
-`NODE_COMPAT_PLAN.md`. `GUEST_VM_PLAN.md` describes the interpreter-first guest
-JavaScript VM and later optional kernel AOT work. The implemented bootstrap now
-lives in `guest_vm/`; its `README.md` links to the maintainer design and embedder
-guide. It includes a regexp-free tokenizer, parser/compiler/verifier, register
-bytecode interpreter, explicit guest roots and collection, and guest Buffer
+`NODE_COMPAT_PLAN.md`. `GUEST_VM_PLAN.md` records the original interpreter-first
+direction; kernel AOT and standalone self-hosting are now implemented. Start
+with [the current VM documentation](guest_vm/docs/README.md), not an old plan
+or bootstrap API description. It includes a regexp-free tokenizer,
+parser/compiler/verifier, register-bytecode interpreter, explicit guest roots
+and collection, and guest Buffer
 views backed by native memory under `js_min.exe`.
 
 The [historical ECMAScript coverage runners](ECMA_TESTS.md) run the external
@@ -17,11 +19,13 @@ ES1--ES5.1-era `ecma*` tests either in the standalone guest VM or directly in
 Node. Their [bring-up status](ECMA_TESTS_STATUS.md) records pass/fail totals
 and distinguishes standard coverage from SpiderMonkey-specific assumptions.
 
-The [2026-11-04 validation checkpoint](VALIDATION_STATUS.md) records fresh
-project/GC/snapshot checks, ECMA filename parity, Test262, live demos and
-known outstanding failures. The [current Octane comparison](OCTANE_COMPARISON_2026-11-04.md)
-records stock standalone scores, predecessor comparisons and the direct
-Node `--jitless` reference; older dated reports are historical checkpoints.
+The [current validation summary](guest_vm/docs/validation.md) identifies
+completed corpus, GC, demo, build-identity and cross-platform checks.
+The [latest full Octane scores and resource measurements](guest_vm/docs/compiler-scratch-ownership.md)
+include all fifteen stock groups, cscript construction and clean Linux/Wine
+mishmashvm bootstraps. The [2026-11-04 report](OCTANE_COMPARISON_2026-11-04.md)
+retains an older Node `--jitless` comparison; it is not a fresh reference for
+the current VM. Dated reports preserve their own scope and known failures.
 
 ## Required checkout layout
 
@@ -245,10 +249,14 @@ same sources/options. No application filename is needed to generate one.
 `guest_runner.js --vm-max-heap-mib N` exposes the runtime's maximum growable
 heap size (integer MiB, 64 through 1024). It does not eagerly allocate that
 much resident memory or change the 64 MiB initial heap. The default maximum
-remains 512 MiB. Pass the option when constructing a snapshot to configure
-that image's maximum; an already built standalone image retains its own
-reservation. This is useful for diagnosing large compilations, not a cache
-or an application-specific snapshot option.
+remains 512 MiB. The option can configure a build and can also be passed before
+the application to an existing standalone launcher; bootstrap selects the
+live reservation before allocating its heap. It does not mutate the image or
+set an RSS cap. For example, `./artifacts/js_runner.exe artifacts/snap
+--vm-max-heap-mib 1024 hello.js`. This is a resource option, not a cache or
+application-specific snapshot policy. Default builds suffice for the verified
+mishmashvm bootstrap. The discussed 16-MiB total-RSS build is parked and has
+no implemented mode; see [build memory](guest_vm/docs/self-hosting.md#build-memory-and-resource-limits).
 
 The resulting image can load arbitrary guest source through its libc-backed
 filesystem layer, tokenize, parse, compile, and execute it without
@@ -285,15 +293,14 @@ program run after snapshot creation still receives the real current
 environment, while a program launched from the standalone image creates
 `process.env` from libc at launch time.
 
-The same image also runs the unchanged X11 demos 1 through 7; the guest runtime
-owns their RegExp execution, Number formatting, Buffer construction, parsing,
-property semantics, Array construction/capacity growth, `unshift`, and the
-zero-base cases of `Math.pow`. This is a correctness milestone rather than the
-final performance point. At the 2026-09-24 checkpoint, measured default
-256x192 rates ranged from about 2.9 FPS for demo3 to about 1.2--1.7 FPS for the
-rally demos. Demo2 rendered about 1.9--2.1 FPS, versus about 5--6 FPS through
-the ordinary js_min-hosted guest path. Unsupported native semantic exits still
-terminate with status 70.
+The same image runs unchanged X11 demos 1 through 8 and the HTTP examples.
+The latest bounded matrix covers demo8 garage/free-drive transitions, binary
+file/HEAD handling and ordinary shutdown through both snapshot and executable
+launchers. These are correctness checks, not a fresh FPS or long-soak claim.
+Guest code/native services supply the language operations without an outer
+JS engine; an actual unsupported standalone semantic case still terminates
+with diagnostics rather than calling back into js_min. See
+[current scope](guest_vm/docs/validation.md).
 
 The self-hosted rebuild reconstructs this image from the VM sources without
 SpiderMonkey. The commands for that fixed-point test are:
@@ -313,17 +320,18 @@ was not a rebuild and its byte equality did not establish a self-hosting
 fixed point. The copy writer has been removed. Snapshot requests now execute
 the ordinary constructor/compiler/serializer pipeline, reloading the VM
 implementation from disk when running under a standalone bootstrap image.
-This is now a verified from-source fixed point. On 2026-10-07, the bootstrap
-build took 106.00 seconds and the guest-hosted rebuild took 229.44 seconds.
-Both independently serialized images were 16,266,056 bytes, fully allocated
-(not sparse), with SHA-256
-`a4cbe306e8cb3214fc3047acaae440d2ed6e59587677e9fa49de7456f95c8dc0`.
-The rebuilt image runs hello and an alternate workload and reads its current
-launch environment. No program argument is required when only generating an
-image. These timings are actual compilation/runtime-construction times, not
-the old copy/export timings. This establishes the self-hosted build, not
-completion of the remaining ES5.1 language bring-up. See
-[the standalone snapshot plan](guest_vm/STANDALONE_SNAPSHOT_PLAN.md).
+This is a verified from-source fixed point. The latest accepted implementation
+(45cd37b) builds the same **8301576-byte** non-sparse snapshot under Node,
+js_min, the standalone guest and Microsoft cscript. Self-build takes
+**84.34 s / 239560 KiB peak RSS**; js_min takes **104.71 s / 301616 KiB**.
+Snapshot SHA-256:
+`6a81f20476679e374d9fcca36f3f4cf8dcdfc222b16c8ecc600242dcb221b037`.
+These are actual source-compilation/runtime-construction measurements, not
+copy/export timings or RSS guarantees. Exact host/platform coverage and
+comparison limits are in [the accepted report](guest_vm/docs/compiler-scratch-ownership.md).
+For implementation and current construction commands, read
+[self-hosting](guest_vm/docs/self-hosting.md); the original
+[standalone snapshot plan](guest_vm/STANDALONE_SNAPSHOT_PLAN.md) is historical.
 
 The high-level regression test builds its runner in a temporary ignored
 directory, generates the image twice, requires byte identity, executes hello
