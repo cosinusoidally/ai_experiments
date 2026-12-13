@@ -11,7 +11,9 @@ losses, changed statuses or missing files against
 Node parity remains **1068 common / 150 Node-only / 34 guest-only passes**.
 Full imported Test262 passes **3292/3292**, **335.22 s / 214428 KiB**.
 Fresh Node/js_min/self-host/cscript snapshots and Node/cscript Win32
-executables compare byte for byte. Broader acceptance is still running;
+executables compare byte for byte. Both core hosts, debug checks, all 22
+application and 14 program outcomes, all fifteen full-stock Octane groups,
+and clean Linux/Wine mishmashvm bootstraps and bounded test(16) checks pass;
 see [scratch-pool design and measurements](guest_vm/docs/compiler-scratch-ownership.md).
 
 ### Shared declaration traversal, 2026-12-13

@@ -1,5 +1,11 @@
 # Frontend throughput cleanup, 12 December 2026
 
+Follow-up: the [compiler scratch-pool cleanup](compiler-scratch-ownership.md)
+has completed its full corpus, Octane, cscript and mishmashvm gates. It
+preserves the baseline and reduces the reproduced Test262/self-build peaks
+in those observations. This page retains earlier experiments and measurements;
+its final outstanding-memory notes describe the preceding checkpoint.
+
 ## Scope and acceptance
 
 This follows the validated native-contract-165 execution checkpoint. Native

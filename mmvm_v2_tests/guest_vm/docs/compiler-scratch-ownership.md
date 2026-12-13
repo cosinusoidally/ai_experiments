@@ -1,13 +1,19 @@
 # Compiler scratch ownership cleanup
 
+Final checkpoint: **45cd37b**, native contract 165 unchanged. All requested
+gates below have completed: full ECMA/Test262, both core hosts, debug identity,
+application/program matrices, all fifteen full-stock Octane groups, fresh
+cscript source build/package identity, clean Linux/Wine mishmashvm bootstraps
+and bounded test(16) input checks. Later sections contain final receipts;
+earlier "pending" notes are chronological progress records, not current status.
+
 ## Goal and invariant
 
 This cleanup puts root-statement scratch-register lifetime under the compiler
 statement list that owns it. It removes a scope wrapper from every recursive
 statement compilation and two per-instance method assignments, then replaces
 the allocated/free scratch stacks with one reusable register pool and cursor.
-It does not
-change the register allocator, object representation, language semantics,
+It does not change the register allocator, object representation, language semantics,
 native kernel, GC policy or snapshot format.
 
 The existing bounded compiler already releases scratch registers only after
@@ -270,3 +276,66 @@ local `jsshell-win32.zip` (4705792-byte js.exe); it will receive its own clean
 reference run. No download, alternate workspace or application source edit
 is involved. Temporarily substituted shells must restore the exact original
 3222fb8b bytes/mode/timestamp, even though those original bytes are not SM.
+
+## Final mishmashvm results
+
+- Pre-existing-shell Windows control: **266.303 s**, eight golden hashes pass.
+  This is the older guest described above, **not a SpiderMonkey timing**.
+- Fresh cscript-built Windows guest: **272.975 s**; actual js.exe high-water
+  and maximum aggregate selected RSS **224416 KiB**, 15 sequential selected
+  processes, zero process/mapped swap and no guard failure. Minimum host
+  available memory **1685908 KiB**. All eight objects match goldens and compare
+  byte for byte with the fresh Linux guest.
+- Genuine Windows SpiderMonkey from the supplied local ZIP: **27.585 s**,
+  all eight golden hashes and byte-identical output to the Windows guest.
+  Reference executable SHA-256:
+  `e0ea478780584e2ef1c862af07a21a845dd8ff6d10faef699afa80e324c415c5`.
+  Receipt: `artifacts/pool-mishmash-win-sm-reference/`.
+- Linux guest test(0): normal zero exit with `Hello world 100` output.
+- Linux guest test(16): SDL window identified by its actual PID, movement
+  right/up plus undo/reset/i injected through the existing X11 driver,
+  corresponding keydown/up markers and subsequent FPS lines observed, normal
+  WM_DELETE_WINDOW close with zero exit. Receipt prefix:
+  `artifacts/pool-mishmash-linux-test16`.
+- Windows guest tests(2)/(16): existing bounded supervisor passes input,
+  continued rendering, and normal close with zero exits, **23.008 / 32.819 s**.
+  Test(16) includes right/up/z/r/i and subsequent FPS output. Original shell
+  restored. Receipt: `artifacts/pool-mishmash-win-sdl-ready/result.json`.
+
+The first Windows SDL attempt exited before window creation because the
+external application's configured temporary directory in /dev/shm had been
+removed by reboot. Its explicit unwritable-tmpdir message is preserved in
+`pool-mishmash-win-sdl/`; the configured directory was recreated and the
+unchanged application/VM passed the repeat. This is a setup failure, not a
+hidden passing run or a VM fix. No application source or configuration was
+edited. These are bounded SDL checks, not exhaustive mishmashvm demo coverage
+or a physical Windows test.
+
+Both bootstraps use the original checkout, clean the exact eight outputs
+recoverably, and use the default heap maximum. No hash inconsistency occurred.
+The external tracked worktree remains clean. The exact pre-existing Windows
+shell was restored and compared after both substitutions and SDL validation.
+Post-execution image hashes are unchanged:
+
+- Linux executable: `e0ed20a0f622a0cd51ce53e106cd5358856b2ea7406695a2aad026c18638ae8e`.
+- Node/cscript PE: `1c067f1c0a95feabb36c46db8d2ed1a10fb1cc3f5830645b6d7fe028ffc89143`.
+- All four source-built snapshots retain the `6a81f204` hash above.
+
+## Acceptance summary and limits
+
+No lost baseline corpus passes, Octane correctness failures, debug identity
+changes, bootstrap object differences or reproduced demo regressions were
+found. ECMA still has its documented 227 failures/four configured skips;
+this is not full ES5.1 compliance and adds no language-feature passes.
+
+The algorithm removes per-nested-statement scope calls, one scratch array,
+and per-root pop/push release work while preserving reuse order. Observed
+self-build CPU (user + system) falls from **86.18 to 84.15 s**, wall time
+86.59 to 84.34 s, with peak 256956 to 239560 KiB. Test262 time is unchanged
+with 16172 KiB less peak; full ECMA time/RSS is approximately unchanged.
+No significant js_min build regression is observed. Node build time varies
+5.94 to 6.03 s, with lower peak in the new run; no significant speed claim.
+The full-stock score comparison is session-separated, and the precise GC
+threshold attribution of the RSS peaks remains open. No unrelated tuning,
+moving collector, threads, benchmark branches, C/demo/corpus changes, network
+downloads or generated tracked artifacts were introduced.

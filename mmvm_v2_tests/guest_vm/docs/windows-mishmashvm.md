@@ -1,16 +1,26 @@
 # Windows mishmashvm compatibility
 
-Current reference, audited **2026-12-04**, native contract 153. Clean Linux and
+Current validation, **2026-12-13**, native contract 165. Clean Linux and
 Windows/Wine bootstraps work at the **default 512 MiB maximum**, with all eight
 golden object hashes preserved. Shell and Node-compatible APIs coexist in one
 image. No changes to mishmashvm or its supplied DLLs are needed.
 
-The latest completed validation records Linux/Wine bootstrap times of
-**281.171 / 290.869 seconds**, tests 0/1/2/16 on both platforms, input including
-`i`, normal close and restoration of the original reference Windows shell.
-Node/cscript packaged PE output and all five source-build snapshots compare
-identical. See [validation.md](validation.md) and
-[the final report](../../HANDLER_PACKING_FINAL_VALIDATION_2026-12-04.md).
+The latest validation records guest Linux/Wine bootstrap times of
+**238.031 / 272.975 seconds**, peak RSS **229820 / 224416 KiB**, and all eight
+outputs byte-identical to fresh genuine SpiderMonkey references and goldens.
+Bounded Linux tests(0)/(16) and Windows tests(2)/(16) pass; both test(16)
+checks include movement/reset/i, continued rendering and normal close.
+Node/cscript PE output and Node/js_min/Linux-self/cscript source snapshots
+compare identical. See [full receipts](compiler-scratch-ownership.md) and
+[validation.md](validation.md). No fresh physical Windows test is claimed.
+
+Reference correction: the pre-existing shell hash `3222fb8b` is an older
+guest executable, not SpiderMonkey. It was preserved/restored exactly, but
+its control timing must not be labeled SM. The genuine Windows reference is
+extracted from the supplied local jsshell-win32.zip (hash `e0ea4787`); its
+clean bootstrap completes in 27.585 seconds. The report records this finding
+and the reboot-lost temporary-directory setup failure, without changing the
+external application's source or configuration.
 
 An earlier isolated Windows Penguin stack-overflow report remains
 **unexplained and explicitly parked**. Successful repeats do not establish a

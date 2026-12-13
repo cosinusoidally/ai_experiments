@@ -27,6 +27,9 @@ Then read the topic relevant to your work:
   controlled memory measurements and regression-validation scope.
 - [Compilation](compilation.md): bytecode compilation, kernel dialect,
   shared IR, optimizations and JS/i386 backends.
+- [Compiler scratch ownership](compiler-scratch-ownership.md): root-owned
+  register pool, code/frame comparisons, memory/CPU measurements and complete
+  corpus/Octane/cscript/mishmashvm acceptance receipts.
 - [Self-hosting and snapshots](self-hosting.md): the bootstrap stages, actual
   source rebuild, file format, normalization and launch.
 - [Source map and design limitations](documentation-map.md): where to change

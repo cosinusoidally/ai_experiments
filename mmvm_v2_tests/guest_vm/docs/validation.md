@@ -1,5 +1,35 @@
 # Validation scope and current limitations
 
+## Compiler scratch pool, 2026-12-13
+
+45cd37b simplifies root scratch ownership and replaces allocated/free stacks
+with one register-number pool/cursor. Native contract stays 165. Full ECMA
+preserves every baseline filename: **1102 pass / 227 fail (19 timeouts) /
+four configured skips / zero unrun**. No gains or losses; Node parity remains
+1068 common / 150 Node-only / 34 guest-only passes. Full imported Test262:
+**3292/3292**, no failures/timeouts/unrun, 335.22 s / 214428 KiB (16172 KiB
+less peak than the preceding run, essentially unchanged time).
+
+Both Node/js_min core hosts, actual i386 fixtures, optimized/-O0 debug identity,
+all 22 application and 14 program outcomes, and **all fifteen full-stock
+Octane groups** pass. Executable phases run without their actual packaging
+inputs. Node/js_min/genuine Linux self-host/Microsoft cscript source builds
+produce bit-identical snapshots; Node/cscript PE outputs also match. Actual
+cscript peak is 1088096 KiB with zero selected-process swap, but desktop
+pages were swapped on the host; the report preserves that distinction.
+
+Clean Linux and Windows/Wine mishmashvm guest bootstraps pass at the default
+maximum, all eight objects bit-identical to fresh genuine SpiderMonkey
+references and the established goldens. Bounded test(16) movement/reset/i
+and normal close pass on both platforms; Windows also repeats test(2), Linux
+test(0). Original external shell restored and worktree clean. No fresh
+physical Windows run or exhaustive mishmashvm demo claim.
+
+See [design, full measurements, Octane scores and caveats](compiler-scratch-ownership.md).
+That report also corrects a historical labeling issue: pre-existing Windows
+shell hash 3222fb8b is an older guest, not SM. The genuine reference is taken
+from the already supplied ZIP, separately identified and tested.
+
 ## Frontend cleanup, 2026-12-13
 
 The root-scope refinement (ac0df2d, native contract still 165) preserves all

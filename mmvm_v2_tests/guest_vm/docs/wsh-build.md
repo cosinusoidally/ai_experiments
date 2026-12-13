@@ -1,17 +1,20 @@
 # Microsoft WSH source builds
 
-Current reference, audited 2026-12-04 (native contract 153). Microsoft
+Current source-build validation, 2026-12-13 (native contract 165). Microsoft
 JScript/VBScript 5.7 can construct the VM from source and package a Windows
 executable using a thin adapter. It does not use Node, a seed snapshot, native
 FFI, a compiler/linker, addons, ADO, MSXML or an alternative VM implementation.
 
 The completed checkpoint produces a snapshot and PE executable byte-identical
-to independent Node output. Genuine Windows self-hosting produces that same
-snapshot too. See [validation.md](validation.md) and the
-[final cross-platform report](../../HANDLER_PACKING_FINAL_VALIDATION_2026-12-04.md).
+to independent Node output; snapshots also match fresh js_min and genuine
+Linux self-build output. See [current full receipts](compiler-scratch-ownership.md)
+and [validation.md](validation.md). Genuine Windows self-hosting was validated
+at an earlier checkpoint; it is not a freshly repeated gate in this batch.
+The [earlier cross-platform report](../../HANDLER_PACKING_FINAL_VALIDATION_2026-12-04.md)
+is historical evidence.
 The earlier [assessment/benchmark](cscript-bootstrap-benchmark.md) and
 [initial memory report](../WSH_BUILD_VALIDATION_2026-12-04.md) are dated evidence,
-not newer measurements than the final report.
+not replacements for the current receipts linked above.
 
 ## Invocation
 
@@ -89,10 +92,12 @@ guest filesystem, platform layer and event loop replace build-host services.
 
 ## Resource requirements and measured scope
 
-In the final source build, actual Microsoft cscript process VmHWM is
-**1187128 KiB**, elapsed **623.913 seconds**, with zero process/mapped swap
-observed across 622 samples. This is not the Wine launcher RSS. PE packaging
-is a separate operation: **58912 KiB**, **50.160 seconds**. WSH source
+In the latest source build, actual Microsoft cscript process VmHWM is
+**1088096 KiB**, elapsed **590.689 seconds**, with zero process/mapped swap
+observed across 589 samples. This is not the Wine launcher RSS. Some desktop
+pages were swapped on the host; this is not a host-wide swap-free claim.
+Minimum recorded host available memory was 1018776 KiB. PE packaging
+is a separate operation: **58632 KiB**, **47.948 seconds**. WSH source
 construction is much heavier than packaging or launching the finished VM.
 
 Do not assume a 512 MiB guest maximum caps the build host's RSS. Compiler
@@ -102,12 +107,14 @@ guard; additional RAM permitted completion, not a different snapshot policy.
 Run heavy jobs serially, monitor the real process and available host memory,
 and stop before swapping or destabilizing the machine.
 
-Latest Windows execution coverage includes full imported Test262, all 1090
-specific Linux-passing ECMA files, bounded structural GC, clean mishmashvm
-bootstrap and selected graphical/input checks. These are Wine results; the
-separate earlier XP network smoke is not a current full XP suite. The parked
-Penguin incident remains unexplained. The final report records both slower
-raw timings and successful identity gates; it does not claim a WSH speedup.
+The latest cscript-produced Windows executable passes clean mishmashvm
+bootstrap with eight golden objects plus bounded tests(2)/(16), including i
+and normal close. Full ECMA/Test262, structural GC and all Octane groups in
+this batch are Linux results. Earlier Windows checkpoints include imported
+Test262 and the then-Linux-passing ECMA subset; they are not freshly repeated
+here. Wine is not a new physical XP/Win11 run. The parked Penguin incident
+remains unexplained. Current timings and memory comparisons retain their
+measurement limits in the linked report.
 
 Historical source-build receipts remain in the dated
 [2026-12-03](../WSH_BUILD_VALIDATION_2026-12-03.md),
