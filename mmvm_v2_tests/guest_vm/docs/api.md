@@ -6,6 +6,13 @@ values across collection. It is implemented by [vm.js](../vm.js), with
 execution in [interpreter.js](../interpreter.js) and semantic/heap services in
 [runtime.js](../runtime.js).
 
+This reference describes the current source API, not a promise that every
+internal Runtime method is public or that every execution backend has identical
+fallback coverage. Current compatibility and completed checks are in
+[validation.md](validation.md). The standalone CLI and build interfaces are
+documented separately in [maintenance](maintenance.md) and
+[self-hosting](self-hosting.md).
+
 The examples run from `mmvm_v2_tests` and use ES3-compatible syntax.
 Start with a single VM when you do not need multiple contexts:
 
@@ -116,6 +123,11 @@ standalone image requires the runner's preparation sequence, not just setting
 `snapshot` on a VM and serializing arbitrary application state. Internal
 lower-level components have additional options; they are not implicitly
 options of `VM` unless Runtime reads them.
+
+These byte limits constrain managed capacity, not total process RSS. They do
+not include every external backing, code mapping, collector workspace or host
+compiler allocation. There is no 16-MiB self-build guarantee. See
+[actual build-memory observations](self-hosting.md#build-memory-and-resource-limits).
 
 ## JSRuntime methods
 

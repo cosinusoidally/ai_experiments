@@ -1,7 +1,9 @@
 # Running, debugging and maintaining the VM
 
-Current reference, audited 2026-12-04. Latest completed acceptance and known
-failures are in [validation.md](validation.md), not the old cleanup reports.
+Commands and API references below describe the current implementation.
+Latest completed acceptance and known failures are in
+[validation.md](validation.md), not the old cleanup reports. The latest
+documentation refresh is docs-only; it does not rerun those gates.
 
 Commands below run from `mmvm_v2_tests`. They use existing local binaries and
 the read-only sibling `js_tests` checkout. No npm, Python or downloads are
@@ -133,11 +135,17 @@ node guest_vm/tests/gc_stress.js
 LD_LIBRARY_PATH=../../firefox-1.0.8/lib \
   ../../mmvm_v2/artifacts/js_min.exe guest_vm/tests/gc_stress.js
 ./artifacts/js_runner.exe artifacts/snap guest_vm/tests/gc_stress_workload.js
+./artifacts/guest_vm.exe guest_vm/tests/gc_stress.js
 ```
 
 The embedding stress driver performs structural edge/property-index audits;
 the standalone workload exercises surviving data with native collections.
-Neither proves all possible lifetimes safe. The snapshot gate verifies
+The full structural driver also runs inside the standalone executable as
+shown; it constructs and checks its own bounded runtime. The latest program
+matrix runs 24 rounds/30 structural audits with an 8-MiB test-heap cap.
+Embedding-collection counts and native-counter counts are different; a zero
+native counter does not mean the mixed workload never collected.
+Neither driver proves all possible lifetimes safe. The snapshot gate verifies
 program/environment independence, Node/js_min identity, actual standalone
 source rebuild and the byte-identical fixed point:
 
@@ -163,6 +171,24 @@ wrapper documentation when selecting full sweeps or explicit subsets.
 Run memory-heavy jobs serially on the current machine. No multithreading is
 needed to measure or improve the interpreter.
 
+For the full stock Octane matrix, run each group in a fresh serial process:
+
+```sh
+for suite in Richards DeltaBlue Crypto RayTrace EarleyBoyer Splay \
+  NavierStokes PdfJS Mandreel Gameboy CodeLoad Box2D zlib Typescript RegExp
+do
+  ./artifacts/guest_vm.exe octane_runner.js "$suite"
+done
+```
+
+Check the score/correctness markers as well as process status: a shell's
+error reporting can otherwise look like a successful invocation. Do not use
+quick runs as stock scores or overlap this sweep with cscript/other suites.
+Latest [full scores/time/RSS](compiler-scratch-ownership.md#full-stock-octane),
+[source-build memory](self-hosting.md#build-memory-and-resource-limits),
+[cscript commands](wsh-build.md) and [mishmashvm procedure](windows-mishmashvm.md)
+have separate scope; a successful Linux run is not a new Windows corpus run.
+
 The [Object-operation cutover audit](../../OBJECT_OPERATIONS_VALIDATION_2026-11-06.md)
 is historical. Current combined acceptance is in [validation.md](validation.md).
 The broad property integration runs with stock Node, guest_runner or a
@@ -183,7 +209,7 @@ are not a valid baseline comparison.
 
 The [2026-11-05 cleanup validation](../../PROPERTY_CLEANUP_VALIDATION_2026-11-05.md)
 records that earlier checkpoint, not current counts or feature gaps. Consult
-[the latest completed report](../../HANDLER_PACKING_FINAL_VALIDATION_2026-12-04.md)
+[the current acceptance summary](validation.md)
 before deciding whether a failure is known. One green smoke test is not the
 current complete status.
 

@@ -9,6 +9,32 @@ The implementation is not yet fully ES5.1 compliant. The imported Test262
 suite passes, but covers only part of the specification; the ECMA suite still
 has failures. See [validation](validation.md) for measured coverage.
 
+## Current checkpoint
+
+Documentation refreshed **13 December 2026**, against implementation
+**45cd37b** and completed acceptance report **25b44e4**. This refresh changes
+documentation only; it does not rerun or expand the scope of those checks.
+
+- Full ECMA: **1102 pass / 227 fail (19 timeouts) / four configured skips /
+  zero unrun**. Every baseline filename status is unchanged; 150 specific
+  Node-passing files still fail in the guest. No new ECMA passes are claimed.
+- Imported Test262 subset: **3292/3292 pass**, no failures/timeouts/unrun.
+  Full stock Octane: **15/15 groups pass**, including RegExp and Mandreel.
+- Node and js_min core, kernel-debug code identity, bounded GC, all 22
+  application and 14 program outcomes pass. Executable acceptance removes
+  actual packaging inputs first; demo checks are bounded, not long soaks.
+- Node/js_min/genuine Linux-self/cscript source snapshots are bit-identical;
+  Node/cscript Win32 executables match. Clean Linux/Wine mishmashvm
+  bootstraps match eight golden objects and genuine SpiderMonkey references;
+  bounded test(16) input/close passes on both platforms.
+
+Read [validation scope](validation.md) and
+[measurements and caveats](compiler-scratch-ownership.md) before comparing
+timings or inferring platform coverage. The measured self-build is 84.34 s /
+239560 KiB RSS; js_min is 104.71 s / 301616 KiB. The proposed 16-MiB total-RSS
+build is **parked**, not an implementation target in progress; see
+[build memory](self-hosting.md#build-memory-and-resource-limits).
+
 ## Understand the implementation
 
 Start with [architecture](architecture.md): it follows a program from source
@@ -69,15 +95,20 @@ Then read the topic relevant to your work:
 
 The current native interpreter contract is **165**; standalone file format is
 **2**. The contract describes executable compatibility, not language compliance.
-Contract 165 is a validated Linux conditional-lowering/performance checkpoint;
-see [its validation worklog](ecma-execution-batch164.md). ECMA statuses are
-unchanged; full Test262 runs 8.6% faster than the fresh retained control.
-Do not relabel earlier contract-163 Windows results as validation of this
-checkpoint; Windows/cscript/mishmashvm were not rerun in this batch.
+The latest source checkpoint simplifies bounded compiler scratch ownership;
+it does not change the kernel contract or file format. Current Linux corpus,
+Octane, cscript and mishmashvm receipts are in the
+[scratch-pool report](compiler-scratch-ownership.md). Earlier
+[conditional-lowering measurements](ecma-execution-batch164.md), including
+its 8.6% Test262 comparison, apply to that earlier checkpoint rather than
+being a new speedup claim. Full Windows Test262/ECMA and Windows self-build
+were not freshly repeated in the latest batch; Wine bootstrap/SDL checks
+are not a physical XP/Win11 acceptance run.
 The [throughput work log](../ECMA_EXECUTION_THROUGHPUT.md) records earlier
 call-dispatch work. Consult [validation.md](validation.md) and the
-[Function.arguments report](function-arguments-compatibility.md) for exact completed checkpoints and
-current follow-ups; do not treat a contract number as a conformance claim.
+[Function.arguments report](function-arguments-compatibility.md) for exact
+completed checkpoints and feature history; do not treat a contract number
+as a conformance claim.
 
 Current explanations live in the topic references above. Dated reports and
 original plans are retained as historical evidence and are

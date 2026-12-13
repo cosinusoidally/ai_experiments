@@ -1,8 +1,7 @@
 # Shell source actions and the mishmashvm SDL demo
 
-Current reference, audited 2026-12-04 (native contract 153). The command-line
-and unified-environment sections describe current behavior; the explicitly
-dated bring-up sections below are history. Latest Linux/Windows acceptance
+The command-line and unified-environment sections describe current behavior;
+the explicitly dated bring-up sections below are history. Latest Linux/Windows acceptance
 and the parked Windows incident are in [validation.md](validation.md).
 
 ## Unified standalone environment

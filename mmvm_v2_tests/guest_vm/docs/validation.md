@@ -1,5 +1,11 @@
 # Validation scope and current limitations
 
+This page identifies the latest completed checkpoint first, then retains
+older acceptance history. The documentation refresh of 13 December 2026
+does not rerun tests or turn historical Windows/debugger results into new
+acceptance. Source implementation is 45cd37b; the completed report is
+25b44e4. Native contract 165 and standalone file format 2 are unchanged.
+
 ## Compiler scratch pool, 2026-12-13
 
 45cd37b simplifies root scratch ownership and replaces allocated/free stacks
@@ -29,6 +35,12 @@ See [design, full measurements, Octane scores and caveats](compiler-scratch-owne
 That report also corrects a historical labeling issue: pre-existing Windows
 shell hash 3222fb8b is an older guest, not SM. The genuine reference is taken
 from the already supplied ZIP, separately identified and tested.
+
+## Earlier checkpoints
+
+Everything below is dated history. Its measurements, missing gates and
+performance comparisons belong to those revisions; use the scratch-pool
+section above and its report for current coverage.
 
 ## Frontend cleanup, 2026-12-13
 

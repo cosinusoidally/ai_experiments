@@ -1,12 +1,12 @@
 # Shared semantics and guest continuations
 
-Current reference, audited 2026-12-04 (native contract 153). The storage and
-semantic cutovers are implemented, but convergence of every execution path is
-not complete. This page replaces the old mixed plan/acceptance narrative as
-the current contract. Historical measurements remain in the
+The storage and semantic cutovers described here are implemented, but
+convergence of every execution path is not complete. This page is the
+implementation reference, not a claim of complete semantic convergence.
+Current compatibility/acceptance is in
+[validation.md](validation.md). Historical measurements remain in the
 [semantic cleanup report](../../SEMANTIC_CLEANUP_VALIDATION_2026-11-05.md) and
 [Object-operation report](../../OBJECT_OPERATIONS_VALIDATION_2026-11-06.md).
-Latest full validation is [here](validation.md).
 
 ## Three levels of responsibility
 

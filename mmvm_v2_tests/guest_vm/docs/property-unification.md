@@ -1,7 +1,8 @@
 # Property storage and embedding ownership
 
-Current reference, audited 2026-12-04 (native contract 153). This page explains
-the completed storage cutover and its remaining boundaries. The historical
+This implementation reference explains the completed storage cutover and its
+remaining boundaries. Current executable compatibility and measured coverage
+are identified in [validation.md](validation.md). The historical
 2026-11-05 sequence and measurements are retained in
 [the property cleanup report](../../PROPERTY_CLEANUP_VALIDATION_2026-11-05.md);
 current corpus/build/platform acceptance is in [validation.md](validation.md).

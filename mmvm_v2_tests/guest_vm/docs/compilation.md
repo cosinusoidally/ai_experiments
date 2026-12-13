@@ -650,9 +650,16 @@ indices, tagged value/double semantics and CALL/CONSTRUCT encoding are unchanged
 This is storage ownership, not benchmark recognition or compilation of guest
 functions into machine code.
 
-After lowering, the private compiler's temporary-register stacks and location
-builder are detached before calling the adoption sink. Only the word workspace
-is retained for its explicit post-consumption reset. Public retained ASTs and
+After lowering, `compileFunction` saves the completed word workspace and
+arena, detaches the location builder and drops its `nested` compiler reference
+before invoking the adoption sink. It then releases the word workspace. The
+descriptor does not own the scratch-register pool; that pool contains register
+numbers, not guest values, and is reclaimed with the compiler's reachability.
+Two source assignments still set the obsolete `freeTemporaryRegisters` and
+`statementTemporaries` fields to null. They are redundant legacy writes and
+do **not** clear the new `temporaryRegisters` pool; no explicit pool-clear
+contract should be inferred from them. This is remaining cleanup, documented
+rather than changed in this documentation-only pass. Public retained ASTs and
 descriptors keep their existing ownership contracts.
 
 Cold native allocation diagnostics include the last failed request size as
@@ -697,6 +704,13 @@ register counts, packing reductions and exception/dynamic-scope barriers, plus
 the existing numeric-optimization statistics. It compiles but never executes
 the input file. The tool runs on Node, js_min and the standalone guest shell;
 normal VM execution pays no instrumentation cost.
+
+Add `--reuse-temporaries` after `--execution` to inspect the bounded bootstrap
+policy, and `--paged` for paged compiler metadata. Leading `--seeded` selects
+the compiler embedded in a standalone image rather than reloading current
+source. `--code-digests` reports instruction-word digests and frame dimensions
+for cross-image diagnostics. Those digests are not an exact metadata proof or
+a correctness completion; see [the accepted comparison](compiler-scratch-ownership.md).
 
 Before handler-local packing, the unchanged external defineProperty-setup.js
 helper has 70 programs, 1321 final registers versus 2053 before packing;

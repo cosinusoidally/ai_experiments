@@ -1,6 +1,6 @@
 # Windows snapshot executable: implementation and bring-up
 
-Current reference, audited 2026-12-04 (native contract 153). Windows PE32
+Windows PE32
 supports hello, the imported Test262 suite, genuine source self-builds,
 Linux-passing ECMA filename parity, mishmashvm and TCP through the shared Node
 compatibility layer. See [validation.md](validation.md) for exact scope and
@@ -11,6 +11,15 @@ The unified image also runs the unmodified Windows mishmashvm bootstrap and
 SDL/PortableGL demos; see [reference hashes, configuration and acceptance](windows-mishmashvm.md).
 See [Windows networking](windows-networking.md) for Winsock support and tests.
 Unix/X11 demos are not ported to Windows.
+
+Latest accepted source is 45cd37b, native contract 165, format 2. Fresh
+cscript source construction and Node/cscript PE identity, clean Wine
+mishmashvm bootstrap and bounded SDL tests(2)/(16) are confirmed in
+[the current report](compiler-scratch-ownership.md). Full imported Test262,
+ECMA filename parity, Windows self-build and XP networking have earlier
+Windows receipts below/in linked reports; they were not all freshly rerun
+in that batch. Current full corpus/Octane measurements are Linux results.
+Wine and prior XP smoke do not constitute full current physical-XP coverage.
 
 ## Build and run
 

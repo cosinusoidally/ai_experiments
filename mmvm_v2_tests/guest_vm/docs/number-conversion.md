@@ -1,8 +1,9 @@
 # Number conversion and decimal formatting
 
-Current reference, audited 2026-12-04, native contract 153. The number-policy
-cutover originated in contracts 120–124; those are not the current image
-version. This describes the complete guest standard library when installed.
+This implementation reference describes the installed number library. The
+number-policy cutover originated in contracts 120–124; those are not the current image
+version. See [validation.md](validation.md) for current compatibility and
+coverage; a bare VM without library installation is a different configuration.
 The implementation is ES3-source JavaScript; the language policy
 runs in guest frames, and the numeric kernels compile through the shared
 JS/i386 pipeline. No outer host Number method implements standalone semantics.

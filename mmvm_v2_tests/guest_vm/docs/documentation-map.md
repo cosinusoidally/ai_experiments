@@ -47,7 +47,10 @@ source into descriptors. `bytecode.js` is the opcode/operand schema;
 `register_allocator.js` and `bytecode_optimizer.js` transform programs;
 `verifier.js` validates them. `program_storage_kernel.js` resolves runtime
 payloads and `program_debug_layout.js` defines adopted source mappings.
-[Compilation](compilation.md).
+Root-owned scratch pooling is in `Compiler.compile`/`allocateReusable`;
+`inspect_bytecode_optimization.js --execution --reuse-temporaries` inspects
+that bounded policy. Native-context compilation uses distinct definitions.
+[Compilation](compilation.md) · [Accepted scratch-pool cleanup](compiler-scratch-ownership.md).
 
 ### Kernel compiler and interpreter
 
@@ -136,6 +139,10 @@ local-looking change can require a wider ownership or execution refactor.
    address expression uses the schema-checked operand accessor. The straight-
    line and control-flow kernel grammars are still distinct. The complete
    ES5.1 language is not accepted as kernel source.
+   The application compiler's scratch pool is now root-owned, but adoption
+   still has two obsolete null assignments to the former stack field names;
+   they do not clear the new pool. Compiler reachability, not those writes,
+   controls reclamation. See [adoption ownership](compilation.md#native-adoption-allocation).
 7. **Bytecode optimizer control-flow work is incomplete.** Handler-local
    single-definition register packing is implemented. Named, constant and
    cross-block values stay pinned; actual `with` programs remain conservative.
@@ -145,9 +152,13 @@ local-looking change can require a wider ownership or execution refactor.
    as unrestricted optimization of every try/catch/finally program.
 8. **Resource bounds are not RSS caps.** Linear reservation, external backing
    budgets, collector workspace, native code and bootstrap-host objects have
-   different accounting. WSH source construction still needs about 1.13 GiB
-   resident memory in the measured run. Lower image size does not imply lower
+   different accounting. WSH source construction needs about 1.04 GiB
+   resident memory in the latest measured run; native self-building peaks
+   near 234 MiB and js_min near 295 MiB. Lower image size does not imply lower
    peak bootstrap memory; no compression or moving collector is implemented.
+   There is no 16-MiB build mode. That discussion is parked, and current
+   consuming AST/descriptor compilation is not a streaming build pipeline.
+   See [build memory](self-hosting.md#build-memory-and-resource-limits).
 9. **String/number/RegExp work is not finished.** Weak embedding interning
    does not canonicalize all native results. Native substring/substr currently
    retain slice backings, so a tiny result can keep a large parent alive; the
@@ -187,6 +198,20 @@ so existing links remain useful:
   [apply-bringup-notes.md](apply-bringup-notes.md),
   [self-build-memory-2026-11-16.md](self-build-memory-2026-11-16.md),
   [test262-kernel-optimization.md](test262-kernel-optimization.md).
+- Later dated implementation/measurement work: [JSON bring-up](json-bringup.md),
+  [Function.arguments](function-arguments-compatibility.md),
+  [allocation-driven growth](allocation-driven-heap-growth.md),
+  [ECMA execution](ecma-execution-batch164.md),
+  [frontend throughput](frontend-throughput-cleanup.md),
+  [rejected nested recycling](scoped-compiler-temporaries.md),
+  [Typescript RSS diagnosis](typescript-rss-investigation.md),
+  [exact growth tracing](heap-growth-tracing.md),
+  [Node build memory](node-build-memory.md), and
+  [Node heap profile](node-heap-profile.md). These are receipts for their
+  stated source checkpoints, not automatic measurements of later code.
+  The [scratch-pool report](compiler-scratch-ownership.md) is the latest
+  complete acceptance receipt; the implementation reference is
+  [compilation.md](compilation.md).
 - Debug plans/status/measurements: [kernel-debug-plan.md](kernel-debug-plan.md),
   [kernel-debug-status.md](kernel-debug-status.md),
   [kernel-debug-benchmarks.md](kernel-debug-benchmarks.md),

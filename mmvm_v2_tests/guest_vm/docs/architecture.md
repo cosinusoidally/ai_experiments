@@ -33,6 +33,14 @@ the executable heap graph. An AST or host JS descriptor does not own the
 running program's semantic state. Function source is retained separately
 from disposable parser/analysis data so that function toString still works.
 
+Compiler scratch has its own lifetime: bounded bootstrap compilation owns
+one register-number pool per Compiler and resets its cursor after a complete
+root statement. It does not release nested loop/handler/finally state early.
+Native-context compilation instead keeps distinct virtual definitions for
+the conservative register packer. These are compilation policies, not
+different guest semantics. Module parsing/analysis still precedes consuming
+lowering; this is not a fully streaming, fixed-memory compiler.
+
 Main sources: [tokenizer](../tokenizer.js), [parser](../parser.js),
 [compiler](../compiler.js), [verifier](../verifier.js),
 [program records](../heap_records.js), [interpreter](../interpreter.js).
@@ -157,6 +165,11 @@ the running compiler objects; the target runtime owns the memory that will
 be serialized. The remaining implementation JS is interpreted while the
 selected kernel functions are AOT-compiled. Self-hosting does not mean every
 implementation function has become native code.
+
+Current self-build peak RSS is about 234 MiB; js_min construction peaks near
+295 MiB. Neither is a managed-heap limit. Cscript construction is heavier
+still. See [build memory and resource limits](self-hosting.md#build-memory-and-resource-limits)
+for the exact measurements and the parked, unimplemented 16-MiB discussion.
 
 The C loader only maps the image and passes argc, argv and the symbol resolver.
 The pure-JS executable packager adds the ELF/PE container and native startup

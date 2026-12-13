@@ -1,6 +1,6 @@
 # Packaging a standalone snapshot as an executable
 
-Current reference, audited 2026-12-04. Default output is Linux ELF32; `--win32`
+Default output is Linux ELF32; `--win32`
 selects PE32 around the same unchanged snapshot. Both are implemented and
 validated; see [Windows support and limitations](windows-snapshot.md).
 The [original investigation](windows-snapshot-plan.md) is historical.
@@ -79,7 +79,7 @@ constant bindings. It does not use an initialized VM or invent a special
 compile-time meaning for local variables. Only `_start` and argument/relocation
 ABI glue remain macro assembly. All instructions remain position independent.
 
-Every packaged executable now has ELF `_start`, `_main_abi_entry`, `main`, and
+Every packaged ELF executable has `_start`, `_main_abi_entry`, `main`, and
 `snapshot_bootstrap_entry`
 symbols. With `--debug-info`, the packager also compiles canonical launcher
 provenance using the snapshot's optimization policy and appends a launcher
@@ -116,8 +116,9 @@ are patched. The bootstrap/bridge have no fabricated JS line/local metadata.
 The normal `js_runner.c` loader and snapshot format are unchanged. Shared format
 constants now live in `aot/standalone_format.js`, used by the backend and the
 packager. Packaging does not change the native contract or standalone format.
-The current native interpreter contract is 153; standalone format version 2
-is independent of that contract. Historical contract-103 language fixes were
+The native interpreter contract is independent of standalone format version 2;
+the accepted contract is identified in [validation.md](validation.md), not
+inferred from the container format. Historical contract-103 language fixes were
 not executable-container format changes.
 
 ## File layout and mutability
@@ -195,7 +196,10 @@ no-clobber, and file-immutability behavior. Artifacts, including the launcher
 macro dump, remain beneath a per-process directory in `artifacts/`.
 
 See [the dated acceptance record](snapshot-executable-validation.md) for the
-checks actually completed and their scope.
+original tool acceptance. Latest source-build identity, debug-byte identity,
+snapshot-independent application/corpus and cross-platform bootstrap receipts
+are in [the current validation report](compiler-scratch-ownership.md). Neither
+report implies every packager/debugger option was freshly exercised together.
 
 For the full two-launcher sweep, including deletion of the source snapshot
 before **every executable-phase job**:

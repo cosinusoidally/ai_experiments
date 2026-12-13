@@ -2,10 +2,11 @@
 
 ## Current scope
 
-Audited 2026-12-04, native contract 153. The reference/with changes originated
+The reference/with changes originated
 in contracts 135–136; direct/indirect guest eval continuations followed in
 147–148. Read the semantics below as the current design and the later receipts
-as historical checkpoints.
+as historical checkpoints. Current compatibility and complete accepted
+results are in [validation.md](validation.md), not those earlier receipts.
 
 This implementation handles standard ES5.1 calls resolved through object environments.
 It does not add Unicode casing, Proxy behaviour, block-function declaration

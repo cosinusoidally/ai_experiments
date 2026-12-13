@@ -8,6 +8,11 @@ A self-hosted build uses that environment to run the VM's own build sources
 and construct another image. For unchanged sources and options, the result
 must match an independently built image byte for byte.
 
+Current accepted measurements and build identity are from implementation
+45cd37b, native contract 165, standalone format 2. The
+[completed validation report](compiler-scratch-ownership.md) identifies the
+exact images, hosts and tests; this reference describes their implementation.
+
 This page follows construction, launch and rebuilding, then explains the
 serialized representation. For packaging an existing snapshot as ELF or PE,
 see [snapshot executables](snapshot-executable.md). For measured build times,
@@ -133,6 +138,14 @@ parser/compiler and verifier as ordinary guest modules. Its temporary ASTs,
 tables and descriptors are consequently guest objects. Native compile options
 consume processed AST state, use packed/paged builders and a reusable word
 arena, and adopt nested functions through `finishFunction` as they complete.
+
+This is consuming compilation, not a fully streaming parser. A module is
+parsed before lowering; scope analysis must run before the relevant AST is
+discarded. A nested-function sink reduces descriptor overlap, but does not
+mean the whole builder has a fixed per-function memory bound. The bounded
+bootstrap compiler reuses one pool of scratch-register numbers at root
+statement boundaries; the distinct-virtual-register policy used by native
+context compilation remains separate. See [compilation](compilation.md).
 
 `adoptProgramDescriptor` uses `__guestVMProgramCreate`, SetCode, SetConstant,
 SetVector and SetBindingName intrinsics to allocate/populate executable
@@ -266,6 +279,52 @@ file. Growth changes committed/logical capacity without moving live records.
 Startup does not reserve a fixed system address for the heap. Packaging into
 fixed-base ET_EXEC/PE32 therefore does not turn the snapshot code into a
 fixed-heap-address implementation.
+
+## Build memory and resource limits
+
+The default runner starts with a 64-MiB logical guest limit and a 512-MiB
+maximum. Native reservation includes collector workspace (about 640 MiB of
+address space at that maximum). Reservation, initialized snapshot bytes,
+managed live data, committed pages and process RSS are different quantities.
+`--vm-max-heap-mib` changes a maximum, not an RSS ceiling. External backings,
+code, compiler scratch and bootstrap-host objects have additional ownership
+and accounting described in [data structures](data-structures.md).
+
+Latest completed source-build observations, all producing the same
+8301576-byte snapshot with matching options:
+
+| Build host | Wall seconds | Peak RSS KiB | Measurement |
+| --- | ---: | ---: | --- |
+| Node | 6.03 | 317644 | process peak from time -v |
+| js_min | 104.71 | 301616 | process peak from time -v |
+| Standalone guest, genuine self-build | 84.34 | 239560 | process peak from time -v |
+| Microsoft cscript 5.7 under Wine | 590.689 | 1088096 | actual cscript process VmHWM, not launcher RSS |
+
+Cscript Win32 packaging is separate: 47.948 s / 58632 KiB. Snapshot generation
+includes compilation and target-runtime preparation, not merely writing bytes.
+A self-build has both the executing builder heap and target runtime alive;
+hosted builds also have their host's compiler objects and GC. These peaks
+must not be compared as though each host manages an identical physical heap.
+
+The native/WSH measurements explicitly check selected-process swap. Cscript
+had zero process/mapped swap, but some desktop pages were swapped on the host;
+the source-build receipt is not a host-wide swap-free run. Timings and
+historical comparisons have the limits recorded in
+[the complete report](compiler-scratch-ownership.md).
+
+The generic image preserves exact function source, debug metadata and
+deterministic cross-host output. A small file does not prove a small build
+working set, and optional backing sharing is not heap compaction. No moving
+collector, compression, whole-build streaming serializer or fixed-memory
+compiler workspace is implemented.
+
+A possible **16-MiB total-RSS self-build is parked**. There is no such mode,
+flag, promised bound or active implementation plan. Reducing to that level
+would require a separately evaluated bounded-memory build design, likely
+including different phase lifetimes and incremental output. The existing
+scratch-pool cleanup does not establish that feasibility, and the supported
+runner maximum option starts at 64 MiB. Do not confuse a hypothetical total
+RSS budget with a managed-heap setting.
 
 ## Reproduce the contract
 
