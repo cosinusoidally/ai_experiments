@@ -183,3 +183,62 @@ attributed. No GC trigger, heap growth policy or default maximum changed.
 Both core hosts, debug identity, application/program gates and full-stock
 Octane are now queued serially. Mishmashvm is still pending. Receipts:
 `artifacts/pool-{ecma,test262}.{log,time}`.
+
+## Completed core/debug/application gates
+
+The serial queue completed before the quota interruption; finished receipts
+were reviewed after restart, not rerun merely because the host restarted.
+Both full Node/js_min core runners pass, including actual i386 fixtures in
+both operand modes, command-line load/eval/FFI/CommonJS and multiplexed
+contexts. Both emit the 15-program / 324-assertion suite completion marker.
+
+Optimized and -O0 debug checks preserve all native machine bytes: 835765 and
+566147 bytes respectively, with 378 canonical functions. DWARF output hashes
+remain `333eeb4101a819a1f329dbf1e256afc38802769a3314a4083bce7a2031d42cd8`
+and `b5b21cc2d50f3bf367e1423266f3d50308ab0019dcc4022670391aacfb646b19`.
+
+All **22 application outcomes** and **14 program outcomes** pass across the
+snapshot and executable launchers, with actual packaging inputs absent for
+executable phases. Coverage includes demos 1--8 and demo8 garage/free-drive
+transitions, HTTP/binary/HEAD handling, raw FFI, self-hosted frontend/file
+compilation, native dependency compilation, runner I/O and multiplexed
+contexts. The program matrix includes bounded structural GC in both launch
+modes. These are bounded interactive checks, not long soak tests. Receipts:
+`artifacts/pool-core-both.log`, `pool-debug.log`, `pool-apps/results.json`,
+and `pool-programs/results.json`.
+
+## Full stock Octane
+
+All **15/15** groups complete with version-9 scores and zero process exit
+status, in fresh serial Linux standalone processes at the default maximum.
+No quick mode, modified benchmark, skipped RegExp, or enlarged heap. Actual
+packaging input paths are absent. Total process wall time: **1155.27 s**.
+
+| Group | Score | Wall seconds | Peak RSS KiB |
+| --- | ---: | ---: | ---: |
+| Richards | 98.9 | 3.35 | 23680 |
+| DeltaBlue | 105 | 3.40 | 54784 |
+| Crypto | 191 | 23.43 | 37120 |
+| RayTrace | 244 | 11.37 | 59008 |
+| EarleyBoyer | 467 | 25.70 | 59008 |
+| Splay | 747 | 3.91 | 383104 |
+| NavierStokes | 268 | 10.27 | 27520 |
+| PdfJS | 1126 | 16.95 | 103460 |
+| Mandreel | 329 | 120.26 | 493132 |
+| Gameboy | 861 | 15.91 | 75520 |
+| CodeLoad | 96.8 | 30.86 | 59136 |
+| Box2D | 409 | 14.19 | 58880 |
+| zlib | 547 | 279.92 | 60288 |
+| Typescript | 1343 | 105.93 | 292448 |
+| RegExp | 3.37 | 489.82 | 59136 |
+
+Relative to the preceding root-scope full sweep, no group loses correctness.
+Scores are higher except Typescript (1343 versus 1346, about -0.2%); its peak
+falls from 308876 to 292448 KiB. Mandreel falls from 509484 to 493132 KiB.
+The broad score increase is **not attributed wholly to this cleanup**:
+these are serial historical/session comparisons, not adjacent randomized
+controls. The confirmed algorithmic change is scratch ownership/pool reuse,
+not an altered native interpreter, benchmark workload or GC policy. Raw
+receipts: `artifacts/pool-octane-GROUP.{log,time}`.
+
+Mishmashvm clean bootstrap and SDL/input validation is the remaining gate.

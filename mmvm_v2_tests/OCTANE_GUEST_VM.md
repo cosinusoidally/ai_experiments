@@ -1,5 +1,15 @@
 # Octane guest-VM bring-up and performance approach
 
+2026-12-13, compiler scratch pool (45cd37b, native contract 165 unchanged):
+**15/15 full-stock groups pass**, all scores and process exits verified, in
+fresh serial standalone Linux processes with actual packaging input paths
+absent. No quick mode, skipped RegExp or increased heap. Typescript
+**1343 / 292448 KiB**, Mandreel **329 / 493132 KiB**, zlib **547**,
+RegExp **3.37**. Process wall sum **1155.27 s**. See
+[all scores/time/RSS and comparison limits](guest_vm/docs/compiler-scratch-ownership.md#full-stock-octane).
+No correctness loss versus the preceding full sweep; these session-separated
+scores must not be presented as a controlled universal speedup.
+
 2026-12-12, allocation-driven growth (d081a7f, native contract 163):
 **15/15 full-stock groups pass**, every process exit zero in serial fresh
 standalone Linux processes, with the original packaging snapshot pathname
