@@ -362,3 +362,44 @@ gained passes, missing files or changed statuses. Runtime is **503.30 s /
 This single serial comparison is 3.7% slower; there is no demonstrated
 throughput gain and no budget/timeout adjustment to conceal the result.
 Node parity remains 1068 common / 150 Node-only / 34 guest-only passes.
+
+#### Shared-walker build and application receipts
+
+All three fresh source builds produce the same 8302568-byte image with the
+`d425eaa9` SHA-256 above:
+
+- Node: **5.94 s / 325384 KiB**.
+- Genuine self-build: **86.59 s / 256956 KiB**.
+- js_min: **105.34 s / 301136 KiB**.
+
+These remain close to root-scope's 5.34 / 85.48 / 105.47 seconds respectively;
+no universal speedup or memory fix is inferred. The self-build compiles the
+current sources, not a copy of its input snapshot. `cmp` passes for both
+self-build and js_min against Node.
+
+The bounded GC workload passes all 24 rounds and 30 structural audits:
+167613 inspected edges, 254 property-index audits, 57 binding-index audits,
+86 embedding collections, maximum observed bump 521168 bytes and an 8-MiB
+guest-heap cap. The native-counter collection count is separately zero,
+not substituted for embedding collections.
+
+All **22 application outcomes** and **14 program outcomes** pass through
+both snapshot and executable launchers. These cover demos 1--8 (including
+demo8 garage/free-drive transitions), HTTP/binary/HEAD handling, raw FFI,
+self-hosted frontend/file compilation, native dependency compilation,
+demo8 runner I/O, GC structure and multiplexed contexts. Packaging inputs
+are removed before each executable phase. These are bounded acceptance
+checks, not long graphical soaks. Receipts are `artifacts/stateless-apps/`
+and `artifacts/stateless-programs/`.
+
+The preceding full-stock fifteen-group Octane matrix and both-host core/debug
+gates remain recorded above for the root-scope image, **not relabeled as
+fresh shared-walker runs**. This follow-up has fresh Node core, both complete
+language corpora, all three source builds and application/program receipts.
+No fresh Windows/cscript/mishmashvm result is claimed.
+
+The next investigation is still the reproduced guest-frontend memory peak.
+Before another allocation-policy change, compare emitted program frame
+dimensions and retained heap ownership for the complete frontend, not merely
+Richards. Shared traversal closures were a real avoidable allocation source,
+but the measurements disprove treating them as the explanation for the peak.

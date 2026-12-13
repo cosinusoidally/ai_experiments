@@ -17,8 +17,11 @@ No fresh Windows/cscript/mishmashvm validation is claimed.
 This is not a universal performance/memory acceptance: fresh controls
 reproduce roughly 16 MiB additional peak RSS in Test262 and guest-executed
 frontend work. Moving declaration helpers to module scope (de7473b) passes
-the Node core suite and full Test262 but does not remove that peak. Broader
-checks of that follow-up are in progress. Timings, exact image identities,
+the Node core suite, full ECMA/Test262, all 22 application and 14 program
+outcomes, and Node/js_min/genuine self-build identity checks, but does not
+remove that peak. Its full ECMA per-file outcomes are unchanged. The fifteen
+Octane and both-host core/debug gates above belong to the preceding
+root-scope image, not fresh runs of this small follow-up. Timings, exact image identities,
 Octane scores and remaining investigation are recorded in
 [the frontend worklog](frontend-throughput-cleanup.md).
 
