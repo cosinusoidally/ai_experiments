@@ -125,3 +125,28 @@ against the pre-crash 5.48-second run. Native i386 js_min and the newly packaged
 executable's hello.js smoke check work. The interrupted js_min source build,
 core/application/GC/debug gates and stock Octane validation are being resumed
 serially. The completed corpus runs are not needlessly repeated.
+
+### Completed fresh recovery gates
+
+- The resumed js_min source build completes in **107.22 s / 301596 KiB**
+  and reproduces the same snapshot hash. This is a post-reboot measurement;
+  adjacent retained-source build controls are queued, not assumed.
+- Both complete core host suites pass, including actual i386 execution in
+  both operand modes and the runner/CommonJS/FFI/context command-line checks.
+- Optimized and -O0 debug/non-debug equivalence checks pass. Generated
+  interpreter code remains 835765 / 566147 bytes respectively, unchanged
+  from the preceding checkpoint; canonical DWARF checks pass too.
+- All **22 application outcomes** pass through C snapshot and executable
+  launchers, including demos 1–8 and all three HTTP examples.
+- All **14 program outcomes** pass through both launchers. Structural GC
+  performs 24 rounds and 30 audits, visits 167613 edges, and checks 254
+  property indexes / 57 binding indexes. It reports 86 embedding collections
+  separately from zero native-counter collections, with maximum observed
+  bump 521168 bytes and an 8 MiB guest cap. No long graphical soak is claimed.
+- The supplied source snapshots are removed before executable phases, and
+  the original executable packaging input is absent as well.
+
+Full stock Octane is in progress. Early scores are consistently lower than
+pre-reboot records, so fresh retained-image benchmark controls and adjacent
+old/new source-build controls are queued serially. No attribution to source
+changes or universal performance/memory claim is made before those controls.
