@@ -7,6 +7,10 @@ are identified in [validation.md](validation.md). The historical
 [the property cleanup report](../../PROPERTY_CLEANUP_VALIDATION_2026-11-05.md);
 current corpus/build/platform acceptance is in [validation.md](validation.md).
 
+For a step-by-step account of current lookups, cache/index distinctions,
+mutation costs and remaining shortcomings, see the
+[property lookup investigation](property-lookup-investigation.md).
+
 ## Representation and lookup authority
 
 An ordinary OBJECT owns insertion-ordered packed PROPERTY_STORAGE entries,

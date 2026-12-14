@@ -54,6 +54,9 @@ Then read the topic relevant to your work:
   controlled memory measurements and regression-validation scope.
 - [Compilation](compilation.md): bytecode compilation, kernel dialect,
   shared IR, optimizations and JS/i386 backends.
+- [Property lookup investigation](property-lookup-investigation.md): current
+  own/inherited lookup paths, the three different cache/index mechanisms,
+  concrete shortcomings and measurement-led next steps.
 - [Compiler scratch ownership](compiler-scratch-ownership.md): root-owned
   register pool, code/frame comparisons, memory/CPU measurements and complete
   corpus/Octane/cscript/mishmashvm acceptance receipts.
