@@ -2,6 +2,8 @@
  * optionally installs the result in executable memory on an MMVM host. */
 (function (root) {
     var WORD_BYTES = 4;
+    /* Both native mmap pages and the snapshot code base are 16-byte aligned. */
+    var KERNEL_FUNCTION_ALIGNMENT_BYTES = 16;
     var SIMPLE_BINARY_OPERATIONS = {sub_i32: "subtract", and_i32: "and",
         or_i32: "or", xor_i32: "xor", mul_i32: "multiply"};
     var LOCAL_REGISTER_KEY = "local:";
@@ -22,6 +24,8 @@
         SnapshotOutput = require("./snapshot_output.js");
         StandaloneFormat = require("./standalone_format.js");
     }
+
+    var FRAME_ARGUMENT_BASE_BYTES = Assembler.FRAME_ARGUMENT_BASE_BYTES;
 
     /* Optional build machinery must not become permanent roots in every
      * application image. Self-hosted rebuilds have the source loader already;
@@ -157,6 +161,7 @@
                      registerMap: allocateKernelRegisters(ir, registerCount),
                      preserveEdx: registerCount === 4,
                      dispatchStrategy: dispatchStrategy};
+        if (ir.optimization !== "none") assembler.alignCode(KERNEL_FUNCTION_ALIGNMENT_BYTES);
         assembler.label(prefix);
         var debug = ir.debugLocation ? {name: ir.name,
             location: ir.debugLocation, parameters: ir.parameters.slice(0),
@@ -1401,7 +1406,7 @@
     }
 
     function moveEbpArgumentToRegister(assembler, index, registerName) {
-        var displacement = 8 + index * 4;
+        var displacement = FRAME_ARGUMENT_BASE_BYTES + index * WORD_BYTES;
         if (registerName === "ebx") assembler.movEbxEbpDisplacement(displacement);
         else if (registerName === "esi") assembler.movEsiEbpDisplacement(displacement);
         else if (registerName === "edx") assembler.movEdxEbpDisplacement(displacement);
@@ -1457,7 +1462,7 @@
 
     function simpleOperandDisplacement(node, state) {
         return node.op === "arg_i32" ?
-            8 + node.index * WORD_BYTES : localDisplacement(state, node.index);
+            FRAME_ARGUMENT_BASE_BYTES + node.index * WORD_BYTES : localDisplacement(state, node.index);
     }
 
     /* Legalize the second operand of an ordinary two-address instruction.
@@ -1496,7 +1501,7 @@
             var register = kernelRegister(state, argument ? "argument" : "local", left.index);
             if (register) assembler.compareRegisterImmediate(register, right.value);
             else assembler.compareEbpDisplacementImmediate(argument ?
-                8 + left.index * WORD_BYTES : localDisplacement(state, left.index),
+                FRAME_ARGUMENT_BASE_BYTES + left.index * WORD_BYTES : localDisplacement(state, left.index),
                 right.value);
             return;
         }
@@ -1574,7 +1579,7 @@
             var index = Number(key.substring(storage ? STORAGE_REGISTER_KEY.length :
                 argument ? "argument:".length : LOCAL_REGISTER_KEY.length));
             assembler.movEdxEbpDisplacement(argument ?
-                8 + index * WORD_BYTES : storage ? -(index + 1) * WORD_BYTES :
+                FRAME_ARGUMENT_BASE_BYTES + index * WORD_BYTES : storage ? -(index + 1) * WORD_BYTES :
                 localDisplacement(state, index));
             return;
         }
@@ -2302,10 +2307,25 @@
             }
         } else {
             index = args.length;
+            var directOperands = state && state.optimization !== "none";
             while (index > 0) {
-                if (state) emitControlExpression(assembler, args[--index], state);
-                else emitExpression(assembler, args[--index]);
-                assembler.pushEax();
+                var argument = args[--index];
+                if (directOperands && argument.op === "const_i32") {
+                    assembler.pushArgumentImmediate(argument.value);
+                } else {
+                    var register = null;
+                    if (directOperands && argument.op === "arg_i32") {
+                        register = kernelRegister(state, "argument", argument.index);
+                    } else if (directOperands && argument.op === "local_i32") {
+                        register = kernelRegister(state, "local", argument.index);
+                    }
+                    if (register) assembler.pushArgumentRegister(register);
+                    else {
+                        if (state) emitControlExpression(assembler, argument, state);
+                        else emitExpression(assembler, argument);
+                        assembler.pushEax();
+                    }
+                }
             }
         }
     }

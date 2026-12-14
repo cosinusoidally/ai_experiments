@@ -8,9 +8,8 @@ A self-hosted build uses that environment to run the VM's own build sources
 and construct another image. For unchanged sources and options, the result
 must match an independently built image byte for byte.
 
-Current accepted measurements and build identity are from implementation
-45cd37b, native contract 165, standalone format 2. The
-[completed validation report](compiler-scratch-ownership.md) identifies the
+Current build identity measurements use native contract 166, standalone
+format 2. The [validation report](call-entry-throughput.md) identifies the
 exact images, hosts and tests; this reference describes their implementation.
 
 This page follows construction, launch and rebuilding, then explains the

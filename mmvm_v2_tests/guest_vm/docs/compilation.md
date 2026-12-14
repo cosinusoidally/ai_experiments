@@ -251,6 +251,16 @@ left-to-right operand evaluation: cdecl controls stack layout, not expression
 evaluation order. When operands contain calls, the backend reserves argument
 slots and fills them in source order; effect-free operands retain the compact
 reverse-PUSH sequence. The assembler tracks both reserved and pushed words.
+For optimized calls in that effect-free case, integer constants and values
+already allocated to native registers can be pushed directly, rather than
+moved through EAX first. Computed operands still use ordinary expression
+lowering. This does not change cdecl, the evaluation-order rule or the -O0
+path. The shared assembler frame-argument-base constant describes saved EBP
+and return-address words; backends do not duplicate that offset. Optimized
+function labels follow uniform 16-byte alignment padding made from original
+i386 NOPs; calls target the label after the padding. -O0 layout is unchanged.
+See [call-entry measurements](call-entry-throughput.md) for code-size savings,
+rejected alternatives and the limits of the measured throughput results.
 Real function tail positions
 keep ordinary tail-call lowering. A return inside an inserted body targets
 its private inline label, not the native function's epilogue; its small

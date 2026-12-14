@@ -11,9 +11,9 @@ has failures. See [validation](validation.md) for measured coverage.
 
 ## Current checkpoint
 
-Documentation refreshed **13 December 2026**, against implementation
-**45cd37b** and completed acceptance report **25b44e4**. This refresh changes
-documentation only; it does not rerun or expand the scope of those checks.
+Current checkpoint: **14 December 2026**, native call instruction selection,
+contract **166**. The [completed report](call-entry-throughput.md) separates
+the accepted patch from rejected alternatives and records fresh validation.
 
 - Full ECMA: **1102 pass / 227 fail (19 timeouts) / four configured skips /
   zero unrun**. Every baseline filename status is unchanged; 150 specific
@@ -29,9 +29,10 @@ documentation only; it does not rerun or expand the scope of those checks.
   bounded test(16) input/close passes on both platforms.
 
 Read [validation scope](validation.md) and
-[measurements and caveats](compiler-scratch-ownership.md) before comparing
-timings or inferring platform coverage. The measured self-build is 84.34 s /
-239560 KiB RSS; js_min is 104.71 s / 301616 KiB. The proposed 16-MiB total-RSS
+[measurements and caveats](call-entry-throughput.md) before comparing
+timings or inferring platform coverage. The measured self-build is 89.30 s /
+257044 KiB RSS; js_min is 105.89 s / 300740 KiB. This is not a demonstrated
+large throughput improvement; code size falls 1.29%. The proposed 16-MiB total-RSS
 build is **parked**, not an implementation target in progress; see
 [build memory](self-hosting.md#build-memory-and-resource-limits).
 
@@ -56,6 +57,9 @@ Then read the topic relevant to your work:
 - [Compiler scratch ownership](compiler-scratch-ownership.md): root-owned
   register pool, code/frame comparisons, memory/CPU measurements and complete
   corpus/Octane/cscript/mishmashvm acceptance receipts.
+- [Native call instruction selection](call-entry-throughput.md): direct
+  constant/register argument PUSHes, unchanged evaluation order, uniform
+  function alignment, rejected alternatives and current validation receipts.
 - [Self-hosting and snapshots](self-hosting.md): the bootstrap stages, actual
   source rebuild, file format, normalization and launch.
 - [Source map and design limitations](documentation-map.md): where to change
@@ -93,12 +97,12 @@ Then read the topic relevant to your work:
 
 ## Versions and historical reports
 
-The current native interpreter contract is **165**; standalone file format is
+The current native interpreter contract is **166**; standalone file format is
 **2**. The contract describes executable compatibility, not language compliance.
-The latest source checkpoint simplifies bounded compiler scratch ownership;
-it does not change the kernel contract or file format. Current Linux corpus,
+The latest source checkpoint changes native instruction selection, not the
+calling convention, record layouts or file format. Current Linux corpus,
 Octane, cscript and mishmashvm receipts are in the
-[scratch-pool report](compiler-scratch-ownership.md). Earlier
+[call-entry report](call-entry-throughput.md). Earlier
 [conditional-lowering measurements](ecma-execution-batch164.md), including
 its 8.6% Test262 comparison, apply to that earlier checkpoint rather than
 being a new speedup claim. Full Windows Test262/ECMA and Windows self-build

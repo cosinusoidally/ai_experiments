@@ -1,5 +1,15 @@
 # Octane guest-VM bring-up and performance approach
 
+2026-12-14, native contract 166, call instruction selection:
+**15/15 full-stock groups pass** in fresh serial Linux standalone processes,
+actual packaging input absent, default heap maximum, no workload edits.
+Initial scores include Typescript **1270**, Mandreel **320**, zlib **513** and
+RegExp **3.14**. Fresh old-image controls and suspect-score repeats are
+recorded alongside the initial sweep, not substituted for it. Zlib repeats
+at **577** versus old **574**; adjacent Typescript pairs show roughly -5.1%
+to +1.1%, not a demonstrated speedup or a consistent double-digit loss.
+See [all fifteen scores/time/RSS and controls](guest_vm/docs/call-entry-throughput.md#full-stock-octane-and-repeat-controls-14-december-2026).
+
 2026-12-13, compiler scratch pool (45cd37b, native contract 165 unchanged):
 **15/15 full-stock groups pass**, all scores and process exits verified, in
 fresh serial standalone Linux processes with actual packaging input paths

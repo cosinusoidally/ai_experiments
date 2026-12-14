@@ -1,13 +1,13 @@
 # Microsoft WSH source builds
 
-Current source-build validation, 2026-12-13 (native contract 165). Microsoft
+Current source-build validation, 2026-12-14 (native contract 166). Microsoft
 JScript/VBScript 5.7 can construct the VM from source and package a Windows
 executable using a thin adapter. It does not use Node, a seed snapshot, native
 FFI, a compiler/linker, addons, ADO, MSXML or an alternative VM implementation.
 
 The completed checkpoint produces a snapshot and PE executable byte-identical
 to independent Node output; snapshots also match fresh js_min and genuine
-Linux self-build output. See [current full receipts](compiler-scratch-ownership.md)
+Linux self-build output. See [current full receipts](call-entry-throughput.md)
 and [validation.md](validation.md). Genuine Windows self-hosting was validated
 at an earlier checkpoint; it is not a freshly repeated gate in this batch.
 The [earlier cross-platform report](../../HANDLER_PACKING_FINAL_VALIDATION_2026-12-04.md)
@@ -93,11 +93,11 @@ guest filesystem, platform layer and event loop replace build-host services.
 ## Resource requirements and measured scope
 
 In the latest source build, actual Microsoft cscript process VmHWM is
-**1088096 KiB**, elapsed **590.689 seconds**, with zero process/mapped swap
-observed across 589 samples. This is not the Wine launcher RSS. Some desktop
+**1090168 KiB**, elapsed **629.310 seconds**, with zero process/mapped swap
+observed across 628 samples. This is not the Wine launcher RSS. Some desktop
 pages were swapped on the host; this is not a host-wide swap-free claim.
-Minimum recorded host available memory was 1018776 KiB. PE packaging
-is a separate operation: **58632 KiB**, **47.948 seconds**. WSH source
+Minimum recorded host available memory was 763984 KiB. PE packaging
+is a separate operation: **58580 KiB**, **48.167 seconds**. WSH source
 construction is much heavier than packaging or launching the finished VM.
 
 Do not assume a 512 MiB guest maximum caps the build host's RSS. Compiler

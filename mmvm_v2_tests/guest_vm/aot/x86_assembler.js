@@ -3,6 +3,8 @@
 (function (root) {
     var MAX_SIGNED_BYTE_IMMEDIATE = 127;
     var STACK_WORD_BYTES = 4;
+    var FRAME_LINK_WORDS = 2; /* Saved EBP followed by the return address. */
+    var FRAME_ARGUMENT_BASE_BYTES = FRAME_LINK_WORDS * STACK_WORD_BYTES;
     var INITIAL_NATIVE_BUFFER_BYTES = 64 * 1024;
     var MAX_NATIVE_BUFFER_BYTES = 0x7fffffff;
     var MAX_STACK_WORD_COUNT = Math.floor(MAX_NATIVE_BUFFER_BYTES / STACK_WORD_BYTES);
@@ -25,6 +27,24 @@
         this.labels = {};
         this.fixups = [];
     }
+
+    Assembler.FRAME_ARGUMENT_BASE_BYTES = FRAME_ARGUMENT_BASE_BYTES;
+
+    Assembler.prototype.nop = function () {
+        if (this.macros) this.macros.push("nop()");
+        this.emitByte(0x90);
+    };
+
+    /* Function labels follow this padding; calls never execute through it.
+     * Use the original i386 NOP, not instructions requiring a newer CPU. */
+    Assembler.prototype.alignCode = function (alignment) {
+        if (alignment < 1 || alignment > MAX_NATIVE_BUFFER_BYTES ||
+                alignment !== Math.floor(alignment) ||
+                (alignment & (alignment - 1)) !== 0) {
+            throw new Error("code alignment must be a positive power of two");
+        }
+        while (this.length % alignment) this.nop();
+    };
 
     Assembler.prototype.emitByte = function (value) {
         this.bytes[this.length++] = value & 255;
@@ -255,7 +275,7 @@
     };
 
     Assembler.prototype.movEaxEbpArgument = function (index) {
-        var displacement = 8 + index * 4;
+        var displacement = FRAME_ARGUMENT_BASE_BYTES + index * STACK_WORD_BYTES;
         if (this.macros) this.macros.push("mov_eax_ebp_arg(" + index + ")");
         this.emitEbpMemory(0x8b, "eax", displacement);
     };
@@ -293,7 +313,7 @@
         this.emitEbpMemory(0x89, "eax", displacement);
     };
     Assembler.prototype.movEbpArgumentEax = function (index) {
-        var displacement = 8 + index * 4;
+        var displacement = FRAME_ARGUMENT_BASE_BYTES + index * STACK_WORD_BYTES;
         if (this.macros) this.macros.push("mov_ebp_arg_eax(" + index + ")");
         this.emitEbpMemory(0x89, "eax", displacement);
     };
@@ -452,6 +472,25 @@
 
     Assembler.prototype.pushEax = function () {
         if (this.macros) this.macros.push("push_eax()"); this.emitByte(0x50); this.stackWords++;
+    };
+    /* Temporary cdecl arguments, unlike the untracked callee-save PUSHes. */
+    Assembler.prototype.pushArgumentImmediate = function (value) {
+        value = value | 0;
+        if (this.macros) this.macros.push("push_argument_i32(" + value + ")");
+        if (value >= -128 && value <= MAX_SIGNED_BYTE_IMMEDIATE) {
+            this.emitBytes2(0x6a, value);
+        } else {
+            this.emitByte(0x68);
+            this.word32(value);
+        }
+        this.stackWords++;
+    };
+    Assembler.prototype.pushArgumentRegister = function (register) {
+        var code = REGISTER_CODES[register];
+        if (code === undefined) throw new Error("invalid argument register");
+        if (this.macros) this.macros.push("push_argument_register(" + register + ")");
+        this.emitByte(0x50 + code);
+        this.stackWords++;
     };
 
     Assembler.prototype.callDwordPtrEspDisplacement = function (displacement) {

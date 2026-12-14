@@ -1,10 +1,47 @@
 # Validation scope and current limitations
 
 This page identifies the latest completed checkpoint first, then retains
-older acceptance history. The documentation refresh of 13 December 2026
-does not rerun tests or turn historical Windows/debugger results into new
-acceptance. Source implementation is 45cd37b; the completed report is
-25b44e4. Native contract 165 and standalone file format 2 are unchanged.
+older acceptance history. Current checkpoint: 14 December 2026, native
+contract 166, standalone file format 2. Historical platform/debugger results
+are not new acceptance. The full report below distinguishes exact coverage.
+
+## Native call instruction selection, 2026-12-14
+
+Effect-free optimized native call arguments use direct constant/register
+PUSHes; one shared frame-argument-base constant removes duplicated offsets.
+Optimized function entries have uniform 16-byte alignment using original
+i386 NOPs. Evaluation order, cdecl, heap layouts and -O0 remain unchanged.
+Kernel code shrinks 10781 bytes (1.29%); total snapshot shrinks 264 bytes.
+
+- Full ECMA: **1102 pass / 227 fail (19 timeouts included) / four configured
+  skips / zero unrun**. All 1333 filename statuses match the baseline exactly;
+  no gained or lost passes. Node parity remains 1068 common / 150 Node-only /
+  34 guest-only. **502.69 s / 250056 KiB**; fresh old control 506.84 s.
+- Full imported Test262: **3292/3292**, zero failures/timeouts/unrun;
+  **351.55 s / 230628 KiB**, fresh old control 354.81 s / 230724 KiB.
+- Both Node/js_min core suites (15 programs / 324 assertions each), native
+  i386 fixtures in both operand modes, bounded GC (24 rounds / 69 native
+  counter collections), all 22 application and 14 program outcomes, and all
+  **15/15 full-stock Octane groups** pass. Executable phases remove actual
+  packaging inputs. Ten existing Node debug build/packaging checks pass;
+  this does not claim a fresh debugger or all-host debug run.
+- Node/js_min/genuine Linux self-build/Microsoft cscript source snapshots
+  compare byte for byte. Node/cscript Win32 executables match. Actual cscript
+  build peak **1090168 KiB**, zero process/mapped swap; the host swapped some
+  other pages. Packaging peak **58580 KiB**. Do not claim host-wide no swap.
+- Clean Linux and Windows/Wine guest mishmashvm bootstraps, both at default
+  maximum, match all eight golden outputs and fresh genuine SpiderMonkey
+  reference outputs byte for byte. Linux test(0), bounded Linux test(16) and
+  Windows tests(2)/(16), including i and normal close, pass. External shell
+  restored exactly; no application edits.
+
+No significant throughput gain is established: ECMA/Test262 differences are
+under 1%, self-build is 1.8% slower in one pair with equal peak, and suspect
+Octane scores require the controls/repeats recorded in the report. Typescript
+adjacent differences range from -5.1% to +1.1%. Cscript is slower than the
+preceding historical measurement. No fresh full Windows corpus, Windows
+self-build or physical XP/Win11 run is claimed. See
+[complete design, scores, memory, image identities and limits](call-entry-throughput.md).
 
 ## Compiler scratch pool, 2026-12-13
 
@@ -39,7 +76,7 @@ from the already supplied ZIP, separately identified and tested.
 ## Earlier checkpoints
 
 Everything below is dated history. Its measurements, missing gates and
-performance comparisons belong to those revisions; use the scratch-pool
+performance comparisons belong to those revisions; use the native-call
 section above and its report for current coverage.
 
 ## Frontend cleanup, 2026-12-13

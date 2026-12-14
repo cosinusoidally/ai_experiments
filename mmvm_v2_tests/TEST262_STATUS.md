@@ -1,5 +1,17 @@
 # Test262 status
 
+2026-12-14, native call instruction selection, native contract 166:
+
+- Full Linux executable: **3292/3292 pass**, zero failures/timeouts/unrun.
+  Manifest, harness, authored strict/sloppy policy and budgets unchanged.
+- **351.55 seconds / 230628 KiB**; harness **350937.968 ms**, summed tests
+  **328960.383 ms**. Receipt: artifacts/call-aligned-test262.log.
+- Fresh retained control: **3292/3292**, **354.81 seconds / 230724 KiB**.
+  The historical-to-current peak increase also occurs with the unchanged
+  old executable; it is not an observed old/new runtime memory regression.
+- Runs are serial. This is the full imported subset, not proof of complete
+  ES5.1 compliance. See [measurements and limits](guest_vm/docs/call-entry-throughput.md).
+
 2026-12-13, compiler scratch pool (45cd37b), native contract 165 unchanged:
 
 - Full Linux executable: **3292/3292 pass**, zero failures/timeouts/unrun;

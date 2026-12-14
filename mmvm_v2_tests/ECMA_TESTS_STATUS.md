@@ -2,6 +2,19 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### Native call instruction selection, 2026-12-14
+
+Contract 166 retains **all 1333 baseline filename statuses**: **1102 pass /
+227 fail (19 timeouts included) / four configured skips / zero unrun**.
+Zero gained/lost passes, changed statuses or missing files against
+`function_arguments162_2026_12_11`; the matrix therefore needs no duplicate
+result column. Node parity remains **1068 common / 150 Node-only / 34
+guest-only passes**. Full run **502.69 s / 250056 KiB**; adjacent retained
+control **506.84 s / 250068 KiB**, with identical outcomes.
+Imported Test262 passes **3292/3292**. This is compiler instruction selection,
+not an ES feature implementation or a large demonstrated speedup. See
+[full validation and performance controls](guest_vm/docs/call-entry-throughput.md).
+
 ### Compiler scratch pool, 2026-12-13
 
 45cd37b preserves **all 1333 baseline filename statuses**: **1102 pass /
