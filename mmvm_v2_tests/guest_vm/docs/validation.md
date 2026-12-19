@@ -2,8 +2,17 @@
 
 This page identifies the latest completed checkpoint first, then retains
 older acceptance history. Current source checkpoint: 19 December 2026, native
-contract 168, standalone file format 2. Historical platform/debugger results
+contract 169, standalone file format 2. Historical platform/debugger results
 are not new acceptance. The full report below distinguishes exact coverage.
+
+## Post-GC allocation budget, 2026-12-19, working checkpoint
+
+Contract 169 corrects the allocation-budget growth exposed by the prototype
+batch's Typescript memory control. Node core, 36 focused prototype files,
+automatic GC, stock Typescript/Mandreel and bit-identical self-hosting pass.
+Typescript peak falls to 290012 KiB; Mandreel to 376596 KiB. Full acceptance
+is in progress, not inherited from the contract-168 corpus/sweep below. See
+[policy, precise comparisons and remaining gates](post-gc-allocation-budget.md).
 
 ## Legacy prototype accessor, 2026-12-19
 

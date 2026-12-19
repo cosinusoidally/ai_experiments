@@ -90,8 +90,9 @@ the earlier contract-166 peak was 230628 KiB. Record the higher peak against
 the immediate predecessor without claiming a new GC-policy change or a proven
 throughput improvement. Receipt: `artifacts/proto168-test262.{log,time}`.
 
-Final image cross-host identity and application/performance checks remain in
-progress; subsequent results are added below rather than inherited from 167.
+At that checkpoint, cross-host identity and application/performance checks
+were still in progress; the following sections record their fresh results
+rather than inheriting acceptance from contract 167.
 
 ## Host decompiler portability correction
 
@@ -186,8 +187,39 @@ new controls give:
   initial 11% historical score gap.
 
 RegExp's measured 3.14-to-3.01 difference is not hidden. Typescript's higher
-initial RSS versus 308908 KiB remains under investigation with a fresh
-retained-image control; no memory non-regression is inferred from score alone.
+initial RSS is confirmed by the adjacent control: old **1323 / 107.68 s /
+308940 KiB**, new **1322 / 107.66 s / 384744 KiB**. This is a real validation
+problem, not dismissed as noise. Read-only profiles find almost equal final
+occupied/live bytes but about 44 MB more free heap span in the new run.
+The [post-GC allocation-budget correction](post-gc-allocation-budget.md),
+contract 169, addresses the general pressure policy rather than special-casing
+the extension or benchmark. Its separate report records reduced peaks and
+ongoing full acceptance; do not claim contract 168 has no memory regression.
 Receipts: `artifacts/proto168c-octane-GROUP.{log,time}` and
 `proto168c-control-{old,new}-GROUP.{log,time}`. No control replaces an initial
-sweep result. Microsoft cscript/Win32 validation is still running.
+sweep result. Microsoft cscript/Win32 build identity results follow.
+
+## Microsoft cscript and Win32 identity
+
+The final Microsoft cscript source build passes in **646.133 s / 1094284
+KiB** actual process high-water RSS, 641 samples, zero selected-process or
+mapped swap, minimum host available 853644 KiB, no guard failure. This is
+about 8% longer than the preceding 598.097 s / 1092432 KiB; the measured
+increase is not omitted or called a speedup. Kernel compilation/assembly
+phases are longer in this run; this is not an adjacent controlled WSH pair.
+
+Its snapshot matches Node/js_min/self-hosting byte for byte (380d3a19 above).
+Node and cscript PE outputs also match byte for byte, SHA-256:
+
+`bde982fc4d0c2110a3d2474cff80278c973cbe8bb76f2109f438531653288c6f`
+
+Microsoft cscript PE packaging: **48.902 s / 58508 KiB**, zero observed
+process/mapped swap and no guard failure. Both independently packaged PE
+files pass Wine hello with actual packaging input paths absent. No binary
+or generated build receipt is tracked. Source receipt:
+`artifacts/proto168c-cscript-build.result.json`; packaging:
+`proto168c-cscript-pack.result.json`. This is not a fresh physical-Windows
+run or a repeated full Windows corpus. All **36 focused prototype files pass
+under Wine** with this cscript-produced executable, 21486.466 ms, no failures,
+timeouts or skips. Receipt: `proto168c-win-focused.{log,err}`. The Typescript
+memory control is recorded above; it motivates the subsequent contract-169 fix.

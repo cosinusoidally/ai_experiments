@@ -11,14 +11,23 @@ has failures. See [validation](validation.md) for measured coverage.
 
 ## Current checkpoint
 
-Current source is native contract **168**, adding the inherited legacy
+Current source is native contract **169**, correcting the post-GC logical
+allocation budget exposed during prototype validation. The
+[budget report](post-gc-allocation-budget.md) records the rationale, Typescript
+and Mandreel memory reductions, build timing caveats and working-point checks.
+Full contract-169 acceptance is in progress; do not inherit the following
+complete corpus results without checking their dated scope.
+
+### Completed prototype compatibility checkpoint
+
+Native contract **168** adds the inherited legacy
 `Object.prototype.__proto__` accessor. All **36 targeted Node/SpiderMonkey
 files pass**. Full ECMA is **1145 pass / 184 fail (20 timeouts) / four skips**;
 the two lost historical passes are a contradictory extension expectation
 and a borderline Function/eval watchdog, not omitted from the matrix.
 Test262 passes **3292/3292**; both core hosts pass **347 assertions**;
 22 application and 14 program outcomes pass. Build/performance acceptance
-is being refreshed. See the [current batch report](legacy-prototype-accessor.md)
+is recorded in the [batch report](legacy-prototype-accessor.md)
 for exact filename comparisons, controls and completed versus pending gates.
 
 ### Preceding completed cross-platform checkpoint

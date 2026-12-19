@@ -1,5 +1,12 @@
 # Allocation-driven heap growth, 2026-12-12
 
+Current-policy follow-up, 19 December: contract 169 consolidates post-GC
+live-based headroom into one budget that can decrease as well as increase.
+The dated contract-163 measurements and rejected experiments below are
+history, not claims about the latest policy. Contiguous-allocation retry
+and its shared minimum/clamping growth transaction are retained. See
+[post-GC budget design and current validation](post-gc-allocation-budget.md).
+
 ## Goal and scope
 
 Reduce heap high-water residency through general allocation policy,

@@ -6,8 +6,13 @@ maximum and packaging input absent. Process wall sum **1228.20 s**. Initial
 RegExp **3.01**, Mandreel **317 / 509528 KiB**, zlib **546 / 60288 KiB**,
 Typescript **1331 / 351720 KiB**. Adjacent old/new NavierStokes **241/245**,
 Mandreel **325/330** (RSS **509612/509696 KiB**), Box2D **388/384** do not
-reproduce their apparent historical regressions. Typescript memory control
-is still pending; the higher initial peak is retained, not dismissed.
+reproduce their apparent historical regressions. Typescript's adjacent
+control **1323/1322**, RSS **308940/384744 KiB**, confirms a memory problem
+despite equal scores. The contract-169
+[post-GC budget correction](guest_vm/docs/post-gc-allocation-budget.md) reduces
+Typescript's peak to 290012 KiB and Mandreel's to 376596 KiB in stock working
+checks; remaining full acceptance is in progress. No TypeScript-specific
+allocation path or benchmark change is introduced.
 See [complete initial results and controls](guest_vm/docs/legacy-prototype-accessor.md#full-stock-octane-final-image).
 
 2026-12-19, receiver/coercion compliance batch (b6d8d1d), native contract 167:

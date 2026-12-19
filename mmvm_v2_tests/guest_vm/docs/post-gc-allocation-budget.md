@@ -57,8 +57,12 @@ continues through named accessors; the new policy helper is pure arithmetic.
   **325 / 125.76 s / 509612 KiB**. The roughly 130-MiB reduction is not used
   to hide the longer process wall time or slightly lower score.
 - Genuine self-build passes byte identity: **91.75 s / 225156 KiB**, versus
-  the preceding 83.26 s / 239600 KiB. An old-interpreter/same-current-source
-  build control is in progress before attributing that timing difference.
+  the preceding 83.26 s / 239600 KiB. A fresh old-interpreter build of the
+  **same current sources** takes **90.75 s / 239324 KiB**, producing identical
+  snapshot bytes. That pair is about 1% slower with 14168 KiB less peak RSS.
+  Both same-source observations are slower than the earlier 83.26 s run;
+  the control does not erase that history or isolate changed-target preparation
+  cost from changing execution conditions. No universal build speedup is claimed.
 - Node core passes **15 programs / 347 assertions**; focused prototype
   corpus remains **36/36**. Direct GC workload passes **24 rounds / 69
   automatic native collections** with surviving-data verification.
@@ -68,3 +72,8 @@ ECMA/Test262, remaining Octane groups, js_min, cross-host builds and application
 checks must be refreshed before presenting contract-168 receipts as current.
 Receipts: `artifacts/proto169-*`. No generated files or external corpus
 changes are committed.
+
+Implementation checkpoint: `e1d04f7`. Full acceptance runs serially from that
+fixed implementation. Stock Typescript and Mandreel trials above already
+complete their workloads on those exact sources; the other 13 stock groups
+are run once in the final sweep rather than repeating these two needlessly.

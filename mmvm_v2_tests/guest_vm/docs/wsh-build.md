@@ -92,7 +92,21 @@ guest filesystem, platform layer and event loop replace build-host services.
 
 ## Resource requirements and measured scope
 
-In the latest source build, actual Microsoft cscript process VmHWM is
+Latest contract-168 build, 19 December 2026: **646.133 seconds / 1094284 KiB**
+actual Microsoft cscript VmHWM, 641 samples, zero selected-process/mapped swap,
+minimum host available memory 853644 KiB. No host-wide swap-free claim is made.
+PE packaging is **48.902 seconds / 58508 KiB**, also zero observed process swap.
+Snapshot bytes match Node/js_min/genuine self-hosting; PE bytes match Node.
+Both independently packaged PE files pass input-free Wine hello. Exact hashes,
+feature checks and remaining acceptance caveats are in the
+[contract-168 report](legacy-prototype-accessor.md).
+
+The source build is about 8% longer than the preceding observation; peak RSS
+is about 0.17% higher. This is not a claimed WSH build speedup or proof of a
+code-induced slowdown from a single historical comparison. Native self-host
+build time improves in its measured pair. Heavy jobs remain strictly serial.
+
+In the preceding contract-167 source build, actual Microsoft cscript process VmHWM is
 **1092432 KiB**, elapsed **598.097 seconds**, with zero process/mapped swap
 observed across 597 samples. This is not the Wine launcher RSS. Other host
 pages were swapped; this is not a host-wide swap-free claim.

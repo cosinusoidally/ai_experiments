@@ -8,9 +8,12 @@ A self-hosted build uses that environment to run the VM's own build sources
 and construct another image. For unchanged sources and options, the result
 must match an independently built image byte for byte.
 
-Current Linux build identity measurements use native contract 167, standalone
-format 2. The [validation report](ecma-receiver-coercion.md) identifies the
+The latest completed four-host identity checkpoint uses native contract 168, standalone
+format 2, with identical Node/js_min/self-hosted/Microsoft cscript snapshots
+and identical Node/cscript PE packaging. The [validation report](legacy-prototype-accessor.md) identifies the
 exact images, hosts and tests; this reference describes their implementation.
+Contract 169's [budget follow-up](post-gc-allocation-budget.md) already passes
+Node/self/retained-seed identity; js_min/cscript acceptance is being refreshed.
 
 This page follows construction, launch and rebuilding, then explains the
 serialized representation. For packaging an existing snapshot as ELF or PE,

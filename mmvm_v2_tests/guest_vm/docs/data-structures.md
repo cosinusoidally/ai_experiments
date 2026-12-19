@@ -642,6 +642,16 @@ rules must distinguish primitive values, wrappers and class identity.
 
 ## Buffers and typed views
 
+The linear allocator's post-collection budget is separate from both its
+maximum address reservation and external backing-byte pressure. Contract 169
+sets it to at least the used tail and otherwise live record bytes plus the
+existing half-live/minimum headroom, capped by the configured maximum.
+Reusable interior holes count toward that headroom. The budget can decrease
+after collection without moving objects or unmapping pages; a contiguous
+request that still cannot fit after GC retains the existing growth retry.
+See [policy and validation](post-gc-allocation-budget.md). Buffer ownership
+and external-byte accounting below are unchanged.
+
 `BUFFER_VIEW` references a `BUFFER_BACKING`, offset, length, prototype,
 named properties and explicit kind. Buffer, ArrayBuffer and the typed-array
 kinds share the backing mechanism but not indexing semantics. A
