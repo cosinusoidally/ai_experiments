@@ -108,3 +108,11 @@ stderr are included in the filename comparison. Node and actual i386 js_min
 core each pass **15 programs / 347 assertions**, including both native operand
 modes. Receipts: `artifacts/proto169-ecma.{log,time}` and
 `proto169-core-{node,jsmin}.log`. Test262 and remaining final gates follow.
+
+Full imported Test262 passes **3292/3292**, zero failures/timeouts/unrun,
+unchanged policies. **358.64 s / 230020 KiB**, harness 358003.368 ms, summed
+tests 332505.788 ms. Contract 168 was 344.32 s / 230756 KiB; contract 167 was
+355.00 s / 214416 KiB. This is not a claimed Test262 speedup: preserve the
+measured increase and the cross-run memory observations. Receipt:
+`artifacts/proto169-test262.{log,time}`. Integration and remaining benchmark/
+Windows gates are still running.

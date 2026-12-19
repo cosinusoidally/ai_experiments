@@ -1,5 +1,18 @@
 # Test262 status
 
+2026-12-19, post-GC allocation budget, native contract 169:
+
+- Full Linux executable: **3292/3292 pass**, zero failures/timeouts/unrun;
+  manifest, harness, strict/sloppy policy and instruction limits unchanged.
+- **358.64 seconds / 230020 KiB**, harness **358003.368 ms**, summed tests
+  **332505.788 ms**. Receipt: artifacts/proto169-test262.log and .time.
+- Contract 168 was 344.32 s / 230756 KiB; contract 167 was 355.00 s /
+  214416 KiB. Keep the measured timing increase rather than claiming a suite
+  speedup from the separate Typescript memory improvement.
+- Full ECMA preserves all 1333 contract-168 statuses. Both core hosts and
+  source-build identity pass; remaining integration/stock benchmark/Windows
+  gates are running. See [budget report](guest_vm/docs/post-gc-allocation-budget.md).
+
 2026-12-19, legacy prototype accessor, native contract 168:
 
 - Full Linux executable: **3292/3292 pass**, zero failures/timeouts/unrun,
