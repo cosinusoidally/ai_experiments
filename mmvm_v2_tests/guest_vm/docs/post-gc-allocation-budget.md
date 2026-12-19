@@ -91,3 +91,20 @@ The standalone executable's actual packaging input is absent during testing.
 Receipts: `proto169-jsmin-build.{log,time}`, `proto169-self-build.{log,time}`
 and `proto169-old-seed-build.{log,time}`. Microsoft cscript is not yet refreshed
 for contract 169 at this point.
+
+## Full ECMA, 19 December, approximately 23:50 UTC
+
+**1145 pass / 184 fail, including 20 timeouts / four configured skips /
+zero unrun**, 1333 discovered files, 1329 executed. All 1333 statuses match
+contract 168 exactly: zero gains/losses, all 36 targeted prototype files still
+pass. The existing `proto168_2026_12_19` column remains authoritative; no
+identical matrix column is added. Node overlap is unchanged: 1112 common,
+106 Node-only, 33 guest-only. The contradictory legacy expectation and the
+borderline Function/eval watchdog remain failures, not silently retried away.
+
+**505.08 s / 244276 KiB**, versus 505.35 s / 250184 KiB on contract 168:
+roughly unchanged wall time and 5908 KiB less observed peak. Both stdout and
+stderr are included in the filename comparison. Node and actual i386 js_min
+core each pass **15 programs / 347 assertions**, including both native operand
+modes. Receipts: `artifacts/proto169-ecma.{log,time}` and
+`proto169-core-{node,jsmin}.log`. Test262 and remaining final gates follow.

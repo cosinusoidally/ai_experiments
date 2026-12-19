@@ -2,6 +2,20 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### Post-GC allocation budget, 2026-12-19, approximately 23:50 UTC
+
+Contract 169 full ECMA: **1145 pass / 184 fail (20 timeouts included) /
+four configured skips / zero unrun**, **505.08 s / 244276 KiB**. Every one of
+1333 filename statuses matches `proto168_2026_12_19`: zero gains/losses, no
+duplicate matrix column. All 36 prototype gains remain intact; the conflicting
+old extension expectation and borderline Function/eval timeout remain counted
+as failures. Overlap stays **1112 common / 106 Node-only / 33 guest-only**.
+
+Both core hosts pass 347 assertions. The general allocation-budget correction
+reduces stock Typescript peak RSS to 290012 KiB and Mandreel to 376596 KiB;
+Node/js_min/self-hosted snapshots match byte for byte. Other final acceptance
+gates are still running. See [policy and exact scope](guest_vm/docs/post-gc-allocation-budget.md).
+
 ### Legacy prototype accessor, 2026-12-19, approximately 20:10 UTC
 
 Contract 168 full ECMA: **1145 pass / 184 fail (20 timeouts included) /
