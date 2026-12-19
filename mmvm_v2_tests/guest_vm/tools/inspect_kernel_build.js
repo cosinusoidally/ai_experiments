@@ -10,6 +10,7 @@
  * --blocks [function-name] reports the shared control-flow block graph.
  * --code-digests compares per-function machine-code fingerprints across hosts.
  * --calls [function-name] reports retained and expanded calls in lowered IR.
+ * --source function-name prints the host-supplied source used for lowering.
  */
 (function (shellArguments) {
     var nodeHost = typeof module !== "undefined" && module.exports;
@@ -36,6 +37,8 @@
     if (registersOnly) args = args.slice(1);
     var callsOnly = args[0] === "--calls";
     if (callsOnly) args = args.slice(1);
+    var sourceOnly = args[0] === "--source";
+    if (sourceOnly) args = args.slice(1);
     if (args[0] === "--numbers") {
         var conversion = nodeHost ? require("../binary64.js") : GuestVMBinary64;
         var hashing = nodeHost ? require("../string_hash.js") : GuestVMStringHash;
@@ -150,6 +153,10 @@
                 continue;
             }
             if (args.length && fn.name !== args[0]) continue;
+            if (sourceOnly) {
+                report(fn.source);
+                continue;
+            }
             if (callsOnly) {
                 var calls = {}, callKeys = [];
                 var visitCalls = function (node) {

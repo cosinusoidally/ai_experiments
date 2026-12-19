@@ -1,5 +1,18 @@
 # Test262 status
 
+2026-12-19, legacy prototype accessor, native contract 168:
+
+- Full Linux executable: **3292/3292 pass**, zero failures/timeouts/unrun,
+  unchanged manifest, harness and limits.
+- **344.32 seconds / 230756 KiB**, harness **343729.224 ms**, summed tests
+  **321729.781 ms**. Receipt: artifacts/proto168-test262.log and .time.
+- Previous 355.00 s / 214416 KiB; earlier contract 166 was 230628 KiB. The
+  immediate-predecessor RSS increase is retained, not attributed to a GC
+  policy change or hidden by choosing the older comparison.
+- Full ECMA gains the targeted 36 Node/SpiderMonkey prototype files. Exact
+  full-run losses and outstanding validation are documented in the
+  [batch report](guest_vm/docs/legacy-prototype-accessor.md).
+
 2026-12-19, receiver/coercion compliance batch, native contract 167:
 
 - Full Linux executable: **3292/3292 pass**, zero failures/timeouts/unrun;

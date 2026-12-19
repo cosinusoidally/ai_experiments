@@ -186,8 +186,13 @@ metadata and other special cases. Its ordinary prototype walk calls
 `findOwnPropertyEntryKernel` at each owner. It keeps the descriptor owner
 separate from the original receiver: an inherited getter must receive the
 original `foo` as `this`, not the prototype holding the descriptor.
-Missing getters yield undefined; callable getters enter ordinary traced guest
-frames/continuations. This does not require a callback into an outer host VM.
+Missing getters yield undefined; guest-code getters enter ordinary traced
+frames/continuations. Native intrinsic accessors can instead complete through
+`intrinsicPropertyAccessorKernel`, preserving the original receiver and using
+the same operation as an explicit call. Contract 168 uses this for the legacy
+`Object.prototype.__proto__` getter/setter; it is not a property-name lookup
+exception. Neither path requires a callback into an outer host VM. See
+[legacy accessor semantics and validation](legacy-prototype-accessor.md).
 
 For a read of `foo.bar` with no matching descriptor, the actual chain is
 walked again on the next access. Finding a property with value undefined

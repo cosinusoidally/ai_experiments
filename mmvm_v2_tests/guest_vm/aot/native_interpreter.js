@@ -14960,23 +14960,23 @@
      * writes to primitives are no-ops. No link changes until validation ends. */
     function legacyPrototypeAccessorKernel(heapBase, target, receiver, argument,
             stringSupport, intrinsicId) {
-        var tag = VALUE_TAG_UNDEFINED;
-        if (receiver !== 0) tag = valueCellTag(0, receiver);
-        if (tag === VALUE_TAG_UNDEFINED || tag === VALUE_TAG_NULL) return 0;
+        var receiverTag = VALUE_TAG_UNDEFINED;
+        if (receiver !== 0) receiverTag = valueCellTag(0, receiver);
+        if (receiverTag === VALUE_TAG_UNDEFINED || receiverTag === VALUE_TAG_NULL) return 0;
         var object = 0;
         var prototypeIndex = RuntimeSupportLayout.NUMBER_PROTOTYPE;
-        if (tag === VALUE_TAG_REFERENCE) {
+        if (receiverTag === VALUE_TAG_REFERENCE) {
             var reference = valueCellReference(0, receiver);
             if (objectReferenceIsObjectKernel(heapBase, reference) === 1) object = reference;
             else prototypeIndex = RuntimeSupportLayout.STRING_PROTOTYPE;
-        } else if (tag === VALUE_TAG_TRUE || tag === VALUE_TAG_FALSE) {
+        } else if (receiverTag === VALUE_TAG_TRUE || receiverTag === VALUE_TAG_FALSE) {
             prototypeIndex = RuntimeSupportLayout.BOOLEAN_PROTOTYPE;
         }
         if (intrinsicId === NativeIntrinsics.OBJECT_PROTO_GET) {
-            var prototype = 0;
-            if (object !== 0) prototype = objectPrototypeReferenceKernel(heapBase, object);
-            else prototype = valueCellReference(0, vectorCellAddress(heapBase, stringSupport, prototypeIndex));
-            if (prototype !== 0) setValueCellReference(target, prototype);
+            var prototypeReference = 0;
+            if (object !== 0) prototypeReference = objectPrototypeReferenceKernel(heapBase, object);
+            else prototypeReference = valueCellReference(0, vectorCellAddress(heapBase, stringSupport, prototypeIndex));
+            if (prototypeReference !== 0) setValueCellReference(target, prototypeReference);
             else {
                 setValueCellUndefined(target);
                 setValueCellTag(0, target, VALUE_TAG_NULL);

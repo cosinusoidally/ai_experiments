@@ -11,7 +11,19 @@ has failures. See [validation](validation.md) for measured coverage.
 
 ## Current checkpoint
 
-Current source checkpoint: **19 December 2026**, receiver validation and guest
+Current source is native contract **168**, adding the inherited legacy
+`Object.prototype.__proto__` accessor. All **36 targeted Node/SpiderMonkey
+files pass**. Full ECMA is **1145 pass / 184 fail (20 timeouts) / four skips**;
+the two lost historical passes are a contradictory extension expectation
+and a borderline Function/eval watchdog, not omitted from the matrix.
+Test262 passes **3292/3292**; both core hosts pass **347 assertions**;
+22 application and 14 program outcomes pass. Build/performance acceptance
+is being refreshed. See the [current batch report](legacy-prototype-accessor.md)
+for exact filename comparisons, controls and completed versus pending gates.
+
+### Preceding completed cross-platform checkpoint
+
+Preceding source checkpoint: **19 December 2026**, receiver validation and guest
 constructor coercion, contract **167**. See the
 [batch report](ecma-receiver-coercion.md) for exact gains and completed checks.
 Fresh Linux/Wine application acceptance is complete; the preceding

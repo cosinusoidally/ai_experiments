@@ -2,8 +2,22 @@
 
 This page identifies the latest completed checkpoint first, then retains
 older acceptance history. Current source checkpoint: 19 December 2026, native
-contract 167, standalone file format 2. Historical platform/debugger results
+contract 168, standalone file format 2. Historical platform/debugger results
 are not new acceptance. The full report below distinguishes exact coverage.
+
+## Legacy prototype accessor, 2026-12-19
+
+All 36 targeted Node/SpiderMonkey-passing prototype files now pass. Full ECMA:
+**1145 pass / 184 fail (20 timeouts) / four skips / zero unrun**, 505.35 s /
+250184 KiB. Two lost historical passes remain explicit: an old extension
+expectation also rejected by Node/SpiderMonkey, and the borderline 2000-argument
+Function/eval watchdog. Do not infer a zero-loss matrix from the focused gains.
+Full Test262: **3292/3292**, 344.32 s / 230756 KiB. Both core hosts pass
+15 programs / 347 assertions. All 22 application and 14 program outcomes pass
+under snapshot and executable paths, including structural GC audits. Build
+identity/performance checks are in progress; platform results below remain
+dated contract-167 evidence until refreshed. See the
+[implementation, measurements and caveats](legacy-prototype-accessor.md).
 
 ## Receiver validation and guest coercion, 2026-12-19
 

@@ -83,6 +83,45 @@ are needed for per-file records. Controls:
 default policy, corpus or harness. The source snapshot is absent before the
 executable acceptance begins.
 
-Full Test262, final image cross-host identity and application/performance
-checks remain in progress at this checkpoint; subsequent results are added
-below rather than inherited from contract 167.
+Full imported Test262 also passes **3292/3292**, zero failures/timeouts/unrun,
+unchanged policies. **344.32 seconds / 230756 KiB**, harness 343729.224 ms,
+summed tests 321729.781 ms. The previous observation was 355.00 s / 214416 KiB;
+the earlier contract-166 peak was 230628 KiB. Record the higher peak against
+the immediate predecessor without claiming a new GC-policy change or a proven
+throughput improvement. Receipt: `artifacts/proto168-test262.{log,time}`.
+
+Final image cross-host identity and application/performance checks remain in
+progress; subsequent results are added below rather than inherited from 167.
+
+## Host decompiler portability correction
+
+The first js_min source snapshot did not match Node: only the accessor helper
+changed code size, by 16 bytes. `inspect_kernel_build.js --source NAME` now
+reports the actual host-supplied function text used by lowering. It exposed
+the old host's decompiler printing both `tag` and `prototype` locals under
+the name `prototype`. A small direct-host probe reproduces this, including
+when both declarations are at function entry. Ordinary function execution
+still produces the expected probe results; this is an observed function-source
+representation defect, not evidence that the guest tag representation is wrong.
+
+The helper now uses the more descriptive `receiverTag` and
+`prototypeReference`. No C, build-host or compiler exception is added. Fresh
+Node/js_min snapshots compare byte for byte, SHA-256:
+
+`380d3a19e3e56cfa3ff7cc8472cb3a8f781298506727f69b63ea4e0a2008772b`
+
+Size: **8325496 bytes**. Their complete x86 code region is **827880 bytes**
+and is byte-identical to the earlier Node image used for the full ECMA,
+Test262, core and application runs above. Those whole-suite receipts precede
+the local-name correction; do not relabel them as freshly repeated final-image
+runs. Final-image focused/application checks and self-host identity are
+refreshed separately. The original packaging input is renamed away before
+executable acceptance. Receipts: `proto168c-*` under ignored artifacts.
+
+This also documents a remaining architectural limitation: building kernel
+source through the host's `Function.toString()` depends on that host faithfully
+representing local bindings. AST canonicalization removes harmless formatting
+differences, not incorrect merged names. The new source inspection command
+and cross-host byte-identity checks make such failures diagnosable; a future
+authored-source extraction design should remove this dependency rather than
+accumulate compiler name special cases.
