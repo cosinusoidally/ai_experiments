@@ -125,3 +125,26 @@ differences, not incorrect merged names. The new source inspection command
 and cross-host byte-identity checks make such failures diagnosable; a future
 authored-source extraction design should remove this dependency rather than
 accumulate compiler name special cases.
+
+## Final-image checks completed so far
+
+The genuine self-hosted source build reproduces the same 380d3a19 snapshot
+in **83.26 s / 239600 KiB**, versus the preceding 87.65 s / 257108 KiB.
+This is a measured non-regression, not a universal performance claim. Final
+focused ECMA repeats **36/36**, no failures/timeouts/skips, 20360.095 ms.
+The direct standalone GC workload passes **24 rounds / 69 automatic native
+collections** and verifies surviving data, separately from structural-driver
+embedding collections. Receipts: `proto168c-self-build.{log,time}`,
+`proto168c-focused.{log,err}`, `proto168c-auto-gc.log`.
+
+The pre-rename image passes the complete **22 application / 14 program**
+snapshot/executable outcomes. The final renamed image additionally repeats
+all **11 executable application / seven executable program** outcomes, input
+snapshot absent before launch. This includes demos 1--8, garage/free-drive
+input, text/binary/index HTTP service, frontend/native dependency checks,
+contexts and structural GC. Structural audit: 24 rounds, 30 audits, 168003
+edges, 254 property-index audits, 57 binding-index audits, 86 embedding
+collections, maximum bump 521576 bytes under an 8-MiB guest cap. Native-counter
+collections in that driver are zero; the separate direct workload above
+accounts for the 69 automatic native collections. These are bounded checks,
+not long demo soaks. Receipts: `proto168{,c}-{apps,programs}/results.json`.

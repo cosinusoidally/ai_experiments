@@ -289,6 +289,19 @@ Counts are static sites, not measured execution counts. This exposed the
 allocator forwarding-wrapper issue without manually inlining field logic or
 putting machine-code literals into the source.
 
+For cross-host source-representation differences, use:
+
+```sh
+node guest_vm/tools/inspect_kernel_build.js --source legacyPrototypeAccessorKernel
+js_min.exe guest_vm/tools/inspect_kernel_build.js --source legacyPrototypeAccessorKernel
+```
+
+This prints the host-supplied function text actually consumed by the kernel
+compiler, rather than pretending it is always the authored file text. The old
+js_min host can misrepresent certain local names in `Function.toString()`;
+the [prototype-accessor report](legacy-prototype-accessor.md) records the
+observed `tag`/`prototype` collision and the cross-host identity correction.
+
 `constantBindings` supplies external integer bindings. In normal mode a local
 `var` declaration still creates a mutable local and shadows an external
 constant of the same name. New kernel work should use actual shared constants
