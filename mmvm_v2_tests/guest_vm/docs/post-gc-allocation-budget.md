@@ -77,3 +77,17 @@ Implementation checkpoint: `e1d04f7`. Full acceptance runs serially from that
 fixed implementation. Stock Typescript and Mandreel trials above already
 complete their workloads on those exact sources; the other 13 stock groups
 are run once in the final sweep rather than repeating these two needlessly.
+
+Fresh actual i386 js_min source build also matches: **104.94 s / 300432 KiB**,
+versus the preceding accepted 105.58 s / 300716 KiB. This does not reproduce a
+js_min build regression. Node/js_min/new-self/retained-old-seed snapshots all
+have SHA-256:
+
+`07ca226ea470e5abad731acf391c677ca0566609389004dbbc80e21c4c666b26`
+
+Size: **8323872 bytes**. Sources and options are identical for this identity
+comparison; no application state, environment or output basename is captured.
+The standalone executable's actual packaging input is absent during testing.
+Receipts: `proto169-jsmin-build.{log,time}`, `proto169-self-build.{log,time}`
+and `proto169-old-seed-build.{log,time}`. Microsoft cscript is not yet refreshed
+for contract 169 at this point.
