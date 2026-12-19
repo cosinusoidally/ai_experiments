@@ -15841,6 +15841,21 @@
         return 1;
     }
 
+    /* Logical allocation budget, not the address reservation or a request
+     * to discard pages. Reusable interior holes already provide headroom.
+     * A shrinking live graph must be allowed to lower this budget as well
+     * as raise it; otherwise an earlier peak grants permanent extra tail. */
+    function postCollectionHeapLimitKernel(tailBump, liveBytes, maximum) {
+        var headroom = liveBytes >> 1;
+        if (headroom < RecordLayout.GC_MINIMUM_HEADROOM_BYTES) {
+            headroom = RecordLayout.GC_MINIMUM_HEADROOM_BYTES;
+        }
+        var limit = RecordLayout.HEAP_FIRST_RECORD + liveBytes + headroom;
+        if (limit < tailBump) limit = tailBump;
+        if (limit > maximum) limit = maximum;
+        return limit;
+    }
+
     /* Keep reclaimed-region selection inside the compiled engine.  A guest
      * program can execute millions of bytecodes between observable yields;
      * returning to the host every time one fragmented arena is consumed both
@@ -16072,59 +16087,16 @@
                     setEngineGCMaximumPauseMicroseconds(
                         heapBase, state, pauseMicroseconds);
                 }
-                /* Repeatedly sweeping a mostly-live graph after only the
-                 * minimum allocation headroom makes little progress. Grow
-                 * the logical limit as soon as collection proves that live
-                 * records occupy at least two thirds of it. The address
-                 * reservation is unchanged and reclaimed holes remain first
-                 * in the native allocator, so this changes pressure policy
-                 * rather than object placement or pointer stability. */
-                var collectionTailLimit = engineNativeTailLimit(
-                    heapBase, state);
-                var collectionLiveThreshold =
-                    divideI32(collectionTailLimit, 3) * 2;
-                if (collectionLiveBytes >= collectionLiveThreshold) {
-                    var pressureLimitGrowth = growNativeHeapLimitKernel(
-                        heapBase, state, collectionTailLimit >> 1);
-                }
                 /* Budget headroom against the live graph, counting interior
-                 * free records toward that budget. Adding reclaimed bytes to
-                 * the tail as well as reusing those same holes grants space
-                 * twice and makes a small, stable live set inflate its heap.
-                 * rebuildNativeAllocator trims a free tail, so only retained
-                 * interior space is subtracted here. Fragmentation requiring
-                 * a larger contiguous record still uses the no-progress
-                 * allocation retry above; mostly-live growth is unchanged. */
-                var postCollectionHeadroom = collectionLiveBytes >> 1;
-                if (postCollectionHeadroom <
-                        RecordLayout.GC_MINIMUM_HEADROOM_BYTES) {
-                    postCollectionHeadroom =
-                        RecordLayout.GC_MINIMUM_HEADROOM_BYTES;
-                }
-                var reusableInteriorBytes = engineNativeTailBump(heapBase, state) -
-                    RecordLayout.HEAP_FIRST_RECORD - collectionLiveBytes;
-                if (reusableInteriorBytes < 0) reusableInteriorBytes = 0;
-                if (postCollectionHeadroom > reusableInteriorBytes) {
-                    postCollectionHeadroom = postCollectionHeadroom - reusableInteriorBytes;
-                } else postCollectionHeadroom = 0;
-                var postCollectionLimit =
-                    engineNativeTailBump(heapBase, state) +
-                    postCollectionHeadroom;
-                var postCollectionMaximum = engineNativeMaximumLimit(
-                    heapBase, state);
-                if (postCollectionLimit > postCollectionMaximum) {
-                    postCollectionLimit = postCollectionMaximum;
-                } else if (postCollectionLimit <
-                           engineNativeTailBump(heapBase, state)) {
-                    postCollectionLimit = postCollectionMaximum;
-                }
-                if (postCollectionLimit >
-                        engineNativeTailLimit(heapBase, state)) {
-                    setEngineNativeTailLimit(
-                        heapBase, state, postCollectionLimit);
-                    setEngineHeapLimit(
-                        heapBase, state, postCollectionLimit);
-                }
+                 * free records once. Apply decreases too: retaining an old
+                 * higher limit defeats this budget after the live set falls.
+                 * The existing allocation retry still grows for a request
+                 * that cannot fit contiguously immediately after collection. */
+                var postCollectionLimit = postCollectionHeapLimitKernel(
+                    engineNativeTailBump(heapBase, state), collectionLiveBytes,
+                    engineNativeMaximumLimit(heapBase, state));
+                setEngineNativeTailLimit(heapBase, state, postCollectionLimit);
+                setEngineHeapLimit(heapBase, state, postCollectionLimit);
                 setEngineGCCollections(heapBase, state,
                     engineGCCollections(heapBase, state) + 1);
                 setEngineGCStressRemaining(heapBase, state,
@@ -19797,6 +19769,7 @@
             siftOwnKeyOrderKernel: siftOwnKeyOrderKernel,
             orderOwnKeyVectorKernel: orderOwnKeyVectorKernel,
             growNativeHeapLimitKernel: growNativeHeapLimitKernel,
+            postCollectionHeapLimitKernel: postCollectionHeapLimitKernel,
             clearNativePropertyCacheKernel: clearNativePropertyCacheKernel,
             findCachedOwnObjectPropertyKernel: findCachedOwnObjectPropertyKernel,
             hintedOwnPropertyEntryKernel: hintedOwnPropertyEntryKernel,

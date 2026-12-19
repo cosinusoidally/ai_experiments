@@ -1,0 +1,70 @@
+# Post-collection allocation budget
+
+## Why this follows prototype compatibility
+
+The contract-168 prototype accessor passes its 36 target files, full imported
+Test262 and all stock Octane groups. Validation nevertheless finds a Typescript
+RSS increase: 351720 KiB in the initial new run, 384744 KiB in a repeat, versus
+a retained contract-167 control at 308940 KiB. Scores in the adjacent pair are
+1323/1322, so score alone would hide the problem. The extension is not given
+a benchmark-specific allocator path.
+
+The existing read-only process profiler runs the complete benchmark separately
+under both images. It stops the child briefly to inspect record counts, occupied
+bytes, free spans and the last collector's live count. Diagnostic timings are
+perturbed and do not replace stock scores. At the last samples:
+
+| Quantity | Contract 167 | Contract 168 |
+| --- | ---: | ---: |
+| Occupied record bytes | 176837440 | 176562248 |
+| Last post-GC live bytes | 153635688 | 153547984 |
+| Free bytes | 129346176 | 173660944 |
+| Heap span | 306183680 | 350223256 |
+| Collections | 35 | 32 |
+
+The extra span is overwhelmingly free space, not an additional retained
+application graph. Small layout/allocation changes expose pressure-policy
+sensitivity. Receipts: ignored `artifacts/proto168c-ts-profile-{old,new}.*`.
+
+## Corrected policy, contract 169
+
+The old post-GC code calculates live-based headroom, subtracts reusable
+interior space, but only applies the result when it increases the old limit.
+An earlier larger limit therefore survives even when the computed budget
+falls. A separate mostly-live growth step can increase that retained limit
+before the live-based calculation, compounding the mismatch.
+
+`postCollectionHeapLimitKernel(tailBump, liveBytes, maximum)` now expresses
+one policy: target live bytes plus half-live headroom, with the existing
+minimum headroom. The logical limit is never below the used tail or above
+the configured maximum. Interior holes already count toward that headroom.
+The same budget applies to both increases and decreases. This removes the
+redundant pre-growth decision and shortens the dispatcher.
+
+This is not moving GC, compression, page advice or shrinking the address
+reservation. No object moves and no page is unmapped/decommitted. Existing
+free-space indexing and allocation retry are unchanged: a request that still
+cannot fit contiguously immediately after collection can grow the logical
+limit through the existing request-sized/minimum-growth transaction. The
+guest maximum and buffer semantics are unchanged. All heap-field access
+continues through named accessors; the new policy helper is pure arithmetic.
+
+## Working-point measurements, 19 December 2026
+
+- Typescript passes: **1367 / 104.74 s / 290012 KiB**, below the retained
+  old control's 308940 KiB and without a score loss in that comparison.
+- Mandreel passes: **320 / 136.44 s / 376596 KiB**. Retained control:
+  **325 / 125.76 s / 509612 KiB**. The roughly 130-MiB reduction is not used
+  to hide the longer process wall time or slightly lower score.
+- Genuine self-build passes byte identity: **91.75 s / 225156 KiB**, versus
+  the preceding 83.26 s / 239600 KiB. An old-interpreter/same-current-source
+  build control is in progress before attributing that timing difference.
+- Node core passes **15 programs / 347 assertions**; focused prototype
+  corpus remains **36/36**. Direct GC workload passes **24 rounds / 69
+  automatic native collections** with surviving-data verification.
+
+These are working-point checks, not a full contract-169 acceptance. Full
+ECMA/Test262, remaining Octane groups, js_min, cross-host builds and application
+checks must be refreshed before presenting contract-168 receipts as current.
+Receipts: `artifacts/proto169-*`. No generated files or external corpus
+changes are committed.
