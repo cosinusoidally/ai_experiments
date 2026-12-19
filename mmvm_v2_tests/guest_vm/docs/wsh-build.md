@@ -94,8 +94,8 @@ guest filesystem, platform layer and event loop replace build-host services.
 
 In the latest source build, actual Microsoft cscript process VmHWM is
 **1092432 KiB**, elapsed **598.097 seconds**, with zero process/mapped swap
-observed across 597 samples. This is not the Wine launcher RSS. Some desktop
-pages were swapped on the host; this is not a host-wide swap-free claim.
+observed across 597 samples. This is not the Wine launcher RSS. Other host
+pages were swapped; this is not a host-wide swap-free claim.
 Minimum recorded host available memory was 810516 KiB. PE packaging
 is a separate operation: **58392 KiB**, **49.216 seconds**. WSH source
 construction is much heavier than packaging or launching the finished VM.
@@ -108,9 +108,10 @@ Run heavy jobs serially, monitor the real process and available host memory,
 and stop before swapping or destabilizing the machine.
 
 The latest cscript-produced Windows executable passes hello after its packaging
-input is renamed away. Refreshed mishmashvm bootstrap/SDL acceptance is pending;
-the preceding contract-166 bootstrap and tests(2)/(16) are dated history, not
-new coverage of contract 167. Full ECMA/Test262 and structural GC in this
+input is renamed away. The fresh Windows mishmashvm bootstrap matches all
+eight reference objects in 273.256 seconds, monitored peak 234864 KiB and
+zero process swap. SDL tests(2)/(16) pass, including `i`, continued rendering
+and normal close; the external shell is restored. Full ECMA/Test262 and structural GC in this
 batch are Linux results. Earlier Windows checkpoints include imported
 Test262 and the then-Linux-passing ECMA subset; they are not freshly repeated
 here. Wine is not a new physical XP/Win11 run. The parked Penguin incident

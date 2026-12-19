@@ -24,7 +24,10 @@ passes 15 programs / 332 assertions; the actual js_min suite, Node/js_min/self
 build identity, native/structural GC, application/program matrices and debug
 checks also pass. Microsoft cscript snapshot and Win32 packaging match Node
 byte for byte; source process peak 1092432 KiB, zero process swap. Refreshed
-full Octane and Linux/Wine mishmashvm acceptance remain in progress. See
+full Octane passes all 15 groups, and the nine new files also pass under Wine.
+Linux/Windows clean reference and guest bootstraps match all eight objects.
+Linux test(0)/(16) and Windows SDL test(2)/(16) pass, including `i` and normal
+close; these are bounded checks, not long soaks. See
 [design, exact gained filenames and receipts](guest_vm/docs/ecma-receiver-coercion.md).
 
 ### Native call instruction selection, 2026-12-14

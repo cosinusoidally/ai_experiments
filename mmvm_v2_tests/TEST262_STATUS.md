@@ -10,8 +10,10 @@
   unchanged; lower observed peak is not attributed to a GC-policy change.
 - Full ECMA gains nine specific Node-passing files with no lost baseline
   passes. Node/js_min/self/cscript source snapshots and Node/cscript Win32
-  packaging now pass byte identity. Full stock Octane/mishmashvm acceptance
-  is still in progress; older receipts are not new coverage of this code.
+  packaging now pass byte identity. Full stock Octane passes 15/15 groups;
+  Linux/Windows mishmashvm bootstraps match all eight reference objects;
+  Linux test(0)/(16) and Windows SDL test(2)/(16) pass bounded checks including
+  `i` and normal close. Older receipts are not silently applied to this code.
   See [current batch report](guest_vm/docs/ecma-receiver-coercion.md).
 
 2026-12-14, native call instruction selection, native contract 166:

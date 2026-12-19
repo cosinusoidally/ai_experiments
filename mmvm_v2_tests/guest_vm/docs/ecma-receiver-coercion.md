@@ -2,7 +2,8 @@
 
 Work started 19 December 2026, from `cd0dd5d` / native contract 166.
 This report records a bounded compliance batch, not a general Date bring-up.
-Full acceptance and matrix comparisons are pending below until completed.
+Acceptance and filename-level matrix comparisons are complete; exact coverage
+and limitations are recorded below.
 
 ## Baseline diagnosis
 
@@ -196,9 +197,9 @@ sources, original Node image) compare byte for byte. The image is **8305600
 bytes**, including **825400 bytes** of kernel code, versus 8301312/824984 in
 contract 166: 4288 more file bytes and 416 more code bytes for this correction.
 
-This is a Linux-validated working checkpoint. Refreshed full-stock Octane,
-Microsoft cscript/Win32 packaging and mishmashvm bootstrap/SDL acceptance are
-still pending, not silently inherited from contract 166. No C, demo, external
+At this intermediate checkpoint full-stock Octane, Microsoft cscript/Win32
+packaging and mishmashvm acceptance had not yet completed. The subsequent
+sections record their completed fresh runs. No C, demo, external
 corpus, harness, skip or watchdog changes; generated artifacts are not tracked.
 
 ## Remaining-parity triage from the completed logs
@@ -263,4 +264,98 @@ adapter/version logs and vmstat before/after files. The initial version-only
 probe used `//nologo` without a script, which predictably exits nonzero; it
 was corrected before the actual adapter/build run. No implementation change
 or substitute scripting engine was needed. Full-stock Octane and mishmashvm
-validation remain pending.
+validation were pending at that stage. Octane results follow.
+
+## Complete stock Octane sweep
+
+**15/15 groups pass**, all process exits zero, serial fresh Linux standalone
+processes, default maximum and unchanged external benchmarks. Actual ELF
+packaging input is absent before every benchmark launch. No quick mode or
+RegExp exclusion. Process wall sum **1201.25 seconds**. The preceding scores
+are the contract-166 initial sweep, a historical comparison rather than a
+fresh controlled speedup measurement. All scores are group overall scores,
+including Mandreel's latency component, not just its primary sub-benchmark.
+
+| Group | Contract 166 score | Contract 167 score | Wall seconds | Peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: |
+| Richards | 91.9 | 91.4 | 3.52 | 23680 |
+| DeltaBlue | 95.5 | 91.6 | 4.46 | 58880 |
+| Crypto | 173 | 173 | 26.54 | 38016 |
+| RayTrace | 222 | 221 | 12.55 | 59008 |
+| EarleyBoyer | 431 | 431 | 28.69 | 59008 |
+| RegExp | 3.14 | 3.14 | 523.33 | 59136 |
+| Splay | 596 | 654 | 4.25 | 383104 |
+| NavierStokes | 239 | 245 | 11.16 | 27392 |
+| PdfJS | 979 | 1010 | 19.81 | 103420 |
+| Mandreel | 320 | 334 | 128.32 | 448412 |
+| Gameboy | 812 | 900 | 15.39 | 75520 |
+| CodeLoad | 91.5 | 99.9 | 29.97 | 58880 |
+| Box2D | 345 | 415 | 14.00 | 59008 |
+| zlib | 513 | 558 | 274.22 | 60416 |
+| Typescript | 1270 | 1358 | 105.04 | 308908 |
+
+No correctness group is lost. Do not attribute all score differences or
+lower Mandreel RSS to this small semantic change: earlier same-image controls
+already show substantial variation. Typescript's peak is 16348 KiB higher
+than the preceding initial sweep. The fresh retained contract-166 control
+reproduces the higher peak: **308804 KiB**, versus new **308908 KiB** (104
+KiB difference). Its Typescript score is **1372**, wall **104.41 seconds**,
+versus new **1358 / 105.04 seconds**. Thus the apparent 16-MiB memory increase
+against the old initial sweep is not a reproduced old/new runtime regression.
+The roughly 1% score difference is not a speedup claim.
+
+A fresh adjacent DeltaBlue old/new pair scores **101/100** (mean microseconds
+65359.032/65909.691), rather than reproducing the historical 95.5/91.6 gap.
+Together with the unchanged core/build timing, these controls do not show a
+substantial new CPU/memory regression. Preserve the initial and control values
+rather than substituting whichever run looks better. Receipts:
+`artifacts/receiver167-octane-GROUP.{log,time}`,
+`receiver167-control-Typescript.*`, `receiver167-control-DeltaBlue.*` and
+`receiver167-repeat-DeltaBlue.*`.
+
+## Windows feature checks and clean Linux mishmashvm bootstrap
+
+All **nine newly gained ECMA files pass under Wine** using the independently
+cscript-built PE, no packaging input present. Default per-test watchdog,
+unchanged corpus and the existing Windows in-process harness. This is a
+focused feature check, not a fresh full Windows corpus acceptance. Receipt:
+`artifacts/receiver167-win-ecma-gains.log`.
+
+Clean unmodified Linux `bootstrap.sh` passes with genuine SpiderMonkey in
+**15.245 seconds** and the guest executable in **227.858 seconds / 229816
+KiB**, at the default heap maximum. All eight generated objects match the
+established goldens, and all four internal comparison messages say `OK`.
+Only the exact eight generated outputs are moved recoverably before each
+run, in the original checkout, without application source/config changes.
+Receipts: `artifacts/receiver167-mish-linux-{reference,guest}/`.
+
+Fresh Windows `bootstrap.bat` passes with genuine SpiderMonkey in **39.274
+seconds** and the cscript-built guest executable in **273.256 seconds**.
+The monitored guest processes peak at **234864 KiB**, with zero process or
+mapped swap and no memory-guard failure. All eight object files are compared
+byte for byte across all four clean reference/guest Linux/Windows runs,
+not merely against printed comparison messages. All match. Receipts:
+`artifacts/receiver167-mish-win-reference/`,
+`receiver167-mish-win-guest-complete/` and
+`receiver167-mish-win-memory-complete.result.json`.
+
+Windows SDL tests **(2) and (16)** pass bounded input/continued-rendering/
+normal-close checks, including `right`, `up`, `z`, `r` and **`i`** in test(16).
+The helper restores the original external shell's bytes, mode and timestamps.
+Linux test(0) exits successfully; Linux test(16) handles the same five keys,
+prints another `fps: 32` after `keyup : i`, and closes normally with exit zero.
+Receipts: `receiver167-mish-win-sdl-final/result.json` and
+`receiver167-mish-linux-test{0,16}.log`.
+
+Execution-environment interruptions are not counted as completed runs: an
+earlier foreground Windows bootstrap was externally terminated and was rerun
+under a bounded supervisor. Initial SDL attempts exited before opening a
+window because the configured temporary directory was absent. Creating that
+directory, without changing application source/configuration, resolves this;
+both final SDL runs pass. No VM source fix was needed during acceptance.
+
+These are Wine checks, not fresh physical XP/Windows runs or a full Windows
+ECMA/Test262 repeat. Demo/application checks are bounded, not long GC soaks.
+The previously parked rare Penguin incident is not claimed fixed. Actual
+packaging snapshot inputs remain absent for executable acceptance, and no
+generated binaries, receipts or corpus files are checked in.

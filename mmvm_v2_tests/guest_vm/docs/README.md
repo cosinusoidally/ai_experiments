@@ -14,23 +14,24 @@ has failures. See [validation](validation.md) for measured coverage.
 Current source checkpoint: **19 December 2026**, receiver validation and guest
 constructor coercion, contract **167**. See the
 [batch report](ecma-receiver-coercion.md) for exact gains and completed checks.
-Full refreshed Octane/Windows acceptance is still pending; the preceding
-[14 December report](call-entry-throughput.md) retains that older coverage.
+Fresh Linux/Wine application acceptance is complete; the preceding
+[14 December report](call-entry-throughput.md) retains its older measurements.
 
 - Full ECMA: **1111 pass / 218 fail (19 timeouts) / four configured skips /
   zero unrun**. Nine specific Node-parity gains, zero lost baseline passes;
   141 Node-passing files still fail in the guest.
 - Imported Test262 subset: **3292/3292 pass**, no failures/timeouts/unrun.
-  The preceding contract-166 stock Octane sweep passed **15/15 groups**;
-  its replacement sweep is pending, not already validated for contract 167.
+  Full stock Octane passes **15/15 groups** on contract 167, including
+  RegExp/Mandreel/zlib/Typescript; retained controls and RSS figures are in
+  the batch report, without a universal speedup claim.
 - Node and js_min core (15 programs / 332 assertions), kernel-debug build
   identity, structural GC plus 69 automatic native collections, all 22
   application and 14 program outcomes pass. Executable acceptance removes
   actual packaging inputs first; demo checks are bounded, not long soaks.
 - Node/js_min/genuine Linux-self/Microsoft cscript source snapshots are
   bit-identical, and Node/cscript Win32 executables match. Refreshed Linux/Wine
-  mishmashvm bootstrap/SDL acceptance is pending; the 14 December application
-  results are not new coverage of this source.
+  mishmashvm bootstraps match all eight objects across four reference/guest
+  runs. Linux test(0)/(16) and Windows SDL test(2)/(16) pass, including `i`.
 
 Read [validation scope](validation.md) and
 [measurements and caveats](ecma-receiver-coercion.md) before comparing

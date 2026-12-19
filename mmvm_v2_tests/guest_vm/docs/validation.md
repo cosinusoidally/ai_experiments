@@ -26,10 +26,17 @@ Microsoft cscript source build and Win32 packaging now pass byte identity
 against Node (snapshot also matches js_min/self-build): **598.097 s / 1092432
 KiB** actual source-process peak; packaging **49.216 s / 58392 KiB**. Zero
 cscript process/mapped swap, but host-wide other-page swapping occurred.
-Input-free Win32 hello passes. Refreshed full stock Octane and mishmashvm
-acceptance are **not yet complete**. Use the report's scope rather than silently applying
+Input-free Win32 hello passes. Full stock Octane now passes **15/15 groups**;
+retained Typescript/DeltaBlue controls do not reproduce a substantial CPU/RSS
+regression. All nine gained ECMA files also pass under Wine, unchanged limits.
+Clean Linux mishmashvm reference/guest bootstraps match the eight goldens at
+default maximum. Windows reference/guest bootstraps also match all eight
+objects; guest wall time is 273.256 s and monitored peak is 234864 KiB.
+Linux test(0)/(16) and Windows SDL test(2)/(16) pass, including `i` and normal
+close. These are bounded checks, not long soaks or fresh physical-Windows runs.
+Use the report's scope rather than silently applying
 the older platform/benchmark receipts to contract 167. See
-[design, exact gains, timings and pending gates](ecma-receiver-coercion.md).
+[design, exact gains, timings and coverage](ecma-receiver-coercion.md).
 
 ## Native call instruction selection, 2026-12-14
 

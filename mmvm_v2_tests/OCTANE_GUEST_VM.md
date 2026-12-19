@@ -1,5 +1,17 @@
 # Octane guest-VM bring-up and performance approach
 
+2026-12-19, receiver/coercion compliance batch (b6d8d1d), native contract 167:
+**15/15 full-stock groups pass**, default maximum, fresh serial standalone
+Linux processes and actual packaging input absent. RegExp **3.14**,
+Mandreel **334 / 448412 KiB**, zlib **558 / 60416 KiB**, Typescript
+**1358 / 308908 KiB**. Full process wall sum **1201.25 seconds**. No quick
+mode, benchmark edits or skipped groups. Retained contract-166 Typescript
+control scores **1372 / 308804 KiB**, reproducing the apparently higher
+historical RSS; DeltaBlue adjacent old/new scores **101/100**. These controls
+do not show a substantial new CPU/memory regression; historical score changes
+must not be attributed wholesale to the semantic fixes. See
+[all scores/time/RSS and controls](guest_vm/docs/ecma-receiver-coercion.md#complete-stock-octane-sweep).
+
 2026-12-14, native contract 166, call instruction selection:
 **15/15 full-stock groups pass** in fresh serial Linux standalone processes,
 actual packaging input absent, default heap maximum, no workload edits.
