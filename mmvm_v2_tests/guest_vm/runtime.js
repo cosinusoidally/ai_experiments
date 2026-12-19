@@ -1950,6 +1950,31 @@
         object.valueVersion++;
     };
 
+    /* Legacy browser/Node accessor, not object-literal syntax. Validate the
+     * complete new chain before publishing a link so rejection is atomic. */
+    Runtime.prototype.setLegacyPrototype = function (receiver, prototype) {
+        if (receiver === null || receiver === undefined) {
+            throw new TypeError("cannot set prototype of null or undefined");
+        }
+        if (prototype !== null && (!prototype || !prototype.guestType)) return;
+        if (!receiver || !receiver.guestType) return;
+        this.assertOwned(receiver);
+        this.assertOwned(prototype);
+        var records = this.heapRecords;
+        var next = prototype ? prototype.heapAddress : 0;
+        if (records.objectPrototype(receiver.heapAddress) === next) return;
+        if (receiver.heapAddress === this.objectPrototype.heapAddress ||
+                !records.objectIsExtensible(receiver.heapAddress)) {
+            throw new TypeError("object is not extensible");
+        }
+        var ancestor = next;
+        while (ancestor) {
+            if (ancestor === receiver.heapAddress) throw new TypeError("cyclic prototype chain");
+            ancestor = records.objectPrototype(ancestor);
+        }
+        this.setPrototype(receiver, prototype);
+    };
+
     Runtime.prototype.arrayLength = function (array) {
         return this.heapRecords.arrayLength(array.heapAddress);
     };
@@ -3606,6 +3631,18 @@
                 return -1;
             }, "intrinsic", NativeIntrinsics.ARRAY_INDEX_OF);
         this.objectMethods = {};
+        var prototypeGetter = this.makeNativeFunction("get __proto__", function (receiver) {
+            var object = runtime.toObject(receiver);
+            var prototype = runtime.heapRecords.objectPrototype(object.heapAddress);
+            return prototype ? runtime.readHeapReference(prototype) : null;
+        }, "intrinsic", NativeIntrinsics.OBJECT_PROTO_GET);
+        var prototypeSetter = this.makeNativeFunction("set __proto__", function (receiver, args) {
+            runtime.setLegacyPrototype(receiver, args[0]);
+        }, "intrinsic", NativeIntrinsics.OBJECT_PROTO_SET);
+        this.defineDataProperty(prototypeGetter, "length", 0, 0);
+        this.defineDataProperty(prototypeSetter, "length", 1, 0);
+        this.defineAccessorProperty(this.objectPrototype, this.internStringAddress("__proto__"),
+            prototypeGetter, prototypeSetter, HeapRecords.Attributes.CONFIGURABLE);
         this.objectMethods.isPrototypeOf = this.makeNativeFunction(
             "Object.isPrototypeOf", function (receiver, args) {
                 var value = args[0];

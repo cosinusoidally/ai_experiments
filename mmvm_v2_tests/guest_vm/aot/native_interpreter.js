@@ -343,6 +343,7 @@
     RuntimeSupportLayout.WRITE_NOT_EXTENSIBLE_MESSAGE = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.DELETE_NON_CONFIGURABLE_MESSAGE = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.DATE_RECEIVER_MESSAGE = RuntimeSupportLayout.COUNT++;
+    RuntimeSupportLayout.PROTOTYPE_CHANGE_MESSAGE = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.UINT8_CLAMPED_ARRAY_PROTOTYPE = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.PROPERTY_OPERATIONS = RuntimeSupportLayout.COUNT++;
     var RUNTIME_SUPPORT_DESCRIPTOR_KEYS_BASE = RuntimeSupportLayout.DESCRIPTOR_KEYS_BASE;
@@ -6160,6 +6161,13 @@
         }
         var setPropertyAction = ordinaryWriteActionKernel(setPropertyAttributes, setter);
         if (setPropertyAction === PropertyWriteAction.CALL_SETTER) {
+            var intrinsicSetterResult = intrinsicPropertyAccessorKernel(heapBase, setter,
+                engineScratchRightAddress(heapBase, state), setPropertyObjectCell,
+                setPropertySourceCell, stringSupport);
+            if (intrinsicSetterResult === 1) return PropertyInstructionResult.COMPLETED;
+            if (intrinsicSetterResult === 0) return typeErrorAtInstructionKernel(
+                heapBase, state, frame, pc, opcode, instructions, stringSupport,
+                RuntimeSupportLayout.PROTOTYPE_CHANGE_MESSAGE);
             if (isRestrictedPropertyAccessorKernel(heapBase, setter) !== 0) {
                 return typeErrorAtInstructionKernel(heapBase, state, frame, pc, opcode,
                     instructions, stringSupport, RuntimeSupportLayout.RESTRICTED_PROPERTY_MESSAGE);
@@ -6446,6 +6454,12 @@
                     } else {
                         if (valueCellTag(0, getterCell) === RecordLayout.VALUE_TAG_REFERENCE) {
                             var restrictedGetter = valueCellReference(0, getterCell);
+                            var intrinsicGetterResult = intrinsicPropertyAccessorKernel(heapBase,
+                                restrictedGetter, propertyTargetCell, propertyObjectCell, 0, stringSupport);
+                            if (intrinsicGetterResult === 1) return PropertyInstructionResult.COMPLETED;
+                            if (intrinsicGetterResult === 0) return typeErrorAtInstructionKernel(
+                                heapBase, state, frame, pc, opcode, instructions, stringSupport,
+                                RuntimeSupportLayout.TO_OBJECT_NULL_MESSAGE);
                             if (isRestrictedPropertyAccessorKernel(heapBase, restrictedGetter) !== 0) {
                                 return typeErrorAtInstructionKernel(heapBase, state, frame, pc, opcode,
                                     instructions, stringSupport, RuntimeSupportLayout.RESTRICTED_PROPERTY_MESSAGE);
@@ -6640,6 +6654,19 @@
         if (recordType(heapBase, callable) !== RecordLayout.HEAP_TYPE_NATIVE_FUNCTION) return 0;
         if (nativeFunctionMetadata(heapBase, callable) === NativeIntrinsics.THROW_TYPE_ERROR) return 1;
         return 0;
+    }
+
+    /* Native accessors use the same intrinsic implementation whether called
+     * explicitly or by [[Get]]/[[Put]]. -1 leaves ordinary guest activations
+     * to the existing accessor call path; 0 requests a guest TypeError. */
+    function intrinsicPropertyAccessorKernel(heapBase, callable, target,
+            receiver, argument, stringSupport) {
+        if (recordType(heapBase, callable) !== RecordLayout.HEAP_TYPE_NATIVE_FUNCTION) return -1;
+        var intrinsic = nativeFunctionMetadata(heapBase, callable);
+        if (intrinsic !== NativeIntrinsics.OBJECT_PROTO_GET &&
+                intrinsic !== NativeIntrinsics.OBJECT_PROTO_SET) return -1;
+        return legacyPrototypeAccessorKernel(heapBase, target, receiver,
+            argument, stringSupport, intrinsic);
     }
 
     function intrinsicCallKernel(
@@ -6913,6 +6940,22 @@
                 heapBase, state, frame, pc, opcode, instructions);
         }
         var intrinsicHandled = 0;
+        if (intrinsicId === NativeIntrinsics.OBJECT_PROTO_GET ||
+                intrinsicId === NativeIntrinsics.OBJECT_PROTO_SET) {
+            var protoReceiver = 0;
+            if (callReceiverIndex >= 0) protoReceiver = valueCellAddress(0, registerAddress, callReceiverIndex);
+            var protoArgument = programArgumentCellKernel(heapBase, intrinsicArgumentsVector, registerAddress, 0);
+            intrinsicHandled = legacyPrototypeAccessorKernel(heapBase, intrinsicTarget,
+                protoReceiver, protoArgument, stringSupport, intrinsicId);
+            if (intrinsicHandled === 0) {
+                var protoError = engineScratchRightAddress(heapBase, state);
+                if (allocateTypeErrorKernel(heapBase, state, protoError, stringSupport) === 1 &&
+                        unwindExceptionKernel(heapBase, state, frame, protoError) === 1) {
+                    return INTRINSIC_RESULT_EXCEPTION_HANDLED;
+                }
+                return unsupportedDiagnosticExitKernel(heapBase, state, frame, pc, opcode, instructions);
+            }
+        }
         if (intrinsicId === NativeIntrinsics.OBJECT_GET_PROTOTYPE_OF) {
             var prototypeSource = programArgumentCellKernel(heapBase, intrinsicArgumentsVector, registerAddress, 0);
             if (prototypeSource !== 0 && valueCellTag(0, prototypeSource) === VALUE_TAG_REFERENCE &&
@@ -14912,6 +14955,68 @@
      * outside the generic call dispatcher. Return its ordinary completion /
      * unwound-exception protocol; zero leaves allocation/error diagnostics to
      * the original callsite. No host conversion supplies these semantics. */
+    /* Object.prototype.__proto__ is an ordinary inherited accessor. Reads
+     * on primitives borrow their wrapper prototype without allocating a box;
+     * writes to primitives are no-ops. No link changes until validation ends. */
+    function legacyPrototypeAccessorKernel(heapBase, target, receiver, argument,
+            stringSupport, intrinsicId) {
+        var tag = VALUE_TAG_UNDEFINED;
+        if (receiver !== 0) tag = valueCellTag(0, receiver);
+        if (tag === VALUE_TAG_UNDEFINED || tag === VALUE_TAG_NULL) return 0;
+        var object = 0;
+        var prototypeIndex = RuntimeSupportLayout.NUMBER_PROTOTYPE;
+        if (tag === VALUE_TAG_REFERENCE) {
+            var reference = valueCellReference(0, receiver);
+            if (objectReferenceIsObjectKernel(heapBase, reference) === 1) object = reference;
+            else prototypeIndex = RuntimeSupportLayout.STRING_PROTOTYPE;
+        } else if (tag === VALUE_TAG_TRUE || tag === VALUE_TAG_FALSE) {
+            prototypeIndex = RuntimeSupportLayout.BOOLEAN_PROTOTYPE;
+        }
+        if (intrinsicId === NativeIntrinsics.OBJECT_PROTO_GET) {
+            var prototype = 0;
+            if (object !== 0) prototype = objectPrototypeReferenceKernel(heapBase, object);
+            else prototype = valueCellReference(0, vectorCellAddress(heapBase, stringSupport, prototypeIndex));
+            if (prototype !== 0) setValueCellReference(target, prototype);
+            else {
+                setValueCellUndefined(target);
+                setValueCellTag(0, target, VALUE_TAG_NULL);
+            }
+            return 1;
+        }
+        var next = 0;
+        if (argument === 0) {
+            setValueCellUndefined(target);
+            return 1;
+        }
+        var argumentTag = valueCellTag(0, argument);
+        if (argumentTag === VALUE_TAG_REFERENCE) {
+            next = valueCellReference(0, argument);
+            if (objectReferenceIsObjectKernel(heapBase, next) === 0) {
+                setValueCellUndefined(target);
+                return 1;
+            }
+        } else if (argumentTag !== VALUE_TAG_NULL) {
+            setValueCellUndefined(target);
+            return 1;
+        }
+        if (object !== 0 && objectPrototypeReferenceKernel(heapBase, object) !== next) {
+            if (object === valueCellReference(0, vectorCellAddress(heapBase,
+                    stringSupport, RuntimeSupportLayout.OBJECT_PROTOTYPE))) return 0;
+            if (objectIsExtensibleKernel(heapBase, object) === 0) return 0;
+            var ancestor = next;
+            while (ancestor !== 0) {
+                if (ancestor === object) return 0;
+                ancestor = objectPrototypeReferenceKernel(heapBase, ancestor);
+            }
+            var type = recordType(heapBase, object);
+            if (type === RecordLayout.HEAP_TYPE_REGEXP) setRegexpPrototype(heapBase, object, next);
+            else if (type === RecordLayout.HEAP_TYPE_BUFFER_VIEW) setBufferViewPrototype(heapBase, object, next);
+            else setObjectPrototype(heapBase, object, next);
+        }
+        setValueCellUndefined(target);
+        return 1;
+    }
+
     function booleanPrototypeCallKernel(heapBase, state, frame, target,
             registers, receiverIndex, stringSupport, intrinsicId) {
         var receiver = 0;
@@ -19652,6 +19757,7 @@
             enterBytecodeFrameKernel: enterBytecodeFrameKernel,
             frameIncomingArgumentCellKernel: frameIncomingArgumentCellKernel,
             isRestrictedPropertyAccessorKernel: isRestrictedPropertyAccessorKernel,
+            intrinsicPropertyAccessorKernel: intrinsicPropertyAccessorKernel,
             isLegacyArgumentsDescriptorKernel: isLegacyArgumentsDescriptorKernel,
             findFunctionInvocationKernel: findFunctionInvocationKernel,
             legacyFunctionInvocationKernel: legacyFunctionInvocationKernel,
@@ -19792,6 +19898,7 @@
             parseIntIntrinsicKernel: parseIntIntrinsicKernel,
             namedArrayIndexCellKernel: namedArrayIndexCellKernel,
             primitiveWrapperValueCellKernel: primitiveWrapperValueCellKernel,
+            legacyPrototypeAccessorKernel: legacyPrototypeAccessorKernel,
             booleanPrototypeCallKernel: booleanPrototypeCallKernel,
             programArgumentCellKernel: programArgumentCellKernel,
             programBooleanArgumentKernel: programBooleanArgumentKernel,
@@ -20334,6 +20441,9 @@
         runtime.valueCells.writeReferenceAt(runtime.heapRecords.vectorCell(
             this.stringSupportAddress, RuntimeSupportLayout.DATE_RECEIVER_MESSAGE),
             runtime.internStringAddress("Date method receiver is not a Date"));
+        runtime.valueCells.writeReferenceAt(runtime.heapRecords.vectorCell(
+            this.stringSupportAddress, RuntimeSupportLayout.PROTOTYPE_CHANGE_MESSAGE),
+            runtime.internStringAddress("cannot change prototype: cyclic chain or non-extensible object"));
         var typeofNames = ["undefined", "object", "boolean", "number",
                            "string", "function"];
         var typeofNameIndex = 0;

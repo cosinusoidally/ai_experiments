@@ -105,8 +105,10 @@
                       NUMBER_VALUE_OF: 138,
                       OBJECT_GET_PROTOTYPE_OF: 139,
                       BOOLEAN_VALUE_OF: 140,
-                      BOOLEAN_TO_STRING: 141};
-    Intrinsics.LAST_ID = Intrinsics.BOOLEAN_TO_STRING;
+                      BOOLEAN_TO_STRING: 141,
+                      OBJECT_PROTO_GET: 142,
+                      OBJECT_PROTO_SET: 143};
+    Intrinsics.LAST_ID = Intrinsics.OBJECT_PROTO_SET;
     /* Date construction consumes year through millisecond; later arguments
      * are ignored without conversion. Shared by runtime and kernel dispatch. */
     Intrinsics.DATE_COMPONENT_COUNT = 7;
@@ -213,6 +215,7 @@
             Intrinsics.STRING_VALUE_OF, Intrinsics.STRING_TO_UPPER_CASE,
             Intrinsics.STRING_TO_LOWER_CASE, Intrinsics.NUMBER_TO_STRING, Intrinsics.NUMBER_VALUE_OF,
             Intrinsics.BOOLEAN_VALUE_OF, Intrinsics.BOOLEAN_TO_STRING,
+            Intrinsics.OBJECT_PROTO_GET, Intrinsics.OBJECT_PROTO_SET,
             Intrinsics.GC_STRESS_CONTROL, Intrinsics.OPCODE_COUNTER_WORD,
             Intrinsics.ARRAY_POP, Intrinsics.ARRAY_CONSTRUCTOR, Intrinsics.ARRAY_SHIFT,
             Intrinsics.ARRAY_SLICE, Intrinsics.ARRAY_CONCAT, Intrinsics.NUMBER_CONSTRUCTOR,

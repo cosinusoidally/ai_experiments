@@ -6,6 +6,37 @@ assertEqual(NaN !== NaN, true, "global NaN");
 assertEqual(Infinity > 1e308, true, "global Infinity");
 assertEqual(Boolean(0), false, "Boolean false conversion");
 assertEqual(Boolean("guest"), true, "Boolean true conversion");
+/* Exercise prototype mutation through ordinary access, explicit accessor
+ * calls, and repeated lookup sites, without relying on literal extensions. */
+var legacyProtoDescriptor = Object.getOwnPropertyDescriptor(Object.prototype, "__proto__");
+assertEqual(legacyProtoDescriptor.enumerable, false, "prototype accessor is non-enumerable");
+assertEqual(legacyProtoDescriptor.configurable, true, "prototype accessor is configurable");
+assertEqual(legacyProtoDescriptor.get.length, 0, "prototype getter arity");
+assertEqual(legacyProtoDescriptor.set.length, 1, "prototype setter arity");
+var legacyProtoLeft = {answer: 17}, legacyProtoRight = {answer: 42};
+var legacyProtoObject = Object.create(legacyProtoLeft);
+function readLegacyProtoAnswer(object) { return object.answer; }
+assertEqual(readLegacyProtoAnswer(legacyProtoObject), 17, "initial inherited lookup");
+legacyProtoObject.__proto__ = legacyProtoRight;
+assertEqual(readLegacyProtoAnswer(legacyProtoObject), 42, "lookup follows replaced prototype");
+assertEqual(Object.getPrototypeOf(legacyProtoObject), legacyProtoRight, "published prototype");
+assertEqual(legacyProtoObject.hasOwnProperty("__proto__"), false, "setter creates no own property");
+legacyProtoObject.__proto__ = 7;
+assertEqual(Object.getPrototypeOf(legacyProtoObject), legacyProtoRight, "primitive prototype ignored");
+var legacyProtoCycleRejected = false;
+try { legacyProtoRight.__proto__ = legacyProtoObject; }
+catch (legacyProtoCycleError) { legacyProtoCycleRejected = legacyProtoCycleError instanceof TypeError; }
+assertEqual(legacyProtoCycleRejected, true, "cycle rejected before publication");
+assertEqual(Object.getPrototypeOf(legacyProtoRight), Object.prototype, "rejected cycle leaves chain intact");
+Object.preventExtensions(legacyProtoObject);
+assertEqual(legacyProtoDescriptor.set.call(legacyProtoObject, legacyProtoRight), undefined,
+    "unchanged prototype on non-extensible object succeeds");
+var legacyProtoFrozenRejected = false;
+try { legacyProtoObject.__proto__ = legacyProtoLeft; }
+catch (legacyProtoFrozenError) { legacyProtoFrozenRejected = legacyProtoFrozenError instanceof TypeError; }
+assertEqual(legacyProtoFrozenRejected, true, "non-extensible prototype change rejected");
+assertEqual(legacyProtoDescriptor.get.call(3), Number.prototype, "primitive getter uses wrapper prototype");
+assertEqual(legacyProtoDescriptor.set.call(3, null), undefined, "primitive setter is a no-op");
 /* Event handlers can receive unmapped keys. Membership, writes and reads
  * must agree on ToString(key), including inherited primitive-named entries. */
 function KeyboardState() {}
