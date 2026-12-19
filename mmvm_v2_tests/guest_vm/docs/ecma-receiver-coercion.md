@@ -200,3 +200,67 @@ This is a Linux-validated working checkpoint. Refreshed full-stock Octane,
 Microsoft cscript/Win32 packaging and mishmashvm bootstrap/SDL acceptance are
 still pending, not silently inherited from contract 166. No C, demo, external
 corpus, harness, skip or watchdog changes; generated artifacts are not tracked.
+
+## Remaining-parity triage from the completed logs
+
+The 141 Node-only files are not 141 independent missing ES5.1 features.
+By path/content grouping, 77 are in Date directories, 45 in extension
+directories, four are the deferred Unicode case/identifier files outside
+those directories, and 15 are elsewhere. These are bookkeeping groups,
+not a claim that directory names determine standards status: two remaining
+Date exception files and the built-in inventory file sit outside Date paths.
+
+Of the 45 extension-directory files, **36 mention `__proto__` directly**.
+The failure logs repeatedly show an undefined `__proto__` result or a
+prototype-dependent assertion. For example, the apparent addition/subtraction
+and valueOf failures in `ecma/extensions/11.6.1-*`, `11.6.2-1.js` and
+`8.6.2.1-1.js` construct their custom prototype with `this.__proto__ = ...`;
+`10.1.6.js` similarly installs an inherited arguments property that way.
+These are not evidence of separate broken arithmetic operations or another
+Function.arguments restoration bug. A source mention alone does not prove
+that implementing one accessor would make every such file pass.
+
+The absent accessor is legacy Node/browser compatibility, not mandatory
+ES5.1 behaviour or a SpiderMonkey-only facility. No `__proto__`, Proxy,
+destructuring, legacy RegExp statics/compile or caller extension is added in
+this batch. The matrix continues counting their Node passes in the target;
+they are not reclassified as skipped or removed to improve the score.
+
+The six dictionary partitions and the large generated switch remain concrete
+non-Date Node-parity watchdog failures. Fixing their general execution/build
+cost is separate from implementing new syntax or simply lengthening the
+watchdog. The strict/destructuring, legacy RegExp.lastMatch and Date-inventory
+examples diagnosed at the start likewise retain their actual classifications.
+
+## Fresh Microsoft cscript source build and Win32 packaging
+
+The supplied Wine prefix runs Microsoft Windows Script Host **5.7**, and the
+loader trace confirms the **native Microsoft JScript DLL**, not Wine's
+substitute. Existing Node/WSH host-memory, binary transport, no-clobber and
+UTF-8 adapter checks pass; binary fixtures and their copies compare exactly.
+
+- Fresh source build: **598.097 seconds**, actual cscript VmHWM **1092432
+  KiB**, maximum private resident **1080664 KiB**, 597 samples, zero process
+  and mapped swap, no memory-guard failure. Minimum host available memory
+  **810516 KiB**. This measures the real scripting process, not Wine's launcher.
+- Independent PE packaging: **49.216 seconds / 58392 KiB** actual process
+  high-water, zero process/mapped swap, no guard failure.
+- Cscript's snapshot compares byte for byte with all b21d7c58 images above.
+  Node/cscript Win32 executables also compare byte for byte, SHA-256
+  `3ad70e0b9790fc035fc247393c11570b5ddaf9b7e717bad5e3407d1ab005c560`.
+  The cscript executable prints `Hello, world!` under Wine after its actual
+  packaging input is renamed away.
+
+Host-wide swapping is a separate observation: vmstat changes from 0/79 pages
+in/out to 14/75757 across build/packaging. Other pages were swapped; this is
+**not** a host-wide no-swap claim. Cscript's measured resident high-water does
+not hide swapped-out cscript memory. The preceding accepted measurement was
+629.310 seconds / 1090168 KiB: current elapsed is about 5% lower, peak 2264
+KiB higher. No new build-memory policy or speedup attribution is claimed.
+
+Receipts: `artifacts/receiver167-cscript-{build,package}.{log,result.json,memory.jsonl}`,
+adapter/version logs and vmstat before/after files. The initial version-only
+probe used `//nologo` without a script, which predictably exits nonzero; it
+was corrected before the actual adapter/build run. No implementation change
+or substitute scripting engine was needed. Full-stock Octane and mishmashvm
+validation remain pending.

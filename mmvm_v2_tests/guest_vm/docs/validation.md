@@ -22,8 +22,12 @@ debug build/packaging checks pass. Fresh Node/js_min/self-hosted snapshots
 compare byte for byte. js_min source build: **105.58 s / 300716 KiB**;
 self-build: **87.65 s / 257108 KiB**. No significant build regression observed.
 
-Refreshed full stock Octane, cscript/Win32 packaging and mishmashvm acceptance
-are **not yet complete**. Use the report's scope rather than silently applying
+Microsoft cscript source build and Win32 packaging now pass byte identity
+against Node (snapshot also matches js_min/self-build): **598.097 s / 1092432
+KiB** actual source-process peak; packaging **49.216 s / 58392 KiB**. Zero
+cscript process/mapped swap, but host-wide other-page swapping occurred.
+Input-free Win32 hello passes. Refreshed full stock Octane and mishmashvm
+acceptance are **not yet complete**. Use the report's scope rather than silently applying
 the older platform/benchmark receipts to contract 167. See
 [design, exact gains, timings and pending gates](ecma-receiver-coercion.md).
 

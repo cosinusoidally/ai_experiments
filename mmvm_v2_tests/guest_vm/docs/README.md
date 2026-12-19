@@ -27,9 +27,10 @@ Full refreshed Octane/Windows acceptance is still pending; the preceding
   identity, structural GC plus 69 automatic native collections, all 22
   application and 14 program outcomes pass. Executable acceptance removes
   actual packaging inputs first; demo checks are bounded, not long soaks.
-- Node/js_min/genuine Linux-self source snapshots are bit-identical. Fresh
-  cscript/Win32 packaging and Linux/Wine mishmashvm bootstrap/SDL acceptance
-  are pending; the 14 December results are not new coverage of this source.
+- Node/js_min/genuine Linux-self/Microsoft cscript source snapshots are
+  bit-identical, and Node/cscript Win32 executables match. Refreshed Linux/Wine
+  mishmashvm bootstrap/SDL acceptance is pending; the 14 December application
+  results are not new coverage of this source.
 
 Read [validation scope](validation.md) and
 [measurements and caveats](ecma-receiver-coercion.md) before comparing

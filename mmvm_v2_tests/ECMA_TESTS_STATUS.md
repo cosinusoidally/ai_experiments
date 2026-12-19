@@ -22,8 +22,9 @@ a broad Date, Unicode or extension implementation. **507.33 s / 250060 KiB**;
 full imported Test262 **3292/3292**, **355.00 s / 214416 KiB**. Node core
 passes 15 programs / 332 assertions; the actual js_min suite, Node/js_min/self
 build identity, native/structural GC, application/program matrices and debug
-checks also pass. Refreshed Octane/Windows/mishmashvm acceptance remains in
-progress, not claimed complete. See
+checks also pass. Microsoft cscript snapshot and Win32 packaging match Node
+byte for byte; source process peak 1092432 KiB, zero process swap. Refreshed
+full Octane and Linux/Wine mishmashvm acceptance remain in progress. See
 [design, exact gained filenames and receipts](guest_vm/docs/ecma-receiver-coercion.md).
 
 ### Native call instruction selection, 2026-12-14
