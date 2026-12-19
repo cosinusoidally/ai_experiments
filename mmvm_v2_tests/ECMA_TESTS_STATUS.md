@@ -2,6 +2,23 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### Legacy prototype accessor, 2026-12-19, approximately 20:10 UTC
+
+Contract 168 full ECMA: **1145 pass / 184 fail (20 timeouts included) /
+four configured skips / zero unrun**, 505.35 s / 250184 KiB. All **36**
+targeted Node/SpiderMonkey-passing `__proto__` files now pass. Matrix column:
+`proto168_2026_12_19`; overlap **1112 common / 106 Node-only / 33 guest-only**.
+
+There are two lost historical passes, not silently omitted: the old test
+requiring `__proto__` to be hidden from own-property names now fails just as
+it does in fresh Node and SpiderMonkey, and the 2000-parameter Function/eval
+test hits the unchanged ten-second watchdog. A serial 30-second diagnostic
+passes in 9845.301 ms old / 9759.923 ms new, but a new default-limit repeat
+times out. The full-run matrix retains its failure. Net pass count is **+34**,
+with **36 newly passing Node files** and the one borderline Node-pass timeout.
+Node/js_min core both pass 347 assertions. Other acceptance gates are still
+running; see [implementation and exact scope](guest_vm/docs/legacy-prototype-accessor.md).
+
 ### Receiver validation and guest constructor coercion, 2026-12-19
 
 Native contract 167 completes the default UTC ECMA corpus with **1111 pass /

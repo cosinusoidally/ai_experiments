@@ -49,9 +49,40 @@ repeated lookup from one site before/after mutation, rejection without partial
 mutation, primitive receivers and descriptor metadata. No demo or external
 corpus file is changed.
 
-## Validation in progress
+## Full ECMA and core results, 19 December 2026, approximately 20:10 UTC
 
-- Node core: **15 programs / 347 assertions**, including the 15 added assertions.
+- Node and actual i386 js_min core: **15 programs / 347 assertions** each,
+  including the 15 added assertions and native fixtures in both operand modes.
 - Initial standalone focused corpus: **36/36**, zero failures/timeouts.
-- Full ECMA/Test262, final image build identity and application/performance
-  checks are not yet complete at this intermediate checkpoint.
+- Final-image full ECMA: **1145 pass / 184 fail, including 20 timeouts /
+  four configured skips / zero unrun**, 1333 files, 1329 executed.
+  **505.35 seconds / 250184 KiB**, versus contract 167's 507.33 s / 250060 KiB.
+- Filename comparison: **36 gains / two lost historical passes**. All 36
+  targeted files pass in the full run as well as the focused run. The matrix
+  column is `proto168_2026_12_19`; no focused retry replaces a full-run status.
+- Direct-Node overlap: **1112 common / 106 Node-only / 33 guest-only**. The
+  former Node-only count was 141. The two losses have different explanations:
+
+  - `ecma_5/extensions/getOwnPropertyNames-__proto__.js` requires the name to
+    be absent from Object.prototype's own names. Fresh Node and SpiderMonkey
+    both fail it, as does the guest with its real accessor. This conflicts
+    with the other corpus test requiring an own accessor descriptor. It is
+    executed and counted as failed, not skipped or specially hidden by the VM.
+  - `ecma/FunctionObjects/15.3.1.1-3.js` times out at the unchanged 10-second
+    watchdog. It constructs 2000-parameter functions and repeatedly evaluates
+    strings. A serial diagnostic pair using 30 seconds passes in **9845.301
+    ms old / 9759.923 ms new**; a further new-image default-limit repeat times
+    out. These measurements do not establish a new throughput regression,
+    but neither erase the full-run timeout nor claim a robust default pass.
+
+Full receipts: `artifacts/proto168-ecma.{log,time}`. Both stdout and stderr
+are needed for per-file records. Controls:
+`proto168-{node,sm}-enumeration-control.log`,
+`proto168-eval-{old,new}-control.{log,time}` and
+`proto168-eval-default-repeat.{log,err}`. The 30-second diagnostic changes no
+default policy, corpus or harness. The source snapshot is absent before the
+executable acceptance begins.
+
+Full Test262, final image cross-host identity and application/performance
+checks remain in progress at this checkpoint; subsequent results are added
+below rather than inherited from contract 167.
