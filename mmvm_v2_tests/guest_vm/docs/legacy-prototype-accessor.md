@@ -148,3 +148,46 @@ collections, maximum bump 521576 bytes under an 8-MiB guest cap. Native-counter
 collections in that driver are zero; the separate direct workload above
 accounts for the 69 automatic native collections. These are bounded checks,
 not long demo soaks. Receipts: `proto168{,c}-{apps,programs}/results.json`.
+
+## Full stock Octane, final image
+
+All **15/15 groups pass**, fresh serial Linux executable processes, default
+heap maximum, no quick mode or workload edits, actual packaging input absent.
+Process wall sum: **1228.20 seconds**, versus 1201.25 seconds previously.
+The complete sweep is retained, including lower scores and higher peaks:
+
+| Group | Contract-167 score | Contract-168 score | Wall seconds | Peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: |
+| Richards | 91.4 | 98.2 | 3.33 | 23808 |
+| DeltaBlue | 91.6 | 103 | 3.42 | 54144 |
+| Crypto | 173 | 184 | 25.31 | 38144 |
+| RayTrace | 221 | 243 | 11.41 | 58880 |
+| EarleyBoyer | 431 | 465 | 25.61 | 58880 |
+| RegExp | 3.14 | 3.01 | 540.93 | 59008 |
+| Splay | 654 | 649 | 4.13 | 383104 |
+| NavierStokes | 245 | 225 | 12.80 | 27520 |
+| PdfJS | 1010 | 974 | 19.83 | 103404 |
+| Mandreel | 334 | 317 | 129.60 | 509528 |
+| Gameboy | 900 | 841 | 16.53 | 75520 |
+| CodeLoad | 99.9 | 93.2 | 32.04 | 59136 |
+| Box2D | 415 | 371 | 15.53 | 58880 |
+| zlib | 558 | 546 | 280.61 | 60288 |
+| Typescript | 1358 | 1331 | 107.12 | 351720 |
+
+Historical runs are not controlled performance pairs. Adjacent retained-old /
+new controls give:
+
+- NavierStokes **241 / 245**, wall **11.58 / 11.22 s**, RSS **27392 / 27520
+  KiB**: does not reproduce the initial 225 score as a patch slowdown.
+- Mandreel overall **325 / 330**, wall **125.76 / 124.40 s**, RSS **509612 /
+  509696 KiB**: reproduces the higher RSS on the old image too, rather than
+  establishing a 61-MiB patch-induced increase against the earlier 448412 KiB.
+- Box2D **388 / 384**, both **15.02 s / 59008 KiB**: does not reproduce the
+  initial 11% historical score gap.
+
+RegExp's measured 3.14-to-3.01 difference is not hidden. Typescript's higher
+initial RSS versus 308908 KiB remains under investigation with a fresh
+retained-image control; no memory non-regression is inferred from score alone.
+Receipts: `artifacts/proto168c-octane-GROUP.{log,time}` and
+`proto168c-control-{old,new}-GROUP.{log,time}`. No control replaces an initial
+sweep result. Microsoft cscript/Win32 validation is still running.

@@ -1,5 +1,15 @@
 # Octane guest-VM bring-up and performance approach
 
+2026-12-19, legacy prototype accessor, native contract 168:
+**15/15 full-stock groups pass**, serial final Linux executable, default
+maximum and packaging input absent. Process wall sum **1228.20 s**. Initial
+RegExp **3.01**, Mandreel **317 / 509528 KiB**, zlib **546 / 60288 KiB**,
+Typescript **1331 / 351720 KiB**. Adjacent old/new NavierStokes **241/245**,
+Mandreel **325/330** (RSS **509612/509696 KiB**), Box2D **388/384** do not
+reproduce their apparent historical regressions. Typescript memory control
+is still pending; the higher initial peak is retained, not dismissed.
+See [complete initial results and controls](guest_vm/docs/legacy-prototype-accessor.md#full-stock-octane-final-image).
+
 2026-12-19, receiver/coercion compliance batch (b6d8d1d), native contract 167:
 **15/15 full-stock groups pass**, default maximum, fresh serial standalone
 Linux processes and actual packaging input absent. RegExp **3.14**,
