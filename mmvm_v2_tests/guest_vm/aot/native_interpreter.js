@@ -342,6 +342,7 @@
     RuntimeSupportLayout.WRITE_NON_WRITABLE_MESSAGE = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.WRITE_NOT_EXTENSIBLE_MESSAGE = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.DELETE_NON_CONFIGURABLE_MESSAGE = RuntimeSupportLayout.COUNT++;
+    RuntimeSupportLayout.DATE_RECEIVER_MESSAGE = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.UINT8_CLAMPED_ARRAY_PROTOTYPE = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.PROPERTY_OPERATIONS = RuntimeSupportLayout.COUNT++;
     var RUNTIME_SUPPORT_DESCRIPTOR_KEYS_BASE = RuntimeSupportLayout.DESCRIPTOR_KEYS_BASE;
@@ -7379,6 +7380,7 @@
             isDateIntrinsic = 1;
         }
         }
+        if (intrinsicId === NativeIntrinsics.DATE_GET_TIMEZONE_OFFSET) isDateIntrinsic = 1;
         if (isDateIntrinsic === 1) {
             receiverIndex = -1;
             if (intrinsicId !== NativeIntrinsics.NUMBER_CONSTRUCTOR) {
@@ -7396,6 +7398,13 @@
                 intrinsicHandled = 0;
             }
             if (intrinsicHandled === 0) {
+                if (intrinsicId !== NativeIntrinsics.NUMBER_CONSTRUCTOR &&
+                        intrinsicId !== NativeIntrinsics.DATE_CONSTRUCTOR) {
+                    var dateReceiverError = typeErrorAtInstructionKernel(heapBase, state, frame, pc, opcode,
+                        instructions, stringSupport, RuntimeSupportLayout.DATE_RECEIVER_MESSAGE);
+                    if (dateReceiverError === NATIVE_INTERNAL_RESUME) return INTRINSIC_RESULT_EXCEPTION_HANDLED;
+                    return dateReceiverError;
+                }
                 return unsupportedDiagnosticExitKernel(
                     heapBase, state, frame, pc, opcode, instructions);
             }
@@ -7403,10 +7412,6 @@
         if (intrinsicId === NativeIntrinsics.GET_DLSYM) {
             setValueCellInt32(intrinsicTarget, platformDlsymPointer(heapBase,
                     platformServices));
-            intrinsicHandled = 1;
-        }
-        if (intrinsicId === NativeIntrinsics.DATE_GET_TIMEZONE_OFFSET) {
-            setValueCellInt32(intrinsicTarget, 0);
             intrinsicHandled = 1;
         }
         if (intrinsicHandled === 0) {
@@ -17928,6 +17933,24 @@
         return 1;
     }
 
+    /* Date methods read an internal numeric slot, never an inherited/public
+     * property. Branding survives prototype replacement and rejects lookalikes.
+     * The returned cell is transient: consume it before allocating or calling. */
+    function dateReceiverValueCellKernel(heapBase, state, receiverCell, stringSupport) {
+        if (valueCellTag(0, receiverCell) !== VALUE_TAG_REFERENCE) return 0;
+        var receiver = valueCellReference(0, receiverCell);
+        if (recordType(heapBase, receiver) !== HEAP_TYPE_OBJECT) return 0;
+        if ((recordFlags(heapBase, receiver) & OBJECT_CLASS_DATE_FLAG) === 0) return 0;
+        var key = valueCellReference(0, vectorCellAddress(heapBase,
+            stringSupport, RuntimeSupportLayout.DATE_VALUE_KEY));
+        var entry = findOwnPropertyEntryKernel(heapBase, state, receiver, key);
+        if (entry === 0) return 0;
+        var cell = ownPropertyEntryValueCellKernel(heapBase, receiver, entry);
+        var tag = valueCellTag(0, cell);
+        if (tag !== VALUE_TAG_INT32 && tag !== VALUE_TAG_DOUBLE) return 0;
+        return cell;
+    }
+
     function dateIntrinsicKernel(heapBase, state, targetCell, registerAddress,
                                  receiverIndex, intrinsicId, stringSupport,
                                  argumentsVector, platformServices) {
@@ -17946,7 +17969,9 @@
         }
         if (intrinsicId === NativeIntrinsics.DATE_CONSTRUCTOR) {
             var dateArgumentCount = vectorLength(heapBase, argumentsVector);
-            if (dateArgumentCount > 7) dateArgumentCount = 7;
+            if (dateArgumentCount > NativeIntrinsics.DATE_COMPONENT_COUNT) {
+                dateArgumentCount = NativeIntrinsics.DATE_COMPONENT_COUNT;
+            }
             var dateAllocationBytes = OBJECT_RECORD_BYTES +
                 RecordLayout.PROPERTY_STORAGE_SINGLE_BYTES;
             if (reserveNativeAllocationKernel(
@@ -18085,24 +18110,8 @@
             return 1;
         }
         if (receiverIndex < 0) return 0;
-        var receiverCell = registerAddress +
-            receiverIndex * RecordLayout.VALUE_CELL_BYTES;
-        if (valueCellTag(0, receiverCell) !== RecordLayout.VALUE_TAG_REFERENCE) return 0;
-        var receiver = valueCellReference(0, receiverCell);
-        if (recordType(heapBase, receiver) !== RecordLayout.HEAP_TYPE_OBJECT) return 0;
-        var keyCell = heapBase + stringSupport + RecordLayout.VECTOR_CELLS +
-            RuntimeSupportLayout.DATE_VALUE_KEY * RecordLayout.VALUE_CELL_BYTES;
-        var key = valueCellReference(0, keyCell);
-        var property = lastOwnPropertyEntryKernel(heapBase, receiver);
-        var storedDateCell = 0;
-        while (property !== 0) {
-            if (ownPropertyEntryKeyKernel(heapBase, receiver, property) === key) {
-                storedDateCell = ownPropertyEntryValueCellKernel(heapBase, receiver, property);
-                property = 0;
-            } else {
-                property = previousOwnPropertyEntryKernel(heapBase, receiver, property);
-            }
-        }
+        var storedDateCell = dateReceiverValueCellKernel(heapBase, state,
+            valueCellAddress(0, registerAddress, receiverIndex), stringSupport);
         if (storedDateCell === 0) return 0;
         if (intrinsicId === NativeIntrinsics.DATE_GET_TIME) {
             copyValueCell(targetCell, storedDateCell);
@@ -18117,6 +18126,12 @@
                 loadNumberF64(storedDateCell + RecordLayout.VALUE_CELL_LOW,
                               numericTag)) === 0) {
             copyValueCell(targetCell, storedDateCell);
+            return 1;
+        }
+        if (intrinsicId === NativeIntrinsics.DATE_GET_TIMEZONE_OFFSET) {
+            /* UTC is the existing local-time policy. Invalid Dates still
+             * return NaN, not a fabricated zero-minute offset. */
+            setValueCellInt32(targetCell, 0);
             return 1;
         }
         var unitCell = engineScratchLeftAddress(heapBase, state);
@@ -19647,6 +19662,7 @@
             dateDayFromYearKernel: dateDayFromYearKernel,
             dateDaysBeforeMonthKernel: dateDaysBeforeMonthKernel,
             dateIntrinsicKernel: dateIntrinsicKernel,
+            dateReceiverValueCellKernel: dateReceiverValueCellKernel,
             dateLeapYearKernel: dateLeapYearKernel,
             dateMonthFromDayKernel: dateMonthFromDayKernel,
             dateNumericValueCellKernel: dateNumericValueCellKernel,
@@ -20315,6 +20331,9 @@
         runtime.valueCells.writeReferenceAt(runtime.heapRecords.vectorCell(
             this.stringSupportAddress, RuntimeSupportLayout.DELETE_NON_CONFIGURABLE_MESSAGE),
             runtime.internStringAddress("property is not configurable"));
+        runtime.valueCells.writeReferenceAt(runtime.heapRecords.vectorCell(
+            this.stringSupportAddress, RuntimeSupportLayout.DATE_RECEIVER_MESSAGE),
+            runtime.internStringAddress("Date method receiver is not a Date"));
         var typeofNames = ["undefined", "object", "boolean", "number",
                            "string", "function"];
         var typeofNameIndex = 0;

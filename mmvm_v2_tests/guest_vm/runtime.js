@@ -4317,20 +4317,38 @@
         dateSetter("setFullYear", "FullYear", false);
         dateSetter("setUTCFullYear", "FullYear", true);
         this.defineBuiltinProperty(this.datePrototype, "getTimezoneOffset",
-            this.makeNativeFunction("Date.getTimezoneOffset", function () {
-                return DateSupport.localTimezoneOffset();
+            this.makeNativeFunction("Date.getTimezoneOffset", function (receiver) {
+                if (!receiver || !receiver.heapAddress ||
+                        !(runtime.linearHeap.flags(receiver.heapAddress) & HeapRecords.ObjectClassFlags.DATE)) {
+                    throw new TypeError("Date method receiver is not a Date");
+                }
+                var value = dateValue(receiver);
+                return value === value ? DateSupport.localTimezoneOffset() : NaN;
             }, "intrinsic", NativeIntrinsics.DATE_GET_TIMEZONE_OFFSET));
         var dateConstructor = this.makeNativeFunction("Date", function () {
             return String(DateSupport.construct([], runtime.nowMilliseconds ?
                 runtime.nowMilliseconds() : 0));
         }, "intrinsic", NativeIntrinsics.DATE_CONSTRUCTOR);
         dateConstructor.constructCallback = function (args) {
+            /* Record handles are VM objects, not host Number inputs. Perform
+             * observable primitive/number conversion through the VM before
+             * passing only primitives to the calendar arithmetic module. */
+            var values = [], index = 0;
+            if (args.length === 1) {
+                var primitive = runtime.toPrimitive(args[0]);
+                values.push(typeof primitive === "string" ?
+                    DateSupport.parse(primitive) : runtime.toNumber(primitive));
+            } else {
+                while (index < args.length && index < NativeIntrinsics.DATE_COMPONENT_COUNT) {
+                    values.push(runtime.toNumber(args[index++]));
+                }
+            }
             var date = runtime.makeObject();
             runtime.heapRecords.setObjectPrototype(
                 date.heapAddress, runtime.datePrototype.heapAddress);
             runtime.linearHeap.setFlags(date.heapAddress, HeapRecords.ObjectClassFlags.DATE);
             runtime.defineInternalValue(date, dateValueKey, DateSupport.construct(
-                args, runtime.nowMilliseconds ? runtime.nowMilliseconds() : 0));
+                values, runtime.nowMilliseconds ? runtime.nowMilliseconds() : 0));
             return date;
         };
         this.defineDataProperty(dateConstructor, "prototype", this.datePrototype, 0);

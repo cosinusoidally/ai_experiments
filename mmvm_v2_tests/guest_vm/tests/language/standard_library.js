@@ -131,6 +131,19 @@ assertEqual(leapDate.getMilliseconds(), 16, "guest Date milliseconds");
 assertEqual(new Date(1970, 0, 1).getDay(), 4, "guest Date weekday");
 assertEqual(new Date(0).getTime(), 0, "guest Date epoch value");
 assertEqual(leapDate.getTimezoneOffset(), 0, "guest Date UTC local policy");
+var badDateReceivers = [null, undefined, {}, Object.create(Date.prototype)];
+for (var dateReceiverIndex = 0; dateReceiverIndex < badDateReceivers.length; dateReceiverIndex++) {
+    var rejectedDateReceiver = false;
+    try { Date.prototype.getTimezoneOffset.call(badDateReceivers[dateReceiverIndex]); }
+    catch (dateReceiverError) { rejectedDateReceiver = dateReceiverError instanceof TypeError; }
+    assertEqual(rejectedDateReceiver, true, "Date timezone method requires a Date internal slot");
+}
+assertEqual(isNaN(new Date(NaN).getTimezoneOffset()), true, "invalid Date timezone offset");
+assertEqual(new Date(new Number(Math.PI)).valueOf(), 3, "Date converts a guest Number wrapper before TimeClip");
+var datePrimitiveCalls = 0;
+assertEqual(new Date({valueOf: function () { datePrimitiveCalls++; return 1234.9; }}).valueOf(),
+            1234, "Date observes user numeric conversion");
+assertEqual(datePrimitiveCalls, 1, "Date converts its argument once");
 assertEqual(unescape("A%20B%u0021"), "A B!", "legacy unescape");
 assertEqual(escape("A B!"), "A%20B%21", "legacy escape");
 var jsonValue = JSON.parse('{"name":"guest","values":[1,true,null]}');

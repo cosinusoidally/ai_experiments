@@ -2,6 +2,30 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### Receiver validation and guest constructor coercion, 2026-12-19
+
+Native contract 167 completes the default UTC ECMA corpus with **1111 pass /
+218 fail (19 timeouts included) / four configured skips / zero unrun**.
+**Nine gained passes and zero lost baseline passes**, all 1333 filenames
+compared with `function_arguments162_2026_12_11`. All nine gains are Node
+passes: overlap **1077 common / 141 Node-only / 34 guest-only**. The matrix
+column is `receiver_coercion167_2026_12_19`.
+
+Fresh direct Node v24.14.1 UTC control: **1218 pass / 111 fail / four skips /
+zero timeouts/unrun**, 126.26 s / 162792 KiB. All 1333 statuses exactly match
+the existing `node_utc_2026_11_22` reference; no duplicate Node column needed.
+
+The fixes validate native Date receivers and convert guest constructor
+arguments through the VM before primitive calendar arithmetic. The initial
+three targets pass, plus six existing Date cases incidentally. This is not
+a broad Date, Unicode or extension implementation. **507.33 s / 250060 KiB**;
+full imported Test262 **3292/3292**, **355.00 s / 214416 KiB**. Node core
+passes 15 programs / 332 assertions; the actual js_min suite, Node/js_min/self
+build identity, native/structural GC, application/program matrices and debug
+checks also pass. Refreshed Octane/Windows/mishmashvm acceptance remains in
+progress, not claimed complete. See
+[design, exact gained filenames and receipts](guest_vm/docs/ecma-receiver-coercion.md).
+
 ### Native call instruction selection, 2026-12-14
 
 Contract 166 retains **all 1333 baseline filename statuses**: **1102 pass /

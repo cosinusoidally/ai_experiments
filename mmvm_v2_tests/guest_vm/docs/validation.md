@@ -1,9 +1,31 @@
 # Validation scope and current limitations
 
 This page identifies the latest completed checkpoint first, then retains
-older acceptance history. Current checkpoint: 14 December 2026, native
-contract 166, standalone file format 2. Historical platform/debugger results
+older acceptance history. Current source checkpoint: 19 December 2026, native
+contract 167, standalone file format 2. Historical platform/debugger results
 are not new acceptance. The full report below distinguishes exact coverage.
+
+## Receiver validation and guest coercion, 2026-12-19
+
+Full default ECMA: **1111 pass / 218 fail (19 timeouts included) / four skips /
+zero unrun**. All 1333 file statuses compared: **nine gained Node-passing
+files, zero lost baseline passes**. Node overlap is 1077 common / 141 Node-only /
+34 guest-only passes. Full imported Test262: **3292/3292**, no failures,
+timeouts or unrun tests. No external test, harness or budget changes.
+
+Both core hosts pass 15 programs / 332 assertions; actual i386 fixtures cover
+both operand modes. Structural GC audit drivers pass, and the standalone
+workload separately passes 24 rounds / 69 automatic native-counter collections.
+All 22 application and 14 program outcomes pass through snapshot/executable
+launchers, packaging inputs absent before executable matrix phases. Ten Node
+debug build/packaging checks pass. Fresh Node/js_min/self-hosted snapshots
+compare byte for byte. js_min source build: **105.58 s / 300716 KiB**;
+self-build: **87.65 s / 257108 KiB**. No significant build regression observed.
+
+Refreshed full stock Octane, cscript/Win32 packaging and mishmashvm acceptance
+are **not yet complete**. Use the report's scope rather than silently applying
+the older platform/benchmark receipts to contract 167. See
+[design, exact gains, timings and pending gates](ecma-receiver-coercion.md).
 
 ## Native call instruction selection, 2026-12-14
 

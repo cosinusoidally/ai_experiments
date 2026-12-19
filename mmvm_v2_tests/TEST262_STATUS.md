@@ -1,5 +1,17 @@
 # Test262 status
 
+2026-12-19, receiver/coercion compliance batch, native contract 167:
+
+- Full Linux executable: **3292/3292 pass**, zero failures/timeouts/unrun;
+  manifest, harness, strict/sloppy policy and limits unchanged.
+- **355.00 seconds / 214416 KiB**; harness **354403.823 ms**, summed tests
+  **332037.198 ms**. Receipt: artifacts/receiver167-test262.log.
+- Prior accepted run: 351.55 seconds / 230628 KiB. Wall time is approximately
+  unchanged; lower observed peak is not attributed to a GC-policy change.
+- Full ECMA gains nine specific Node-passing files with no lost baseline
+  passes. Wider host/build/application acceptance is still in progress.
+  See [current batch report](guest_vm/docs/ecma-receiver-coercion.md).
+
 2026-12-14, native call instruction selection, native contract 166:
 
 - Full Linux executable: **3292/3292 pass**, zero failures/timeouts/unrun.

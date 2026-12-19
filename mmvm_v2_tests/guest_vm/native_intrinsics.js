@@ -107,6 +107,9 @@
                       BOOLEAN_VALUE_OF: 140,
                       BOOLEAN_TO_STRING: 141};
     Intrinsics.LAST_ID = Intrinsics.BOOLEAN_TO_STRING;
+    /* Date construction consumes year through millisecond; later arguments
+     * are ignored without conversion. Shared by runtime and kernel dispatch. */
+    Intrinsics.DATE_COMPONENT_COUNT = 7;
     /* A non-constructible native-shaped public function delegates to guest
      * bytecode through a traced closure vector, never a host callback. */
     Intrinsics.GuestBuiltinLayout = {IMPLEMENTATION: 0, LENGTH: 1};
@@ -117,7 +120,7 @@
      * own descriptors and are not assigned a guessed public signature. */
     Intrinsics.formalLengths = {
         Object: 1, Function: 1, Array: 1, String: 1, Boolean: 1, Number: 1,
-        Date: 7, RegExp: 2, Error: 1, EvalError: 1, RangeError: 1,
+        Date: Intrinsics.DATE_COMPONENT_COUNT, RegExp: 2, Error: 1, EvalError: 1, RangeError: 1,
         ReferenceError: 1, SyntaxError: 1, TypeError: 1, URIError: 1,
         eval: 1, parseInt: 2, parseFloat: 1, isNaN: 1, isFinite: 1,
         escape: 1, unescape: 1, encodeURI: 1, decodeURI: 1,
@@ -158,7 +161,7 @@
         "Math.floor": 1, "Math.log": 1, "Math.max": 2, "Math.min": 2,
         "Math.pow": 2, "Math.random": 0, "Math.round": 1, "Math.sin": 1,
         "Math.sqrt": 1, "Math.tan": 1,
-        "Date.parse": 1, "Date.UTC": 7, "Date.now": 0,
+        "Date.parse": 1, "Date.UTC": Intrinsics.DATE_COMPONENT_COUNT, "Date.now": 0,
         "Date.toString": 0, "Date.toDateString": 0, "Date.toTimeString": 0,
         "Date.toLocaleString": 0, "Date.toLocaleDateString": 0,
         "Date.toLocaleTimeString": 0, "Date.valueOf": 0, "Date.getTime": 0,

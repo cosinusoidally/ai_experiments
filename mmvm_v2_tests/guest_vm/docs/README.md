@@ -11,28 +11,31 @@ has failures. See [validation](validation.md) for measured coverage.
 
 ## Current checkpoint
 
-Current checkpoint: **14 December 2026**, native call instruction selection,
-contract **166**. The [completed report](call-entry-throughput.md) separates
-the accepted patch from rejected alternatives and records fresh validation.
+Current source checkpoint: **19 December 2026**, receiver validation and guest
+constructor coercion, contract **167**. See the
+[batch report](ecma-receiver-coercion.md) for exact gains and completed checks.
+Full refreshed Octane/Windows acceptance is still pending; the preceding
+[14 December report](call-entry-throughput.md) retains that older coverage.
 
-- Full ECMA: **1102 pass / 227 fail (19 timeouts) / four configured skips /
-  zero unrun**. Every baseline filename status is unchanged; 150 specific
-  Node-passing files still fail in the guest. No new ECMA passes are claimed.
+- Full ECMA: **1111 pass / 218 fail (19 timeouts) / four configured skips /
+  zero unrun**. Nine specific Node-parity gains, zero lost baseline passes;
+  141 Node-passing files still fail in the guest.
 - Imported Test262 subset: **3292/3292 pass**, no failures/timeouts/unrun.
-  Full stock Octane: **15/15 groups pass**, including RegExp and Mandreel.
-- Node and js_min core, kernel-debug code identity, bounded GC, all 22
+  The preceding contract-166 stock Octane sweep passed **15/15 groups**;
+  its replacement sweep is pending, not already validated for contract 167.
+- Node and js_min core (15 programs / 332 assertions), kernel-debug build
+  identity, structural GC plus 69 automatic native collections, all 22
   application and 14 program outcomes pass. Executable acceptance removes
   actual packaging inputs first; demo checks are bounded, not long soaks.
-- Node/js_min/genuine Linux-self/cscript source snapshots are bit-identical;
-  Node/cscript Win32 executables match. Clean Linux/Wine mishmashvm
-  bootstraps match eight golden objects and genuine SpiderMonkey references;
-  bounded test(16) input/close passes on both platforms.
+- Node/js_min/genuine Linux-self source snapshots are bit-identical. Fresh
+  cscript/Win32 packaging and Linux/Wine mishmashvm bootstrap/SDL acceptance
+  are pending; the 14 December results are not new coverage of this source.
 
 Read [validation scope](validation.md) and
-[measurements and caveats](call-entry-throughput.md) before comparing
-timings or inferring platform coverage. The measured self-build is 89.30 s /
-257044 KiB RSS; js_min is 105.89 s / 300740 KiB. This is not a demonstrated
-large throughput improvement; code size falls 1.29%. The proposed 16-MiB total-RSS
+[measurements and caveats](ecma-receiver-coercion.md) before comparing
+timings or inferring platform coverage. The measured self-build is 87.65 s /
+257108 KiB RSS; js_min is 105.58 s / 300716 KiB. This is a compliance batch,
+not a demonstrated large throughput improvement. The proposed 16-MiB total-RSS
 build is **parked**, not an implementation target in progress; see
 [build memory](self-hosting.md#build-memory-and-resource-limits).
 
@@ -100,11 +103,13 @@ Then read the topic relevant to your work:
 
 ## Versions and historical reports
 
-The current native interpreter contract is **166**; standalone file format is
+The current native interpreter contract is **167**; standalone file format is
 **2**. The contract describes executable compatibility, not language compliance.
-The latest source checkpoint changes native instruction selection, not the
-calling convention, record layouts or file format. Current Linux corpus,
-Octane, cscript and mishmashvm receipts are in the
+The latest source checkpoint changes Date receiver/coercion handling and the
+runtime-support vector, not the calling convention, heap record layouts or
+file format. Current completed receipts and outstanding gates are in the
+[receiver/coercion report](ecma-receiver-coercion.md). The preceding full
+Octane/cscript/mishmashvm coverage is in the
 [call-entry report](call-entry-throughput.md). Earlier
 [conditional-lowering measurements](ecma-execution-batch164.md), including
 its 8.6% Test262 comparison, apply to that earlier checkpoint rather than
