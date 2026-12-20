@@ -100,6 +100,10 @@ bytes match Node/js_min/self-hosting and PE bytes match Node; input-free
 Wine hello and all 36 focused prototype files pass. Full Windows ECMA/Test262
 and physical-Windows tests are not freshly repeated. See the
 [contract-169 report](post-gc-allocation-budget.md) for scope and timing caveats.
+The cscript-built PE also passes the clean Windows mishmashvm bootstrap:
+241.217 s, monitored `js.exe` peak 196872 KiB, eight reference hashes and
+four internal comparisons pass. SDL tests(2)/(16), including `i`, pass and
+the original shell is restored. No increased guest maximum is required.
 
 Preceding contract-168 build, 19 December 2026: **646.133 seconds / 1094284 KiB**
 actual Microsoft cscript VmHWM, 641 samples, zero selected-process/mapped swap,
@@ -130,16 +134,16 @@ guard; additional RAM permitted completion, not a different snapshot policy.
 Run heavy jobs serially, monitor the real process and available host memory,
 and stop before swapping or destabilizing the machine.
 
-The latest cscript-produced Windows executable passes hello after its packaging
-input is renamed away. The fresh Windows mishmashvm bootstrap matches all
+At contract 167, the cscript-produced Windows executable passes hello after its packaging
+input is renamed away. That Windows mishmashvm bootstrap matches all
 eight reference objects in 273.256 seconds, monitored peak 234864 KiB and
 zero process swap. SDL tests(2)/(16) pass, including `i`, continued rendering
 and normal close; the external shell is restored. Full ECMA/Test262 and structural GC in this
 batch are Linux results. Earlier Windows checkpoints include imported
 Test262 and the then-Linux-passing ECMA subset; they are not freshly repeated
 here. Wine is not a new physical XP/Win11 run. The parked Penguin incident
-remains unexplained. Current timings and memory comparisons retain their
-measurement limits in the linked report.
+remains unexplained. Those dated timings and memory comparisons retain their
+measurement limits in the contract-167 report; current figures are above.
 
 Historical source-build receipts remain in the dated
 [2026-12-03](../WSH_BUILD_VALIDATION_2026-12-03.md),

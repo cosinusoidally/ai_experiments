@@ -18,7 +18,9 @@ and Mandreel memory reductions, build timing caveats and working-point checks.
 Full ECMA preserves all 1333 contract-168 filename statuses; Test262 passes
 3292/3292. Both core hosts, all 15 stock Octane groups, application/program
 matrices, four-host snapshot identity and Windows focused prototype tests pass.
-External mishmashvm revalidation remains in progress; check each dated scope.
+Clean Linux/Wine mishmashvm bootstraps match all eight reference objects;
+Linux test(0)/(16) and Windows SDL test(2)/(16) pass, including `i` and normal
+close. Check each dated scope; these are bounded checks, not long soaks.
 
 ### Completed prototype compatibility checkpoint
 

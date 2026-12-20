@@ -16,8 +16,10 @@ and 14 program outcomes pass. All 15 stock Octane groups pass, total wall
 1228.99 s, with Typescript peak 290012 KiB, Mandreel 376596 KiB, Splay
 294656 KiB and Gameboy 57216 KiB. Timings and remaining losses are not hidden.
 Node/js_min/self/cscript snapshots and Node/cscript PE outputs are identical;
-all 36 prototype files also pass under Wine. Mishmashvm revalidation is in
-progress; these are fresh gates, not inherited from contract 168. See
+all 36 prototype files also pass under Wine. Clean Linux/Windows mishmashvm
+bootstraps match eight reference objects; Linux test(0)/(16) and Windows SDL
+test(2)/(16) pass input/continued-rendering/normal-close checks including `i`.
+These are fresh gates, not inherited from contract 168. See
 [policy, precise comparisons and remaining gates](post-gc-allocation-budget.md).
 
 ## Legacy prototype accessor, 2026-12-19

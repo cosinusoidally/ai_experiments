@@ -11,8 +11,9 @@
   speedup from the separate Typescript memory improvement.
 - Full ECMA preserves all 1333 contract-168 statuses. Both core hosts, all 15
   stock Octane groups, application/program matrices, four-host source identity
-  and Wine's 36 focused prototype files pass. Mishmashvm revalidation is in
-  progress. See [budget report](guest_vm/docs/post-gc-allocation-budget.md).
+  and Wine's 36 focused prototype files pass. Linux/Windows mishmashvm clean
+  bootstraps match eight reference objects; bounded SDL checks pass including
+  `i` and normal close. See [budget report](guest_vm/docs/post-gc-allocation-budget.md).
 
 2026-12-19, legacy prototype accessor, native contract 168:
 

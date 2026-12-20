@@ -15,8 +15,10 @@ Both core hosts pass 347 assertions. The general allocation-budget correction
 reduces stock Typescript peak RSS to 290012 KiB and Mandreel to 376596 KiB;
 Node/js_min/self-hosted/cscript snapshots match byte for byte; Node/cscript PE
 outputs match. Full Test262, all 15 stock Octane groups, application/program
-matrices and Wine's 36 focused prototype files pass. Mishmashvm revalidation
-is in progress. See [policy and exact scope](guest_vm/docs/post-gc-allocation-budget.md).
+matrices and Wine's 36 focused prototype files pass. Clean Linux/Windows
+mishmashvm bootstraps match eight reference objects; bounded Linux test(0)/(16)
+and Windows test(2)/(16) pass including `i` and normal close. See
+[policy and exact scope](guest_vm/docs/post-gc-allocation-budget.md).
 
 ### Legacy prototype accessor, 2026-12-19, approximately 20:10 UTC
 

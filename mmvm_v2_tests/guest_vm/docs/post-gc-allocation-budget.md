@@ -3,9 +3,9 @@
 Current checkpoint, **20 December 2026**: contract **169** passes the full
 ECMA filename comparison, imported Test262, both core hosts, all 15 stock
 Octane groups, application/program matrices and four-host snapshot identity.
-Windows focused prototype acceptance passes too. External mishmashvm
-bootstrap/SDL revalidation is in progress; the dated observations below are
-not silently inherited platform acceptance.
+Windows focused prototype acceptance passes too. Clean Linux/Windows
+mishmashvm bootstraps and bounded SDL input/normal-close checks pass; the
+dated observations below distinguish exact platform coverage.
 
 ## Why this follows prototype compatibility
 
@@ -215,5 +215,40 @@ ECMA/Test262 suite or a fresh physical XP/Win11 test.
 Receipts: `artifacts/proto169-cscript-{build,pack}.result.json`,
 `proto169-win-hello.log`, `proto169-win-focused.{log,err}` and the retained
 source images. No C, demo, external test source or harness policy changes;
-no generated images, debug files or receipts are committed. Mishmashvm
-revalidation is a separate final integration gate, recorded when complete.
+no generated images, debug files or receipts are committed. Final mishmashvm
+integration results follow.
+
+## Clean mishmashvm bootstraps and SDL, 20 December
+
+Both runs use the original unmodified checkout and the default guest maximum,
+without a 1-GiB flag. The checker moves only the eight generated outputs into
+recoverable receipt directories before each clean run, leaving compiler inputs
+and application source/configuration alone.
+
+- Linux `bootstrap.sh`: **236.424 s** child elapsed; outer process measurement
+  **236.49 s / 207432 KiB**. All eight objects match the established hashes,
+  all four internal comparisons report `OK`. The preceding child elapsed was
+  227.858 s with 229816 KiB observed peak: slightly longer, lower RSS, not a
+  claimed universal bootstrap speedup.
+- Wine `bootstrap.bat`, using the cscript-built PE: **241.217 s** child
+  elapsed (monitor command 241.299 s), peak actual `js.exe` VmHWM **196872
+  KiB**, zero process/mapped swap, no guard failure, minimum available host
+  memory 1576028 KiB. Prior Windows child elapsed/peak: 273.256 s / 234864
+  KiB. All eight object hashes and all four internal comparisons pass.
+- All eight outputs are additionally compared byte for byte across the
+  retained genuine Linux/Windows SpiderMonkey reference runs and both fresh
+  contract-169 guest runs. Every file matches; no hash inconsistency is ignored.
+- Windows SDL tests **(2) and (16)** pass, including right/up/z/r/**i** input,
+  continued rendering and normal close, exit zero. Test elapsed observations:
+  21.134 / 31.019 s. The original external shell's bytes, mode and mtime are
+  restored and compared afterward.
+- Linux `test(0)` exits zero and prints `Hello world 100`. Linux `test(16)`
+  accepts the same five keys, prints more frame-rate lines after `keyup : i`,
+  and closes normally with exit zero. These are bounded interactive checks,
+  not prolonged gameplay/performance claims.
+
+Receipts: `artifacts/proto169-mish-{linux,win}-guest/`,
+`proto169-mish-linux.time`, `proto169-mish-win-memory.result.json`,
+`proto169-mish-win-sdl/result.json`, `proto169-mish-linux-test{0,16}.log`.
+Mishmashvm's Git worktree remains clean. Prior outputs remain recoverable in
+the ignored receipt directories until artifacts are explicitly cleaned.
