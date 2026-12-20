@@ -166,8 +166,8 @@ be serialized. The remaining implementation JS is interpreted while the
 selected kernel functions are AOT-compiled. Self-hosting does not mean every
 implementation function has become native code.
 
-Current self-build peak RSS is about 234 MiB; js_min construction peaks near
-295 MiB. Neither is a managed-heap limit. Cscript construction is heavier
+The contract-171 Linux self-build trials peak near 230 MiB RSS; js_min
+construction peaks near 293 MiB. Neither is a managed-heap limit. Cscript construction is heavier
 still. See [build memory and resource limits](self-hosting.md#build-memory-and-resource-limits)
 for the exact measurements and the parked, unimplemented 16-MiB discussion.
 

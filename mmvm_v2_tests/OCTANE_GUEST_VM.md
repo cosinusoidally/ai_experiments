@@ -1,5 +1,10 @@
 # Octane guest-VM bring-up and performance approach
 
+The newest completed checkpoint is first. Earlier dated entries, scores and
+then-blocking failures remain history, not a competing current status table.
+Use [validation](guest_vm/docs/validation.md) for exact cross-suite/platform
+scope; a stock score is not a total-process speed ratio.
+
 2026-12-20, phased program reservation, native contract 171:
 **15/15 full-stock groups pass through both Linux launchers**, each in fresh
 serial processes at the default maximum; the executable phase deletes the

@@ -616,6 +616,14 @@ existing backing sweeper releases external memory after its last owner dies.
 Raw main-heap-only dumps do not include external payload bytes; a complete
 snapshot materializes those bytes through the existing buffer snapshot path.
 
+The construction transaction reserves every native record before initializing
+any external payload. Unpublished reservations have valid FREE headers and
+are not placed in the reusable free index. A failed reservation can therefore
+be reclaimed without leaving newly allocated external bytes to force another
+collection before growth is used. Publication happens only after all owned
+edges are initialized. See [native adoption](compilation.md#native-adoption-allocation)
+for the two-phase helpers and partial-failure rules.
+
 Record consumers must use `bytecodeWord`, `vectorCell`, `vectorCellsAddress`
 and the corresponding kernel storage helpers instead of deriving payload
 addresses from the owner's size. Returned cell addresses are trusted-memory
@@ -639,6 +647,15 @@ flags plus their internal value/property data; they are not just whichever
 public prototype happens to be installed. Primitive numbers in cells are not
 heap-allocated `NUMBER` records per arithmetic result. Descriptor/coercion
 rules must distinguish primitive values, wrappers and class identity.
+
+Date is not a complete independent calendar implementation on every execution
+path. The primitive arithmetic module currently treats local time as UTC;
+runtime adapters and kernel intrinsics have different coverage. Methods in
+the public inventory do not by themselves establish standalone support or
+correct formatting/coercion. Remaining Date work is parked. Unicode identifier
+classification is implemented separately from the still-incomplete case and
+string compatibility work; that remaining work is parked too. Neither implies
+Intl support, which is outside this ES5.1 target.
 
 ## Buffers and typed views
 

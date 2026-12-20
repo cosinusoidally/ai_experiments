@@ -31,7 +31,14 @@ losses and smaller adjacent old/new control differences instead of asserting
 universal performance equivalence. See the
 [complete measurements and qualifications](isfinite-full-validation.md).
 
-## Guest-owned isFinite, 2026-12-20
+## Historical checkpoints
+
+The following sections describe their stated source versions and dates, not
+additional current results. In particular, the language/Octane/build tables
+under the December-4 checkpoint belong to that checkpoint. Use the contract-171
+summary above and its full-cycle report for the latest completed scope.
+
+### Guest-owned isFinite, 2026-12-20
 
 Contract 170: both core hosts pass 15 programs / 372 assertions. Direct Linux
 executable numeric-globals coverage passes 29 assertions, with a deliberately
@@ -42,7 +49,7 @@ The preceding full ECMA, Octane, application and Windows/cscript/mishmashvm
 results below remain historical, not fresh runs for contract 170. See the
 [implementation report](global-isfinite.md) for remaining direct-root gaps.
 
-## Post-GC allocation budget, 2026-12-19--20
+### Post-GC allocation budget, 2026-12-19--20
 
 Contract 169 corrects the allocation-budget growth exposed by the prototype
 batch's Typescript memory control. Full ECMA preserves all 1333 contract-168
@@ -59,7 +66,7 @@ test(2)/(16) pass input/continued-rendering/normal-close checks including `i`.
 These are fresh gates, not inherited from contract 168. See
 [policy, precise comparisons and remaining gates](post-gc-allocation-budget.md).
 
-## Legacy prototype accessor, 2026-12-19
+### Legacy prototype accessor, 2026-12-19
 
 All 36 targeted Node/SpiderMonkey-passing prototype files now pass. Full ECMA:
 **1145 pass / 184 fail (20 timeouts) / four skips / zero unrun**, 505.35 s /
@@ -73,7 +80,7 @@ identity/performance checks are in progress; platform results below remain
 dated contract-167 evidence until refreshed. See the
 [implementation, measurements and caveats](legacy-prototype-accessor.md).
 
-## Receiver validation and guest coercion, 2026-12-19
+### Receiver validation and guest coercion, 2026-12-19
 
 Full default ECMA: **1111 pass / 218 fail (19 timeouts included) / four skips /
 zero unrun**. All 1333 file statuses compared: **nine gained Node-passing
@@ -106,7 +113,7 @@ Use the report's scope rather than silently applying
 the older platform/benchmark receipts to contract 167. See
 [design, exact gains, timings and coverage](ecma-receiver-coercion.md).
 
-## Native call instruction selection, 2026-12-14
+### Native call instruction selection, 2026-12-14
 
 Effect-free optimized native call arguments use direct constant/register
 PUSHes; one shared frame-argument-base constant removes duplicated offsets.
@@ -144,7 +151,7 @@ preceding historical measurement. No fresh full Windows corpus, Windows
 self-build or physical XP/Win11 run is claimed. See
 [complete design, scores, memory, image identities and limits](call-entry-throughput.md).
 
-## Compiler scratch pool, 2026-12-13
+### Compiler scratch pool, 2026-12-13
 
 45cd37b simplifies root scratch ownership and replaces allocated/free stacks
 with one register-number pool/cursor. Native contract stays 165. Full ECMA
@@ -174,13 +181,13 @@ That report also corrects a historical labeling issue: pre-existing Windows
 shell hash 3222fb8b is an older guest, not SM. The genuine reference is taken
 from the already supplied ZIP, separately identified and tested.
 
-## Earlier checkpoints
+### Earlier checkpoints
 
 Everything below is dated history. Its measurements, missing gates and
 performance comparisons belong to those revisions; use the native-call
 section above and its report for current coverage.
 
-## Frontend cleanup, 2026-12-13
+### Frontend cleanup, 2026-12-13
 
 The root-scope refinement (ac0df2d, native contract still 165) preserves all
 1333 ECMA baseline filename statuses: **1102 pass / 227 fail (19 timeouts) /
@@ -205,7 +212,7 @@ root-scope image, not fresh runs of this small follow-up. Timings, exact image i
 Octane scores and remaining investigation are recorded in
 [the frontend worklog](frontend-throughput-cleanup.md).
 
-## Conditional lowering, 2026-12-12
+### Conditional lowering, 2026-12-12
 
 Native contract 165 preserves every ECMA baseline filename status: **1102
 pass / 227 fail (19 timeouts) / four skips / zero unrun**, 482.04 s and
@@ -224,7 +231,7 @@ Richards retains a small short-run slowdown, not a universal speedup claim.
 See [measurements and implementation history](ecma-execution-batch164.md).
 No fresh Windows/cscript/mishmashvm validation is claimed for this batch.
 
-## Allocation-driven growth, 2026-12-12
+### Allocation-driven growth, 2026-12-12
 
 Native contract 163 (d081a7f) separates request-sized no-progress allocation
 growth from mostly-live proportional growth, using the same minimum/clamping
@@ -252,7 +259,7 @@ semantics change. See [implementation and full receipts](allocation-driven-heap-
   versus 229932 KiB / 269.131 s new. Original Windows shell restored. No
   physical Windows retest or fresh interactive mishmashvm SDL soak is claimed.
 
-## Cross-host and full-stock follow-up, 2026-12-11–12
+### Cross-host and full-stock follow-up, 2026-12-11–12
 
 [Fresh cscript, clean bootstraps and full-stock Octane](../../FULL_VALIDATION_CONTRACT162_2026-12-11.md)
 validate the same contract-162 source, without a VM implementation change.
@@ -277,7 +284,7 @@ despite 240003784 indexed free bytes (largest span 294760). That selects
 retry growth from 364.5 to 512 MiB, rather than live-pressure growth. The
 optional external debugger-based tool adds no normal VM instrumentation.
 
-## Function.arguments compatibility, 2026-12-11
+### Function.arguments compatibility, 2026-12-11
 
 [Design and detailed receipts](function-arguments-compatibility.md), native
 contract 162 (56a6250): **1102 pass / 227 fail (19 timeouts) / four existing
@@ -300,7 +307,7 @@ later full-stock and Windows/cscript/mishmashvm receipts are linked above. The d
 Node reference passes 19/19 focused files, and the expanded integration passes
 the C loader and existing js_min as well as the executable and JS backend.
 
-## JSON fixes, 2026-12-11
+### JSON fixes, 2026-12-11
 
 [Implementation and scope](json-bringup.md): **1094 pass / 235 fail (19
 timeouts) / four existing skips / zero unrun** in the complete UTC ECMA run,
@@ -333,7 +340,7 @@ passes object integration and 908 selected JSON assertions with explicitly
 loaded matching native code. These are not fresh stock Octane scores or
 Windows/cscript/mishmashvm receipts; exact scope is in the implementation report.
 
-## Legacy with declarations, 2026-12-11
+### Legacy with declarations, 2026-12-11
 
 [Implementation and validation](../LEGACY_WITH_DECLARATIONS.md): exactly two
 new passes, no lost baseline passes, in the full UTC ECMA run: **1092 pass /
@@ -352,7 +359,7 @@ files additionally pass in the final Win32 executable under Wine. Fresh full
 stock Octane/cscript/mishmashvm checks below belong to the preceding source
 checkpoint; they were not repeated for this compatibility change.
 
-## Linux throughput follow-up, 2026-12-10
+### Linux throughput follow-up, 2026-12-10
 
 Native contract 154, implementation f202fa4 and compiler-scratch follow-up
 5dcb43b: [current measurements and controls](../ECMA_EXECUTION_THROUGHPUT.md).
@@ -381,7 +388,7 @@ eight reference objects. The original Windows shell is restored/hash-verified.
 The Wine Test262/ECMA/SDL gates below remain the earlier completed checkpoint;
 they were not repeated in this follow-up and must not be relabeled as fresh.
 
-## Completed cross-platform checkpoint, 2026-12-04
+### Completed cross-platform checkpoint, 2026-12-04
 
 This is the reading guide to the **completed 2026-12-04 checkpoint**, not a new
 test run performed for this documentation update. Implementation: `0ca023f`,
@@ -392,7 +399,7 @@ The Linux language/core/build receipts are detailed in
 [the handler-packing checkpoint](../ECMA_HANDLER_REGISTER_PACKING.md);
 the final report adds the completed Windows, application and full-Octane gates.
 
-## Language suites
+#### Language suites
 
 - Linux imported Test262: **3292 pass, 0 fail, 0 timeout, 0 skip, 0 unrun**;
   344.54 seconds, 303468 KiB peak RSS. The selected imported manifest covers
@@ -432,7 +439,7 @@ The four default ECMA exclusions are:
 - `ecma_3/RegExp/regress-307456.js`
 - `ecma_3/RegExp/regress-330684.js`
 
-## Full stock Octane under the standalone Linux VM
+#### Full stock Octane under the standalone Linux VM
 
 All fifteen groups complete in separate serial processes with stock timing
 and the default heap, not just quick correctness. Scores are Octane scores,
@@ -457,7 +464,7 @@ RegExp and zlib account for 895.93 seconds (67.6%).
 | Typescript | 1259 | 113.62 | 383032 |
 | RegExp | 2.75 | 596.30 | 59008 |
 
-These runs establish current completion/correctness checks, not universal
+These December-4 runs establish completion/correctness checks for that checkpoint, not universal
 performance parity. Some raw scores/build times are slower than earlier
 observations and are retained in the report. Targeted retained/candidate
 controls did not establish a consistent universal slowdown; they do not prove
@@ -465,7 +472,7 @@ no regression on every workload. See [Octane documentation](../../OCTANE_GUEST_V
 and the final report for comparisons rather than mixing scores from unrelated
 images or host conditions.
 
-## Heap, applications and build identity
+#### Heap, applications and build identity
 
 - Node core: 15 programs / 324 assertions, plus the existing integration
   checks. Seven standalone program gates run through each launch path (14
@@ -502,6 +509,14 @@ acceptance is not a fresh physical Windows XP run; the earlier bounded XP
 network smoke test is separately recorded in [windows-xp-smoke.md](windows-xp-smoke.md).
 
 ## How to use this evidence
+
+This documentation review does not rerun the full suites or source builds.
+Reports and matrices are committed evidence; paths beneath ignored `artifacts/`
+identify temporary receipts, not files guaranteed to survive cleanup or a
+fresh checkout. Reproduce a measurement with matching sources/options rather
+than assuming an old artifact exists. Full-cycle completion also does not
+mean every ECMA expectation passed. Remaining Date/Unicode work stays parked.
+
 
 Run memory-heavy jobs serially. Compare exact filenames and matching source
 trees/images; timeouts close to the watchdog are sensitive to load. Preserve

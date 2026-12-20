@@ -1,5 +1,11 @@
 # Standalone memory work
 
+Historical memory investigation, not current RSS or a current allocation plan.
+Some targets below are implemented by later external-backing/allocator changes.
+For current ownership and accounting read
+[data structures](guest_vm/docs/data-structures.md); measured current scores,
+RSS and comparison limits are in [validation](guest_vm/docs/validation.md).
+
 ## 2026-10-27: measured baseline and first target
 
 Baseline source: `160e2f4`, native contract 61, using the generic image from

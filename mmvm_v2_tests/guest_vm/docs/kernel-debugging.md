@@ -1,6 +1,6 @@
 # Native kernel debugging
 
-Current reference, audited 2026-12-04. Debug/optimization options are
+Current reference, reviewed 20 December 2026. Debug/optimization options are
 implemented for kernel compilation and ELF executable output; the original
 plan and benchmark/status files are historical. PE debug incorporation and
 automatic GDB annotation of an mmap-loaded image remain deferred. Current

@@ -3,6 +3,10 @@
 Run from `mmvm_v2_tests`. This replaces long demo runs as the primary GC
 regression probe; short interactive demo checks still cover rendering/input.
 The test is ES3-compatible JavaScript and needs no npm, Python or new C code.
+Commands and corruption/lifetime invariants below describe the current driver;
+the explicitly initial/dated numeric observations are history, not fixed
+expected counters or current performance thresholds. Latest completed coverage
+is in [validation](guest_vm/docs/validation.md).
 
 ## Instrumented embedding test
 

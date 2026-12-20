@@ -1,5 +1,10 @@
 # Zlib correctness and performance investigation
 
+Historical worklog. Its selected workloads, versions and then-pending targets
+are not a current benchmark table or active optimization plan. Use
+[OCTANE_GUEST_VM.md](OCTANE_GUEST_VM.md) and
+[validation](guest_vm/docs/validation.md) for current full-stock scope and scores.
+
 The purpose is to improve the general guest interpreter, not to recognize or
 replace zlib operations. External Octane sources remain untouched. RegExp is
 outside the current performance investigation.

@@ -1,6 +1,6 @@
 # Native kernel debugger
 
-Current reference, audited 2026-12-04. This is an implemented Linux/i386
+Current reference, reviewed 20 December 2026. This is an implemented Linux/i386
 kernel debugger, not a guest-JavaScript debugger or full GDB replacement.
 The historical plan/status files record earlier acceptance; they do not expand
 the supported command/platform contract below.
@@ -218,8 +218,11 @@ Command-path testing:
 js_min.exe kernel_debugger.js --batch --commands guest_vm/tools/kernel_debugger_acceptance.commands artifacts/debug.exe
 ```
 
-See [recorded acceptance](kernel-debugger-status.md) for the tested host/target
-matrix. Generated logs remain temporary artifacts, not checked-in test output.
+See the [contract-171 full cycle](isfinite-full-validation.md) for the latest
+completed js_min/guest debugger checks. The older
+[recorded acceptance](kernel-debugger-status.md) retains its dated host/target
+matrix. This documentation review does not rerun a debugger or GDB session.
+Generated logs are temporary artifacts, not checked-in test output.
 
 The additional `guest_vm/tools/kernel_debugger_main.commands` workflow checks
 ELF entry-symbol fallback, compiled main arguments/locals/source stepping and

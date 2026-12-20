@@ -1,5 +1,12 @@
 # JavaScript guest VM and Node compatibility plan
 
+Original design direction and staged proposals, retained as history. This is
+not the current implementation/API specification and does not mean every
+proposed stage is implemented. Start with
+[the current documentation](guest_vm/docs/README.md) and
+[validation](guest_vm/docs/validation.md). Remaining Date/Unicode work and
+the discussed 16-MiB build are parked; this plan does not resume them.
+
 See `guest_vm/SELF_HOSTED_EXECUTION.md` for the bootstrap-only relationship
 targeted for `js_min.exe`, the explicit non-NaN-boxed value-cell representation,
 and the staged native execution-engine boundary.

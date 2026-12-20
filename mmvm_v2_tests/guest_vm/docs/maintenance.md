@@ -67,7 +67,7 @@ Ordinary `guest_runner.js` options:
 | `--vm-trace-exceptions` | More exception diagnostics. |
 | `--vm-verify-heap` | Extra native heap/index verification. |
 | `--vm-no-host-calls` | Reject explicit embedding callbacks; not all portable intrinsic/semantic fallbacks. |
-| `--vm-log-host-calls` | Log explicit callback transitions; not every native FFI/semantic service. |
+| `--vm-log-host-calls` | Log explicit embedder calls/constructs and native call/construct fallbacks; not every FFI operation or semantic exit. |
 | `--vm-native-samples` | Specialized sampler for a self-hosted standalone build; rejects ordinary Node/js_min usage without standalone metadata. Not normal execution mode. |
 
 Snapshot output can omit the program. Without snapshot output, provide a
@@ -184,7 +184,7 @@ done
 Check the score/correctness markers as well as process status: a shell's
 error reporting can otherwise look like a successful invocation. Do not use
 quick runs as stock scores or overlap this sweep with cscript/other suites.
-Latest [full scores/time/RSS](compiler-scratch-ownership.md#full-stock-octane),
+Latest [full scores/time/RSS and controls](isfinite-full-validation.md),
 [source-build memory](self-hosting.md#build-memory-and-resource-limits),
 [cscript commands](wsh-build.md) and [mishmashvm procedure](windows-mishmashvm.md)
 have separate scope; a successful Linux run is not a new Windows corpus run.

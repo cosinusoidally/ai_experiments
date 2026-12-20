@@ -41,7 +41,7 @@ Windows/Wine bootstraps pass in 261.10 and 266.95 seconds using the default
 and compare byte-for-byte between platforms. Windows uses the fresh
 cscript-built executable, itself identical to Node's packaging. The original
 jsshell executable is restored and its hash checked. See the
-[current full validation report](../../FULL_VALIDATION_2026-12-03.md).
+[that checkpoint's full validation report](../../FULL_VALIDATION_2026-12-03.md).
 Follow-up test(16) also passes on both platforms, including rendering,
 right/up, undo/reset and the previously troublesome `i` key. Both platforms
 have normal zero-exit close receipts; the Windows repeat isolates its Wine
@@ -191,10 +191,16 @@ The original reference shell is restored and mishmashvm's worktree is clean.
 
 ## Reproduce on Windows
 
+These reproduction commands use the **current default maximum**. The earlier
+bring-up measurements and 1-GiB workaround above are historical, not required
+configuration. Ensure the existing application-configured temporary directory
+exists and is writable; a reboot can remove a RAM-backed directory. Preserve
+the configuration and application sources rather than patching them for a test.
+
 From `ai_experiments/mmvm_v2_tests`, using a supplied Node build host:
 
 ```bat
-node guest_runner.js --vm-native --vm-max-heap-mib 1024 --snapshot artifacts/bootstrap.snap
+node guest_runner.js --vm-native --snapshot artifacts/bootstrap.snap
 node guest_vm/tools/snapshot_to_exe.js artifacts/bootstrap.snap artifacts/js.exe --win32
 ```
 

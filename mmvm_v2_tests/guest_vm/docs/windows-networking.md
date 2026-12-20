@@ -1,9 +1,12 @@
 # Windows networking
 
-Current reference, audited 2026-12-04. The Winsock boundary below is implemented;
-it is not a proposal to port application sources. The 2026-11-16 networking
-and later XP receipts remain scoped historical checks. Current broader VM
-validation is in [validation.md](validation.md).
+Current reference, reviewed 20 December 2026. The Winsock boundary below is
+implemented; it is not a proposal to port application sources. Contract 171
+repeats Wine HTTP acceptance (106 checks for each of loopback and default
+binding); see the [full cycle](isfinite-full-validation.md). The 2026-11-16
+networking and later XP receipts remain scoped historical checks, not fresh
+physical-XP coverage. This documentation review reruns no network tests or
+full validation suites.
 
 ## Design constraints and implemented boundary
 
@@ -12,14 +15,13 @@ using XP-era Winsock 2 APIs. Keep `node_web.js`, HTTP handling and the shared
 event loop unchanged. Do not add host-language networking, C code, threads,
 callbacks, WSAPoll or post-XP imports.
 
-1. Add kernel-dialect socket ownership, error translation, nonblocking I/O and
-   a select-backed poll adapter to the PE platform implementation.
-2. Use generated cdecl-to-stdcall bridges for Winsock imports. Keep Linux
-   packaging and the snapshot payload independent of these Windows additions.
-3. Test hello, socket readiness/error/lifetime behaviour and the unchanged
-   node_web server under Wine, including directory listings and binary files.
-4. Check Linux networking and build identity/regressions; document exact
-   commands and limitations for a real Windows XP acceptance run.
+The PE platform implements socket ownership, error translation, nonblocking
+I/O and a select-backed poll adapter in kernel code. Generated
+cdecl-to-stdcall bridges call Winsock while the snapshot payload and Linux
+packaging stay independent of the Windows additions. The unchanged shared
+HTTP/event-loop code uses that boundary. Validation must separately cover
+socket lifetime/readiness, listings and binary responses, Linux regressions,
+build identity and any real XP claims; a Wine pass is not all of those checks.
 
 Native socket handles must never be passed to CRT file I/O. A private descriptor
 registry distinguishes sockets from CRT descriptors and releases entries on

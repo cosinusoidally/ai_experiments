@@ -152,9 +152,9 @@ local-looking change can require a wider ownership or execution refactor.
    as unrestricted optimization of every try/catch/finally program.
 8. **Resource bounds are not RSS caps.** Linear reservation, external backing
    budgets, collector workspace, native code and bootstrap-host objects have
-   different accounting. WSH source construction needs about 1.04 GiB
-   resident memory in the latest measured run; native self-building peaks
-   near 234 MiB and js_min near 295 MiB. Lower image size does not imply lower
+   different accounting. WSH source construction needs about 1.05 GiB
+   resident memory in the latest measured run; Linux self-building peaks
+   near 230 MiB and js_min near 293 MiB. Lower image size does not imply lower
    peak bootstrap memory; no compression or moving collector is implemented.
    There is no 16-MiB build mode. That discussion is parked, and current
    consuming AST/descriptor compilation is not a streaming build pipeline.
@@ -164,8 +164,8 @@ local-looking change can require a wider ownership or execution refactor.
    retain slice backings, so a tiny result can keep a large parent alive; the
    independent character-descriptor path does not solve that general policy.
    RegExp is a guest matcher, not a host-engine proxy, but full stock RegExp
-   is slow. Date and Unicode/locale
-   gaps remain; general giant-string native overflow handling and some radix
+   is slow. Remaining Date and Unicode work is **parked**, not underway.
+   General giant-string native overflow handling and some radix
    formatting still need audits. Intl is outside the requested language.
 10. **Debugging is kernel-only and conservative.** DWARF describes compiled
     kernel source, scalar homes and unwind state, not arbitrary guest JS
@@ -185,6 +185,23 @@ explicitly labeled historical sections because they explain failure modes or
 measurement provenance. Their old contract numbers, hashes and acceptance
 counts are not current defaults. Current validation is centralized in
 [validation.md](validation.md).
+
+The project-root README is the maintained setup/demo guide. The root
+`TEST262.md` and `ECMA_TESTS.md` document runner contracts; their status files
+and `OCTANE_GUEST_VM.md` retain chronological results with current entries
+first. `HOST_CALL_STATUS.md`, `BUILD_PERFORMANCE.md`, `OCTANE_MEMORY.md`,
+`GC_STABILITY.md` and `ZLIB_PERFORMANCE.md` are historical investigations,
+not alternate live feature inventories. Original `*PLAN.md` files are plans,
+not public APIs. The Unicode data provenance document remains authoritative
+for that pinned input; remaining Unicode implementation work is parked.
+
+Source-adjacent notes outside `docs/` explain individual components. For
+example, `REGISTER_ALLOCATION.md` describes current handler-local packing,
+and `aot/KERNEL_STORAGE.md` separates optimized storage from `-O0` homes.
+Their dated measurement sections do not supersede current validation.
+When an older layout/bring-up note conflicts with a current topic reference,
+check the named source owner and correct the reference; do not combine the
+two contracts or implement the old plan by assumption.
 
 The following files are historical plans/worklogs/reports, retained in place
 so existing links remain useful:
@@ -209,8 +226,9 @@ so existing links remain useful:
   [Node build memory](node-build-memory.md), and
   [Node heap profile](node-heap-profile.md). These are receipts for their
   stated source checkpoints, not automatic measurements of later code.
-  The [scratch-pool report](compiler-scratch-ownership.md) is the latest
-  complete acceptance receipt; the implementation reference is
+  The [full-cycle report](isfinite-full-validation.md) is the latest
+  completed validation record, including its watchdog/performance qualifications.
+  The scratch-pool report is an older measured checkpoint; its implementation reference is
   [compilation.md](compilation.md).
 - Debug plans/status/measurements: [kernel-debug-plan.md](kernel-debug-plan.md),
   [kernel-debug-status.md](kernel-debug-status.md),

@@ -21,7 +21,7 @@ and distinguishes standard coverage from SpiderMonkey-specific assumptions.
 
 The [current validation summary](guest_vm/docs/validation.md) identifies
 completed corpus, GC, demo, build-identity and cross-platform checks.
-The [latest full Octane scores and resource measurements](guest_vm/docs/compiler-scratch-ownership.md)
+The [latest full Octane scores and resource measurements](guest_vm/docs/isfinite-full-validation.md)
 include all fifteen stock groups, cscript construction and clean Linux/Wine
 mishmashvm bootstraps. The [2026-11-04 report](OCTANE_COMPARISON_2026-11-04.md)
 retains an older Node `--jitless` comparison; it is not a fresh reference for
@@ -320,15 +320,17 @@ was not a rebuild and its byte equality did not establish a self-hosting
 fixed point. The copy writer has been removed. Snapshot requests now execute
 the ordinary constructor/compiler/serializer pipeline, reloading the VM
 implementation from disk when running under a standalone bootstrap image.
-This is a verified from-source fixed point. The latest accepted implementation
-(45cd37b) builds the same **8301576-byte** non-sparse snapshot under Node,
-js_min, the standalone guest and Microsoft cscript. Self-build takes
-**84.34 s / 239560 KiB peak RSS**; js_min takes **104.71 s / 301616 KiB**.
-Snapshot SHA-256:
-`6a81f20476679e374d9fcca36f3f4cf8dcdfc222b16c8ecc600242dcb221b037`.
-These are actual source-compilation/runtime-construction measurements, not
-copy/export timings or RSS guarantees. Exact host/platform coverage and
-comparison limits are in [the accepted report](guest_vm/docs/compiler-scratch-ownership.md).
+This is a verified from-source fixed point. The native-contract-171 validation
+builds the same **8,333,784-byte** non-sparse snapshot under Node, js_min,
+the Linux and Windows standalone guest, and Microsoft cscript. The image is
+generic: neither application state nor the build host's live environment is
+captured. Source/options determine image compatibility; file format and native
+contract versions are separate. Exact hashes, source-build times, process RSS
+and comparison qualifications are in the
+[completed full-cycle report](guest_vm/docs/isfinite-full-validation.md).
+Those are measurements of source compilation and runtime construction, not
+copy/export timings or resource guarantees. This documentation-only review
+does not rerun the validation cycle.
 For implementation and current construction commands, read
 [self-hosting](guest_vm/docs/self-hosting.md); the original
 [standalone snapshot plan](guest_vm/STANDALONE_SNAPSHOT_PLAN.md) is historical.

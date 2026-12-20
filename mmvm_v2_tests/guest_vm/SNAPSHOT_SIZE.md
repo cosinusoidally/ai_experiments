@@ -1,5 +1,12 @@
 # Snapshot size and compact strings
 
+Historical size/layout investigation. The dated sizes, contracts and pending
+validation below are retained evidence, not the current image or build policy.
+Current format/normalization and backing-sharing defaults are in
+[self-hosting](docs/self-hosting.md); current layouts are in
+[data structures](docs/data-structures.md), and exact accepted sizes are in
+[validation](docs/validation.md).
+
 ## Execution-oriented versus compact storage
 
 Here "execution-oriented" describes a record layout, not a separate execution

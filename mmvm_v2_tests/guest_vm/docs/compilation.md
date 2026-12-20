@@ -668,6 +668,17 @@ Large code and constant payloads use the backed representation described in
 [data structures](data-structures.md#large-program-payloads-contract-130).
 Native external-buffer pressure is preflighted for both payloads together,
 so retry cannot repeatedly admit the first allocation but reject the second.
+Construction then reserves **all native records before allocating either
+external payload**. `reserveBackedProgramDataKernel` reserves unpublished
+descriptor/backing records; `initializeBackedProgramDataKernel` initializes
+them only after code/constants, maps, bindings, program and callable storage
+have all been reserved. The single-record allocation helper composes those
+same two phases. A native reservation failure therefore leaves reclaimable
+FREE records, not stranded external allocations that can defeat the next
+growth/retry cycle. If actual external allocation fails during initialization,
+initialized backings have valid headers so sweep can release them. No
+partially built callable is published. See
+[the transaction's lifetime rules](program-adoption-transactions.md).
 Large decoded bytecode views use this same representation. Code words, register
 indices, tagged value/double semantics and CALL/CONSTRUCT encoding are unchanged.
 This is storage ownership, not benchmark recognition or compilation of guest

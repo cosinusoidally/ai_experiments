@@ -1,5 +1,10 @@
 # Guest build performance investigation
 
+Historical source-build measurements. Each date's "current" means that
+checkpoint, not the latest checkout. Current build commands, phase ownership
+and measured RSS are in [self-hosting](guest_vm/docs/self-hosting.md);
+[validation](guest_vm/docs/validation.md) identifies the exact completed image.
+
 ## 2026-11-16: fresh default self-build and packaging RSS
 
 Default 512-MiB target/outer settings, no heap override: Linux self-hosted

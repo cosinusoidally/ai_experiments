@@ -1,5 +1,9 @@
 # Guest-owned global isFinite
 
+Implementation note and **contract-170 focused acceptance record**. Current
+contract-171 broad validation, including both Linux launchers, Wine and build
+identity, is in the [full-cycle report](isfinite-full-validation.md).
+
 Native contract 170 fixes a root-shell coverage gap: `isFinite` previously
 existed only as an embedding callback. A direct standalone invocation failed
 with unsupported CALL, although nested corpus harnesses could service that
@@ -64,8 +68,10 @@ No new intrinsic identifier or kernel dispatch case is needed: the existing
   adjacent controlled performance measurements.
 
 The packager's input `artifacts/snap` was moved away before direct executable
-acceptance; it remains available as `artifacts/finite170-final.snap`. The
-generated `artifacts/guest_vm.exe` does not depend on a separate snapshot.
+acceptance and was retained as `artifacts/finite170-final.snap`. These are
+temporary receipt paths, not a promise that the artifacts survive cleanup.
+The generated executable at that checkpoint did not depend on a separate
+snapshot.
 
 The **entire** standard-library fixture is not a passing direct-root test:
 after the fixed numeric globals it reaches an existing unsupported
@@ -77,6 +83,7 @@ must not be confused with full direct-root ES5.1 compliance.
 Receipts are ignored temporary files under `artifacts/finite-*`: core logs for
 both hosts, native focused/extra/whole-fixture logs, ECMA focused output,
 full Test262 output/timing, and the three source-build logs/timings.
-The broad Octane, demo, Windows/cscript and
-mishmashvm results remain those of the preceding contract-169 checkpoint;
-they have not been rerun for this focused change.
+At this focused checkpoint, broad Octane, demo, Windows/cscript and
+mishmashvm results were still those of contract 169. The subsequent
+[contract-171 full cycle](isfinite-full-validation.md) reran those gates on
+the corrected source; the older numbers here are not promoted to that image.

@@ -294,27 +294,32 @@ managed live data, committed pages and process RSS are different quantities.
 code, compiler scratch and bootstrap-host objects have additional ownership
 and accounting described in [data structures](data-structures.md).
 
-Latest completed source-build observations, all producing the same
-8301576-byte snapshot with matching options:
+Completed contract-171 source-build observations from 20 December 2026, all
+producing the same **8,333,784-byte** snapshot with matching options:
 
 | Build host | Wall seconds | Peak RSS KiB | Measurement |
 | --- | ---: | ---: | --- |
-| Node | 6.03 | 317644 | process peak from time -v |
-| js_min | 104.71 | 301616 | process peak from time -v |
-| Standalone guest, genuine self-build | 84.34 | 239560 | process peak from time -v |
-| Microsoft cscript 5.7 under Wine | 590.689 | 1088096 | actual cscript process VmHWM, not launcher RSS |
+| Node | 5.59 | 331940 | process time / peak RSS |
+| js_min | 101.55 | 300344 | process time / peak RSS |
+| Linux guest, initial genuine self-build | 85.49 | 234732 | process time / peak RSS |
+| Linux snapshot launcher, full-cycle self-build | 89.40 | 235140 | process time / peak RSS |
+| Linux executable, full-cycle self-build | 96.65 | 234856 | process time / peak RSS |
+| Windows guest under Wine, genuine self-build | 100.070 | 231548 | actual guest process VmHWM |
+| Microsoft cscript 5.7 under Wine, successful retry | 619.829 | 1096384 | actual cscript process VmHWM, not launcher RSS |
 
-Cscript Win32 packaging is separate: 47.948 s / 58632 KiB. Snapshot generation
+Cscript Win32 packaging is separate: **48.840 s / 58608 KiB**. Snapshot generation
 includes compilation and target-runtime preparation, not merely writing bytes.
 A self-build has both the executing builder heap and target runtime alive;
 hosted builds also have their host's compiler objects and GC. These peaks
 must not be compared as though each host manages an identical physical heap.
 
-The native/WSH measurements explicitly check selected-process swap. Cscript
-had zero process/mapped swap, but some desktop pages were swapped on the host;
-the source-build receipt is not a host-wide swap-free run. Timings and
-historical comparisons have the limits recorded in
-[the complete report](compiler-scratch-ownership.md).
+The Windows/WSH memory monitors explicitly check selected-process swap. The
+successful cscript retry has 618 samples and zero observed process/mapped
+swap. An earlier attempt was stopped by the unchanged memory guard after
+swapping; its unfinished observed peak is not a completed-build measurement.
+Neither result is a host-wide no-swap guarantee. Timings are distinct serial
+trials, not controlled host-speed ratios. See
+[the complete report](isfinite-full-validation.md) for scope and receipts.
 
 The generic image preserves exact function source, debug metadata and
 deterministic cross-host output. A small file does not prove a small build
@@ -335,6 +340,7 @@ RSS budget with a managed-heap setting.
 From `mmvm_v2_tests`, with the existing js_min and Firefox libraries prepared:
 
 ```sh
+mkdir -p artifacts
 LD_LIBRARY_PATH=../../firefox-1.0.8/lib \
   ../../mmvm_v2/artifacts/js_min.exe guest_runner.js \
   --vm-native --snapshot artifacts/snap

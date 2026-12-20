@@ -135,7 +135,8 @@ Collectors use different execution mechanics but the same ownership categories.
 This is not a claim of full ES5.1 compliance or complete deletion of portable
 semantic fallback. General native-callable accessor cases, unusual resource
 limits, Date/Unicode coverage and remaining duplication require separate
-work. Host-call logging/rejection covers explicit embedding callbacks only.
+work. Host-call rejection covers explicit embedding callbacks; logging also
+records native call/construct fallbacks. Neither audits every semantic exit.
 An unsupported standalone operation cannot silently use an outer JS engine.
 Use [the issue map](documentation-map.md) and [current validation](validation.md)
 rather than old “pending” checkpoints to assess present status.

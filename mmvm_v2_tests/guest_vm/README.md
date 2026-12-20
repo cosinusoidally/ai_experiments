@@ -50,8 +50,9 @@ FFI is unavailable on a stock Node host; demo8 requires native facilities.
 Standalone load, eval, Function, filesystem and event-loop support execute
 through guest code and native services; they do not require an outer JS VM.
 Embedded execution can still use portable semantic fallbacks or explicit
-callbacks. `--vm-no-host-calls` and `--vm-log-host-calls` cover explicit
-embedding transitions, not a complete audit of every semantic path. See
+callbacks. `--vm-no-host-calls` rejects explicit embedding transitions;
+`--vm-log-host-calls` logs them and native call/construct fallbacks. Neither
+is a complete audit of every semantic path. See
 [the execution boundary](docs/execution-and-gc.md#standalone-behavior-is-stricter).
 
 ## Embed with one module load
@@ -93,7 +94,7 @@ Run heavy jobs serially. The imported Test262 subset is not complete ES5.1
 coverage; known ECMA failures remain and benchmark performance is workload
 dependent. [Validation](docs/validation.md) identifies exact accepted source,
 pass/fail counts, fresh versus historical gates and platform limits. The
-[scratch-pool report](docs/compiler-scratch-ownership.md) records the latest
+[full-cycle report](docs/isfinite-full-validation.md) records the latest
 complete corpus/Octane/cscript/mishmashvm checkpoint and build-memory figures.
 
 The [three-context demo](demos/three_contexts.js) runs directly on Node or

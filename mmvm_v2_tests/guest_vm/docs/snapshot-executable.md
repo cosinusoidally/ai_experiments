@@ -198,7 +198,7 @@ macro dump, remain beneath a per-process directory in `artifacts/`.
 See [the dated acceptance record](snapshot-executable-validation.md) for the
 original tool acceptance. Latest source-build identity, debug-byte identity,
 snapshot-independent application/corpus and cross-platform bootstrap receipts
-are in [the current validation report](compiler-scratch-ownership.md). Neither
+are in [the current validation report](isfinite-full-validation.md). Neither
 report implies every packager/debugger option was freshly exercised together.
 
 For the full two-launcher sweep, including deletion of the source snapshot

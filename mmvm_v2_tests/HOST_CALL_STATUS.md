@@ -1,10 +1,16 @@
 # Standalone guest VM dependency status
 
-This file is the living work ledger for removing JavaScript-host dependencies
-from the guest VM.  It records what runs in the standalone `js_runner` image,
-which native semantic gaps still prevent a workload from running there, and
-which external services are intentional guest-owned libc/FFI operations rather
-than calls back into `js_min.exe`.
+This is the **historical October 2026 host-boundary audit**, not the current
+missing-feature inventory. Several failures below, including isFinite and
+Octane bring-up gaps, have since been fixed. Do not use the old failure list
+as a to-do list for the current executable.
+
+Use [execution and GC](guest_vm/docs/execution-and-gc.md#standalone-behavior-is-stricter)
+for the current boundary and logging/rejection contract, and
+[validation](guest_vm/docs/validation.md) for the latest completed checks.
+The dated observations below preserve which services were guest-owned libc/FFI
+operations and which then required JavaScript-host support. This documentation
+review is not a new host-call audit.
 
 The source trees under `../../js_tests` are read-only inputs.  Generated
 snapshots, logs, executables, and temporary web roots belong in the ignored

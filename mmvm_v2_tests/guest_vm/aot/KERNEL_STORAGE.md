@@ -1,5 +1,12 @@
 # Kernel local storage
 
+Component note for optimized native storage; dated checkpoint measurements
+below are historical. The current [compiler reference](../docs/compilation.md)
+and [debugging policy](../docs/kernel-debugging.md) define the supported
+options. In particular, `-O0` disables optional slot reuse and keeps canonical
+named stack homes; the optimized policy below must not be read as applying
+unconditionally to that mode.
+
 The kernel compiler keeps JavaScript's logical local bindings distinct from
 their native stack homes. `kernel_slots.js` attaches `localStorage` metadata
 after graph inlining; it does not rewrite the IR's local indices, names or
@@ -52,7 +59,7 @@ remain the public interface. Full-width fallback also avoids truncating large
 argument/frame offsets. Source functions and their `toString` representations
 are unchanged, and the logical-to-physical map remains available for debugging.
 
-## Current checkpoint measurements
+## Historical checkpoint measurements
 
 The interpreter has 639 logical locals and 173 native homes. Initial Node
 project checks pass 12 programs / 270 assertions, and native GC stress passes

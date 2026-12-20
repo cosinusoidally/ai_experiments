@@ -109,7 +109,7 @@ All booleans default false unless stated otherwise.
 | `profile` | Opcode/function/native profile accounting. |
 | `traceExceptions` | Additional exception diagnostics, including function/context identity and the underlying stack when available. |
 | `forbidHostCalls` | Reject explicit host-mode CALL/CONSTRUCT with HostCallError. Does not reject every portable semantic fallback. |
-| `logHostCalls` | Log those explicit embedding transitions, names/locations/value kinds. Not a trace of every FFI operation or native exit. |
+| `logHostCalls` | Log `embedder-call`/`embedder-construct` transitions and, when native execution declines a call, `native-fallback-call`/`native-fallback-construct`. Includes names/locations/value kinds, not argument values. Not a trace of every FFI operation or semantic exit. |
 | `verifyNativeHeap` | Additional native-heap/frame/free-index verification; diagnostic overhead. |
 | `retainNativeBuildIR` | Keep normally discarded build IR for diagnostics on either JS or native execution backend. |
 | `compactProgramStorage` | Compact retained program storage; defaults true for snapshot output, false otherwise. Does not change JS semantics. |

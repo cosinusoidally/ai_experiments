@@ -620,6 +620,15 @@ the unsuccessful placement experiments and the initial CPU trade-off.
 Maximum heap and external-buffer limits remain unchanged. Object addresses
 stay stable and growth accounting uses the ordinary named engine accessors.
 
+Allocation progress also depends on construction order. Program adoption
+preflights external pressure, reserves its complete native record graph, then
+initializes external backings and publishes the callable. It must not allocate
+external payloads before a later native reservation can fail: abandoned
+payloads can otherwise force collection on retry and discard the headroom just
+granted by growth. Contract 171 fixes this transaction ordering, not the
+collector's pressure policy or maximum. See
+[program-adoption lifetime rules](program-adoption-transactions.md).
+
 ## Standalone behavior is stricter
 
 The machine-code bootstrap can replenish/grow and re-enter on budget or
@@ -628,8 +637,10 @@ native operation prints diagnostics and exits 70; allocation failure can
 exit 74. A guest library implementation is still independent execution:
 it is guest bytecode calling guest/native services, not fallback to js_min.
 
-`forbidHostCalls` and `logHostCalls` currently cover explicit host-mode CALL
-and CONSTRUCT transitions. They do not constitute a full audit of every
-intrinsic callback or native semantic exit. For that, inspect native exit
-counters/tools and test in the standalone launcher. Do not use the flags as
-proof that the embedding path is fully self-hosted.
+`forbidHostCalls` rejects explicit host-mode CALL/CONSTRUCT; it does not reject
+every portable semantic fallback. `logHostCalls` records those embedder
+transitions and native CALL/CONSTRUCT fallback events. A single attempted call
+can produce both a native-fallback event and an embedder event. Neither flag
+is a complete trace of FFI, property/arithmetic fallback or every intrinsic
+callback. Inspect native exit counters/tools and test in the standalone
+launcher; a quiet log alone is not proof of complete independence.

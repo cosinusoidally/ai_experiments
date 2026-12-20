@@ -1,7 +1,10 @@
-# Test262 execution plan
+# Running the imported Test262 suite
 
-Ongoing measurements and failure groups are recorded in
-`TEST262_STATUS.md`.
+This is the implemented runner's usage and execution contract. Completed
+measurements and historical failure groups are recorded in
+[TEST262_STATUS.md](TEST262_STATUS.md); current cross-platform scope is in
+[validation](guest_vm/docs/validation.md). The imported corpus contains 3292
+selected files and is not complete ES5.1 coverage.
 
 ## Scope and immutable corpus
 

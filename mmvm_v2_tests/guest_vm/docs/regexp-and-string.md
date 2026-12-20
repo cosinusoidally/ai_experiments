@@ -1,9 +1,11 @@
 # Shared RegExp grammar and String conversion
 
 Full stock Octane RegExp completes under the standalone VM, but remains slow:
-the latest completed full run takes **489.82 seconds**, score **3.37**, peak
-**59136 KiB** (implementation 45cd37b, native contract 165). See
-[the complete stock table and comparison limits](compiler-scratch-ownership.md#full-stock-octane).
+the contract-171 executable sweep takes **546.09 seconds**, score **3.00**,
+peak **59136 KiB**. Its separate clean snapshot-path trial is **536.02 seconds**,
+score **3.07**, peak **58752 KiB**. These are distinct serial observations,
+not a controlled compiler speed comparison. See
+[the complete stock tables and comparison limits](isfinite-full-validation.md).
 Passing a benchmark is not full grammar, Unicode or String
 compliance. See [validation.md](validation.md) for the coverage boundary.
 

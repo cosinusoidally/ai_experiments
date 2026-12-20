@@ -1,5 +1,12 @@
 # Native nonmoving free-space index
 
+Component design/history from the original contract-91 cutover. The shared
+index remains in use, but later changes add allocation domains and refine
+ownership/growth. For the current complete protocol and record boundaries,
+read [execution and GC](docs/execution-and-gc.md#allocator-ownership-and-growth)
+and [data structures](docs/data-structures.md). Dated measurements below are
+not current acceptance or current field-layout authority.
+
 The kernel in `native_free_index_kernel.js` replaces repeated linear searches
 and insertions in a sorted free-region list. It is shared by the JavaScript
 and x86 kernel backends. It uses no host callbacks, allocation, threads,

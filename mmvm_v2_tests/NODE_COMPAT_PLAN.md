@@ -1,5 +1,11 @@
 # JavaScript-only Node HTTP compatibility plan
 
+Original compatibility-layer plan and implementation history. Current demo
+commands and supported platform usage are maintained in the
+[project README](README.md); guest-VM embedding and standalone boundaries are
+in [the VM documentation](guest_vm/docs/README.md). The milestones below do
+not claim full Node.js compatibility or a fresh validation run.
+
 ## Objective
 
 Run the unchanged `node_hello.js` example with the minimal SpiderMonkey shell

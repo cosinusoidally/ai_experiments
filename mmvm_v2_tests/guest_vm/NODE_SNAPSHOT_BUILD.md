@@ -1,5 +1,11 @@
 # Building standalone i386 snapshots under Node
 
+The cross-build boundary below remains supported. Use
+[self-hosting](docs/self-hosting.md) for the current shared build/launch
+procedure and [validation](docs/validation.md) for matching host outputs,
+memory and acceptance. The verification sections below describe their dated
+checkpoints, not a new run or a current image hash.
+
 Node is an additional cross-build host, not a new target or an executable
 memory provider. All source remains ES3-compatible. There are no npm packages,
 FFI addons, compiler subprocesses, emulator processes or C support changes.

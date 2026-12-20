@@ -1,9 +1,10 @@
 # Windows snapshot executable: implementation and bring-up
 
-Windows PE32
-supports hello, the imported Test262 suite, genuine source self-builds,
-Linux-passing ECMA filename parity, mishmashvm and TCP through the shared Node
-compatibility layer. See [validation.md](validation.md) for exact scope and
+Windows PE32 supports hello, the imported Test262 suite, genuine source
+self-builds, mishmashvm and TCP through the shared Node compatibility layer.
+Earlier ECMA runs also compared exact Linux/Windows filenames; that is dated
+evidence, not a full Windows ECMA run on every new version.
+See [validation.md](validation.md) for exact scope and
 the unresolved parked Penguin incident, rather than the old bring-up counts.
 This is the implementation companion to [the original plan](windows-snapshot-plan.md).
 
@@ -12,14 +13,14 @@ SDL/PortableGL demos; see [reference hashes, configuration and acceptance](windo
 See [Windows networking](windows-networking.md) for Winsock support and tests.
 Unix/X11 demos are not ported to Windows.
 
-Latest accepted source is 45cd37b, native contract 165, format 2. Fresh
-cscript source construction and Node/cscript PE identity, clean Wine
-mishmashvm bootstrap and bounded SDL tests(2)/(16) are confirmed in
-[the current report](compiler-scratch-ownership.md). Full imported Test262,
-ECMA filename parity, Windows self-build and XP networking have earlier
-Windows receipts below/in linked reports; they were not all freshly rerun
-in that batch. Current full corpus/Octane measurements are Linux results.
-Wine and prior XP smoke do not constitute full current physical-XP coverage.
+Current source is native contract **171**, standalone format **2**. The
+[completed full-cycle report](isfinite-full-validation.md) records fresh
+Wine Test262 (3292/3292), Windows guest source self-build, cscript source/PE
+identity, clean bootstrap and bounded SDL tests(2)/(16), plus HTTP acceptance
+under both bind modes. Windows ECMA coverage in that cycle is a **37-file
+focused run**, not the full corpus. Full current ECMA/Octane sweeps are Linux
+results. Earlier filename-parity and XP networking receipts remain dated;
+Wine and prior XP smoke do not establish full current physical-XP coverage.
 
 ## Build and run
 

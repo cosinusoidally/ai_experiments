@@ -1,5 +1,11 @@
 # Guest heap stability investigation
 
+Historical investigation/worklog. Then-current crashes, counters and pending
+checks below describe their dated source checkpoints, not the current image.
+Use [execution and GC](guest_vm/docs/execution-and-gc.md) for the implementation,
+[GC_STRESS.md](GC_STRESS.md) for bounded checks, and
+[validation](guest_vm/docs/validation.md) for completed current acceptance.
+
 ## 2026-10-01: native collector argument transport
 
 The native heap marker's signature grew from five to sixteen arguments when

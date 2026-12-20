@@ -26,6 +26,39 @@ difference above, not a lost baseline pass. See the
 [full-cycle report](guest_vm/docs/isfinite-full-validation.md).
 Receipts: `artifacts/cycle171-suites/{snapshot,exe}-ecma.{log,time.json}`.
 
+### Current Node-parity gap: 105 files, Date/Unicode work parked
+
+The direct Node reference passes 1218 files. The latest executable shares
+1113 of those passes, leaving **105 specific Node-passing files** to fix;
+its 33 guest-only passes do not cancel any of that gap. The snapshot run
+leaves 106 because the borderline Function/eval file above times out there.
+
+Content-based grouping of the executable's outstanding filenames:
+
+- **81 Date-related files:** 77 in Date directories, two Date exception files,
+  the built-in property inventory and the extension-directory Date.parse test.
+- **Five Unicode-related files:** three case-conversion files, one identifier
+  file and one format-control/string-literal file. Date and remaining Unicode
+  work are explicitly parked, not silently skipped or being implemented.
+- **Seven large watchdog workloads:** dictionary-redefinition partitions
+  1 through 6 and `ecma_3/Statements/regress-444979.js` (generated 64000-statement
+  switch/eval). Prior triage identifies execution/compilation cost; these are
+  not seven independently established missing semantic features.
+- **Eight other files:** one conditional-function declaration case, one
+  Error-construction/exact-message case, three legacy RegExp cases, two
+  function-introspection cases and one legacy getter/setter case. The Error
+  test needs a focused rerun to distinguish a semantic defect from diagnostic
+  wording; the grouping is not a new root-cause proof.
+- **Four post-ES5.1 files:** two Proxy cases and two strictness tests that also
+  require destructuring. They count in literal Node pass-set parity but are
+  not evidence that Proxy/destructuring belong in the ES5.1 implementation.
+
+This leaves **19 files outside the parked Date/Unicode groups**. No source,
+corpus, matrix result, watchdog or skip policy changes accompany this
+documentation classification. Counts use `standalone171_2026_12_20`; these
+are the latest completed run, not a new suite invocation. The imported
+Test262 subset passing in full does not erase these broader coverage gaps.
+
 ### Standalone isFinite, 2026-12-20, native contract 170
 
 Focused run: **two pass / one existing fail**, matching each filename in the
