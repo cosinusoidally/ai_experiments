@@ -2,13 +2,34 @@
 
 This page identifies the latest completed checkpoint first, then retains
 older acceptance history. Current source: 20 December 2026, native
-contract 171, standalone file format 2. The [full-cycle report](isfinite-full-validation.md)
-distinguishes completed contract-170 gates from the restarted run after the
+contract 171, standalone file format 2. The completed [full-cycle report](isfinite-full-validation.md)
+distinguishes interrupted contract-170 gates from the corrected full run after the
 [program-adoption correction](program-adoption-transactions.md).
 The [isFinite report](global-isfinite.md) records focused acceptance;
-the preceding completed full cross-platform checkpoint
-is contract 169 below. Historical platform/debugger results
-are not new acceptance. The full report below distinguishes exact coverage.
+contract 169 below is the historical comparison baseline. Historical
+platform/debugger results are not new acceptance.
+
+## Full corrected-image validation, 2026-12-20
+
+Both full Linux launcher passes complete with the actual suite snapshot
+deleted before executable tests. Test262 **3292/3292** on each, as on Wine;
+ECMA **1145/184/four skips** snapshot and **1146/183/four skips** executable,
+no unrun or lost baseline passes. The sole difference is the borderline
+Function/eval watchdog; the strict validator's `accepted=false` is retained.
+Both core hosts pass 372 assertions; all 15 stock Octane groups on each
+launcher, 22 application and 14 program outcomes, GC audits/workload,
+shell/ctypes, file/network/HTTP and both kernel debugger hosts pass.
+
+Node/js_min/Linux-self/Windows-self/WSH source snapshots match, as do Node/WSH
+PE outputs. Successful WSH build: **619.829 s / 1096384 KiB** actual process
+VmHWM, zero observed process/mapped swap; an earlier guard-stopped attempt
+remains recorded. Both clean mishmashvm bootstraps preserve all eight hashes;
+bounded Linux test(0)/(16), Windows test(2)/(16), input/continued-rendering/
+normal-close and direct numeric positive/negative controls pass. Wine is not
+a fresh physical-XP/Win11 result. The report preserves whole-sweep performance
+losses and smaller adjacent old/new control differences instead of asserting
+universal performance equivalence. See the
+[complete measurements and qualifications](isfinite-full-validation.md).
 
 ## Guest-owned isFinite, 2026-12-20
 

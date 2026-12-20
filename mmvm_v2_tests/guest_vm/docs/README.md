@@ -14,10 +14,20 @@ has failures. See [validation](validation.md) for measured coverage.
 Current source is native contract **171**: guest-owned global
 [`isFinite`](global-isfinite.md), followed by a
 [program-adoption transaction correction](program-adoption-transactions.md)
-found during its full regression cycle. Both core hosts and the corrected
-stock PdfJS trial pass; the restarted
-[full cycle](isfinite-full-validation.md) is in progress. Its earlier
-contract-170 partial results are not silently promoted to this kernel.
+found during its full regression cycle. The completed
+[full cycle](isfinite-full-validation.md) records both core hosts (372
+assertions), both full Linux launcher sweeps, Wine Test262, all 15 stock Octane
+groups per Linux launcher, GC/debug/I/O and all application/program checks.
+Node/js_min/Linux-self/Windows-self/WSH source images match byte for byte;
+Node/WSH PE outputs also match. Clean Linux/Wine mishmashvm bootstraps preserve
+all eight goldens; bounded SDL checks include `i` and normal close.
+
+Full ECMA preserves all baseline passes: snapshot **1145 pass / 184 fail /
+four skips**, executable **1146 / 183 / four**, with one watchdog-dependent
+Function/eval difference. The raw strict comparison remains `accepted=false`
+for that difference, not hidden behind equal totals. Performance controls and
+historical timing/RSS differences are retained; no universal speedup or full
+ES5.1-compliance claim follows. Earlier contract-170 receipts remain separate.
 
 The preceding full validation checkpoint is native contract **169**, correcting the post-GC logical
 allocation budget exposed during prototype validation. The

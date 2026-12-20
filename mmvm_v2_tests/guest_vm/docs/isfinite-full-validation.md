@@ -2,10 +2,17 @@
 
 ## Superseding source correction: contract 171, 20 December
 
-Source correction checked in as **`e25ea55`**. Both Node and js_min core suites
-pass **15 programs / 372 assertions** on the corrected code. A fresh four-host
-source-build and complete two-launcher regression cycle is now running with
-receipts under `artifacts/cycle171-*`; no full contract-171 result is yet claimed.
+Source correction checked in as **`e25ea55`**. Validation completed **20 December
+2026**, with receipts under `artifacts/cycle171-*`. Both core hosts pass
+**15 programs / 372 assertions**. Both Linux launchers pass full Test262,
+all 15 stock Octane groups, the applications/programs/GC/debug/I/O gates and
+source self-building. Windows, cscript identity and both original-tree
+mishmashvm bootstraps/SDL checks also complete. No baseline ECMA pass is lost.
+
+There are two important qualifications: the strict launcher comparison retains
+**`accepted=false`** for one watchdog-dependent ECMA outcome, and measured
+performance varies. Exact results and clean old/new controls are below; a
+completed cycle is not a claim of full ES5.1 compliance or universal speedup.
 
 ### Contract-171 build/guard checkpoint
 
@@ -24,11 +31,10 @@ No source output or old contract-170 identity result is promoted to a pass.
 Receipt: `artifacts/cycle171-cscript-build.result.json`.
 
 System settings and the zero-swap guard are unchanged. Lower-memory validation
-continues with the three matching builds; Windows runtime checks use the
-Node-built PE. One same-policy cscript retry is scheduled serially after those
-checks, with independent receipts and no removal of the failed attempt.
-The active Linux log is `cycle171-validation-supervisor.log`, and the queued
-platform/retry log is `cycle171-platform-validation.log`.
+completed first; Windows runtime checks used the Node-built PE. A same-policy
+cscript retry later completed successfully, with independent receipts and no
+removal of the failed attempt. Completed supervisor logs are
+`cycle171-validation-supervisor.log` and `cycle171-platform-validation.log`.
 
 ### Corrected-image snapshot acceptance and timing controls
 
@@ -61,7 +67,7 @@ including PdfJS and Mandreel. This verifies the program-reservation correction
 in the full queue, not just the initial isolated PdfJS trial. Snapshot-path
 self-building also passes, **89.40 s / 235140 KiB**, producing the identical
 source image. The disposable suite snapshot is then deleted before the
-executable-only phase. Executable-path and platform gates remain pending.
+executable-only phase. Those completed gates are recorded below.
 
 Snapshot Octane process measurements follow. RegExp uses the explicitly
 identified clean repetition, not the overlapped first trial. Total process
@@ -101,15 +107,15 @@ After deletion of `cycle171-suite.snap`, hello/alternate, core **15 programs /
 24-round automatic GC, JSON and **all 11 application outcomes** pass.
 Full Test262 passes **3292/3292**, no failures/timeouts/unrun, **327.69 s /
 228728 KiB**, with an observed zero process exit. Harness **327077.454 ms**,
-summed tests **306370.416 ms**. Full executable ECMA/Octane and the remaining
-platform gates are still running; do not treat this as their acceptance.
+summed tests **306370.416 ms**. Full executable ECMA/Octane and platform results
+are recorded separately below, rather than inferred from these earlier gates.
 
 Full executable ECMA subsequently completes with **1146 pass / 183 fail
 (19 timeouts included) / four skips / zero unrun**, **499.19 s / 244884 KiB**.
 There are no lost baseline passes. The only filename difference is
 `ecma/FunctionObjects/15.3.1.1-3.js`, passing in **9244.150 ms**, rather than
 timing out under the unchanged ten-second watchdog. Snapshot ECMA retains
-its failure, so the strict same-status validator will flag this launcher
+its failure, so the strict same-status validator flags this launcher
 difference for review. The difference is preserved, not hidden by replacing
 either run. Node overlap is **1113 common / 105 Node-only / 33 guest-only**
 for the executable, **1112 / 106 / 33** for the snapshot. Neither observation
@@ -145,9 +151,8 @@ no-regression or improvement claim follows from the passing correctness gates.
 Splay's executable score **465** is below snapshot **652**, despite similar
 5.07/5.11 s whole-process times; its component throughput/latency scores are
 retained. Gameboy peaks at 64896/65280 KiB, versus historical 57216 KiB.
-Clean serial old/new controls for Typescript, Gameboy and Splay are queued
-after platform gates to distinguish source effects from historical/run
-variation. No control result is claimed before those jobs execute.
+Clean serial old/new controls run after platform gates to distinguish source
+effects from historical/run variation; their exact results follow below.
 
 Both full passes now finish. Executable self-building passes **96.65 s /
 234856 KiB** and matches the same source-image hash. The strict validator's
@@ -155,7 +160,12 @@ raw result is **`accepted=false`**, with exactly one review reason:
 `launcher file-status differences: ecma`. It names only the Function/eval
 watchdog difference above, and reports no lost baseline passes. The tool's
 result is not rewritten to true or presented as unqualified acceptance.
-Additional structural-GC, I/O, debugger and platform gates are still pending.
+Review disposition: all baseline passing filenames are retained, and the
+single differing file improves from timeout to pass on one launcher. There
+is no new correctness regression in these completed runs. Exact launcher
+status equality is not achieved; both observed outcomes remain in the logs
+and matrix/report rather than changing limits or rerunning for a preferred
+result. Those supplementary gates subsequently complete, as recorded below.
 
 ### Completed supplementary Linux gates and Windows self-build
 
@@ -176,8 +186,8 @@ receipt.
 
 Windows guest source self-building passes **100.070 s / 231548 KiB** actual
 process VmHWM, 96 samples and zero observed process/mapped swap. Its snapshot
-matches the Node/js_min/Linux-self hash above. Full Wine Test262 and subsequent
-Windows/application/WSH checks are still running. Receipts:
+matches the Node/js_min/Linux-self hash above. Subsequent Wine Test262,
+Windows/application/WSH results are recorded below. Receipts:
 `cycle171-programs/`, `cycle171-{native-*,kernel-debug,debug-builds,debugger-*}.log`,
 `cycle171-debug/results.json`, `cycle171-win-self.result.json`.
 
@@ -228,32 +238,62 @@ latter acknowledges right/up/z/r/i, renders afterward and exits zero after
 normal window close (**29.243 s**, bounded, not a long soak). Both corrected
 Linux launchers pass the direct **29 numeric assertions** and reject an
 injected always-true isFinite implementation with process exit 3.
-Only the clean performance controls remain in progress. The failed setup receipt is
+The failed setup receipt is
 preserved in `cycle171-mish-win-sdl/`; retry receipts use the distinct
 `cycle171-mish-win-sdl-retry/` prefix. Both full bootstrap receipts and eight
 object comparisons precede this setup issue and do not need a second run.
 
+### Completed isolated performance controls
+
+The retained old contract-170 executable has SHA-256
+`75e31c70f9684658abb25e04e53d6f8872b358434fb1b1f3c40e1822e1de5dd1`.
+Each old/corrected pair runs serially after the application checks, without
+another benchmark or build active. These controls do not replace full-sweep
+results, and one pair is not proof of universal performance equivalence.
+
+| Group | Old score | Corrected score | Old/corrected wall seconds | Old/corrected peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: |
+| Typescript | 1315 | 1279 | 108.65 / 111.05 | 292392 / 287072 |
+| Gameboy | 919 | 908 | 15.19 / 15.34 | 65280 / 65280 |
+| Splay | 601 | 578 | 4.57 / 4.66 | 294784 / 294784 |
+
+Typescript's adjacent score is **2.7% lower**, wall **2.2% longer**, peak RSS
+**1.8% lower**. The larger historical full-sweep gap is not reproduced by this
+pair, but the modest measured difference is retained. Gameboy's higher
+historical RSS is already present in the retained old image; the pair's RSS
+is identical. Splay's **3.8%** adjacent score loss is much smaller than the
+snapshot/executable score difference, with equal peak RSS. Earlier clean
+Richards/DeltaBlue controls and all raw full-sweep figures remain above.
+There is no claim that every CPU/RSS measurement is unchanged or improved.
+
+Receipts: `cycle171-final-retry-control-{old,new}-*.{log,time}` and
+`cycle171-final-platform-retry.log`, which ends with
+`ISOLATED_PERFORMANCE_CONTROLS_FINISHED`. Bounded Linux/Windows SDL and direct
+numeric positive/negative receipts share the same distinct retry prefixes.
+
+## Interrupted contract-170 history (not the current image)
+
 The contract-170 receipts below remain valid for their exact source, but are
 **not a completed full-cycle result** and are not acceptance of the new kernel.
-The complete cycle must run on the corrected image before its results replace
-the preceding broad checkpoint. No benchmark or corpus failure is hidden by
-the interrupted queue.
+The completed corrected-image cycle above supersedes them. No benchmark or
+corpus failure is hidden by the interrupted queue.
 
 Started **20 December 2026**, source commit `afd3f4a` (guest-owned `isFinite`).
 Native contract **170**, standalone file format **2**, default guest maximum
 **512 MiB**. This cycle supplements the focused
 [implementation acceptance](global-isfinite.md).
 
-**In progress:** the Windows source-build/packaging gate and snapshot-path
-language/application gates below are complete. The Octane/executable sweeps
-and subsequent application/platform checks are not yet complete. Do not
-interpret the scheduled gates as passes.
-The preceding completed broad checkpoint remains
+**Historical partial scope:** the Windows source-build/packaging gate and
+snapshot-path language/application gates below completed before the PdfJS
+retry problem interrupted contract 170. Its remaining jobs were not accepted
+on that image; the subsequent contract-171 jobs above are fresh results.
+The comparison baseline is the preceding completed broad checkpoint,
 [contract 169](post-gc-allocation-budget.md).
 
 ## Policy and comparison baseline
 
-- Heavy jobs run serially. No workload, demo, external corpus or mishmashvm
+- Main-queue heavy jobs run serially; the one diagnostic scheduling mistake
+  and excluded timing evidence are disclosed above. No workload, demo, external corpus or mishmashvm
   source is modified; no instruction limits, watchdogs or default skips change.
 - Each complete language/Octane suite runs once per Linux launcher: the normal
   `js_runner.exe` loading a snapshot, then the embedded executable with that
@@ -333,10 +373,15 @@ embedding JS host. Every listed successful process has an observed zero exit.
 
 Receipts: `artifacts/cycle170-suites/snapshot-{core,tokenizer,language,objects,
 gc,json,apps,test262,ecma}.log`, corresponding timing files, and the nested
-`snapshot-apps/results.json`. The matrix has not yet been updated from this
-first launcher; the full embedded-executable run is still pending.
+`snapshot-apps/results.json`. This interrupted first-launcher observation did
+not replace the matrix; the fresh contract-171 full results now have their
+own matrix column, `standalone171_2026_12_20`, and exact comparison above.
 
-## Remaining scheduled gates
+## Contract-170 interrupted checklist
+
+These were pending when the original queue was stopped. They are retained
+as historical scope, not current outstanding work; each has a fresh
+contract-171 result above.
 
 - Complete stock Octane and genuine self-build identity on the snapshot path;
   the complete corresponding embedded-executable suite/application pass.

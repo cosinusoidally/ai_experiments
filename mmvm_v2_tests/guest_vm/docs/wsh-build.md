@@ -1,15 +1,21 @@
 # Microsoft WSH source builds
 
-Current source-build validation, 2026-12-19 (native contract 167). Microsoft
+Current source-build validation, 2026-12-20 (native contract 171). Microsoft
 JScript/VBScript 5.7 can construct the VM from source and package a Windows
 executable using a thin adapter. It does not use Node, a seed snapshot, native
 FFI, a compiler/linker, addons, ADO, MSXML or an alternative VM implementation.
 
 The completed checkpoint produces a snapshot and PE executable byte-identical
 to independent Node output; snapshots also match fresh js_min and genuine
-Linux self-build output. See [current full receipts](ecma-receiver-coercion.md)
-and [validation.md](validation.md). Genuine Windows self-hosting was validated
-at an earlier checkpoint; it is not a freshly repeated gate in this batch.
+Linux/Windows self-build output. Actual cscript source-process VmHWM is
+**1096384 KiB**, **619.829 s**, 618 samples, zero observed process/mapped swap;
+PE packaging is **48.840 s / 58608 KiB**, also zero swap. An earlier attempt
+was correctly guard-stopped after swapping and remains a failed/incomplete
+receipt, not the memory measurement of a completed build. No guard or system
+policy was relaxed for the successful retry. See
+[current full receipts](isfinite-full-validation.md) and
+[validation.md](validation.md). Windows guest self-hosting is freshly repeated
+in this batch and produces the same bytes.
 The [earlier cross-platform report](../../HANDLER_PACKING_FINAL_VALIDATION_2026-12-04.md)
 is historical evidence.
 The earlier [assessment/benchmark](cscript-bootstrap-benchmark.md) and

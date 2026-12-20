@@ -1,20 +1,22 @@
 # Windows mishmashvm compatibility
 
-Current validation, **2026-12-13**, native contract 165. Clean Linux and
+Current validation, **2026-12-20**, native contract 171. Clean Linux and
 Windows/Wine bootstraps work at the **default 512 MiB maximum**, with all eight
 golden object hashes preserved. Shell and Node-compatible APIs coexist in one
 image. No changes to mishmashvm or its supplied DLLs are needed.
 
-The latest validation records guest Linux/Wine bootstrap times of
-**238.031 / 272.975 seconds**, peak RSS **229820 / 224416 KiB**, and all eight
-outputs byte-identical to fresh genuine SpiderMonkey references and goldens.
+The latest validation records guest Linux/Wine monitored bootstrap command
+times of **258.193 / 263.351 seconds**, peak actual guest-process RSS
+**192612 / 185204 KiB**, zero observed process/mapped swap, and all eight
+outputs matching the recorded reference goldens and each other. Fresh
+SpiderMonkey reference bootstraps were not repeated in this cycle.
 Bounded Linux tests(0)/(16) and Windows tests(2)/(16) pass; both test(16)
 checks include movement/reset/i, continued rendering and normal close.
-Node/cscript PE output and Node/js_min/Linux-self/cscript source snapshots
-compare identical. See [full receipts](compiler-scratch-ownership.md) and
+Node/cscript PE output and Node/js_min/Linux-self/Windows-self/cscript source snapshots
+compare identical. See [full receipts](isfinite-full-validation.md) and
 [validation.md](validation.md). No fresh physical Windows test is claimed.
 
-Reference correction: the pre-existing shell hash `3222fb8b` is an older
+Historical reference correction: the pre-existing shell hash `3222fb8b` is an older
 guest executable, not SpiderMonkey. It was preserved/restored exactly, but
 its control timing must not be labeled SM. The genuine Windows reference is
 extracted from the supplied local jsshell-win32.zip (hash `e0ea4787`); its

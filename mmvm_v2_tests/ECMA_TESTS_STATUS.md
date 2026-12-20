@@ -18,8 +18,12 @@ Node-only / 33 guest-only**, versus snapshot **1112 / 106 / 33**.
 Matrix column `standalone171_2026_12_20` records that exact executable run;
 older columns are unchanged. Snapshot status equality needs no duplicate column.
 
-Both full imported Test262 runs pass 3292/3292. Remaining Octane/platform
-validation is in progress; see the [full-cycle report](guest_vm/docs/isfinite-full-validation.md).
+Both full imported Test262 runs pass 3292/3292, as does Wine. Both full stock
+Octane sweeps, platform/build identity, GC/debug/application checks and clean
+Linux/Wine mishmashvm bootstraps/SDL tests complete. The strict validator's
+raw `accepted=false` reflects only the one timing-dependent launcher status
+difference above, not a lost baseline pass. See the
+[full-cycle report](guest_vm/docs/isfinite-full-validation.md).
 Receipts: `artifacts/cycle171-suites/{snapshot,exe}-ecma.{log,time.json}`.
 
 ### Standalone isFinite, 2026-12-20, native contract 170
