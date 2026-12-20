@@ -2,6 +2,26 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### Full two-launcher validation, 2026-12-20, native contract 171
+
+Snapshot launcher: **1145 pass / 184 fail (20 timeouts included) / four
+configured skips / zero unrun**, **525.22 s / 244764 KiB**. All 1333 filename
+statuses exactly match `proto168_2026_12_19` and the contract-169 baseline.
+
+Freestanding executable, suite snapshot deleted: **1146 pass / 183 fail
+(19 timeouts included) / four skips / zero unrun**, **499.19 s / 244884 KiB**.
+No lost baseline passes. The sole changed filename is
+`ecma/FunctionObjects/15.3.1.1-3.js`, passing in **9244.150 ms** under the
+unchanged ten-second watchdog. This is a timing-dependent outcome, not a new
+language-feature gain. Node overlap for this run is **1113 common / 105
+Node-only / 33 guest-only**, versus snapshot **1112 / 106 / 33**.
+Matrix column `standalone171_2026_12_20` records that exact executable run;
+older columns are unchanged. Snapshot status equality needs no duplicate column.
+
+Both full imported Test262 runs pass 3292/3292. Remaining Octane/platform
+validation is in progress; see the [full-cycle report](guest_vm/docs/isfinite-full-validation.md).
+Receipts: `artifacts/cycle171-suites/{snapshot,exe}-ecma.{log,time.json}`.
+
 ### Standalone isFinite, 2026-12-20, native contract 170
 
 Focused run: **two pass / one existing fail**, matching each filename in the

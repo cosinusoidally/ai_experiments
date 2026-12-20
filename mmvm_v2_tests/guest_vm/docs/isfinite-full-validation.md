@@ -104,6 +104,17 @@ Full Test262 passes **3292/3292**, no failures/timeouts/unrun, **327.69 s /
 summed tests **306370.416 ms**. Full executable ECMA/Octane and the remaining
 platform gates are still running; do not treat this as their acceptance.
 
+Full executable ECMA subsequently completes with **1146 pass / 183 fail
+(19 timeouts included) / four skips / zero unrun**, **499.19 s / 244884 KiB**.
+There are no lost baseline passes. The only filename difference is
+`ecma/FunctionObjects/15.3.1.1-3.js`, passing in **9244.150 ms**, rather than
+timing out under the unchanged ten-second watchdog. Snapshot ECMA retains
+its failure, so the strict same-status validator will flag this launcher
+difference for review. The difference is preserved, not hidden by replacing
+either run. Node overlap is **1113 common / 105 Node-only / 33 guest-only**
+for the executable, **1112 / 106 / 33** for the snapshot. Neither observation
+is claimed as a new language feature. Executable Octane is still running.
+
 The contract-170 receipts below remain valid for their exact source, but are
 **not a completed full-cycle result** and are not acceptance of the new kernel.
 The complete cycle must run on the corrected image before its results replace
