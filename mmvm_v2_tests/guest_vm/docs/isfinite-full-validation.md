@@ -30,6 +30,32 @@ checks, with independent receipts and no removal of the failed attempt.
 The active Linux log is `cycle171-validation-supervisor.log`, and the queued
 platform/retry log is `cycle171-platform-validation.log`.
 
+### Corrected-image snapshot acceptance and timing controls
+
+The complete snapshot-path core passes 15 programs / 372 assertions,
+168.72 s / 342356 KiB. All 11 application outcomes, tokenizer, standalone
+language/object integration, 12 JSON cases and the 24-round automatic-GC
+workload pass. Full Test262 passes **3292/3292**, zero failures/timeouts/unrun,
+**376.97 s / 229248 KiB**. Full ECMA completes with **1145 pass / 184 fail
+(20 timeouts included) / four skips / zero unrun**, matching the baseline totals.
+Receipts: `artifacts/cycle171-suites/snapshot-*`.
+
+The longer core/Test262 samples are retained rather than called improvements.
+Initial short paired timing controls were **not isolated**: the queue advanced
+to RegExp before its supervisor was paused, so the control processes overlapped
+the first RegExp trial between approximately 14:47:31 and 14:47:47 UTC. Those
+`cycle171-control-*` scores are excluded as performance evidence; the first
+RegExp result is retained for correctness, not performance comparison.
+
+The corrected procedure holds the queue and waits for its actual active child
+to finish before starting another test. Clean serial controls give Richards
+**89.1 old / 91.1 corrected**, DeltaBlue **90.9 old / 91.4 corrected**. These
+do not reproduce a source-induced slowdown, but two controls are not proof
+that every workload is unaffected. Receipts: `cycle171-clean-{old,new}-*.log`.
+A separate clean serial RegExp run is in progress under `cycle171-clean-RegExp.*`;
+the queue remains held until it finishes. Child `/usr/bin/time` measurements,
+not a paused supervisor's inflated elapsed time, are used for performance.
+
 The first snapshot sweep exposes a layout-sensitive program-adoption retry
 loop while loading PdfJS. The queue is stopped, the stalled trial and bounded
 profiles are preserved, and the construction transaction is corrected in
