@@ -1,5 +1,21 @@
 # Test262 status
 
+2026-12-20, phased program reservation, native contract 171:
+
+- Full Linux snapshot launcher: **3292/3292 pass**, zero failures/timeouts/
+  unrun; **376.97 s / 229248 KiB**. Harness **376353.516 ms**, summed tests
+  **349612.644 ms**.
+- Full Linux freestanding executable, actual suite snapshot deleted:
+  **3292/3292 pass**, zero failures/timeouts/unrun; **327.69 s / 228728 KiB**.
+  Harness **327077.454 ms**, summed tests **306370.416 ms**.
+- Same corpus, strict/sloppy policy and limits. Each complete launcher run
+  has an observed zero process exit. The timing difference is retained;
+  these are separate serial samples, not a controlled compiler speedup.
+- Windows Test262 and the remaining cross-platform gates are pending in
+  this cycle. Earlier Windows receipts are not promoted to contract 171.
+- Receipts: `artifacts/cycle171-suites/{snapshot,exe}-test262.{log,time.json}`.
+  See the [full-cycle report](guest_vm/docs/isfinite-full-validation.md).
+
 2026-12-20, guest-owned isFinite, native contract 170:
 
 - Full Linux executable: **3292/3292 pass**, zero failures/timeouts/unrun.

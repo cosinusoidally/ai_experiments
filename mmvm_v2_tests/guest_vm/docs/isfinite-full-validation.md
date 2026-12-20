@@ -94,6 +94,16 @@ contract 171. Its first unchanged stock PdfJS run passes in 19.90 seconds,
 score 1056, at the default maximum. See the
 [transaction design and evidence](program-adoption-transactions.md).
 
+### Executable-only language/application checkpoint
+
+After deletion of `cycle171-suite.snap`, hello/alternate, core **15 programs /
+372 assertions** (**160.97 s / 342608 KiB**), tokenizer, language/objects,
+24-round automatic GC, JSON and **all 11 application outcomes** pass.
+Full Test262 passes **3292/3292**, no failures/timeouts/unrun, **327.69 s /
+228728 KiB**, with an observed zero process exit. Harness **327077.454 ms**,
+summed tests **306370.416 ms**. Full executable ECMA/Octane and the remaining
+platform gates are still running; do not treat this as their acceptance.
+
 The contract-170 receipts below remain valid for their exact source, but are
 **not a completed full-cycle result** and are not acceptance of the new kernel.
 The complete cycle must run on the corrected image before its results replace
