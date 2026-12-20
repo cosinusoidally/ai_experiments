@@ -3269,12 +3269,12 @@
             }, "intrinsic", NativeIntrinsics.IS_NAN));
         this.setGlobal("isFinite", this.makeNativeFunction("isFinite",
             function (receiver, args) {
-                /* The semantic implementation also runs inside a guest VM
-                 * during self-hosted embedding. Do not require an outer
-                 * global isFinite callback after guest ToNumber completes. */
+                /* Minimal embedders retain this portable definition before
+                 * standard-library installation attaches guest bytecode to
+                 * this same callable, including existing contexts. */
                 var number = runtime.toNumber(args[0]);
                 return number === number && number !== Infinity && number !== -Infinity;
-            }));
+            }, "intrinsic", NativeIntrinsics.GUEST_BUILTIN));
         this.setGlobal("escape", this.makeNativeFunction("escape",
             function (receiver, args) {
                 return legacyEscape(args.length ? args[0] : undefined);

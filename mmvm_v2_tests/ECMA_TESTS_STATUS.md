@@ -2,6 +2,19 @@
 
 ## Current target: Node-passing files, with Date and Unicode postponed
 
+### Standalone isFinite, 2026-12-20, native contract 170
+
+Focused run: **two pass / one existing fail**, matching each filename in the
+current matrix. `ecma/GlobalObject/15.1.2.7.js` and
+`ecma/Statements/12.10-1.js` pass; `ecma/Expressions/11.2.1-1.js` retains its
+legacy Date-method failures. No new full-ECMA run, matrix column or file gain
+is claimed: nested corpus execution already serviced the old callback, while
+direct standalone calls failed. The latter now execute guest bytecode and
+pass 29 direct numeric-globals assertions, with an incorrect-implementation
+negative control correctly rejected. Both core hosts pass 372 assertions;
+full Test262 passes 3292/3292. See
+[implementation and scope](guest_vm/docs/global-isfinite.md).
+
 ### Post-GC allocation budget, 2026-12-19, approximately 23:50 UTC
 
 Contract 169 full ECMA: **1145 pass / 184 fail (20 timeouts included) /

@@ -2,6 +2,38 @@ assertEqual(parseInt("8000", 10), 8000, "parseInt decimal");
 assertEqual(parseFloat("12.5px"), 12.5, "parseFloat prefix");
 assertEqual(isNaN("not a number"), true, "isNaN conversion");
 assertEqual(isFinite("12"), true, "isFinite conversion");
+var finiteInputs = [0, -0, 1e308, "", " \t\n", "0x20", "1e2", null,
+    true, false, undefined, NaN, Infinity, -Infinity, "Infinity", "1e309", "12px"];
+for (var finiteIndex = 0; finiteIndex < finiteInputs.length; finiteIndex++) {
+    assertEqual(isFinite(finiteInputs[finiteIndex]), finiteIndex < 10,
+        "isFinite primitive " + finiteIndex);
+}
+assertEqual(isFinite(), false, "isFinite missing argument");
+assertEqual(isFinite.length, 1, "isFinite arity");
+assertEqual(isFinite(Object(12)), true, "isFinite boxed number");
+assertEqual(isFinite(Object("12")), true, "isFinite boxed string");
+var finiteOrder = "";
+assertEqual(isFinite({valueOf: function () {
+    finiteOrder += "v"; return {};
+}, toString: function () {
+    finiteOrder += "s"; return "12";
+}}), true, "isFinite object conversion");
+assertEqual(finiteOrder, "vs", "isFinite converts once in number-hint order");
+var finiteSentinel = {}, finiteCaught;
+try { isFinite({valueOf: function () { throw finiteSentinel; }}); }
+catch (finiteError) { finiteCaught = finiteError; }
+assertEqual(finiteCaught, finiteSentinel, "isFinite preserves thrown value");
+var finiteSavedNumber = Number, finiteSavedNaN = isNaN;
+var finiteSavedCall = Function.prototype.call;
+try {
+    Number = isNaN = Function.prototype.call = function () { throw finiteSentinel; };
+    assertEqual(isFinite({valueOf: function () { return "12"; }}), true,
+        "isFinite uses captured internal conversion");
+} finally {
+    Number = finiteSavedNumber;
+    isNaN = finiteSavedNaN;
+    Function.prototype.call = finiteSavedCall;
+}
 assertEqual(NaN !== NaN, true, "global NaN");
 assertEqual(Infinity > 1e308, true, "global Infinity");
 assertEqual(Boolean(0), false, "Boolean false conversion");

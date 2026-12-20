@@ -11,7 +11,11 @@ has failures. See [validation](validation.md) for measured coverage.
 
 ## Current checkpoint
 
-Current source is native contract **169**, correcting the post-GC logical
+Current source is native contract **170**, adding a guest-owned global
+[`isFinite`](global-isfinite.md). The linked report distinguishes direct-root
+acceptance from nested harness coverage.
+
+The preceding full validation checkpoint is native contract **169**, correcting the post-GC logical
 allocation budget exposed during prototype validation. The
 [budget report](post-gc-allocation-budget.md) records the rationale, Typescript
 and Mandreel memory reductions, build timing caveats and working-point checks.

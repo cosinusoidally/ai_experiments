@@ -171,6 +171,10 @@ retained in that report, not silently substituted into this table. Receipts:
 
 ## Native fixture coverage limitation
 
+Historical contract-169 limitation: contract 170 subsequently supplies a
+[guest-owned isFinite](global-isfinite.md). The observations below describe
+the earlier checkpoint, not the current implementation.
+
 A direct native-root-shell run of the existing broad standard-library fixture
 stops at line 4, `isFinite("12")`, with unsupported CALL. The retained
 contract-167 executable reproduces the same failure: its root-shell native

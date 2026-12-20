@@ -10,8 +10,17 @@
     var string = String, floor = Math.floor;
     var typeError = TypeError, rangeError = RangeError;
     var primitiveToString = __guestNumberToStringPrimitive;
+    var toNumber = operations.toNumber;
     var BINARY_LIMB_BASE = 65536, DECIMAL_LIMB_BASE = 10000000;
     var DECIMAL_LIMB_DIGITS = 7;
+
+    /* ES5.1 15.1.2.5: ToNumber must run once, with the ordinary guest
+     * ToPrimitive order and exception propagation. Do not call the public
+     * Number/isNaN globals: user code may replace them. */
+    this.__guestIsFinite = function (value) {
+        var number = toNumber(value);
+        return number === number && number !== Infinity && number !== -Infinity;
+    };
 
     function numberValue(receiver) {
         return typeof receiver === "number" ? receiver : call(valueOf, receiver);

@@ -1,9 +1,22 @@
 # Validation scope and current limitations
 
 This page identifies the latest completed checkpoint first, then retains
-older acceptance history. Current source checkpoint: 19 December 2026, native
-contract 169, standalone file format 2. Historical platform/debugger results
+older acceptance history. Current source: 20 December 2026, native
+contract 170, standalone file format 2. The [isFinite report](global-isfinite.md)
+records its focused acceptance; the preceding full cross-platform checkpoint
+is contract 169 below. Historical platform/debugger results
 are not new acceptance. The full report below distinguishes exact coverage.
+
+## Guest-owned isFinite, 2026-12-20
+
+Contract 170: both core hosts pass 15 programs / 372 assertions. Direct Linux
+executable numeric-globals coverage passes 29 assertions, with a deliberately
+wrong implementation rejected. Full imported Test262 passes 3292/3292,
+331.20 s / 213144 KiB; focused ECMA preserves two passes and one existing
+Date-related failure. Node/js_min/self-hosted snapshots are byte-identical.
+The preceding full ECMA, Octane, application and Windows/cscript/mishmashvm
+results below remain historical, not fresh runs for contract 170. See the
+[implementation report](global-isfinite.md) for remaining direct-root gaps.
 
 ## Post-GC allocation budget, 2026-12-19--20
 

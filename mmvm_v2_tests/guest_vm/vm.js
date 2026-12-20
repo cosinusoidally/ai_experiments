@@ -417,6 +417,9 @@
                 runtime.makeNativeFunction("Number.valueOf", numberValueOf.callback,
                     "intrinsic", numberValueOf.nativeIntrinsic));
             loadLibrary("guest_vm/number_runtime.js");
+            /* Contexts already share this builtin callable. Attach its guest
+             * implementation in place, including the runtime's template. */
+            installFallback(context.globalObject, "isFinite", "__guestIsFinite");
             installFallback(runtime.numberPrototype, "valueOf", "__guestNumberValueOf");
             installFallback(runtime.numberPrototype, "toString", "__guestNumberToString");
             installBuiltin(runtime.numberPrototype, "toPrecision", "__guestNumberToPrecision", "Number.toPrecision");

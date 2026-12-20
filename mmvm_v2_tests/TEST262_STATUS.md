@@ -1,5 +1,19 @@
 # Test262 status
 
+2026-12-20, guest-owned isFinite, native contract 170:
+
+- Full Linux executable: **3292/3292 pass**, zero failures/timeouts/unrun.
+- **331.20 seconds / 213144 KiB** peak RSS; harness **330678.007 ms**,
+  summed tests **309286.510 ms**. Corpus, harness and limits are unchanged.
+- This fixes a direct-root global gap, not previously failing imported tests.
+  The standalone numeric-globals section passes 29 assertions; an injected
+  always-true implementation is correctly rejected by those assertions.
+- Both core hosts pass 372 assertions. Node/js_min/self-hosted source builds
+  produce identical snapshots. Other full-platform/Octane/application results
+  remain those of contract 169; they were not rerun in this focused batch.
+- Receipts: `artifacts/finite-test262.{log,time}`. See
+  [implementation and exact validation scope](guest_vm/docs/global-isfinite.md).
+
 2026-12-19, post-GC allocation budget, native contract 169:
 
 - Full Linux executable: **3292/3292 pass**, zero failures/timeouts/unrun;
