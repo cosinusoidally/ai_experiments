@@ -116,3 +116,65 @@ tests 332505.788 ms. Contract 168 was 344.32 s / 230756 KiB; contract 167 was
 measured increase and the cross-run memory observations. Receipt:
 `artifacts/proto169-test262.{log,time}`. Integration and remaining benchmark/
 Windows gates are still running.
+
+## Applications, GC and complete stock Octane, 19--20 December
+
+All **22 application outcomes / 14 program outcomes** pass through snapshot
+and executable launchers. Actual packaging inputs are deleted before executable
+phases. Coverage includes demos 1--8 and garage/free-drive input, text/binary/
+index HTTP service, frontend/native dependencies and contexts. Structural GC
+passes 24 rounds, 30 audits, 168003 edges, 254 property-index audits and 57
+binding-index audits under an 8-MiB guest cap. Its 86 embedding collections
+are separate from the direct workload's 69 automatic native collections.
+Receipts: `artifacts/proto169-{apps,programs}/results.json`. These are bounded
+checks, not seven-minute demo soaks.
+
+All **15 stock Octane groups pass**, serial independent processes, unchanged
+workloads, default maximum and actual packaging input absent. Typescript and
+Mandreel use their completed trials on the exact accepted source; the other
+13 groups are run once in the final sweep. Total process wall **1228.99 s**,
+versus prototype-only 1228.20 s and contract-167 baseline 1201.25 s. Preserve
+individual differences; this is not a claim that every workload speeds up.
+
+| Group | Contract-167 score | Contract-169 score | Wall seconds | Peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: |
+| Richards | 91.4 | 94.1 | 3.35 | 23552 |
+| DeltaBlue | 91.6 | 96.2 | 4.46 | 59008 |
+| Crypto | 173 | 170 | 26.44 | 38016 |
+| RayTrace | 221 | 223 | 12.06 | 58880 |
+| EarleyBoyer | 431 | 425 | 28.97 | 58880 |
+| RegExp | 3.14 | 3.13 | 524.97 | 59008 |
+| Splay | 654 | 670 | 4.97 | 294656 |
+| NavierStokes | 245 | 245 | 11.22 | 27392 |
+| PdfJS | 1010 | 994 | 20.31 | 105344 |
+| Mandreel | 334 | 320 | 136.44 | 376596 |
+| Gameboy | 900 | 848 | 16.47 | 57216 |
+| CodeLoad | 99.9 | 93.8 | 31.35 | 58880 |
+| Box2D | 415 | 384 | 15.02 | 59008 |
+| zlib | 558 | 531 | 288.22 | 60288 |
+| Typescript | 1358 | 1367 | 104.74 | 290012 |
+
+Splay's preceding peak was 383104 KiB; Gameboy's 75520 KiB. The reduced
+peaks are general-policy results, not Typescript-specific code. Mandreel's
+longer process time versus its fresh old control remains explicit in the
+working-point section. The earlier prototype-only adjacent CPU controls are
+retained in that report, not silently substituted into this table. Receipts:
+`proto169-octane-GROUP.{log,time}`; Typescript/Mandreel:
+`proto169-trial-GROUP.{log,time}`.
+
+## Native fixture coverage limitation
+
+A direct native-root-shell run of the existing broad standard-library fixture
+stops at line 4, `isFinite("12")`, with unsupported CALL. The retained
+contract-167 executable reproduces the same failure: its root-shell native
+builtin export is callback-only there. Portable/core and nested corpus coverage
+must not be described as a passing direct-root run of that entire fixture.
+No temporary isFinite polyfill or fixture edit is used to hide this limitation.
+
+The exact existing 15-assertion prototype section, selected without rewriting
+its assertions, passes directly under both contract-168 and contract-169 native
+executables. This supplements the full 36-file corpus and both host-core runs.
+Receipts: `proto169-{old-native-standard-library,native-standard-library}.log`
+and `proto169-native-prototype-{previous,new}.log`. Bringing callback-only
+standard root-shell builtins fully into the native runtime remains separate
+work; no claim of complete ES5.1 compliance follows from the imported subset.

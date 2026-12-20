@@ -1,5 +1,17 @@
 # Octane guest-VM bring-up and performance approach
 
+2026-12-19--20, post-GC allocation budget (`e1d04f7`), native contract 169:
+**15/15 full-stock groups pass**, serial Linux executable processes, default
+maximum and packaging input absent. Typescript **1367 / 290012 KiB**,
+Mandreel **320 / 376596 KiB**, Splay **670 / 294656 KiB**, Gameboy
+**848 / 57216 KiB**, RegExp **3.13**, zlib **531 / 60288 KiB**. Total
+process wall **1228.99 s**, essentially unchanged from prototype-only
+1228.20 s, but above contract-167's 1201.25 s. Typescript/Mandreel are the
+completed stock trials on these exact sources; the other 13 groups complete
+the sweep without needlessly rerunning them. No workload-specific allocator,
+moving GC, page advice or heap-size increase. See
+[all scores, memory reductions and timing caveats](guest_vm/docs/post-gc-allocation-budget.md#applications-gc-and-complete-stock-octane-19--20-december).
+
 2026-12-19, legacy prototype accessor, native contract 168:
 **15/15 full-stock groups pass**, serial final Linux executable, default
 maximum and packaging input absent. Process wall sum **1228.20 s**. Initial
