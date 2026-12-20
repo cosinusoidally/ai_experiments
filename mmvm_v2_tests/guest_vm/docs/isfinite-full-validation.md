@@ -7,6 +7,29 @@ pass **15 programs / 372 assertions** on the corrected code. A fresh four-host
 source-build and complete two-launcher regression cycle is now running with
 receipts under `artifacts/cycle171-*`; no full contract-171 result is yet claimed.
 
+### Contract-171 build/guard checkpoint
+
+Node, js_min and a genuine Linux self-build produce byte-identical snapshots:
+`9ec57706371ac4fc58297475cdb58fcf0370055e7b1219aaa2f42f6aa9e9847f`.
+Measured time / peak RSS: Node **5.59 s / 331940 KiB**, js_min
+**101.55 s / 300344 KiB**, self-hosting **85.49 s / 234732 KiB**.
+Normal ELF packaging passes 61 checks; Node's PE passes 17 structural checks.
+
+The first fresh cscript attempt is **not a successful build**. Its memory
+guard stops it during output at 585.935 s after observing **5588 KiB process
+and mapped swap**. Observed cscript VmHWM is **1094068 KiB**, 578 samples,
+minimum host available memory **841448 KiB**. This is an unfinished run's
+observed peak, not the final memory requirement of a completed source build.
+No source output or old contract-170 identity result is promoted to a pass.
+Receipt: `artifacts/cycle171-cscript-build.result.json`.
+
+System settings and the zero-swap guard are unchanged. Lower-memory validation
+continues with the three matching builds; Windows runtime checks use the
+Node-built PE. One same-policy cscript retry is scheduled serially after those
+checks, with independent receipts and no removal of the failed attempt.
+The active Linux log is `cycle171-validation-supervisor.log`, and the queued
+platform/retry log is `cycle171-platform-validation.log`.
+
 The first snapshot sweep exposes a layout-sensitive program-adoption retry
 loop while loading PdfJS. The queue is stopped, the stalled trial and bounded
 profiles are preserved, and the construction transaction is corrected in
