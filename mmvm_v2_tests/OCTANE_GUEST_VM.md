@@ -1,5 +1,21 @@
 # Octane guest-VM bring-up and performance approach
 
+2026-12-20, phased program reservation, native contract 171:
+**15/15 full-stock groups pass through both Linux launchers**, each in fresh
+serial processes at the default maximum; the executable phase deletes the
+actual suite snapshot. Snapshot/executable wall sums **1260.11 / 1268.69 s**;
+snapshot total uses the explicitly identified clean RegExp repetition, not
+the first trial overlapped by diagnostic controls. Historical contract 169 is
+1228.99 s, not an adjacent speed control. Both zlib scores are **529**;
+Typescript **1206/1193**, Mandreel **321/315**, RegExp **3.07/3.00**.
+The slower Typescript samples, lower executable Splay score and higher
+Gameboy RSS are retained, with isolated controls pending. No benchmark edit,
+larger heap or blanket performance-improvement claim. The full cycle finds
+and corrects an actual PdfJS program-adoption GC retry livelock; corrected
+stock PdfJS passes on both paths. See
+[all scores, process times/RSS and control scope](guest_vm/docs/isfinite-full-validation.md).
+Remaining platform/build validation is still in progress.
+
 2026-12-19--20, post-GC allocation budget (`e1d04f7`), native contract 169:
 **15/15 full-stock groups pass**, serial Linux executable processes, default
 maximum and packaging input absent. Typescript **1367 / 290012 KiB**,

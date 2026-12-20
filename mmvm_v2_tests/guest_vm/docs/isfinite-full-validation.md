@@ -113,7 +113,49 @@ its failure, so the strict same-status validator will flag this launcher
 difference for review. The difference is preserved, not hidden by replacing
 either run. Node overlap is **1113 common / 105 Node-only / 33 guest-only**
 for the executable, **1112 / 106 / 33** for the snapshot. Neither observation
-is claimed as a new language feature. Executable Octane is still running.
+is claimed as a new language feature.
+
+### Complete executable Octane sweep
+
+All **15/15 stock groups pass** in fresh serial executable processes, default
+maximum, suite snapshot absent. Process wall sum **1268.69 s** (historical
+contract 169: **1228.99 s**). No quick mode or benchmark modification.
+
+| Group | Score | Wall seconds | Peak RSS KiB |
+| --- | ---: | ---: | ---: |
+| Richards | 96.0 | 3.34 | 23680 |
+| DeltaBlue | 99.0 | 4.39 | 59008 |
+| Crypto | 177 | 27.09 | 38272 |
+| RayTrace | 222 | 12.82 | 59136 |
+| EarleyBoyer | 416 | 29.82 | 58880 |
+| RegExp | 3.00 | 546.09 | 59136 |
+| Splay | 465 | 5.07 | 294784 |
+| NavierStokes | 232 | 11.83 | 27520 |
+| PdfJS | 939 | 21.25 | 105472 |
+| Mandreel | 315 | 138.57 | 376952 |
+| Gameboy | 866 | 16.38 | 65280 |
+| CodeLoad | 101 | 29.87 | 59136 |
+| Box2D | 413 | 14.04 | 59008 |
+| zlib | 529 | 289.13 | 60288 |
+| Typescript | 1193 | 119.00 | 282956 |
+
+The historical Typescript score/time/peak is **1367 / 104.74 s / 290012 KiB**.
+Both fresh launcher samples are slower, while peak RSS is lower; no universal
+no-regression or improvement claim follows from the passing correctness gates.
+Splay's executable score **465** is below snapshot **652**, despite similar
+5.07/5.11 s whole-process times; its component throughput/latency scores are
+retained. Gameboy peaks at 64896/65280 KiB, versus historical 57216 KiB.
+Clean serial old/new controls for Typescript, Gameboy and Splay are queued
+after platform gates to distinguish source effects from historical/run
+variation. No control result is claimed before those jobs execute.
+
+Both full passes now finish. Executable self-building passes **96.65 s /
+234856 KiB** and matches the same source-image hash. The strict validator's
+raw result is **`accepted=false`**, with exactly one review reason:
+`launcher file-status differences: ecma`. It names only the Function/eval
+watchdog difference above, and reports no lost baseline passes. The tool's
+result is not rewritten to true or presented as unqualified acceptance.
+Additional structural-GC, I/O, debugger and platform gates are still pending.
 
 The contract-170 receipts below remain valid for their exact source, but are
 **not a completed full-cycle result** and are not acceptance of the new kernel.
