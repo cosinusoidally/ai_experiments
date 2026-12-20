@@ -313,11 +313,18 @@
                     collections: records.engineGCCollections(engine),
                     tailBump: records.engineNativeTailBump(engine),
                     tailLimit: records.engineNativeTailLimit(engine),
+                    maximumTailLimit: records.engineNativeMaximumLimit(engine),
                     arenaBump: records.engineHeapBump(engine),
                     arenaLimit: records.engineHeapLimit(engine),
                     lastPostGCOccupiedBytes: records.engineGCLiveBytes(engine),
                     trackedExternalBufferBytes: externalAccounting ?
                         records.engineExternalBufferBytes(engine) : undefined,
+                    externalBufferThreshold: externalAccounting ?
+                        records.engineExternalBufferThreshold(engine) : undefined,
+                    externalBufferRequest: externalAccounting ?
+                        records.engineExternalBufferRequest(engine) : undefined,
+                    allocationRequestBytes: records.engineAllocationRequestBytes(engine),
+                    allocationFailed: records.engineAllocationFailed(engine),
                     truncated: !!stackFrame});
                 samples++;
                 return;

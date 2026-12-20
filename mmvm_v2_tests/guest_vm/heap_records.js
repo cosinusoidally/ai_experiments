@@ -449,7 +449,7 @@
     /* Executable compatibility changes independently of the heap layout.
      * Bump when native kernel/backend semantics change: loaders deliberately
      * do not fingerprint current sources at startup. */
-    Records.NativeInterpreterContractVersion = 170;
+    Records.NativeInterpreterContractVersion = 171;
     Records.ProgramFlags = {USES_ARGUMENTS: 1, STRICT: 2, EVAL_CODE: 4};
     Records.HeapSizePolicy = Heap.SizePolicy;
     Records.ProgramDebugLayout = ProgramDebugLayout;
@@ -3177,6 +3177,9 @@
     };
     Records.prototype.engineExternalBufferThreshold = function (state) {
         return this.heap.readTrustedFieldU32(state, ENGINE_EXTERNAL_BUFFER_THRESHOLD, Heap.Types.ENGINE_STATE);
+    };
+    Records.prototype.engineExternalBufferRequest = function (state) {
+        return this.heap.readTrustedFieldU32(state, ENGINE_EXTERNAL_BUFFER_REQUEST, Heap.Types.ENGINE_STATE);
     };
     Records.prototype.setEngineExternalBufferThreshold = function (state, value) {
         this.heap.writeTrustedFieldU32(state, ENGINE_EXTERNAL_BUFFER_THRESHOLD, value, Heap.Types.ENGINE_STATE);

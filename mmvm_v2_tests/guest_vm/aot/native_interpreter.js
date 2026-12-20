@@ -16880,13 +16880,29 @@
      * as typed arrays. Its prefix has the ordinary inline data layout, so
      * execution can cache a transient data address without changing dispatch.
      * The actual guest record contains only a heap-relative backing edge. */
-    function allocateBackedProgramDataKernel(heapBase, state, type, length, bytes) {
+    function reserveBackedProgramDataKernel(heapBase, state, type, bytes) {
         var backingBytes = bufferBackingRecordBytesKernel(heapBase, state, bytes);
         var record = reserveUnpublishedProgramRecordKernel(heapBase, state,
             RecordLayout.BACKED_PROGRAM_DATA_RECORD_BYTES);
         if (record === 0) return 0;
         var backing = reserveUnpublishedProgramRecordKernel(heapBase, state, backingBytes);
         if (backing === 0) return 0;
+        /* Keep both records unpublished until the whole construction has
+         * native storage. In particular, do not allocate external memory
+         * before a subsequent integer-vector reservation can fail. */
+        if (type === RecordLayout.HEAP_TYPE_BYTECODE) {
+            setBytecodeBacking(heapBase, record, backing);
+        } else setVectorBacking(heapBase, record, backing);
+        return record;
+    }
+
+    function initializeBackedProgramDataKernel(
+            heapBase, state, record, type, length, bytes) {
+        var backingBytes = bufferBackingRecordBytesKernel(heapBase, state, bytes);
+        var backing = 0;
+        if (type === RecordLayout.HEAP_TYPE_BYTECODE) {
+            backing = bytecodeBacking(heapBase, record);
+        } else backing = vectorBacking(heapBase, record);
         if (initializeBufferBackingKernel(heapBase, state, backing, backingBytes, bytes) === 0) return 0;
         var data = bufferBackingDataOffsetKernel(heapBase, backing);
         setRecordType(heapBase, record, type);
@@ -16911,6 +16927,12 @@
             var initialized = initializeProgramVectorKernel(heapBase, data, length, INVALID_PROGRAM_INTEGER);
         }
         return record;
+    }
+
+    function allocateBackedProgramDataKernel(heapBase, state, type, length, bytes) {
+        var record = reserveBackedProgramDataKernel(heapBase, state, type, bytes);
+        if (record === 0) return 0;
+        return initializeBackedProgramDataKernel(heapBase, state, record, type, length, bytes);
     }
 
     function programCreateKernel(heapBase, state, targetCell, registerAddress,
@@ -17036,12 +17058,12 @@
              * Requiring their sum to fit one hole was an unnecessary extra
              * constraint on an otherwise valid nonmoving heap. */
             setEngineAllocationFailed(heapBase, state, 0);
-            if (backedCode !== 0) bytecode = allocateBackedProgramDataKernel(heapBase, state,
-                RecordLayout.HEAP_TYPE_BYTECODE, codeLength, bytecodeBytes);
+            if (backedCode !== 0) bytecode = reserveBackedProgramDataKernel(heapBase, state,
+                RecordLayout.HEAP_TYPE_BYTECODE, bytecodeBytes);
             else bytecode = reserveUnpublishedProgramRecordKernel(heapBase, state, bytecodeBytes);
             if (bytecode === 0) return 2;
-            if (backedConstants !== 0) constants = allocateBackedProgramDataKernel(heapBase, state,
-                RecordLayout.HEAP_TYPE_VALUE_VECTOR, constantLength, constantBytes);
+            if (backedConstants !== 0) constants = reserveBackedProgramDataKernel(heapBase, state,
+                RecordLayout.HEAP_TYPE_VALUE_VECTOR, constantBytes);
             else constants = reserveUnpublishedProgramRecordKernel(heapBase, state, constantBytes);
             if (constants === 0) return 2;
             constantRegisters = reserveUnpublishedProgramRecordKernel(heapBase, state, constantMapBytes);
@@ -17063,6 +17085,17 @@
         var end = callable + callableBytes;
         if (end < callable) return 0;
         if (end > engineHeapLimit(heapBase, state)) return 2;
+        /* All native reservations have succeeded. The combined external
+         * preflight above can now be consumed without a later heap miss
+         * stranding a partially initialized external backing on retry. */
+        if (backedCode !== 0) {
+            if (initializeBackedProgramDataKernel(heapBase, state, bytecode,
+                    RecordLayout.HEAP_TYPE_BYTECODE, codeLength, bytecodeBytes) === 0) return 2;
+        }
+        if (backedConstants !== 0) {
+            if (initializeBackedProgramDataKernel(heapBase, state, constants,
+                    RecordLayout.HEAP_TYPE_VALUE_VECTOR, constantLength, constantBytes) === 0) return 2;
+        }
         if (backedCode === 0) {
         setRecordType(heapBase, bytecode, RecordLayout.HEAP_TYPE_BYTECODE);
         setRecordSize(heapBase, bytecode, bytecodeBytes);
@@ -19879,6 +19912,8 @@
             programCreateKernel: programCreateKernel,
             reserveUnpublishedProgramRecordKernel: reserveUnpublishedProgramRecordKernel,
             allocateBackedProgramDataKernel: allocateBackedProgramDataKernel,
+            reserveBackedProgramDataKernel: reserveBackedProgramDataKernel,
+            initializeBackedProgramDataKernel: initializeBackedProgramDataKernel,
             programDebugLocationCellKernel: programDebugLocationCellKernel,
             reportGuestStackKernel: reportGuestStackKernel,
             diagnosticFilenameKernel: diagnosticFilenameKernel,

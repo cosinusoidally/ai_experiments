@@ -1,5 +1,20 @@
 # Contract 170 full validation cycle
 
+## Superseding source correction: contract 171, 20 December
+
+The first snapshot sweep exposes a layout-sensitive program-adoption retry
+loop while loading PdfJS. The queue is stopped, the stalled trial and bounded
+profiles are preserved, and the construction transaction is corrected in
+contract 171. Its first unchanged stock PdfJS run passes in 19.90 seconds,
+score 1056, at the default maximum. See the
+[transaction design and evidence](program-adoption-transactions.md).
+
+The contract-170 receipts below remain valid for their exact source, but are
+**not a completed full-cycle result** and are not acceptance of the new kernel.
+The complete cycle must run on the corrected image before its results replace
+the preceding broad checkpoint. No benchmark or corpus failure is hidden by
+the interrupted queue.
+
 Started **20 December 2026**, source commit `afd3f4a` (guest-owned `isFinite`).
 Native contract **170**, standalone file format **2**, default guest maximum
 **512 MiB**. This cycle supplements the focused
