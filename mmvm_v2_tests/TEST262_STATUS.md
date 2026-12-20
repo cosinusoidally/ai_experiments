@@ -11,8 +11,11 @@
 - Same corpus, strict/sloppy policy and limits. Each complete launcher run
   has an observed zero process exit. The timing difference is retained;
   these are separate serial samples, not a controlled compiler speedup.
-- Windows Test262 and the remaining cross-platform gates are pending in
-  this cycle. Earlier Windows receipts are not promoted to contract 171.
+- Full Wine guest executable: **3292/3292 pass**, zero failures/timeouts/unrun,
+  **357.439 s / 232432 KiB** actual guest-process VmHWM, 357 samples and zero
+  observed process/mapped swap. Harness **356773.235 ms**, summed tests
+  **331227.659 ms**. Receipt: `artifacts/cycle171-win-test262.result.json`
+  and its log. No fresh physical-Windows claim.
 - Receipts: `artifacts/cycle171-suites/{snapshot,exe}-test262.{log,time.json}`.
   See the [full-cycle report](guest_vm/docs/isfinite-full-validation.md).
 

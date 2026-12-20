@@ -181,6 +181,58 @@ Windows/application/WSH checks are still running. Receipts:
 `cycle171-programs/`, `cycle171-{native-*,kernel-debug,debug-builds,debugger-*}.log`,
 `cycle171-debug/results.json`, `cycle171-win-self.result.json`.
 
+### Completed Windows, WSH and bootstrap gates
+
+Full Wine Test262 passes **3292/3292**, no failures/timeouts/unrun,
+**357.439 s / 232432 KiB** actual guest process VmHWM, 357 samples, zero
+process/mapped swap. Harness **356773.235 ms**, summed tests **331227.659 ms**.
+The 36 prototype files plus the isFinite ECMA file pass **37/37**. Direct
+Windows numeric-global acceptance passes **29 assertions**. Shell/ctypes,
+raw MSVCRT packaging/no-clobber checks and both HTTP bind modes pass; HTTP
+acceptance is **106 checks per mode**. This is Wine acceptance, not a fresh
+physical-XP or Win11 run, nor a full Windows ECMA sweep.
+
+The guarded **cscript retry succeeds**, without changing system settings or
+guard policy. Actual Microsoft cscript source-process VmHWM is
+**1096384 KiB**, **618 samples**, **619.829 s**, zero observed process/mapped
+swap, minimum host available memory **1083604 KiB**. Packaging takes
+**48.840 s / 58608 KiB**, 48 samples, also zero swap. The earlier guard-stopped
+attempt remains recorded above; its incomplete observed peak is not substituted
+for this completed measurement.
+
+All five independent source-build outputs (Node, js_min, Linux-self,
+Windows-self, WSH) are **8,333,784 bytes** and share SHA-256
+`9ec57706371ac4fc58297475cdb58fcf0370055e7b1219aaa2f42f6aa9e9847f`.
+Node/WSH PE outputs are **8,376,320 bytes**, SHA-256
+`34c92aa18feadec56b50b3c72ae7e5e4de694644ba9f86a0eba00d4fda824440`.
+The WSH packaging input is renamed away before that executable runs hello.
+Receipts: `cycle171-cscript-retry-{build,pack}.result.json`,
+`cycle171-platform-validation.log`, `cycle171-win-*`.
+
+Clean original-tree mishmashvm bootstraps pass at the default maximum on
+Linux and Wine. All eight output hashes match the recorded reference goldens,
+and retained Linux/Windows output bytes compare equal. Linux command time /
+maximum observed actual guest-process RSS is **258.193 s / 192612 KiB**;
+Wine **263.351 s / 185204 KiB**, 15 selected guest processes on each platform,
+zero observed process/mapped swap. These figures monitor actual guest
+processes, not just their Node/Wine supervisors.
+
+The first Windows SDL attempt exits during configuration because the configured
+temporary directory is absent after reboot. No VM error is reported. Recreating
+that existing configured temp directory, without editing configuration or
+mishmashvm source, lets both Windows **test(2) and test(16) pass**. Both take
+input, continue rendering and close normally; test(16) acknowledges `i` and
+renders afterward. The original shell is restored with its original hash,
+mode and modification time. Linux **test(0) and test(16) also pass**; the
+latter acknowledges right/up/z/r/i, renders afterward and exits zero after
+normal window close (**29.243 s**, bounded, not a long soak). Both corrected
+Linux launchers pass the direct **29 numeric assertions** and reject an
+injected always-true isFinite implementation with process exit 3.
+Only the clean performance controls remain in progress. The failed setup receipt is
+preserved in `cycle171-mish-win-sdl/`; retry receipts use the distinct
+`cycle171-mish-win-sdl-retry/` prefix. Both full bootstrap receipts and eight
+object comparisons precede this setup issue and do not need a second run.
+
 The contract-170 receipts below remain valid for their exact source, but are
 **not a completed full-cycle result** and are not acceptance of the new kernel.
 The complete cycle must run on the corrected image before its results replace
