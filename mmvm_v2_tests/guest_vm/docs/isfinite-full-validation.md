@@ -5,9 +5,10 @@ Native contract **170**, standalone file format **2**, default guest maximum
 **512 MiB**. This cycle supplements the focused
 [implementation acceptance](global-isfinite.md).
 
-**In progress:** the Windows source-build/packaging gate below is complete;
-the full Linux snapshot/executable sweeps and subsequent application/platform
-checks are not yet complete. Do not interpret the scheduled gates as passes.
+**In progress:** the Windows source-build/packaging gate and snapshot-path
+language/application gates below are complete. The Octane/executable sweeps
+and subsequent application/platform checks are not yet complete. Do not
+interpret the scheduled gates as passes.
 The preceding completed broad checkpoint remains
 [contract 169](post-gc-allocation-budget.md).
 
@@ -68,11 +69,38 @@ including Node/js_min/loaded-snapshot/embedded-executable packager identity,
 entry symbols, heap options, source locations and no-clobber behavior.
 Receipt: `artifacts/cycle170-packager.log`.
 
+## Completed snapshot-path language and application gates
+
+These use the normal C loader and disposable `cycle170-suite.snap`, not an
+embedding JS host. Every listed successful process has an observed zero exit.
+
+- Core: **15 programs / 372 assertions**, **149.29 s / 343860 KiB** peak RSS.
+  Tokenizer, standalone language and object integrations also pass.
+- JSON: **12 pass / zero fail**. Automatic-GC workload: **24 rounds /
+  69 native-counter collections**.
+- All **11 application outcomes pass**: eight X11 demos at 320x240, including
+  demo8 garage/free-drive-auto transitions, plus net/node_web/node_hello HTTP
+  checks. HTTP coverage includes binary bytes, HEAD, escaped filenames,
+  listing/index selection, redirects and error responses. These are bounded
+  stability/input checks, not a claim that every demo sustains 20 FPS.
+- Full imported Test262: **3292 pass / zero fail, timeout or unrun**,
+  **325.37 s / 228768 KiB**. Harness 324781.322 ms; summed tests 301982.459 ms.
+- Full ECMA: **1147 pass / 182 fail (18 timeouts included) / four skips /
+  zero unrun**, **477.45 s / 249844 KiB**. **No lost baseline passes**.
+  Two formerly watchdog-limited Node-passing files finish within the same
+  unchanged limit this time: `ecma/FunctionObjects/15.3.1.1-3.js` and
+  `ecma_5/Object/15.2.3.6-dictionary-redefinition-6-of-8.js`. These are
+  timing-sensitive observations, not additional isFinite language semantics.
+
+Receipts: `artifacts/cycle170-suites/snapshot-{core,tokenizer,language,objects,
+gc,json,apps,test262,ecma}.log`, corresponding timing files, and the nested
+`snapshot-apps/results.json`. The matrix has not yet been updated from this
+first launcher; the full embedded-executable run is still pending.
+
 ## Remaining scheduled gates
 
-- Both Linux launchers: core/tokenizer/language/object/JSON/automatic-GC tests,
-  full imported Test262, full ECMA, all 15 stock Octane groups, X11 demos 1--8,
-  HTTP servers, and genuine self-build identity.
+- Complete stock Octane and genuine self-build identity on the snapshot path;
+  the complete corresponding embedded-executable suite/application pass.
 - Both launchers' additional program/structural-GC matrix; direct shell/ctypes,
   large native file I/O and network integration; loopback/default-bind HTTP.
 - Kernel debug/code-generation equivalence, deterministic debug artifacts and
