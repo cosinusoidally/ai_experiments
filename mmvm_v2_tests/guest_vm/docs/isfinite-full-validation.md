@@ -1,0 +1,88 @@
+# Contract 170 full validation cycle
+
+Started **20 December 2026**, source commit `afd3f4a` (guest-owned `isFinite`).
+Native contract **170**, standalone file format **2**, default guest maximum
+**512 MiB**. This cycle supplements the focused
+[implementation acceptance](global-isfinite.md).
+
+**In progress:** the Windows source-build/packaging gate below is complete;
+the full Linux snapshot/executable sweeps and subsequent application/platform
+checks are not yet complete. Do not interpret the scheduled gates as passes.
+The preceding completed broad checkpoint remains
+[contract 169](post-gc-allocation-budget.md).
+
+## Policy and comparison baseline
+
+- Heavy jobs run serially. No workload, demo, external corpus or mishmashvm
+  source is modified; no instruction limits, watchdogs or default skips change.
+- Each complete language/Octane suite runs once per Linux launcher: the normal
+  `js_runner.exe` loading a snapshot, then the embedded executable with that
+  snapshot deleted. Additional receipts distinguish repetitions and diagnostic
+  controls rather than silently replacing a result.
+- ECMA comparisons use all **1333 exact filename statuses** in the checked-in
+  `proto168_2026_12_19` matrix column, also verified unchanged by contract 169:
+  **1145 pass / 184 fail (20 timeouts included) / four configured skips**.
+  Known failures are not treated as new regressions or removed from totals.
+- Octane uses every stock group, including RegExp and Mandreel, fresh serial
+  processes and default limits. Contract 169's scores/timings/RSS are the
+  historical reference; these are not adjacent controlled speed comparisons.
+- The existing js_min binary is used with its Firefox library path, not
+  rebuilt. Only the existing C snapshot loader is compiled for its normal
+  launcher acceptance. Production executable packaging uses JavaScript, not
+  a compiler/linker. No network downloads or new dependencies are used.
+
+## Completed Windows source-build identity gate
+
+The supplied 32-bit Wine prefix reports **Microsoft Windows Script Host 5.7**.
+A genuine source build through `wsh_runner.js`, not a seed-copy operation,
+produces the same snapshot bytes as independent Node/js_min/Linux-self builds:
+
+- Size: **8,325,224 bytes**, ordinary non-sparse output.
+- SHA-256:
+  `eab317a1627c6ceb8d1ab917ec3f1a78eb0eafd725afb020ef6799f956238ce2`.
+- Actual Microsoft cscript process: **599.277 s / 1097196 KiB VmHWM**,
+  **597 samples**, zero observed process/mapped swap, no memory-guard failure.
+  Minimum observed host available memory: **800204 KiB**. These are not Wine
+  launcher RSS figures or a claim about all unrelated host processes.
+- WSH PE packaging: **45.671 s / 58708 KiB VmHWM**, 45 samples, also zero
+  observed process/mapped swap and no guard failure.
+- Node and cscript Windows executables compare byte-for-byte. PE SHA-256:
+  `079f73f20f5877c3e93564007ab0ed03f711110f0ca539ed3e92c7dd976af371`.
+- Structural PE acceptance: **17 checks passed**. The cscript packaging input
+  is renamed away before the Windows executable runs `hello.js` successfully.
+
+Relative to contract 169's historical cscript sample, source time is
+599.277 versus 633.715 s and peak RSS is 1097196 versus 1095916 KiB. Packaging
+is 45.671 versus 45.711 s / 58708 versus 58664 KiB. These observations do not
+indicate a material build/memory regression; one sample is not proof of a
+general speedup.
+
+Receipts: `artifacts/cycle170-cscript-{build,pack}.result.json`, their per-second
+memory logs, and `cycle170-cscript-supervisor.log`. The packaging input remains
+recoverable as `cycle170-cscript-retained.snap`.
+
+## Completed packaging preflight
+
+The existing packager/launcher supervisor passes **61 ELF/launch checks**,
+including Node/js_min/loaded-snapshot/embedded-executable packager identity,
+entry symbols, heap options, source locations and no-clobber behavior.
+Receipt: `artifacts/cycle170-packager.log`.
+
+## Remaining scheduled gates
+
+- Both Linux launchers: core/tokenizer/language/object/JSON/automatic-GC tests,
+  full imported Test262, full ECMA, all 15 stock Octane groups, X11 demos 1--8,
+  HTTP servers, and genuine self-build identity.
+- Both launchers' additional program/structural-GC matrix; direct shell/ctypes,
+  large native file I/O and network integration; loopback/default-bind HTTP.
+- Kernel debug/code-generation equivalence, deterministic debug artifacts and
+  actual kernel debugger acceptance.
+- Windows guest self-build identity, shell/CRT/network checks, imported
+  Test262 and focused compatibility checks.
+- Clean Linux and Windows mishmashvm bootstraps with all eight reference
+  hashes and cross-platform object equality; bounded SDL input/rendering/close
+  checks including Penguin's `i` key. Preserve and restore the existing shell.
+
+The resumable Linux suite receipts are under `artifacts/cycle170-suites/`.
+The supervisor removes its own disposable snapshot before the executable
+phase; the independent retained build reference is not mutated.
