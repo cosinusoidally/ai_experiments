@@ -52,9 +52,40 @@ to finish before starting another test. Clean serial controls give Richards
 **89.1 old / 91.1 corrected**, DeltaBlue **90.9 old / 91.4 corrected**. These
 do not reproduce a source-induced slowdown, but two controls are not proof
 that every workload is unaffected. Receipts: `cycle171-clean-{old,new}-*.log`.
-A separate clean serial RegExp run is in progress under `cycle171-clean-RegExp.*`;
-the queue remains held until it finishes. Child `/usr/bin/time` measurements,
+A separate clean serial RegExp run passes with score **3.07** under
+`cycle171-clean-RegExp.*`; the queue is then resumed. Child `/usr/bin/time` measurements,
 not a paused supervisor's inflated elapsed time, are used for performance.
+
+The corrected full snapshot sweep passes **all 15 stock Octane groups**,
+including PdfJS and Mandreel. This verifies the program-reservation correction
+in the full queue, not just the initial isolated PdfJS trial. Snapshot-path
+self-building also passes, **89.40 s / 235140 KiB**, producing the identical
+source image. The disposable suite snapshot is then deleted before the
+executable-only phase. Executable-path and platform gates remain pending.
+
+Snapshot Octane process measurements follow. RegExp uses the explicitly
+identified clean repetition, not the overlapped first trial. Total process
+wall time is **1260.11 s**, versus the historical contract-169 **1228.99 s**;
+these are not adjacent controlled measurements. In particular, Typescript's
+longer time and lower peak RSS are retained, not called a general improvement.
+
+| Group | Score | Wall seconds | Peak RSS KiB |
+| --- | ---: | ---: | ---: |
+| Richards | 91.7 | 3.41 | 23424 |
+| DeltaBlue | 91.5 | 4.39 | 58624 |
+| Crypto | 166 | 27.69 | 37760 |
+| RayTrace | 220 | 12.21 | 58752 |
+| EarleyBoyer | 411 | 29.88 | 58752 |
+| RegExp | 3.07 | 536.02 | 58752 |
+| Splay | 652 | 5.11 | 294272 |
+| NavierStokes | 247 | 11.12 | 27136 |
+| PdfJS | 944 | 21.08 | 105192 |
+| Mandreel | 321 | 136.46 | 376624 |
+| Gameboy | 837 | 16.76 | 64896 |
+| CodeLoad | 91.0 | 32.53 | 58496 |
+| Box2D | 366 | 15.68 | 58752 |
+| zlib | 529 | 289.53 | 59904 |
+| Typescript | 1206 | 118.24 | 265688 |
 
 The first snapshot sweep exposes a layout-sensitive program-adoption retry
 loop while loading PdfJS. The queue is stopped, the stalled trial and bounded
