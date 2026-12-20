@@ -157,6 +157,30 @@ watchdog difference above, and reports no lost baseline passes. The tool's
 result is not rewritten to true or presented as unqualified acceptance.
 Additional structural-GC, I/O, debugger and platform gates are still pending.
 
+### Completed supplementary Linux gates and Windows self-build
+
+All **14 additional program outcomes** pass across snapshot/executable paths,
+with the second matrix's own input deleted before executable checks. Structural
+GC passes **30 audits / 168003 edges / 254 property-index audits / 57 binding
+index audits / 86 embedding collections**. The separate unchanged workload
+passes **24 rounds / 69 automatic native-counter collections**.
+
+Both shell/ctypes runs pass. Large binary file I/O passes; native Linux
+networking passes **6854 checks**. HTTP acceptance passes **106 checks each**
+for loopback and default/all-interface binding. Kernel debug equivalence and
+deterministic source builds/package checks pass, followed by actual kernel
+debugger acceptance under both js_min and the guest executable, including
+interrupt/resume of the real GC workload. The Linux supervisor reaches its
+`LINUX_JOBS_FINISHED` marker; no pending Linux test is inferred from an earlier
+receipt.
+
+Windows guest source self-building passes **100.070 s / 231548 KiB** actual
+process VmHWM, 96 samples and zero observed process/mapped swap. Its snapshot
+matches the Node/js_min/Linux-self hash above. Full Wine Test262 and subsequent
+Windows/application/WSH checks are still running. Receipts:
+`cycle171-programs/`, `cycle171-{native-*,kernel-debug,debug-builds,debugger-*}.log`,
+`cycle171-debug/results.json`, `cycle171-win-self.result.json`.
+
 The contract-170 receipts below remain valid for their exact source, but are
 **not a completed full-cycle result** and are not acceptance of the new kernel.
 The complete cycle must run on the corrected image before its results replace
