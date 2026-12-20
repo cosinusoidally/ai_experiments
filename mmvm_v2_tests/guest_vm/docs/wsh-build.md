@@ -92,7 +92,16 @@ guest filesystem, platform layer and event loop replace build-host services.
 
 ## Resource requirements and measured scope
 
-Latest contract-168 build, 19 December 2026: **646.133 seconds / 1094284 KiB**
+Latest contract-169 build, 20 December 2026: **633.715 seconds / 1095916 KiB**
+actual Microsoft cscript VmHWM, 624 samples, zero selected-process/mapped swap,
+minimum host available memory 779004 KiB and no guard failure. Packaging:
+**45.711 seconds / 58664 KiB VmHWM** (sampled RSS peak 58488 KiB). Snapshot
+bytes match Node/js_min/self-hosting and PE bytes match Node; input-free
+Wine hello and all 36 focused prototype files pass. Full Windows ECMA/Test262
+and physical-Windows tests are not freshly repeated. See the
+[contract-169 report](post-gc-allocation-budget.md) for scope and timing caveats.
+
+Preceding contract-168 build, 19 December 2026: **646.133 seconds / 1094284 KiB**
 actual Microsoft cscript VmHWM, 641 samples, zero selected-process/mapped swap,
 minimum host available memory 853644 KiB. No host-wide swap-free claim is made.
 PE packaging is **48.902 seconds / 58508 KiB**, also zero observed process swap.
@@ -101,7 +110,7 @@ Both independently packaged PE files pass input-free Wine hello. Exact hashes,
 feature checks and remaining acceptance caveats are in the
 [contract-168 report](legacy-prototype-accessor.md).
 
-The source build is about 8% longer than the preceding observation; peak RSS
+That source build is about 8% longer than the preceding observation; peak RSS
 is about 0.17% higher. This is not a claimed WSH build speedup or proof of a
 code-induced slowdown from a single historical comparison. Native self-host
 build time improves in its measured pair. Heavy jobs remain strictly serial.

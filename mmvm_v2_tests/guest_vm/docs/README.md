@@ -15,8 +15,10 @@ Current source is native contract **169**, correcting the post-GC logical
 allocation budget exposed during prototype validation. The
 [budget report](post-gc-allocation-budget.md) records the rationale, Typescript
 and Mandreel memory reductions, build timing caveats and working-point checks.
-Full contract-169 acceptance is in progress; do not inherit the following
-complete corpus results without checking their dated scope.
+Full ECMA preserves all 1333 contract-168 filename statuses; Test262 passes
+3292/3292. Both core hosts, all 15 stock Octane groups, application/program
+matrices, four-host snapshot identity and Windows focused prototype tests pass.
+External mishmashvm revalidation remains in progress; check each dated scope.
 
 ### Completed prototype compatibility checkpoint
 

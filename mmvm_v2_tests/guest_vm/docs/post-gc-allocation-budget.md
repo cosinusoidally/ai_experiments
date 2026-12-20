@@ -1,5 +1,12 @@
 # Post-collection allocation budget
 
+Current checkpoint, **20 December 2026**: contract **169** passes the full
+ECMA filename comparison, imported Test262, both core hosts, all 15 stock
+Octane groups, application/program matrices and four-host snapshot identity.
+Windows focused prototype acceptance passes too. External mishmashvm
+bootstrap/SDL revalidation is in progress; the dated observations below are
+not silently inherited platform acceptance.
+
 ## Why this follows prototype compatibility
 
 The contract-168 prototype accessor passes its 36 target files, full imported
@@ -67,9 +74,9 @@ continues through named accessors; the new policy helper is pure arithmetic.
   corpus remains **36/36**. Direct GC workload passes **24 rounds / 69
   automatic native collections** with surviving-data verification.
 
-These are working-point checks, not a full contract-169 acceptance. Full
-ECMA/Test262, remaining Octane groups, js_min, cross-host builds and application
-checks must be refreshed before presenting contract-168 receipts as current.
+These were working-point checks, not full acceptance at that stage. The
+following sections record the subsequently completed fresh contract-169 gates
+rather than presenting contract-168 receipts as current.
 Receipts: `artifacts/proto169-*`. No generated files or external corpus
 changes are committed.
 
@@ -107,15 +114,15 @@ roughly unchanged wall time and 5908 KiB less observed peak. Both stdout and
 stderr are included in the filename comparison. Node and actual i386 js_min
 core each pass **15 programs / 347 assertions**, including both native operand
 modes. Receipts: `artifacts/proto169-ecma.{log,time}` and
-`proto169-core-{node,jsmin}.log`. Test262 and remaining final gates follow.
+`proto169-core-{node,jsmin}.log`. Subsequent gates follow.
 
 Full imported Test262 passes **3292/3292**, zero failures/timeouts/unrun,
 unchanged policies. **358.64 s / 230020 KiB**, harness 358003.368 ms, summed
 tests 332505.788 ms. Contract 168 was 344.32 s / 230756 KiB; contract 167 was
 355.00 s / 214416 KiB. This is not a claimed Test262 speedup: preserve the
 measured increase and the cross-run memory observations. Receipt:
-`artifacts/proto169-test262.{log,time}`. Integration and remaining benchmark/
-Windows gates are still running.
+`artifacts/proto169-test262.{log,time}`. Subsequent integration, benchmark and
+Windows results follow.
 
 ## Applications, GC and complete stock Octane, 19--20 December
 
@@ -178,3 +185,35 @@ Receipts: `proto169-{old-native-standard-library,native-standard-library}.log`
 and `proto169-native-prototype-{previous,new}.log`. Bringing callback-only
 standard root-shell builtins fully into the native runtime remains separate
 work; no claim of complete ES5.1 compliance follows from the imported subset.
+
+## Final four-host build and Windows acceptance, 20 December
+
+Microsoft cscript reproduces the same **07ca226e** snapshot from source:
+**633.715 s / 1095916 KiB** actual process high-water RSS, 624 samples, zero
+selected-process/mapped swap, no memory-guard failure, minimum host available
+779004 KiB. This is not the Wine launcher's RSS or a claim of host-wide zero
+swap. The preceding source build was 646.133 s / 1094284 KiB; the earlier
+contract-167 build was 598.097 s / 1092432 KiB. Preserve these timing differences
+rather than claiming every build host became faster.
+
+Node/js_min/genuine self-hosted/cscript snapshots are byte-identical, as is
+the retained-old-interpreter build of the same sources. File size **8323872
+bytes**, x86 code **827704 bytes**. Compared with contract 168, source/code
+volume decreases slightly; the policy change adds no heap-layout fields.
+
+Node and cscript Win32 executables are also byte-identical, SHA-256:
+
+`ce4bd29a401ff0b43b5aae4de10dcc5bcadc5306a7092b3192370e39624d2929`
+
+Cscript packaging: **45.711 s / 58664 KiB VmHWM**, sampled peak RSS 58488
+KiB, zero measured swap and no guard failure. The actual packaging input
+paths are renamed away before executable tests. Wine hello passes, and all
+**36 prototype files pass**, no failures/timeouts/skips, **22076.868 ms**,
+using the cscript-produced executable. This is not a repeated full Windows
+ECMA/Test262 suite or a fresh physical XP/Win11 test.
+
+Receipts: `artifacts/proto169-cscript-{build,pack}.result.json`,
+`proto169-win-hello.log`, `proto169-win-focused.{log,err}` and the retained
+source images. No C, demo, external test source or harness policy changes;
+no generated images, debug files or receipts are committed. Mishmashvm
+revalidation is a separate final integration gate, recorded when complete.

@@ -13,8 +13,10 @@ as failures. Overlap stays **1112 common / 106 Node-only / 33 guest-only**.
 
 Both core hosts pass 347 assertions. The general allocation-budget correction
 reduces stock Typescript peak RSS to 290012 KiB and Mandreel to 376596 KiB;
-Node/js_min/self-hosted snapshots match byte for byte. Other final acceptance
-gates are still running. See [policy and exact scope](guest_vm/docs/post-gc-allocation-budget.md).
+Node/js_min/self-hosted/cscript snapshots match byte for byte; Node/cscript PE
+outputs match. Full Test262, all 15 stock Octane groups, application/program
+matrices and Wine's 36 focused prototype files pass. Mishmashvm revalidation
+is in progress. See [policy and exact scope](guest_vm/docs/post-gc-allocation-budget.md).
 
 ### Legacy prototype accessor, 2026-12-19, approximately 20:10 UTC
 

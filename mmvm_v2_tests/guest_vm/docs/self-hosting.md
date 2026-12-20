@@ -8,12 +8,13 @@ A self-hosted build uses that environment to run the VM's own build sources
 and construct another image. For unchanged sources and options, the result
 must match an independently built image byte for byte.
 
-The latest completed four-host identity checkpoint uses native contract 168, standalone
+The latest completed four-host identity checkpoint uses native contract 169, standalone
 format 2, with identical Node/js_min/self-hosted/Microsoft cscript snapshots
-and identical Node/cscript PE packaging. The [validation report](legacy-prototype-accessor.md) identifies the
+and identical Node/cscript PE packaging. The [validation report](post-gc-allocation-budget.md) identifies the
 exact images, hosts and tests; this reference describes their implementation.
-Contract 169's [budget follow-up](post-gc-allocation-budget.md) already passes
-Node/self/retained-seed identity; js_min/cscript acceptance is being refreshed.
+The retained-old-interpreter build of those same current sources also matches;
+the report preserves distinct measurements rather than treating the seed's
+ability to rebuild as proof of a speedup.
 
 This page follows construction, launch and rebuilding, then explains the
 serialized representation. For packaging an existing snapshot as ELF or PE,

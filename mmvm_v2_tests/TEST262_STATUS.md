@@ -9,9 +9,10 @@
 - Contract 168 was 344.32 s / 230756 KiB; contract 167 was 355.00 s /
   214416 KiB. Keep the measured timing increase rather than claiming a suite
   speedup from the separate Typescript memory improvement.
-- Full ECMA preserves all 1333 contract-168 statuses. Both core hosts and
-  source-build identity pass; remaining integration/stock benchmark/Windows
-  gates are running. See [budget report](guest_vm/docs/post-gc-allocation-budget.md).
+- Full ECMA preserves all 1333 contract-168 statuses. Both core hosts, all 15
+  stock Octane groups, application/program matrices, four-host source identity
+  and Wine's 36 focused prototype files pass. Mishmashvm revalidation is in
+  progress. See [budget report](guest_vm/docs/post-gc-allocation-budget.md).
 
 2026-12-19, legacy prototype accessor, native contract 168:
 

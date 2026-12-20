@@ -5,13 +5,19 @@ older acceptance history. Current source checkpoint: 19 December 2026, native
 contract 169, standalone file format 2. Historical platform/debugger results
 are not new acceptance. The full report below distinguishes exact coverage.
 
-## Post-GC allocation budget, 2026-12-19, working checkpoint
+## Post-GC allocation budget, 2026-12-19--20
 
 Contract 169 corrects the allocation-budget growth exposed by the prototype
-batch's Typescript memory control. Node core, 36 focused prototype files,
-automatic GC, stock Typescript/Mandreel and bit-identical self-hosting pass.
-Typescript peak falls to 290012 KiB; Mandreel to 376596 KiB. Full acceptance
-is in progress, not inherited from the contract-168 corpus/sweep below. See
+batch's Typescript memory control. Full ECMA preserves all 1333 contract-168
+statuses: 1145 pass / 184 fail (20 timeouts) / four skips / zero unrun,
+505.08 s / 244276 KiB. Full imported Test262 passes 3292/3292,
+358.64 s / 230020 KiB. Both core hosts pass 347 assertions; all 22 application
+and 14 program outcomes pass. All 15 stock Octane groups pass, total wall
+1228.99 s, with Typescript peak 290012 KiB, Mandreel 376596 KiB, Splay
+294656 KiB and Gameboy 57216 KiB. Timings and remaining losses are not hidden.
+Node/js_min/self/cscript snapshots and Node/cscript PE outputs are identical;
+all 36 prototype files also pass under Wine. Mishmashvm revalidation is in
+progress; these are fresh gates, not inherited from contract 168. See
 [policy, precise comparisons and remaining gates](post-gc-allocation-budget.md).
 
 ## Legacy prototype accessor, 2026-12-19
