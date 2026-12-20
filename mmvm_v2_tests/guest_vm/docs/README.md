@@ -11,9 +11,13 @@ has failures. See [validation](validation.md) for measured coverage.
 
 ## Current checkpoint
 
-Current source is native contract **170**, adding a guest-owned global
-[`isFinite`](global-isfinite.md). The linked report distinguishes direct-root
-acceptance from nested harness coverage.
+Current source is native contract **171**: guest-owned global
+[`isFinite`](global-isfinite.md), followed by a
+[program-adoption transaction correction](program-adoption-transactions.md)
+found during its full regression cycle. Both core hosts and the corrected
+stock PdfJS trial pass; the restarted
+[full cycle](isfinite-full-validation.md) is in progress. Its earlier
+contract-170 partial results are not silently promoted to this kernel.
 
 The preceding full validation checkpoint is native contract **169**, correcting the post-GC logical
 allocation budget exposed during prototype validation. The

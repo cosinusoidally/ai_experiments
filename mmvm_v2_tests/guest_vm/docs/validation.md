@@ -2,8 +2,11 @@
 
 This page identifies the latest completed checkpoint first, then retains
 older acceptance history. Current source: 20 December 2026, native
-contract 170, standalone file format 2. The [isFinite report](global-isfinite.md)
-records its focused acceptance; the preceding full cross-platform checkpoint
+contract 171, standalone file format 2. The [full-cycle report](isfinite-full-validation.md)
+distinguishes completed contract-170 gates from the restarted run after the
+[program-adoption correction](program-adoption-transactions.md).
+The [isFinite report](global-isfinite.md) records focused acceptance;
+the preceding completed full cross-platform checkpoint
 is contract 169 below. Historical platform/debugger results
 are not new acceptance. The full report below distinguishes exact coverage.
 

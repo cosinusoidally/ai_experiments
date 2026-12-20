@@ -1,6 +1,11 @@
-# Contract 170 full validation cycle
+# isFinite full validation: contracts 170 and 171
 
 ## Superseding source correction: contract 171, 20 December
+
+Source correction checked in as **`e25ea55`**. Both Node and js_min core suites
+pass **15 programs / 372 assertions** on the corrected code. A fresh four-host
+source-build and complete two-launcher regression cycle is now running with
+receipts under `artifacts/cycle171-*`; no full contract-171 result is yet claimed.
 
 The first snapshot sweep exposes a layout-sensitive program-adoption retry
 loop while loading PdfJS. The queue is stopped, the stalled trial and bounded
