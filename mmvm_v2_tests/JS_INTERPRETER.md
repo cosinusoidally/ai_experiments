@@ -175,15 +175,16 @@ Temporary receipts use `artifacts/js-interpreter-*`, including separate Node,
 jitless, guest, hosted, repeat and negative-control logs. They are ignored,
 not guaranteed to survive cleanup, and are not dependencies of either runner.
 
-## Node-only interpreted Acorn comparison
+## Node and guest-shell interpreted Acorn comparison
 
-This optional follow-up is deliberately **Node-only**. It does not add an
-Acorn case to the shared guest harness or run the nested parser under the
-guest VM; that next stage awaits a separate decision.
+This optional follow-up runs directly under Node or the guest executable.
+The historical filename is retained. It is separate from the four baseline
+cases in the shared harness. Run from `mmvm_v2_tests`:
 
 ```sh
 node js_interpreter_acorn_node.js
 node js_interpreter_acorn_node.js path/to/program.js
+artifacts/js-interpreter-guest.exe js_interpreter_acorn_node.js
 ```
 
 The default target is [js_interpreter_samples/syntax.js](js_interpreter_samples/syntax.js):
@@ -196,18 +197,29 @@ comparison. The fixture is parsed, not executed as an application.
 Both paths use the same local unmodified Acorn source and options
 `{ecmaVersion: 5, locations: true, ranges: true}`:
 
-1. Acorn executes directly on Node and parses the target.
+1. Acorn executes directly on the selected outer VM and parses the target.
 2. JS-Interpreter parses and **interprets the complete original Acorn source**,
    then its public `appendCode` API adds a call to that interpreted parser.
    The target text is a string argument; it is not parsed by the outer parser
    as part of the appended invocation.
-3. The AST is retrieved through JS-Interpreter's public value-conversion API
-   and compared recursively with the direct AST, including every data field,
-   array, source location and range. RegExp literal values additionally compare
-   source, ES5 flags and lastIndex; JSON alone would serialize these objects
-   as `{}` and miss differences. Node-constructor/prototype identity is not AST
-   data. The raw JSON strings must also match; no location stripping, key
-   filtering or normalization is used.
+3. The interpreted parser serializes its AST inside JS-Interpreter. Its JSON
+   string must match the directly produced JSON exactly: no location stripping,
+   key filtering or normalization. This checks serialized syntax, not live
+   object identity or runtime state. RegExp `value` serializes as `{}` in
+   standard JSON; Acorn's `raw` and `regex` fields retain the literal spelling,
+   pattern and flags. The earlier live-RegExp comparison was removed at the
+   user's request; its guest discrepancy remains uninvestigated, not fixed.
+
+Both hosts print `DIRECT AST:` and `INTERPRETED AST:` before validation, so
+redirected logs retain both dumps even on mismatch. Node additionally writes
+the pretty JSON files named below. The guest uses shell `read/load/print`
+instead of Node's `fs/vm` APIs. No guest runtime changes are needed.
+
+The 21 December 2026 JSON-only verification passes on both Node and
+`artifacts/js-interpreter-guest.exe`, each with 247263 interpreted parsing
+steps and zero outer-parser calls during execution. Representative
+parse/serialization times are 478.590 ms on Node and 2794.169 ms on the guest.
+All four direct/interpreted, Node/guest JSON dumps match byte-for-byte.
 
 Outer Acorn necessarily parses JS-Interpreter's initial/appended programs.
 During each **interpreted execution** phase, however, the comparison replaces

@@ -1,10 +1,23 @@
-/* Optional Node-only Acorn self-interpretation comparison. No guest VM,
- * minimized bundle, compiler or external source modification.
+/* Optional Node/guest-shell Acorn self-interpretation JSON comparison.
+ * No minimized bundle, compiler or external source modification.
  * Run from mmvm_v2_tests: node js_interpreter_acorn_node.js [PROGRAM.js]
  * Without PROGRAM.js use js_interpreter_samples/syntax.js. Outputs go to artifacts/. */
-(function () {
-    var fs = require("fs"), path = require("path"), vm = require("vm");
-    var base = __dirname, args = process.argv.slice(2);
+(function (root, shellArguments) {
+    var shell = typeof print === "function" && typeof load === "function";
+    var fs, path, vm, base, args;
+    if (shell) {
+        base = ".";
+        args = shellArguments;
+        path = {
+            resolve: function (a, b) { return b === undefined ? a : a + "/" + b; },
+            join: function (a, b) { return a + "/" + b; },
+            dirname: function (name) { return name.substring(0, name.lastIndexOf("/")); }
+        };
+        fs = {readFileSync: function (name) { return read(name); }};
+    } else {
+        fs = require("fs"); path = require("path"); vm = require("vm");
+        base = __dirname; args = process.argv.slice(2);
+    }
     var PROGRESS_INTERVAL_STEPS = 50000;
     var EXECUTION_LIMIT_MS = 120000;
     if (args.length > 1) throw new Error("expected at most one input program filename");
@@ -14,38 +27,17 @@
     var program = fs.readFileSync(input, "utf8");
     var options = {ecmaVersion: 5, locations: true, ranges: true};
     var prefix = path.join(base, "artifacts/js-interpreter-acorn");
-    var context = vm.createContext({});
+    var context = shell ? root : vm.createContext({});
     var acornSource = fs.readFileSync(path.join(directory, "acorn.js"), "utf8");
     var interpreterSource = fs.readFileSync(path.join(directory, "interpreter.js"), "utf8");
     function clock() {
+        if (shell) return +new Date();
         var time = process.hrtime();
         return time[0] * 1000 + time[1] / 1000000;
     }
-    function log(message) { fs.writeSync(1, String(message) + "\n"); }
-    function equalTree(expected, actual, location) {
-        if (expected === actual) return;
-        if (!expected || !actual || typeof expected !== "object" ||
-                typeof actual !== "object" || Array.isArray(expected) !== Array.isArray(actual)) {
-            throw new Error("AST mismatch at " + location);
-        }
-        var expectedRegExp = Object.prototype.toString.call(expected) === "[object RegExp]";
-        var actualRegExp = Object.prototype.toString.call(actual) === "[object RegExp]";
-        if (expectedRegExp || actualRegExp) {
-            if (!expectedRegExp || !actualRegExp || expected.source !== actual.source ||
-                    expected.global !== actual.global || expected.ignoreCase !== actual.ignoreCase ||
-                    expected.multiline !== actual.multiline || expected.lastIndex !== actual.lastIndex) {
-                throw new Error("AST RegExp value differs at " + location);
-            }
-        }
-        if (Array.isArray(expected) && expected.length !== actual.length) {
-            throw new Error("AST array length mismatch at " + location);
-        }
-        var a = Object.keys(expected).sort(), b = Object.keys(actual).sort();
-        if (a.length !== b.length) throw new Error("AST fields differ at " + location);
-        for (var i = 0; i < a.length; i++) {
-            if (a[i] !== b[i]) throw new Error("AST fields differ at " + location);
-            equalTree(expected[a[i]], actual[a[i]], location + "." + a[i]);
-        }
+    function log(message) {
+        if (shell) print(String(message));
+        else fs.writeSync(1, String(message) + "\n");
     }
     function astInventory(value, inventory) {
         if (!value || typeof value !== "object") return;
@@ -56,9 +48,14 @@
         var keys = Object.keys(value);
         for (var i = 0; i < keys.length; i++) astInventory(value[keys[i]], inventory);
     }
-    log("Loading unmodified acorn.js then interpreter.js into Node");
-    new vm.Script(acornSource, {filename: "acorn.js"}).runInContext(context);
-    new vm.Script(interpreterSource, {filename: "interpreter.js"}).runInContext(context);
+    log("Loading unmodified acorn.js then interpreter.js into " + (shell ? "guest shell" : "Node"));
+    if (shell) {
+        load(path.join(directory, "acorn.js"));
+        load(path.join(directory, "interpreter.js"));
+    } else {
+        new vm.Script(acornSource, {filename: "acorn.js"}).runInContext(context);
+        new vm.Script(interpreterSource, {filename: "interpreter.js"}).runInContext(context);
+    }
     context.Interpreter.prototype.REGEXP_MODE = 1;
     var started = clock();
     var direct = context.acorn.parse(program, options);
@@ -112,25 +109,25 @@
     } finally { context.acorn.parse = realParse; }
     var interpretedJSON = interpreter.value;
     if (typeof interpretedJSON !== "string") throw new Error("interpreted parser did not return AST JSON");
-    var nativeAST = interpreter.pseudoToNative(
-        interpreter.getProperty(interpreter.globalObject, "__acornComparisonAST"));
-    equalTree(direct, nativeAST, "AST");
+    /* Emit before validation so failed comparisons remain inspectable. */
+    log("DIRECT AST: " + directJSON);
+    log("INTERPRETED AST: " + interpretedJSON);
     var interpreted = JSON.parse(interpretedJSON);
-    if (directJSON !== interpretedJSON) throw new Error("AST structure matches but serialized field order differs");
+    if (directJSON !== interpretedJSON) throw new Error("serialized AST JSON differs");
     var inventory = {nodes: 0, types: {}};
     astInventory(interpreted, inventory);
     var types = Object.keys(inventory.types).sort();
-    if (!fs.existsSync(path.dirname(prefix))) fs.mkdirSync(path.dirname(prefix));
-    fs.writeFileSync(prefix + "-direct.ast.json", JSON.stringify(JSON.parse(directJSON), null, 2) + "\n");
-    fs.writeFileSync(prefix + "-interpreted.ast.json", JSON.stringify(interpreted, null, 2) + "\n");
-    log("DIRECT AST: " + directJSON);
-    log("INTERPRETED AST: " + interpretedJSON);
-    log("PASS: complete AST values (including RegExp) and serialized JSON are identical");
+    if (!shell) {
+        if (!fs.existsSync(path.dirname(prefix))) fs.mkdirSync(path.dirname(prefix));
+        fs.writeFileSync(prefix + "-direct.ast.json", JSON.stringify(JSON.parse(directJSON), null, 2) + "\n");
+        fs.writeFileSync(prefix + "-interpreted.ast.json", JSON.stringify(interpreted, null, 2) + "\n");
+    }
+    log("PASS: serialized AST JSON is identical (including raw literals, locations and ranges)");
     log("Input: " + program.length + " code units; AST: " + inventory.nodes +
         " nodes; " + types.length + " distinct node types: " + types.join(", "));
     log("JS-Interpreter: setup " + setupTime.toFixed(3) + " ms; library initialization " +
         libraryRun.milliseconds.toFixed(3) + " ms (" + libraryRun.steps + " steps); invocation setup " +
         appendTime.toFixed(3) + " ms; parse/serialize " + parseRun.milliseconds.toFixed(3) +
         " ms (" + parseRun.steps + " steps); outer Acorn.parse calls during execution " + nativeParseCalls);
-    log("AST files: artifacts/js-interpreter-acorn-{direct,interpreted}.ast.json");
-}());
+    if (!shell) log("AST files: artifacts/js-interpreter-acorn-{direct,interpreted}.ast.json");
+}(this, typeof arguments === "undefined" ? [] : arguments));
