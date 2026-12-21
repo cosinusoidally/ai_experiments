@@ -1,33 +1,75 @@
-/* Optional Node-only demonstration of the external JS-Interpreter serializer.
+/* Optional Node/guest-shell demonstration of the external serializer.
  * No external source changes; no minimized bundle or compiler required.
  * Default: writes a hello image, then reloads/runs it in a fresh realm.
  * self-build: generate an image of the implementation without executing it.
  * self-verify: separately restore/re-serialize that image without execution.
  */
-(function () {
-    var fs = require("fs"), path = require("path"), vm = require("vm");
-    var base = __dirname, directory = path.resolve(base, "../../js_tests/JS-Interpreter");
+(function (root, shellArguments) {
+    var shell = typeof print === "function" && typeof load === "function";
+    var fs, path, vm, base, args;
+    var outputConsole = shell ? {log: function (text) { print(text); }} : console;
+    function utf8(text) { return unescape(encodeURIComponent(text)); }
+    function byteLength(text) { return shell ? utf8(text).length : Buffer.byteLength(text); }
+    if (shell) {
+        base = "."; args = shellArguments;
+        path = {
+            join: function (a, b) { return a + "/" + b; },
+            resolve: function (a, b) { return a + "/" + b; }
+        };
+        /* Text-only adapter: FFI strings carry bytes, so explicitly encode UTF-8.
+         * Guest outputs use a separate prefix and never replace Node references. */
+        var resolver = get_dlsym();
+        var fopen = ffi_call(resolver, 0, "fopen");
+        var fwrite = ffi_call(resolver, 0, "fwrite");
+        var fclose = ffi_call(resolver, 0, "fclose");
+        if (!fopen || !fwrite || !fclose) throw new Error("missing libc file I/O");
+        function writeText(filename, text) {
+            var bytes = utf8(text), file = ffi_call(fopen, filename, "wb");
+            if (!file) throw new Error("cannot open output " + filename);
+            var written;
+            try { written = ffi_call(fwrite, bytes, 1, bytes.length, file); }
+            finally {
+                if (ffi_call(fclose, file) !== 0) throw new Error("cannot close output " + filename);
+            }
+            if (written !== bytes.length) throw new Error("short write to " + filename);
+        }
+        fs = {readFileSync: function (filename) { return read(filename); },
+            writeFileSync: writeText, existsSync: function () { return true; }};
+    } else {
+        fs = require("fs"); path = require("path"); vm = require("vm");
+        base = __dirname; args = process.argv.slice(2);
+    }
+    var directory = path.resolve(base, "../../js_tests/JS-Interpreter");
     var outputDirectory = path.join(base, "artifacts");
     var program = 'var greeting = "Hello, world!";\nprint(greeting);\n';
-    var mode = process.argv[2] || "hello";
-    if (process.argv.length > 3 ||
+    var mode = args[0] || "hello";
+    if (args.length > 1 ||
             (mode !== "hello" && mode !== "self-build" && mode !== "self-verify")) {
         throw new Error("usage: node js_interpreter_serialize_node.js [hello|self-build|self-verify]");
     }
+    if (shell && mode === "hello") throw new Error("guest shell supports self-build/self-verify only");
     if (!fs.existsSync(outputDirectory)) fs.mkdirSync(outputDirectory);
     function realm() {
-        var context = vm.createContext({});
+        var context = shell ? root : vm.createContext({});
         var files = [path.join(base, "js_interpreter_polyfills.js"),
             path.join(directory, "acorn.js"), path.join(directory, "interpreter.js"),
             path.join(directory, "demos/serialize.js")];
         for (var i = 0; i < files.length; i++) {
-            new vm.Script(fs.readFileSync(files[i], "utf8"),
-                {filename: path.basename(files[i])}).runInContext(context);
+            if (shell) load(files[i]);
+            else new vm.Script(fs.readFileSync(files[i], "utf8"),
+                    {filename: path.basename(files[i])}).runInContext(context);
         }
         context.Interpreter.prototype.REGEXP_MODE = 1;
         /* Native wrappers must belong to this realm: the serializer identifies
          * functions through their actual Function.prototype identity. */
-        new vm.Script('var demoOutput = [];\n' +
+        if (shell) {
+            context.demoOutput = [];
+            context.demoInitialize = function (instance, globalObject) {
+                instance.setProperty(globalObject, "print", instance.createNativeFunction(function (text) {
+                    context.demoOutput.push(String(text));
+                }));
+            };
+        } else new vm.Script('var demoOutput = [];\n' +
             'function demoInitialize(instance, globalObject) {\n' +
             '  instance.setProperty(globalObject, "print",\n' +
             '    instance.createNativeFunction(function (text) {\n' +
@@ -37,6 +79,7 @@
         return context;
     }
     function clock() {
+        if (shell) return +new Date();
         var time = process.hrtime();
         return time[0] * 1000 + time[1] / 1000000;
     }
@@ -44,7 +87,7 @@
         var started = clock(), phaseStarted = started, timings = {};
         var selfRealm = realm();
         timings.loadHostMilliseconds = clock() - phaseStarted;
-        var selfPrefix = path.join(outputDirectory, "js-interpreter-self");
+        var selfPrefix = path.join(outputDirectory, shell ? "js-interpreter-self-guest" : "js-interpreter-self");
         if (mode === "self-build") {
             var selfSource = fs.readFileSync(path.join(base, "js_interpreter_polyfills.js"), "utf8") +
                 "\n" + fs.readFileSync(path.join(directory, "acorn.js"), "utf8") +
@@ -74,16 +117,19 @@
                 var recordType = selfImage[entry].type;
                 typeCounts[recordType] = (typeCounts[recordType] || 0) + 1;
             }
-            var selfReport = {sourceBytes: Buffer.byteLength(selfSource),
+            var selfReport = {sourceBytes: byteLength(selfSource),
                 sourceCodeUnits: selfSource.length, records: selfImage.length,
-                compactImageBytes: Buffer.byteLength(selfCompact),
-                prettyImageBytes: Buffer.byteLength(selfPretty), recordTypes: typeCounts,
+                compactImageBytes: byteLength(selfCompact),
+                prettyImageBytes: byteLength(selfPretty), recordTypes: typeCounts,
                 timings: timings, totalHarnessMilliseconds: clock() - started,
-                cpuMicroseconds: process.cpuUsage(), peakRssKiB: process.resourceUsage().maxRSS,
                 interpretedProgramExecuted: false};
+            if (!shell) {
+                selfReport.cpuMicroseconds = process.cpuUsage();
+                selfReport.peakRssKiB = process.resourceUsage().maxRSS;
+            }
             fs.writeFileSync(selfPrefix + ".image-report.json", JSON.stringify(selfReport, null, 2) + "\n");
-            console.log(JSON.stringify(selfReport, null, 2));
-            console.log("PASS: pre-execution self image generated without running the interpreted implementation");
+            outputConsole.log(JSON.stringify(selfReport, null, 2));
+            outputConsole.log("PASS: pre-execution self image generated without running the interpreted implementation");
         } else {
             var savedText = fs.readFileSync(selfPrefix + ".image.json", "utf8");
             var fresh = new selfRealm.Interpreter("", selfRealm.demoInitialize);
@@ -99,8 +145,8 @@
             if (JSON.stringify(selfRealm.serialize(fresh)) !== savedText) {
                 throw new Error("restored graph reserialization differs");
             }
-            console.log("PASS: fresh-realm restore and byte-identical graph reserialization; no target execution or parsing");
-            console.log("verification milliseconds: " + (clock() - started).toFixed(3));
+            outputConsole.log("PASS: fresh-realm restore and byte-identical graph reserialization; no target execution or parsing");
+            outputConsole.log("verification milliseconds: " + (clock() - started).toFixed(3));
         }
         return;
     }
@@ -145,4 +191,4 @@
     console.log(JSON.stringify(report, null, 2));
     console.log("PASS: restored pre-execution image printed Hello, world! without reparsing the target");
     console.log("Image: artifacts/js-interpreter-hello.image.json");
-}());
+}(this, typeof arguments === "undefined" ? [] : arguments));

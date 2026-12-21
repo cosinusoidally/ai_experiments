@@ -208,7 +208,7 @@ runtime: primitive operations ultimately still use the outer engine.
 
 #### Pre-execution image of JS-Interpreter itself
 
-The same Node-only harness supports this larger image without nested execution:
+The same harness supports this larger image without nested execution:
 
 ```sh
 /usr/bin/time -v node js_interpreter_serialize_node.js self-build
@@ -256,6 +256,25 @@ It never runs the saved implementation. Verification passed in **1.40 s wall**,
 That larger verification peak is separate from generation. Measurement logs
 are `artifacts/js-interpreter-self-{build,verify}.{log,time}`. These are single
 observations and all generated files remain ignored artifacts.
+
+Guest-shell comparison attempt (21 December 2026): the harness now has a
+shell adapter using `read/load/print` and libc `fopen/fwrite/fclose` for explicit
+UTF-8 output. Self-image files use `artifacts/js-interpreter-self-guest.*`,
+leaving Node reference images untouched. The artifact directory must exist.
+Invocation is `artifacts/js-interpreter-guest.exe js_interpreter_serialize_node.js
+self-build` (or `self-verify`, after a successful build).
+
+The first guest build is **blocked**: the unchanged external serializer calls
+`encodeURI(loc.source)` in `demos/serialize.js:453`. The standalone guest has
+no native implementation for that global: `installURIFunction` in
+`guest_vm/runtime.js` assigns `NativeIntrinsics.NONE` to `encodeURI`, unlike
+`encodeURIComponent`, `decodeURI`, and `decodeURIComponent`. The native CALL
+therefore exits with opcode 23 / detail 20 (`CALL_REJECT_INTRINSIC_ID`). This
+is not an exhausted maximum heap. It failed after 12.12 s wall, 11.93 s user
+CPU and 0.11 s system CPU, with 75392 KiB peak RSS. No image was produced;
+there is **no successful guest performance result or image-equality claim**.
+The VM and external serializer were left unchanged pending user direction.
+Diagnostic output is `artifacts/js-interpreter-self-guest-build.{log,time}`.
 
 #### Hello-world image
 
