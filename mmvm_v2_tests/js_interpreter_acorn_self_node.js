@@ -1,31 +1,45 @@
-/* Optional, relatively slow Node-only self-parsing benchmark.
+/* Optional, relatively slow Node/guest-shell self-parsing benchmark.
  * Run separately with direct or interpreted; no external files are modified.
  * Both modes parse the complete unmodified Acorn source with the same options.
  */
-(function () {
-    var fs = require("fs"), vm = require("vm"), path = require("path");
-    var mode = process.argv[2];
-    if (process.argv.length !== 3 || (mode !== "direct" && mode !== "interpreted")) {
-        throw new Error("usage: node js_interpreter_acorn_self_node.js direct|interpreted");
+(function (root, shellArguments) {
+    var shell = typeof print === "function" && typeof load === "function";
+    var fs, vm, path, directory, source;
+    var args = shell ? shellArguments : process.argv.slice(2);
+    var mode = args[0];
+    if (args.length !== 1 || (mode !== "direct" && mode !== "interpreted")) {
+        throw new Error("usage: js_interpreter_acorn_self_node.js direct|interpreted");
     }
-    var directory = path.resolve(__dirname, "../../js_tests/JS-Interpreter");
-    var source = fs.readFileSync(path.join(directory, "acorn.js"), "utf8");
-    var context = vm.createContext({});
+    if (shell) {
+        directory = "../../js_tests/JS-Interpreter";
+        source = read(directory + "/acorn.js");
+    } else {
+        fs = require("fs"); vm = require("vm"); path = require("path");
+        directory = path.resolve(__dirname, "../../js_tests/JS-Interpreter");
+        source = fs.readFileSync(path.join(directory, "acorn.js"), "utf8");
+    }
+    var context = shell ? root : vm.createContext({});
     var options = {ecmaVersion: 5, locations: true, ranges: true};
     function clock() {
+        if (shell) return +new Date();
         var t = process.hrtime();
         return t[0] * 1000 + t[1] / 1000000;
     }
-    function log(s) { fs.writeSync(1, s + "\n"); }
+    function log(s) {
+        if (shell) print(s);
+        else fs.writeSync(1, s + "\n");
+    }
     var start = clock(), json, parseStart;
-    new vm.Script(source, {filename: "acorn.js"}).runInContext(context);
+    if (shell) load(directory + "/acorn.js");
+    else new vm.Script(source, {filename: "acorn.js"}).runInContext(context);
     if (mode === "direct") {
         parseStart = clock();
         json = JSON.stringify(context.acorn.parse(source, options));
         log("parse/serialize ms: " + (clock() - parseStart).toFixed(3));
     } else {
-        new vm.Script(fs.readFileSync(path.join(directory, "interpreter.js"), "utf8"),
-            {filename: "interpreter.js"}).runInContext(context);
+        if (shell) load(directory + "/interpreter.js");
+        else new vm.Script(fs.readFileSync(path.join(directory, "interpreter.js"), "utf8"),
+                {filename: "interpreter.js"}).runInContext(context);
         context.Interpreter.prototype.REGEXP_MODE = 1;
         var interpreter = new context.Interpreter(source);
         var realParse = context.acorn.parse, steps = 0, lastProgress = clock();
@@ -56,11 +70,17 @@
         log("parse/serialize ms: " + (clock() - parseStart).toFixed(3));
         log("steps including library initialization: " + steps);
     }
-    var outputDirectory = path.join(__dirname, "artifacts");
-    if (!fs.existsSync(outputDirectory)) fs.mkdirSync(outputDirectory);
-    var output = path.join(outputDirectory, "acorn-self-" + mode + ".ast.json");
-    fs.writeFileSync(output, json + "\n");
-    log("source code units: " + source.length + "; AST JSON bytes: " + Buffer.byteLength(json));
+    if (shell) {
+        /* Shell output is captured by the caller; keep Node reference files
+         * intact and avoid requiring a Node filesystem shim in the guest. */
+        log("AST JSON: " + json);
+    } else {
+        var outputDirectory = path.join(__dirname, "artifacts");
+        if (!fs.existsSync(outputDirectory)) fs.mkdirSync(outputDirectory);
+        var output = path.join(outputDirectory, "acorn-self-" + mode + ".ast.json");
+        fs.writeFileSync(output, json + "\n");
+        log("AST: artifacts/acorn-self-" + mode + ".ast.json");
+    }
+    log("source code units: " + source.length + "; AST JSON code units: " + json.length);
     log("total harness ms: " + (clock() - start).toFixed(3));
-    log("AST: artifacts/acorn-self-" + mode + ".ast.json");
-}());
+}(this, typeof arguments === "undefined" ? [] : arguments));

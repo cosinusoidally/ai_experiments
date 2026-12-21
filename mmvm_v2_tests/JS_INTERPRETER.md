@@ -177,7 +177,7 @@ not guaranteed to survive cleanup, and are not dependencies of either runner.
 
 ## Node and guest-shell interpreted Acorn comparison
 
-### Optional Node self-parsing benchmark
+### Optional self-parsing benchmark
 
 `js_interpreter_acorn_self_node.js` measures the larger case where the target
 is Acorn's complete original source, not the small syntax fixture. Run the two
@@ -199,7 +199,7 @@ The interpreted run took 11129454 steps including Acorn initialization.
 Both JSON outputs are byte-identical (1117911 JSON bytes, plus a trailing
 newline in each file). These are single cold-process observations, not a
 statistically aggregated benchmark. Neither mode modifies external sources,
-and no guest-VM execution is involved in this self-parsing benchmark.
+and no guest-VM execution is involved in these Node measurements.
 
 Repeating both modes serially with Node v24.14.1 `--jitless` on the same day:
 direct parse/serialization 70.657 ms, whole process 0.17 s, peak RSS 50760 KiB;
@@ -211,6 +211,31 @@ Thus the long interpreted workload is about 1.90 times slower without the
 outer Node JIT; the short direct parse is about 1.07 times slower in these
 single cold runs. Logs/timing files use `artifacts/acorn-self-*-jitless.*`;
 the AST filenames are reused by the benchmark.
+
+The same script also supports a guest shell, run from `mmvm_v2_tests`:
+
+```sh
+artifacts/js-interpreter-guest.exe js_interpreter_acorn_self_node.js direct
+artifacts/js-interpreter-guest.exe js_interpreter_acorn_self_node.js interpreted
+```
+
+The shell path uses `read/load/print`, not Node filesystem or VM emulation.
+It prints one `AST JSON: ` record on successful completion; capture stdout
+to retain it. Node continues writing its original AST files, so shell runs
+do not overwrite the Node reference outputs.
+
+On 21 December 2026 a freshly built current guest executable completed the
+direct case: parse/serialization 1887.376 ms; whole process 3.88 s; peak RSS
+74880 KiB. Its captured `artifacts/acorn-self-guest-direct.ast.json` matches
+the Node JSON byte-for-byte. The interpreted case did **not** complete:
+it was terminated after 315.31 s, with peak RSS 58880 KiB. Its last progress
+record exceeded 24 million steps, versus 11129454 for the completed Node
+case. No interpreted AST was produced, so neither correctness nor a completed
+execution-time comparison can be claimed for this guest self-parsing case.
+This is an unresolved issue, not merely an established slowdown; no guest VM
+implementation changes were attempted. Logs and measurements are in
+`artifacts/acorn-self-guest-{direct,interpreted}.{log,time}`. The successful
+small-fixture guest comparison below is a separate, less demanding test.
 
 ### Small syntax fixture comparison
 
