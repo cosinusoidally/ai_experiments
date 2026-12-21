@@ -237,6 +237,34 @@ implementation changes were attempted. Logs and measurements are in
 `artifacts/acorn-self-guest-{direct,interpreted}.{log,time}`. The successful
 small-fixture guest comparison below is a separate, less demanding test.
 
+#### Cause of the incomplete guest self-parsing run
+
+The follow-up investigation on 21 December identifies a host API compatibility
+gap, not a measured 315-second parsing workload. This JS-Interpreter revision
+uses the post-ES5 `RegExp.prototype.flags` property. In its unmodified
+`interpreter.js`, `populateRegExp` clones literal regexes with
+`new RegExp(nativeRegexp.source, nativeRegexp.flags)`. The ES5.1 guest does
+not expose `flags`, so cloning a global regex silently loses its `g` flag.
+
+Acorn's `lineBreak` regex is global. While skipping its first block comment,
+`skipBlockComment` repeatedly calls `lineBreak.exec(input)` to count newlines.
+Without the global flag the clone returns the same first newline forever.
+Temporary harness tracing showed guest `tokPos` stuck at 86 while
+`tokCurLine` reached 19546 after one million steps. Node had already progressed
+past that comment at 50000 steps. This explains both the excess steps and
+stable low memory usage; the earlier nested run was looping, not just slow.
+
+A direct diagnostic confirmed: guest original `.global === true`,
+`typeof original.flags === "undefined"`, clone `.global === false`, repeated
+match index 1 with `lastIndex` 0. Node reports `flags === "g"`, clone global,
+match indices 1 then 3 then no match on the same two-newline input.
+Diagnostic logs are `artifacts/acorn-self-regexp-diagnostic-{guest,node}.log`;
+temporary bounded state traces are `artifacts/acorn-self-{guest,node}-trace.log`.
+The tracing code was removed after diagnosis. No runtime fixes, polyfills or
+external source modifications have been applied. Supporting the expected
+flags accessor (or an explicit harness compatibility shim) is a separate
+decision; `flags` itself is not an ES5.1 requirement.
+
 ### Small syntax fixture comparison
 
 This optional follow-up runs directly under Node or the guest executable.
