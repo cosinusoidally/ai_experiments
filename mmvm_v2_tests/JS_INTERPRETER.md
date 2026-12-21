@@ -206,6 +206,59 @@ runtime: primitive operations ultimately still use the outer engine.
 
 ### Pre-execution serialization example
 
+#### Pre-execution image of JS-Interpreter itself
+
+The same Node-only harness supports this larger image without nested execution:
+
+```sh
+/usr/bin/time -v node js_interpreter_serialize_node.js self-build
+/usr/bin/time -v node js_interpreter_serialize_node.js self-verify
+```
+
+`self-build` runs Acorn and JS-Interpreter directly on Node, constructing an
+interpreter whose saved program consists of our flags polyfill, unmodified
+Acorn source, unmodified JS-Interpreter source, and a final synchronous-regex
+configuration statement. It does not call `step()` or `run()` on that program
+or create a further interpreted interpreter. The normal outer interpreter's
+builtin initialization still occurs during construction. The saved program's
+`Interpreter` binding remains undefined at the pre-execution boundary.
+The standard demo `print` host binding is registered for consistent restore.
+
+On 21 December 2026, default Node v24.14.1 generated the image from
+247569 bytes of combined source (247555 UTF-16 code units):
+
+- Compact image: `artifacts/js-interpreter-self.image.json`, **3908943 bytes**
+  (3.73 MiB), with 32739 object records.
+- Readable image: `artifacts/js-interpreter-self.image.pretty.json`,
+  **6453581 bytes** (6.15 MiB).
+- Exact combined program: `artifacts/js-interpreter-self.js`.
+- Counts and phase timings: `artifacts/js-interpreter-self.image-report.json`.
+- Generation: **1.05 s wall**, **1.00 s user CPU**, **0.17 s system CPU**,
+  **166208 KiB peak RSS** (162.3 MiB), 111% measured process CPU utilization.
+  This is the stock Node runtime's total process accounting; the harness
+  creates no threads or workers and runs no tasks in parallel.
+- Approximate harness phases: load host 8 ms, construct/parse 175 ms,
+  serialize graph 502 ms, stringify both representations 201 ms, write files
+  61 ms. Phase times exclude some reporting/traversal and process startup.
+
+The records comprise 27294 AST nodes, 3866 arrays, 927 null-prototype maps,
+244 pseudo-objects, 234 ordinary objects, 148 native-function references,
+13 scopes, 12 regexes and one execution state. This is a complete logical
+execution-state image, including builtins/polyfills, not a compact AST-only
+format. Peak RSS includes both JSON representations, graph records, original
+ASTs and source, and Node itself; it is not the minimum memory for image loading.
+
+`self-verify` is a **separate process**: it initializes an empty interpreter,
+disables its parser, restores the saved graph and checks the unstarted state.
+It reserializes the restored graph and requires byte-identical compact JSON.
+It never runs the saved implementation. Verification passed in **1.40 s wall**,
+1.32 s user CPU, 0.19 s system CPU, with **191508 KiB peak RSS** (187.0 MiB).
+That larger verification peak is separate from generation. Measurement logs
+are `artifacts/js-interpreter-self-{build,verify}.{log,time}`. These are single
+observations and all generated files remain ignored artifacts.
+
+#### Hello-world image
+
 Run `node js_interpreter_serialize_node.js` for an optional Node demonstration
 of the local library's unmodified `demos/serialize.js`, as described in its
 `docs.html` serialization section. This is unrelated to guest VM snapshots.
