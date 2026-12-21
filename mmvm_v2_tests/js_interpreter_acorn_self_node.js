@@ -7,8 +7,10 @@
     var fs, vm, path, directory, source;
     var args = shell ? shellArguments : process.argv.slice(2);
     var mode = args[0];
-    if (args.length !== 1 || (mode !== "direct" && mode !== "interpreted")) {
-        throw new Error("usage: js_interpreter_acorn_self_node.js direct|interpreted");
+    var plainGlobal = !shell && args[1] === "--plain-global";
+    if ((args.length !== 1 && !(args.length === 2 && plainGlobal)) ||
+            (mode !== "direct" && mode !== "interpreted")) {
+        throw new Error("usage: js_interpreter_acorn_self_node.js direct|interpreted [--plain-global (Node only)]");
     }
     if (shell) {
         directory = "../../js_tests/JS-Interpreter";
@@ -18,7 +20,10 @@
         directory = path.resolve(__dirname, "../../js_tests/JS-Interpreter");
         source = fs.readFileSync(path.join(directory, "acorn.js"), "utf8");
     }
-    var context = shell ? root : vm.createContext({});
+    if (plainGlobal && (!vm.constants || !vm.constants.DONT_CONTEXTIFY)) {
+        throw new Error("this Node version lacks vm.constants.DONT_CONTEXTIFY");
+    }
+    var context = shell ? root : vm.createContext(plainGlobal ? vm.constants.DONT_CONTEXTIFY : {});
     var options = {ecmaVersion: 5, locations: true, ranges: true};
     function clock() {
         if (shell) return +new Date();

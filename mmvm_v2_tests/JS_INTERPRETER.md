@@ -362,6 +362,15 @@ are involved in this Node-only demonstration.
 
 ### Optional self-parsing benchmark
 
+The follow-up [CPU profiling report](JS_INTERPRETER_PROFILE.md) explains why
+the original default-context Node JIT/jitless comparison is only about 1.9x.
+Most notably, avoiding Node's contextified global wrapper with the explicit
+Node-only `--plain-global` diagnostic option reduces interpreted self-parsing
+to 5.46 s (JIT) / 17.34 s (jitless), with identical AST JSON. Default behavior
+is unchanged. The report includes weighted CPU samples, GC observations,
+source hot spots, commands and limitations; the original measurements below
+remain historical results, not relabeled plain-global timings.
+
 `js_interpreter_acorn_self_node.js` measures the larger case where the target
 is Acorn's complete original source, not the small syntax fixture. Run the two
 modes in separate processes, serially, for independent peak-RSS measurements:
