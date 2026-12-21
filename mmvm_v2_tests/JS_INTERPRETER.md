@@ -177,6 +177,33 @@ not guaranteed to survive cleanup, and are not dependencies of either runner.
 
 ## Node and guest-shell interpreted Acorn comparison
 
+### Running JS-Interpreter inside itself
+
+`node js_interpreter_nested_node.js` is an optional Node-only self-interpretation
+probe, with a cooperative 120-second limit checked every 50000 outer steps.
+It executes the complete original Acorn and JS-Interpreter sources inside
+an outer JS-Interpreter, then constructs an inner interpreter for
+`var message = "Hello, world!"; print(message);` and runs it. The flags
+polyfill is installed inside the interpreted realm as well; regex mode is
+synchronous at both interpreter levels. No external source is modified.
+
+The 21 December 2026 Node v24.14.1 run passes: it reports implementation
+loaded, inner interpreter constructed, `Hello, world!`, and inner execution
+complete. It takes 6434756 outer steps, 19.15 seconds whole-process wall time,
+and 142160 KiB peak RSS (138.8 MiB). This demonstrates a working nested
+hello-world case, not comprehensive validation of every API under nesting.
+Logs/timing: `artifacts/js-interpreter-nested-node.{log,time}`.
+
+The native outer Acorn parser is guarded during execution. The only allowed
+inputs are the two fixed coercion helpers `this.toString();` and
+`this.valueOf();`, used by JS-Interpreter's native object-coercion bridge;
+338 such helper parses occur. All other outer-parser inputs are rejected.
+Consequently the inner target and constructor's standard-library polyfills
+are parsed by interpreted Acorn, not delegated to Node's parser. The outer
+interpreter's initial source parse and construction occur before this guard.
+This is nested interpretation on Node, not a standalone/self-hosted native
+runtime: primitive operations ultimately still use the outer engine.
+
 ### Pre-execution serialization example
 
 Run `node js_interpreter_serialize_node.js` for an optional Node demonstration
