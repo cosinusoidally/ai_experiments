@@ -262,6 +262,77 @@ execution, full guest standard-library/application coverage, or broader
 Function.toString conformance is established. Neither the external
 JS-Interpreter sources nor any guest VM implementation modules were modified.
 
+#### Existing guest fixtures and measured nesting overhead
+
+The same experiment has a `--core` mode, using six **unchanged existing**
+guest fixtures rather than adding language micro-tests. It constructs one
+portable VM, then creates and destroys a fresh context for each fixture.
+The direct control uses the same runtime/context policy, heap options
+(2 MiB initially, 16 MiB maximum), sources and assertions. Normal project
+suite execution uses its own isolation policy; this is an explicit experiment,
+not a replacement for that suite. Source introspection remains local to this
+one probe; no general harness or VM source changes are involved.
+
+Run serially from `mmvm_v2_tests`:
+
+```sh
+node --max-old-space-size=384 js_interpreter_guestvm_node.js --core
+node --max-old-space-size=384 js_interpreter_guestvm_node.js --core --direct
+node --jitless --max-old-space-size=384 js_interpreter_guestvm_node.js --core --direct
+```
+
+On 21 December 2026, all paths pass the same **116 assertions in six files**:
+
+| Existing fixture | Assertions | Direct Node | VM inside JS-Interpreter on Node | Nested/direct |
+| --- | ---: | ---: | ---: | ---: |
+| `language/arithmetic.js` | 11 | 9.271 ms | 1691.843 ms | 182x |
+| `language/for_loop.js` | 3 | 4.539 ms | 1329.479 ms | 293x |
+| `language/functions_objects.js` | 37 | 52.254 ms | 15856.009 ms | 303x |
+| `language/object_control.js` | 24 | 33.272 ms | 10230.165 ms | 307x |
+| `language/closure_fallback.js` | 7 | 16.241 ms | 10515.750 ms | 647x |
+| `buffer/buffer_guest.js` | 34 | 9.032 ms | 4008.164 ms | 444x |
+
+The fixtures cover functions, closures, objects, accessors, control flow,
+explicit guest collection and Buffer allocation, shared slices, indexed
+access, binary reads/writes and overlapping copy. The guest VM supplies these
+semantics itself; native JS-Interpreter typed-array APIs are not substituted
+for guest buffers. The smoke result 42 is checked as well.
+
+| Measurement | Direct Node JIT | Direct Node jitless | VM inside JS-Interpreter, outer Node JIT |
+| --- | ---: | ---: | ---: |
+| Whole-process wall time | 0.51 s | 0.64 s | 76.97 s |
+| User CPU time | 0.56 s | 0.59 s | 76.22 s |
+| System CPU time | 0.06 s | 0.03 s | 0.49 s |
+| Peak RSS | 82908 KiB | 57752 KiB | 321588 KiB |
+| Six-fixture phase, excluding VM construction | 125.403 ms | 260.076 ms | 43632.240 ms |
+
+Startup and fixture execution must not be conflated: the nested run reaches
+constructed-VM at 32.600 s from its parse-phase start, while the direct JIT
+control loads/constructs in 323.513 ms (jitless 332.220 ms). The clocks enclose
+different host-loader work, so these startup milestones are descriptive,
+not isolated constructor CPU measurements. The six-fixture phase includes
+context creation/destruction, parsing/compilation, assertions and collection
+on every path. It is approximately **348 times slower** nested than direct
+JIT, or **168 times slower** than direct jitless. Whole-process overhead is
+about 151x and 120x respectively, including setup. Peak RSS is 314.1 MiB
+nested versus 81.0 MiB direct JIT / 56.4 MiB direct jitless; this includes
+JS-Interpreter, source/AST metadata and its source registry, not just the
+guest heap.
+
+The nested run finishes in 161430604 outer steps with 61 function-source
+requests. `--core` has a cooperative 120-second execution cap, while the
+default smoke mode retains 60 seconds. Progress prints at roughly five-second
+intervals; budget checks remain every 50000 outer steps. These are single
+cold-process samples of a bounded correctness workload, not steady-state
+application throughput or a measurement of the native x86 guest interpreter.
+There is no claim that the full guest suite, Test262, Octane or applications
+have been run under this nesting arrangement.
+
+Receipts: `artifacts/js-interpreter-guestvm-core.{log,time}`,
+`artifacts/js-interpreter-guestvm-core-direct.{log,time}`,
+`artifacts/js-interpreter-guestvm-core-direct-jitless.{log,time}`, and
+`artifacts/js-interpreter-guestvm-core-comparison.json`.
+
 ### Running JS-Interpreter inside itself
 
 `node js_interpreter_nested_node.js` is an optional Node-only self-interpretation

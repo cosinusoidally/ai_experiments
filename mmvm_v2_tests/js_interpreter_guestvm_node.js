@@ -3,10 +3,50 @@
 (function () {
     var fs = require("fs"), path = require("path"), vm = require("vm");
     var base = __dirname, directory = path.resolve(base, "../../js_tests/JS-Interpreter");
+    var args = process.argv.slice(2), core = false, direct = false;
+    for (var arg = 0; arg < args.length; arg++) {
+        if (args[arg] === "--core" && !core) core = true;
+        else if (args[arg] === "--direct" && !direct) direct = true;
+        else throw new Error("usage: js_interpreter_guestvm_node.js [--core] [--direct]");
+    }
+    var fixtures = core ? ["language/arithmetic.js", "language/for_loop.js",
+        "language/functions_objects.js", "language/object_control.js",
+        "language/closure_fallback.js", "buffer/buffer_guest.js"] : [];
+    var cases = [];
+    for (var fixture = 0; fixture < fixtures.length; fixture++) {
+        cases.push({name: fixtures[fixture], source: fs.readFileSync(
+            path.join(base, "guest_vm/tests", fixtures[fixture]), "utf8")});
+    }
     var context = vm.createContext(vm.constants.DONT_CONTEXTIFY);
-    var EXECUTION_LIMIT_MS = 60000, PROGRESS_INTERVAL_STEPS = 50000;
+    var EXECUTION_LIMIT_MS = core ? 120000 : 60000;
+    var PROGRESS_INTERVAL_STEPS = 50000, PROGRESS_INTERVAL_MS = 5000;
     function clock() { var t = process.hrtime(); return t[0] * 1000 + t[1] / 1000000; }
     function log(s) { fs.writeSync(1, s + "\n"); }
+    if (direct) {
+        var directStarted = clock();
+        var DirectVM = require("./guest_vm/vm.js");
+        var directVM = new DirectVM({heapBytes: 2 * 1024 * 1024, maxHeapBytes: 16 * 1024 * 1024});
+        log("DIRECT constructed ms: " + (clock() - directStarted).toFixed(3));
+        var directFixturesStarted = clock();
+        try {
+            for (var test = 0; test < cases.length; test++) {
+                var directCaseStarted = clock();
+                var directContext = directVM.jsRuntime.createContext();
+                var before = directVM.runtime.assertions;
+                try { directContext.run(cases[test].source, cases[test].name); }
+                finally { directContext.destroy(); }
+                log("PASS " + cases[test].name + "; assertions: " + (directVM.runtime.assertions - before) +
+                    "; ms: " + (clock() - directCaseStarted).toFixed(3));
+            }
+            log("DIRECT fixtures ms: " + (clock() - directFixturesStarted).toFixed(3));
+            directVM.run("var answer = 6 * 7;", "nested-guest.js");
+            if (directVM.runtime.getGlobal(directVM.context, "answer") !== 42) {
+                throw new Error("incorrect direct result");
+            }
+            log("DIRECT PASS: " + cases.length + " fixtures; assertions: " + directVM.runtime.assertions);
+        } finally { directVM.destroy(); }
+        return;
+    }
     function loadExternal(name) {
         new vm.Script(fs.readFileSync(path.join(directory, name), "utf8"),
             {filename: name}).runInContext(context);
@@ -55,6 +95,17 @@
         'var value = innerVM.runtime.getGlobal(innerVM.context, "answer");\n' +
         'if (value !== 42) throw new Error("incorrect guest result");\n' +
         'report("guest result: " + value);\n' +
+        'var cases = ' + JSON.stringify(cases) + ';\n' +
+        'for (var test = 0; test < cases.length; test++) {\n' +
+        '  report("RUN " + cases[test].name);\n' +
+        '  var testContext = innerVM.jsRuntime.createContext();\n' +
+        '  var assertionsBefore = innerVM.runtime.assertions;\n' +
+        '  try { testContext.run(cases[test].source, cases[test].name); }\n' +
+        '  finally { testContext.destroy(); }\n' +
+        '  report("PASS " + cases[test].name + "; assertions: " +\n' +
+        '    (innerVM.runtime.assertions - assertionsBefore));\n' +
+        '}\n' +
+        'report("fixtures completed: " + cases.length + "; assertions: " + innerVM.runtime.assertions);\n' +
         'innerVM.destroy();\n');
     var interpreter = new context.Interpreter(sources.join("\n"), function (instance, global) {
         instance.setProperty(instance.FUNCTION_PROTO, "toString",
@@ -75,13 +126,16 @@
         }));
     });
     log("Constructed JS-Interpreter; ms: " + (clock() - started).toFixed(3));
-    var steps = 0, runStarted = clock();
+    var steps = 0, runStarted = clock(), lastProgress = runStarted;
     try {
         while (interpreter.step()) {
             steps++;
             if (steps % PROGRESS_INTERVAL_STEPS === 0) {
                 var elapsed = clock() - runStarted;
-                log("progress: " + steps + " steps; run ms: " + elapsed.toFixed(3));
+                if (clock() - lastProgress >= PROGRESS_INTERVAL_MS) {
+                    log("progress: " + steps + " steps; run ms: " + elapsed.toFixed(3));
+                    lastProgress = clock();
+                }
                 if (elapsed > EXECUTION_LIMIT_MS) throw new Error("cooperative diagnostic time limit exceeded");
             }
         }
@@ -93,5 +147,6 @@
         return;
     }
     log("Experiment-local function-source requests: " + sourceRequests);
-    log("EXECUTION PASS: portable guest VM computed 42; steps: " + steps);
+    log("EXECUTION PASS: portable guest VM computed 42 and passed " + cases.length +
+        " fixtures; steps: " + steps);
 }());
