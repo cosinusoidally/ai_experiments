@@ -6,8 +6,12 @@
 (function () {
     var fs = require("fs"), path = require("path"), childProcess = require("child_process");
     var base = __dirname, worker = process.argv[2] === "--worker";
-    var output = process.argv[worker ? 3 : 2];
-    if (!output || process.argv.length !== (worker ? 4 : 3)) throw new Error("expected one new snapshot path");
+    var outputIndex = worker ? 3 : 2;
+    var output = process.argv[outputIndex];
+    var checkExit = process.argv[outputIndex + 1] === "--check-exit";
+    if (!output || process.argv.length !== outputIndex + 1 + (checkExit ? 1 : 0)) {
+        throw new Error("expected one new snapshot path, optionally followed by --check-exit");
+    }
     output = path.resolve(output);
     var artifacts = path.join(base, "artifacts") + path.sep;
     if (output.indexOf(artifacts) !== 0 || fs.existsSync(output)) throw new Error("output must be a new file in artifacts/");
@@ -28,8 +32,10 @@
         var log = fs.openSync(receipt + ".log", "wx");
         var samples = fs.openSync(receipt + ".memory.jsonl", "wx");
         var started = Date.now(), peak = 0, stopped = null, progress = null;
-        var child = childProcess.spawn(process.execPath, ["--expose-gc", "--max-old-space-size=512",
-            __filename, "--worker", output], {cwd: base, stdio: ["ignore", "pipe", "pipe", "ipc"]});
+        var childArguments = ["--expose-gc", "--max-old-space-size=512", __filename, "--worker", output];
+        if (checkExit) childArguments.push("--check-exit");
+        var child = childProcess.spawn(process.execPath, childArguments,
+            {cwd: base, stdio: ["ignore", "pipe", "pipe", "ipc"]});
         child.stdout.on("data", function (data) { fs.writeSync(log, data); process.stdout.write(data); });
         child.stderr.on("data", function (data) { fs.writeSync(log, data); process.stderr.write(data); });
         child.on("message", function (message) {
@@ -58,12 +64,12 @@
             clearInterval(timer); fs.closeSync(log); fs.closeSync(samples);
             var result = {exitCode: code, signal: signal, stopped: stopped,
                 wallSeconds: (Date.now() - started) / 1000, observedPeakRssKiB: peak,
-                progress: progress, outputExists: fs.existsSync(output),
+                progress: progress, outputExists: fs.existsSync(output), exitAdapterCheck: checkExit,
                 limits: {rssKiB: MAX_RSS_KIB, availableKiB: MIN_AVAILABLE_KIB,
                     workerOldSpaceMiB: 512, workerHeapBytes: MAX_HEAP_BYTES, seconds: MAX_SECONDS}};
             fs.writeFileSync(receipt + ".result.json", JSON.stringify(result, null, 2) + "\n");
             console.log("RESULT " + JSON.stringify(result));
-            process.exitCode = code === 0 && !stopped ? 0 : 1;
+            process.exitCode = code === 0 && !stopped && (checkExit || result.outputExists) ? 0 : 1;
         });
         return;
     }
@@ -92,6 +98,7 @@
         return ast;
     };
     var began = Date.now(), steps = 0, milestone = "starting", openFiles = {}, nextHandle = 1;
+    var exitSignal = new Error("experiment requested exit"), requestedExit = null, published = false;
     var pages = new WeakMap(), PAGE_BYTES = 65536;
     function allocation(a, offset, count) {
         var p = a && a.properties;
@@ -161,6 +168,7 @@
         __experimentList: function (filename) { return JSON.stringify(fs.readdirSync(path.resolve(base, filename)).sort()); },
         __experimentCwd: function () { return base; },
         __experimentCollect: function () { if (global.gc) global.gc(); },
+        __experimentExit: function (code) { requestedExit = code | 0; throw exitSignal; },
         __memoryReadByte: readByte, __memoryWriteByte: writeByte,
         __memoryReadWord: readWord, __memoryWriteWord: writeWord, __memoryCopy: copy, __memoryFill: fill,
         __experimentOpen: function (filename) {
@@ -177,6 +185,7 @@
         __experimentCommit: function (handle) {
             var entry = openFiles[handle]; fs.closeSync(entry.fd);
             fs.linkSync(entry.path, output); fs.unlinkSync(entry.path); delete openFiles[handle];
+            published = true;
         },
         __experimentCancel: function (handle) {
             var entry = openFiles[handle];
@@ -184,6 +193,9 @@
         }
     };
     var source = fs.readFileSync(path.join(base, "js_interpreter_build_bootstrap.js"), "utf8");
+    if (checkExit) {
+        source = source.slice(0, source.lastIndexOf('load("guest_runner.js");')) + 'quit(0);\n';
+    }
     var interpreter = new context.Interpreter(source, function (instance, globalObject) {
         Object.keys(bindings).forEach(function (name) { instance.setProperty(globalObject, name, instance.createNativeFunction(bindings[name])); });
         instance.setProperty(instance.FUNCTION_PROTO, "toString", instance.createNativeFunction(function () {
@@ -224,8 +236,12 @@
                 }
             }
         }
+        if (!published) throw new Error("interpreted program completed without publishing a snapshot");
         console.log("PASS interpreted build complete; steps=" + steps + "; bytes=" + fs.statSync(output).size);
     } catch (error) {
-        console.error(error && error.stack || error); process.exitCode = 1;
+        if (error === exitSignal && requestedExit === 0 && (published || checkExit)) {
+            console.log(checkExit ? "PASS exit adapter: interpreted quit(0), no build executed" :
+                "PASS interpreted build published snapshot and requested quit(0); bytes=" + fs.statSync(output).size);
+        } else { console.error(error && error.stack || error); process.exitCode = requestedExit || 1; }
     }
 }());

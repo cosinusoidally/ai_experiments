@@ -5,7 +5,7 @@
 var arguments = JSON.parse(__experimentArguments());
 var experimentGlobal = this;
 function print(text) { __experimentPrint(String(text)); }
-function quit(code) { throw new Error("experiment exit " + code); }
+function quit(code) { __experimentExit(code | 0); }
 function read(filename) { return __experimentRead(String(filename)); }
 function load(filename) {
     __experimentMilestone("load " + filename);

@@ -15,6 +15,16 @@ From `mmvm_v2_tests`, with a new output name under the existing `artifacts/`:
 node js_interpreter_build_node.js artifacts/NEW.snap
 ```
 
+To check only the interpreted exit adapter, without loading/building the VM:
+
+```sh
+node js_interpreter_build_node.js artifacts/NEW-check.snap --check-exit
+```
+
+That check intentionally produces receipts but no snapshot; it verifies that
+an interpreted `quit(0)` reaches the supervisor as successful termination.
+Normal builds require an actually published output as well as exit success.
+
 The supervisor starts one Node worker with a 512 MiB V8 old-space limit.
 The worker loads original `acorn.js` and `interpreter.js` into a plain-global
 Node realm and executes `js_interpreter_build_bootstrap.js` inside
@@ -104,8 +114,117 @@ measurements, not a whole-build runtime.
 
 The adapter was then improved to request outer GC before declaring the heap
 budget exhausted. The third attempt uses `artifacts/js-interpreter-built-3.snap`
-with all ceilings unchanged. At this checkpoint its result is still pending;
-never treat this line as evidence of a successful snapshot.
+with all ceilings unchanged. It **generated a complete, independently verified
+standard snapshot**, as detailed below.
+
+## Completed image and comparison
+
+21 December 2026, Node v24.14.1 with its default JIT, all heavy runs serial:
+
+| Measurement | Build executing inside JS-Interpreter | Normal Node build |
+| --- | ---: | ---: |
+| Wall time | **2253.503 s** (37 min 33.5 s) | **6.72 s** |
+| Peak RSS | **605892 KiB** (591.7 MiB), sampled kernel VmHWM | **315744 KiB** (308.3 MiB), process time tool |
+| Snapshot length | **8333784 bytes** | **8333784 bytes** |
+
+The observed wall overhead is approximately **335x**. This is one cold run per
+host, not a statistical benchmark. The JS-Interpreter result includes ordinary
+compiler construction, genuine x86 assembly and complete target runtime
+preparation: no existing image or generated code was copied in as a shortcut.
+Node provides byte storage and I/O, not execution of the compiler/VM algorithms.
+
+Completed phase timings (runtime construction includes the nested kernel
+phases; do not sum it with those rows):
+
+| Phase | Inside JS-Interpreter | Normal Node |
+| --- | ---: | ---: |
+| Source loading | 1.164 s | 0.104 s |
+| Parse + fingerprint native kernel | 169.445 s | 0.327 s |
+| Lower native kernel | 168.467 s | 0.534 s |
+| Compile JS execution backend | 6.847 s | 0.166 s |
+| Assemble x86 kernel | 101.621 s | 0.976 s |
+| Runtime construction, aggregate | 486.045 s | 2.320 s |
+| Install guest environment | 77.469 s | 0.402 s |
+| Prepare standalone runtime | **1418.236 s** | **3.135 s** |
+| Serialize/normalize/write image | 269.730 s | 0.640 s |
+
+The final serialization row includes 16.072 s normalizing free payloads;
+optional string-backing sharing is disabled on both hosts. Most time is spent
+preparing the target runtime, not writing the file. The last pre-exit ordinary
+progress sample at 2249.620 s records 4066600000 outer steps, 135 source reads,
+6434458 source bytes read, and 832 source requests. It also records 2238.646 s
+user CPU / 7.008 s system CPU, but those are **checkpoint**, not exact final
+whole-process CPU measurements. No final child CPU measurement was captured
+for this run. Normal Node measured 7.44 s user / 0.55 s system CPU.
+
+The memory supervisor recorded 8995 samples, no mapped swap, and a minimum
+system MemAvailable of **1233540 KiB** (about 1.18 GiB). RSS stayed below the
+768 MiB ceiling. One explicit threshold GC reduced heapUsed from 462715104
+bytes to 350541888 bytes, permitting assembly to continue within the same
+440 MiB live-heap limit. The monitored peak includes the outer interpreter,
+source/AST/IR, emulated memory and I/O; it is not the target snapshot's minimum
+runtime memory requirement.
+
+### Exact identity and execution validation
+
+The independent ordinary build was:
+
+```sh
+node guest_runner.js --vm-native --snapshot artifacts/js-interpreter-reference.snap
+cmp artifacts/js-interpreter-reference.snap artifacts/js-interpreter-built-3.snap
+sha256sum artifacts/js-interpreter-reference.snap artifacts/js-interpreter-built-3.snap
+```
+
+`cmp` passes. Both SHA-256 values are:
+
+```text
+9ec57706371ac4fc58297475cdb58fcf0370055e7b1219aaa2f42f6aa9e9847f
+```
+
+The interpreted build's file has 16280 allocated 512-byte blocks (8335360
+allocated bytes), so the 8333784-byte image is not sparse. It was packaged
+with the unchanged standard tool and executed as a normal i386 program:
+
+```sh
+node guest_vm/tools/snapshot_to_exe.js artifacts/js-interpreter-built-3.snap artifacts/js-interpreter-built-3.exe
+./artifacts/js-interpreter-built-3.exe hello.js
+./artifacts/js-interpreter-built-3.exe -e 'print("snapshot check: " + (6 * 7));'
+./artifacts/js-interpreter-built-3.exe js_interpreter_runner.js
+```
+
+Outputs: `Hello, world!`, `snapshot check: 42`, then all four JS-Interpreter
+cases pass with zero failures/unrun. This is focused interoperability, not a
+new full ECMA/Test262/Octane/demo cycle; the VM implementation is unchanged,
+and the image is identical to the normal build.
+
+### Important exit-status qualification
+
+The full third attempt's raw worker exit is **1**, not zero. After writing
+the complete image and cleaning up, unmodified guest_runner calls `quit(0)`;
+the initial experiment adapter implemented quit by throwing an ordinary Error
+and incorrectly reported success as a failure. The final log explicitly says
+`wrote standalone snapshot ...` followed by `Error: experiment exit 0`.
+Do not rewrite the original `.result.json` as a successful process receipt.
+
+The adapter now uses a dedicated host exit signal, distinguishes zero/nonzero
+requests and requires published output for normal build success. A separate
+`--check-exit` run passes with worker exit **0** and no image, verifying this
+control-flow boundary through the actual interpreted adapter. The expensive
+full build was **not** repeated solely to get a new zero-exit receipt: image
+identity and executable checks independently validate the file already built.
+This is a successful image-generation result with a documented, corrected
+wrapper-exit bug, not a claim of a fresh zero-exit full build on the final
+adapter revision.
+
+Receipts beyond the third attempt's `.experiment.*` files:
+
+- `artifacts/js-interpreter-reference.{log,time}`.
+- `artifacts/js-interpreter-exit-check.snap.experiment.{log,result.json}`.
+- `artifacts/js-interpreter-built-3.smoke.log`.
+
+Guest VM modules, guest_runner, and external Acorn/interpreter sources remain
+unchanged throughout. Only experiment files and documentation were added or
+updated. The compatibility bridges are not installed in the general harness.
 
 Later results must retain failures and safety stops rather than relabel this
 as a successful build. If an image completes, compare it byte-for-byte with
