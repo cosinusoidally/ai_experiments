@@ -1,0 +1,126 @@
+/* Shared JS-Interpreter harness. Run through guest_runner.js or a standalone
+ * guest executable; direct Node uses js_interpreter_runner_node.js.
+ * External acorn.js/interpreter.js are loaded in place and never rewritten. */
+(function (root, runnerArguments) {
+    var directory = "../../js_tests/JS-Interpreter";
+    var selectors = [], repeat = 1, failFast = false, summaryOnly = false;
+    var list = false, help = false, index = 0;
+    function fail(message) { throw new Error("JS-Interpreter runner: " + message); }
+    function clock() { return Date.now ? Date.now() : +new Date(); }
+    function output(message) { print(message); }
+    function milliseconds(value) { return value.toFixed(3) + " ms"; }
+    while (index < runnerArguments.length) {
+        var option = String(runnerArguments[index++]);
+        if (option === "--directory") {
+            if (index === runnerArguments.length) fail("--directory needs a path");
+            directory = String(runnerArguments[index++]);
+        } else if (option === "--repeat") {
+            if (index === runnerArguments.length) fail("--repeat needs an integer");
+            repeat = Number(runnerArguments[index++]);
+            if (!(repeat >= 1 && repeat <= 1000 && repeat === Math.floor(repeat))) {
+                fail("--repeat must be an integer from 1 to 1000");
+            }
+        } else if (option === "--fail-fast") failFast = true;
+        else if (option === "--summary-only") summaryOnly = true;
+        else if (option === "--list") list = true;
+        else if (option === "--help" || option === "-h") help = true;
+        else if (option.substring(0, 2) === "--") fail("unknown option " + option);
+        else selectors.push(option);
+    }
+    if (help) {
+        output("JS-Interpreter: [--directory PATH] [--repeat N] [--fail-fast] " +
+            "[--summary-only] [--list] [all|CASE ...]");
+        return;
+    }
+    load("js_interpreter_cases.js");
+    var cases = root.JSInterpreterCases, selected = [];
+    for (index = 0; index < selectors.length; index++) {
+        var found = selectors[index] === "all";
+        for (var candidate = 0; candidate < cases.length; candidate++) {
+            if (cases[candidate].name === selectors[index]) found = true;
+        }
+        if (!found) fail("unknown case " + selectors[index]);
+    }
+    for (index = 0; index < cases.length; index++) {
+        var choose = !selectors.length;
+        for (var selector = 0; selector < selectors.length; selector++) {
+            if (selectors[selector] === "all" || selectors[selector] === cases[index].name) choose = true;
+        }
+        if (choose) selected.push(cases[index]);
+    }
+    if (list) {
+        for (index = 0; index < selected.length; index++) {
+            output(selected[index].name + ": " + selected[index].description);
+        }
+        output("Selected: " + selected.length + " case(s)");
+        return;
+    }
+    var started = clock(), loadStarted = started;
+    if (!summaryOnly) output("LOAD " + directory + "/acorn.js");
+    load(directory + "/acorn.js");
+    if (!summaryOnly) output("LOAD " + directory + "/interpreter.js");
+    load(directory + "/interpreter.js");
+    if (!root.acorn || typeof root.acorn.parse !== "function" ||
+            typeof root.Interpreter !== "function") fail("source scripts did not export acorn/Interpreter");
+    /* Documented synchronous RegExp mode, identical on both outer engines.
+     * These are trusted bounded cases, not a sandbox for untrusted patterns.
+     * No Worker, threads or Node vm service implements inner RegExp calls. */
+    root.Interpreter.prototype.REGEXP_MODE = 1;
+    var loadTime = clock() - loadStarted;
+    if (!summaryOnly) output("Loaded JS-Interpreter; synchronous RegExp mode; " + milliseconds(loadTime));
+    var passed = 0, failed = 0, total = selected.length * repeat, executed = 0;
+    while (executed < total && !(failFast && failed)) {
+        var entry = selected[executed % selected.length];
+        var iteration = Math.floor(executed / selected.length) + 1;
+        var label = entry.name + (repeat > 1 ? " #" + iteration : "");
+        var caseStarted = clock(), setupTime = 0, runTime = 0, steps = 0;
+        var phase = "construction", captured = [], interpreter = null;
+        if (!summaryOnly) output("RUN " + label);
+        try {
+            interpreter = new root.Interpreter(entry.source, function (instance, globalObject) {
+                instance.setProperty(globalObject, "print", instance.createNativeFunction(function (text) {
+                    captured.push(String(text));
+                    if (!summaryOnly) output("OUTPUT " + label + ": " + text);
+                }));
+            });
+            setupTime = clock() - caseStarted;
+            phase = "run";
+            var runStarted = clock();
+            if (interpreter.run()) fail("unexpected pending asynchronous work in " + label);
+            runTime = clock() - runStarted;
+            phase = "completion value";
+            if (interpreter.value !== entry.expected) {
+                fail(label + " expected " + entry.expected + ", got " + interpreter.value);
+            }
+            var expectedOutput = entry.output || [];
+            if (captured.length !== expectedOutput.length) fail(label + " print count mismatch");
+            for (index = 0; index < expectedOutput.length; index++) {
+                if (captured[index] !== expectedOutput[index]) fail(label + " print value mismatch");
+            }
+            if (entry.appendSource !== undefined) {
+                phase = "append/step";
+                runStarted = clock();
+                interpreter.appendCode(entry.appendSource);
+                while (interpreter.step()) steps++;
+                runTime += clock() - runStarted;
+                if (!steps || interpreter.value !== entry.appendExpected) fail(label + " appended result mismatch");
+            }
+            passed++;
+            if (!summaryOnly) output("PASS " + label + "; setup: " + milliseconds(setupTime) +
+                "; run: " + milliseconds(runTime) + "; total: " + milliseconds(clock() - caseStarted) +
+                (steps ? "; steps: " + steps : ""));
+        } catch (error) {
+            failed++;
+            output("FAIL " + label + " [" + phase + "]: " + String(error) +
+                "; elapsed: " + milliseconds(clock() - caseStarted));
+            if (error && error.stack) output(String(error.stack));
+        }
+        interpreter = null;
+        executed++;
+    }
+    output("JS-Interpreter summary");
+    output("  selected cases: " + selected.length + "; repeats: " + repeat);
+    output("  passed: " + passed + "; failed: " + failed + "; not run: " + (total - executed));
+    output("  load: " + milliseconds(loadTime) + "; elapsed: " + milliseconds(clock() - started));
+    if (failed) fail("one or more cases failed");
+}(this, typeof arguments === "undefined" ? [] : arguments));
