@@ -22,36 +22,60 @@
     var PROGRESS_INTERVAL_STEPS = 50000, PROGRESS_INTERVAL_MS = 5000;
     function clock() { var t = process.hrtime(); return t[0] * 1000 + t[1] / 1000000; }
     function log(s) { fs.writeSync(1, s + "\n"); }
+    var phases = [], activePhase = null;
+    var backend = direct ? (process.execArgv.indexOf("--jitless") >= 0 ? "direct-jitless" : "direct") : "nested";
+    function phaseBegin(name) {
+        if (activePhase) {
+            phases.push({name: activePhase.name, milliseconds: clock() - activePhase.started,
+                incomplete: true});
+        }
+        activePhase = {name: String(name), started: clock()};
+    }
+    function phaseEnd(name) {
+        if (!activePhase || activePhase.name !== String(name)) throw new Error("mismatched timing phase " + name);
+        var duration = clock() - activePhase.started;
+        phases.push({name: activePhase.name, milliseconds: duration});
+        activePhase = null;
+        log("PHASE " + name + ": " + duration.toFixed(3) + " ms");
+    }
+    function savePhases(passed) {
+        if (activePhase) {
+            if (passed) throw new Error("unfinished timing phase " + activePhase.name);
+            phases.push({name: activePhase.name, milliseconds: clock() - activePhase.started,
+                incomplete: true});
+            activePhase = null;
+        }
+        var totals = {};
+        for (var index = 0; index < phases.length; index++) {
+            if (passed && phases[index].incomplete) throw new Error("incomplete timing phase in successful run");
+            var kind = phases[index].name.split("|")[0];
+            if (!phases[index].incomplete) totals[kind] = (totals[kind] || 0) + phases[index].milliseconds;
+        }
+        var result = {backend: backend, passed: passed, fixtureCount: cases.length,
+            phases: phases, totalsMilliseconds: totals};
+        fs.writeFileSync(path.join(base, "artifacts/js-interpreter-guestvm-phased-" + backend + ".json"),
+            JSON.stringify(result, null, 2) + "\n");
+        log("PHASE TOTALS " + JSON.stringify(totals));
+    }
+    var workload = fs.readFileSync(path.join(base, "js_interpreter_guestvm_workload.js"), "utf8");
     if (direct) {
-        var directStarted = clock();
+        phaseBegin("module-load");
         var DirectVM = require("./guest_vm/vm.js");
-        var directVM = new DirectVM({heapBytes: 2 * 1024 * 1024, maxHeapBytes: 16 * 1024 * 1024});
-        log("DIRECT constructed ms: " + (clock() - directStarted).toFixed(3));
-        var directFixturesStarted = clock();
+        phaseEnd("module-load");
         try {
-            for (var test = 0; test < cases.length; test++) {
-                var directCaseStarted = clock();
-                var directContext = directVM.jsRuntime.createContext();
-                var before = directVM.runtime.assertions;
-                try { directContext.run(cases[test].source, cases[test].name); }
-                finally { directContext.destroy(); }
-                log("PASS " + cases[test].name + "; assertions: " + (directVM.runtime.assertions - before) +
-                    "; ms: " + (clock() - directCaseStarted).toFixed(3));
-            }
-            log("DIRECT fixtures ms: " + (clock() - directFixturesStarted).toFixed(3));
-            directVM.run("var answer = 6 * 7;", "nested-guest.js");
-            if (directVM.runtime.getGlobal(directVM.context, "answer") !== 42) {
-                throw new Error("incorrect direct result");
-            }
-            log("DIRECT PASS: " + cases.length + " fixtures; assertions: " + directVM.runtime.assertions);
-        } finally { directVM.destroy(); }
+            Function("GuestVM", "experimentCases", "phaseBegin", "phaseEnd", "report", workload)(
+                DirectVM, cases, phaseBegin, phaseEnd, log);
+            savePhases(true);
+        } catch (error) { savePhases(false); throw error; }
         return;
     }
     function loadExternal(name) {
         new vm.Script(fs.readFileSync(path.join(directory, name), "utf8"),
             {filename: name}).runInContext(context);
     }
+    phaseBegin("host-library-load");
     loadExternal("acorn.js"); loadExternal("interpreter.js");
+    phaseEnd("host-library-load");
     context.Interpreter.prototype.REGEXP_MODE = 1;
     /* Experiment-local source bridge. Record original spans before the library
      * strips/rewrites locations for polyfills and eval. Neither the source
@@ -79,35 +103,23 @@
     var bootstrap = fs.readFileSync(path.join(base, "guest_vm/guest_vm.js"), "utf8");
     var loads = /load\("([^"]+)"\);/g, match, sources = [], bytes = 0, files = 0;
     var started = clock();
+    phaseBegin("source-read-and-parse-check");
     while ((match = loads.exec(bootstrap))) {
         var source = fs.readFileSync(path.join(base, match[1]), "utf8");
         try { context.acorn.parse(source, {ecmaVersion: 5}); }
         catch (error) { throw new Error("Acorn cannot parse " + match[1] + ": " + error); }
         sources.push(source); bytes += Buffer.byteLength(source); files++;
     }
+    phaseEnd("source-read-and-parse-check");
     log("PARSE PASS: " + files + " original modules, " + bytes + " bytes; ms: " +
         (clock() - started).toFixed(3));
-    sources.push('report("guest VM modules loaded");\n' +
-        'report("GuestVM.toString prefix: " + GuestVM.toString().slice(0, 80));\n' +
-        'var innerVM = new GuestVM({heapBytes: 2 * 1024 * 1024, maxHeapBytes: 16 * 1024 * 1024});\n' +
-        'report("guest VM constructed");\n' +
-        'innerVM.run("var answer = 6 * 7;", "nested-guest.js");\n' +
-        'var value = innerVM.runtime.getGlobal(innerVM.context, "answer");\n' +
-        'if (value !== 42) throw new Error("incorrect guest result");\n' +
-        'report("guest result: " + value);\n' +
-        'var cases = ' + JSON.stringify(cases) + ';\n' +
-        'for (var test = 0; test < cases.length; test++) {\n' +
-        '  report("RUN " + cases[test].name);\n' +
-        '  var testContext = innerVM.jsRuntime.createContext();\n' +
-        '  var assertionsBefore = innerVM.runtime.assertions;\n' +
-        '  try { testContext.run(cases[test].source, cases[test].name); }\n' +
-        '  finally { testContext.destroy(); }\n' +
-        '  report("PASS " + cases[test].name + "; assertions: " +\n' +
-        '    (innerVM.runtime.assertions - assertionsBefore));\n' +
-        '}\n' +
-        'report("fixtures completed: " + cases.length + "; assertions: " + innerVM.runtime.assertions);\n' +
-        'innerVM.destroy();\n');
+    sources.unshift('phaseBegin("module-execution");\n');
+    sources.push('phaseEnd("module-execution");\n' +
+        'var experimentCases = ' + JSON.stringify(cases) + ';\n', workload);
+    phaseBegin("interpreter-construction");
     var interpreter = new context.Interpreter(sources.join("\n"), function (instance, global) {
+        instance.setProperty(global, "phaseBegin", instance.createNativeFunction(phaseBegin));
+        instance.setProperty(global, "phaseEnd", instance.createNativeFunction(phaseEnd));
         instance.setProperty(instance.FUNCTION_PROTO, "toString",
             instance.createNativeFunction(function () {
                 if (!instance.isa(this, instance.FUNCTION)) {
@@ -125,6 +137,7 @@
             log("OUTPUT: " + text + "; ms: " + (clock() - started).toFixed(3));
         }));
     });
+    phaseEnd("interpreter-construction");
     log("Constructed JS-Interpreter; ms: " + (clock() - started).toFixed(3));
     var steps = 0, runStarted = clock(), lastProgress = runStarted;
     try {
@@ -143,9 +156,11 @@
         log("Experiment-local function-source requests: " + sourceRequests);
         log("EXECUTION FAIL after " + steps + " steps: " + error);
         if (error && error.stack) log(String(error.stack));
+        savePhases(false);
         process.exitCode = 1;
         return;
     }
+    savePhases(true);
     log("Experiment-local function-source requests: " + sourceRequests);
     log("EXECUTION PASS: portable guest VM computed 42 and passed " + cases.length +
         " fixtures; steps: " + steps);

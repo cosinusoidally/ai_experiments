@@ -333,6 +333,88 @@ Receipts: `artifacts/js-interpreter-guestvm-core.{log,time}`,
 `artifacts/js-interpreter-guestvm-core-direct-jitless.{log,time}`, and
 `artifacts/js-interpreter-guestvm-core-comparison.json`.
 
+#### Explicit startup, compilation and execution boundaries
+
+The newer phased benchmark supersedes the earlier milestone-derived timing
+for separating costs. `js_interpreter_guestvm_workload.js` is one ES3 driver
+used by **both** the direct and nested paths. It calls the same GuestVM APIs,
+with the same options, smoke warm-up and fixtures. On the direct path Node
+executes this driver; on the nested path JS-Interpreter executes it. The
+experiment-only source bridge remains only in `js_interpreter_guestvm_node.js`.
+
+Host monotonic-clock `phaseBegin`/`phaseEnd` callbacks surround exactly:
+
+- **VM startup:** `new GuestVM(...)` only, after implementation modules load.
+- **Context creation:** `jsRuntime.createContext()`, separately per fixture.
+- **Compile:** `testContext.compile(source, filename)`; includes parsing,
+  compilation and program registration, but no execution of that test.
+- **Execute:** `testContext.runProgram(program)` using already compiled code.
+  This includes normal execution entry/global binding setup, assertions,
+  explicit test collections and any lazily initialized runtime support.
+- **Cleanup:** context destruction and final VM destruction, separately.
+
+The split is equivalent to the existing `run` API, whose `start` calls
+`startProgram(compile(...))`; it does not change VM semantics. Marker calls
+add small host/interpreter-boundary overhead. They only timestamp operations;
+they never run the guest VM on behalf of JS-Interpreter. Reports and progress
+printing are outside the timed operation windows. This is wall-clock phase
+timing, not a claim of per-phase CPU attribution.
+
+Fresh serial Node v24.14.1 measurements on 21 December 2026, all passing
+six fixtures / 116 assertions:
+
+| Phase | Direct Node JIT | Direct Node jitless | Inside JS-Interpreter, outer Node JIT |
+| --- | ---: | ---: | ---: |
+| Guest VM startup, excluding module loading | **230.990 ms** | **233.442 ms** | **31515.904 ms** |
+| Six context creations | 0.966 ms | 3.862 ms | 1212.510 ms |
+| Test-program parsing/compilation | **44.975 ms** | **57.818 ms** | **10303.909 ms** |
+| Test-program execution, already compiled | **90.667 ms** | **177.473 ms** | **30275.021 ms** |
+| Six context destructions | 0.134 ms | 0.132 ms | 1.516 ms |
+
+Startup is about **136x** slower nested than direct JIT. After startup and
+context creation, test compilation is about **229x** slower and execution
+about **334x** slower. Combined compile + execution is 40.579 s nested versus
+135.642 ms direct JIT, about **299x**, without including startup or context
+management. The nested/direct-jitless execution ratio is about **171x**.
+These are the requested separated costs, not the earlier all-in fixture
+phase's 348x ratio. Differences between old and new observations also include
+measurement variation and the now-matched pre-fixture smoke warm-up.
+
+Execution-only detail (context setup and compile excluded):
+
+| Fixture | Direct Node JIT | Inside JS-Interpreter |
+| --- | ---: | ---: |
+| `language/arithmetic.js` | 2.786 ms | 658.925 ms |
+| `language/for_loop.js` | 1.348 ms | 856.445 ms |
+| `language/functions_objects.js` | 40.838 ms | 11198.764 ms |
+| `language/object_control.js` | 19.692 ms | 7258.336 ms |
+| `language/closure_fallback.js` | 19.272 ms | 8267.771 ms |
+| `buffer/buffer_guest.js` | 6.731 ms | 2034.780 ms |
+
+Nested host preparation is **not** guest VM startup: loading Acorn and
+JS-Interpreter takes 7.102 ms; reading and separately checking the original
+modules with Acorn takes 468.277 ms; constructing the outer JS-Interpreter
+(including its parse of the bundle and builtin initialization) takes
+917.992 ms; interpreting guest VM module definitions takes 133.957 ms.
+Direct Node module loading is separately 83.515 ms (jitless 75.683 ms).
+There is also a separately timed smoke run: 1.621 ms direct JIT, 2.844 ms
+direct jitless, 483.363 ms nested. None of these is included in the table's
+startup or test compile/execute rows.
+
+Whole-process wall times remain distinct: **0.52 s** direct JIT, **0.60 s**
+direct jitless, **75.42 s** nested. Peak RSS: **75536 KiB**, **57884 KiB**,
+**320784 KiB** respectively. These are process-wide peaks, not per-phase
+memory readings. Runs are single cold-process observations, not statistical
+confidence intervals or native x86 backend performance measurements.
+
+Use the same three `--core` invocations above. Structured timing reports:
+`artifacts/js-interpreter-guestvm-phased-{direct,direct-jitless,nested}.json`.
+Matching process receipts:
+`artifacts/js-interpreter-guestvm-phased-{direct,direct-jitless,nested}.{log,time}`.
+Phase totals are also printed, and successful reports reject incomplete or
+mismatched timing phases. No source changes to the guest VM or external
+JS-Interpreter were needed, and the general harness remains untouched.
+
 ### Running JS-Interpreter inside itself
 
 `node js_interpreter_nested_node.js` is an optional Node-only self-interpretation
