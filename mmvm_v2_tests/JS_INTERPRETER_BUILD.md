@@ -51,7 +51,9 @@ The supervisor samples `/proc` every 250 ms and stops the worker if:
 - The attempt reaches one hour.
 
 The worker also checks a **440 MiB host JS-heap-used ceiling** every 50000
-JS-Interpreter steps. These limits are stop conditions, not guarantees that
+JS-Interpreter steps. On crossing it, the current adapter requests a full
+outer Node GC and stops if live usage still exceeds the ceiling; it does not
+raise the limit to accommodate garbage. These limits are stop conditions, not guarantees that
 no allocation can transiently overshoot a limit. The separate supervisor can
 stop the worker even while it is inside a long native parser/host call.
 Only one heavy build worker is active. Node's own internal runtime threads
@@ -90,6 +92,20 @@ it never replaces a valid final image. Generated artifacts are not checked in.
   passed 150 million outer steps, RSS about 330 MiB, no swap and over 1.5 GiB
   system memory available. This is progress only, **not a completed build**.
 - No external source or guest VM implementation changes have been made.
+
+The corrected second attempt reached assembly and stopped safely at the
+original pre-GC heap guard after **441.991 s**, 597320 KiB observed peak RSS,
+no mapped swap and over 1.3 GiB system memory available. Its last ordinary
+checkpoint was 840450000 steps. It completed source parsing/fingerprinting
+in **167338 ms** (parse 122824, fingerprint 44495), lowering in **164740 ms**
+(384 reused / zero reparsed functions), and JS backend compilation in
+**6525 ms**. No snapshot was produced. These are useful completed-phase
+measurements, not a whole-build runtime.
+
+The adapter was then improved to request outer GC before declaring the heap
+budget exhausted. The third attempt uses `artifacts/js-interpreter-built-3.snap`
+with all ceilings unchanged. At this checkpoint its result is still pending;
+never treat this line as evidence of a successful snapshot.
 
 Later results must retain failures and safety stops rather than relabel this
 as a successful build. If an image completes, compare it byte-for-byte with

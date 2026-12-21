@@ -32,7 +32,10 @@
             __filename, "--worker", output], {cwd: base, stdio: ["ignore", "pipe", "pipe", "ipc"]});
         child.stdout.on("data", function (data) { fs.writeSync(log, data); process.stdout.write(data); });
         child.stderr.on("data", function (data) { fs.writeSync(log, data); process.stderr.write(data); });
-        child.on("message", function (message) { progress = message; });
+        child.on("message", function (message) {
+            if (message.stopReason) stopped = message.stopReason;
+            else progress = message;
+        });
         function stop(reason) {
             if (stopped) return;
             stopped = reason; console.log("SUPERVISOR STOP: " + reason); child.kill("SIGTERM");
@@ -196,7 +199,17 @@
         while (interpreter.step()) {
             steps++;
             if (steps % 50000 === 0) {
-                if (process.memoryUsage().heapUsed > MAX_HEAP_BYTES) throw new Error("experiment host-heap safety limit");
+                if (process.memoryUsage().heapUsed > MAX_HEAP_BYTES) {
+                    var beforeCollection = process.memoryUsage().heapUsed;
+                    if (global.gc) global.gc();
+                    var afterCollection = process.memoryUsage().heapUsed;
+                    console.log("HEAP GUARD GC " + JSON.stringify({beforeBytes: beforeCollection,
+                        afterBytes: afterCollection, limitBytes: MAX_HEAP_BYTES}));
+                    if (afterCollection > MAX_HEAP_BYTES) {
+                        if (process.send) process.send({stopReason: "live host-heap safety limit"});
+                        throw new Error("experiment live host-heap safety limit after collection");
+                    }
+                }
                 if (Date.now() >= nextProgress) {
                     var state = interpreter.stateStack[interpreter.stateStack.length - 1];
                     var node = state.node, tag = node.loc && node.loc.source, origin = sourceTags[tag];
