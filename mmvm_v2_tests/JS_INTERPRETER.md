@@ -182,6 +182,49 @@ not guaranteed to survive cleanup, and are not dependencies of either runner.
 
 ## Node and guest-shell interpreted Acorn comparison
 
+### Can JS-Interpreter execute the guest VM implementation?
+
+The optional bounded probe is:
+
+```sh
+node --max-old-space-size=384 js_interpreter_guestvm_node.js
+```
+
+This is a diagnostic, not part of the default passing four-case suite. On
+21 December 2026 it **parses and loads, but cannot construct/run the VM**:
+
+- The original Acorn parser accepts all 53 original modules named by the
+  public shell bootstrap, totaling 3024740 source bytes, in 381 ms.
+- JS-Interpreter constructs its execution image of those concatenated module
+  texts by 953 ms, and executes module initialization by 1061 ms.
+- The next step is a portable `new GuestVM(...)` and intended `run("6 * 7;")`.
+  Construction fails after 59344 outer steps with
+  `SyntaxError: <kernel>:1:28: expected expression`.
+- Cause: unmodified JS-Interpreter's Function.prototype.toString wrapper
+  (`interpreter.js:805`) returns the literal `function() { ... }`, not actual
+  function source. Our kernel compiler uses function.toString to obtain its
+  input (`guest_vm/aot/kernel_compiler.js`, `compileGraph` and
+  `compileKernelFunction`); the placeholder's ellipsis is invalid input.
+- Whole diagnostic process: 1.18 s wall, 1.32 s user CPU, 0.21 s system CPU,
+  182312 KiB peak RSS. This is time to an identified failure, not execution
+  performance for a working VM-inside-JS-Interpreter.
+
+The probe uses the public bootstrap's dependency order and concatenates
+original module text, rather than changing modules or forwarding GuestVM calls
+to Node. It tests the portable storage/JS backend, not native x86 execution.
+Parsing is done by the same native outer Acorn used by normal JS-Interpreter
+construction; this is not a claim of Acorn interpreting itself while parsing
+the VM. The subsequent module execution and attempted VM construction really
+are interpreted. No dependency on host typed arrays blocks this stage: the
+portable memory layer has an ordinary-array fallback.
+
+There may be later compatibility gaps; construction has not reached them.
+No Function.toString bridge, module changes or external JS-Interpreter changes
+were applied. The probe exits nonzero on the known execution failure. It has
+a cooperative 60-second execution limit and a 384 MiB V8 old-space limit in
+the documented invocation (not a hard total-RSS limit).
+Receipts: `artifacts/js-interpreter-guestvm-probe.{log,time}`.
+
 ### Running JS-Interpreter inside itself
 
 `node js_interpreter_nested_node.js` is an optional Node-only self-interpretation
