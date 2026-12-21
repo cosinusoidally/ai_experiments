@@ -31,6 +31,23 @@ losses and smaller adjacent old/new control differences instead of asserting
 universal performance equivalence. See the
 [complete measurements and qualifications](isfinite-full-validation.md).
 
+## JS-Interpreter integration, 2026-12-21
+
+The new shared harness loads unchanged `acorn.js` followed by `interpreter.js`
+from the external local copy. All **four end-to-end cases pass** in the
+freestanding Linux executable, the hosted js_min/native guest with a compatible
+code image, direct Node and Node `--jitless`. The guest repeat run passes 12/12.
+Negative controls verify failure, nonzero exit, continuation and fail-fast on
+both outer engines. Per-case setup/execution and total/load timing are reported.
+
+No VM code is changed: the newly built snapshot is byte-identical to the
+contract-171 image above. Both runners use the library's documented synchronous
+RegExp mode, not Workers or an inner Node `vm` service. The external sources
+are not patched, minimized or compiled with Closure Compiler. This initial
+suite is not full JS-Interpreter, Date/Unicode or asynchronous coverage, and
+does not claim a new complete VM regression cycle. See
+[setup, results and comparison limits](../../JS_INTERPRETER.md).
+
 ## Historical checkpoints
 
 The following sections describe their stated source versions and dates, not

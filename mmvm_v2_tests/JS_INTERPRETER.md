@@ -1,0 +1,176 @@
+# JS-Interpreter integration harness
+
+The unmodified local JS-Interpreter copy runs under the freestanding guest VM.
+The harness follows its documented source setup: load **acorn.js**, then
+**interpreter.js**, construct `Interpreter`, and use its public execution API.
+It never loads/builds `acorn_interpreter.js`, runs Closure Compiler, invokes
+Python, downloads dependencies or writes into the external checkout.
+
+This is an initial four-case integration suite, not an upstream conformance
+suite or proof that every JS-Interpreter feature works on the guest VM.
+
+## Layout and invocation
+
+Run from `mmvm_v2_tests`. The default external source location is
+`../../js_tests/JS-Interpreter/`, alongside the other read-only test inputs.
+The path is relative; `--directory PATH` selects another local copy.
+
+With a compatible standalone guest executable:
+
+```sh
+./artifacts/guest_vm.exe js_interpreter_runner.js
+./artifacts/guest_vm.exe js_interpreter_runner.js fibonacci append-step
+```
+
+The ordinary snapshot launcher can invoke the same program:
+
+```sh
+./artifacts/js_runner.exe artifacts/snap js_interpreter_runner.js
+```
+
+Direct Node comparison, **without the guest VM**, uses the same controller
+and cases:
+
+```sh
+node js_interpreter_runner_node.js
+node --jitless js_interpreter_runner_node.js
+```
+
+For a new local image using the existing build tools and fresh output names:
+
+```sh
+node guest_runner.js --vm-native --snapshot artifacts/js-interpreter.snap
+node guest_vm/tools/snapshot_to_exe.js artifacts/js-interpreter.snap artifacts/js-interpreter-guest.exe
+./artifacts/js-interpreter-guest.exe js_interpreter_runner.js
+```
+
+The packager refuses to overwrite an existing executable. Node is one build
+host, not an execution dependency of the resulting image. The shared harness
+also runs through `js_min.exe guest_runner.js --vm-native`; configure the
+existing shell's `LD_LIBRARY_PATH`, not an rpath or a shell rebuild. For
+example, an explicit compatible interpreter-code image avoids rebuilding
+the kernel for a hosted check:
+
+```sh
+LD_LIBRARY_PATH=../../firefox-1.0.8/lib \
+  ../../mmvm_v2/artifacts/js_min.exe guest_runner.js --vm-native \
+  --with-snapshot artifacts/js-interpreter.snap js_interpreter_runner.js
+```
+
+## Cases and result contract
+
+`js_interpreter_cases.js` is the shared, ES3-compatible registry. Its source
+strings execute **inside JS-Interpreter**, itself running on the selected
+outer engine; they are not directly evaluated by Node or the guest compiler.
+
+| Case | Checked behaviour |
+| --- | --- |
+| `hello` | `run()`, result 42 and exact output through an exposed native-function print wrapper |
+| `fibonacci` | Functions, loops, array operations and the exact 16-term result |
+| `collections` | Closures, prototypes, an accessor, array polyfills, catch/finally, JSON and a capturing RegExp |
+| `append-step` | `run()`, `appendCode()` and `step()` preserve one interpreter's state and produce 2 then 42 |
+
+Every case constructs a new JS-Interpreter instance, including its normal
+polyfill parsing/initialization. Only the two outer library scripts are loaded
+once per harness invocation. The harness checks completion values and any
+expected print output; successful loading or a zero-assertion execution is not
+enough. The append case additionally requires actual stepping progress.
+
+All cases run by default. Exact case-name selectors and `all` are accepted;
+overlapping/duplicate selectors run each selected case once in registry order.
+Both entry points accept the same flags:
+
+- `--list`: list selected cases without loading the external libraries.
+- `--repeat N`: run the selection N times with new interpreter instances
+  (integer 1 through 1000).
+- `--fail-fast`: stop after the first case failure. Default behaviour continues.
+- `--summary-only`: suppress progress/passing rows, retaining failures/totals.
+- `--directory PATH`: override the external source directory.
+- `--help`: print usage without loading the suite.
+
+By default the harness prints source-load progress, RUN, output and PASS/FAIL
+rows. Passing rows include constructor/setup, execution and total milliseconds.
+The summary includes selected cases, repetitions, pass/fail/not-run counts,
+library-load time and total harness time. A failed case reports its phase and
+available exception stack, continues unless fail-fast was requested, and
+causes a nonzero final exit. Invalid selectors or required source-load errors
+abort setup with a nonzero exit. No case is silently skipped.
+
+These initial cases are synchronous. Unexpected pending asynchronous work is a
+failure, not a passing or repeatedly polled result. The harness does not yet
+cover asynchronous APIs, DOM demos, serialization, or broad Date/Unicode
+behaviour. Remaining Date/Unicode VM work stays parked.
+Cases share one outer process; the initial harness has no per-case OS isolation
+or wall-clock watchdog. It can continue after a caught case exception, not
+after an outer VM crash or an uninterruptible call. The registered workloads
+are trusted and finite; this is not an arbitrary untrusted-program service.
+
+## Execution boundary and RegExp policy
+
+Both runners select the external library's documented **REGEXP_MODE = 1**.
+This is runtime configuration, not an edit to its source. JS-Interpreter calls
+its outer engine's synchronous RegExp operations: the guest RegExp engine in
+the freestanding guest, V8 in direct Node. No Worker/thread or inner Node `vm`
+service is used. Mode 1 has **no RegExp timeout isolation**; use trusted bounded
+cases, not untrusted patterns or programs that may loop forever.
+
+The direct Node adapter uses built-in `fs`, `path` and `vm` only to load the
+classic outer scripts into a fresh global environment, without CommonJS
+`module`/`exports` redirecting Acorn's export. It does not load any guest-VM
+implementation or replace JS-Interpreter's parser/dispatch with Node eval.
+The guest runner uses its ordinary `load` implementation and guest services.
+
+To extend coverage, add a named end-to-end entry to the shared registry with
+source and an expected completion value/output. Keep one shared controller,
+unchanged external sources and the same configuration on both engines.
+
+## Acceptance and initial measurements, 21 December 2026
+
+All four cases pass on:
+
+- The freestanding Linux guest executable (native contract 171).
+- The hosted js_min/native guest using the explicit compatible snapshot above.
+- Direct Node, with and without `--jitless`.
+
+The guest repeated selection passes **12/12** (`--repeat 3`). Listing,
+deduplicated selection and summary-only modes pass on both direct Node and
+the executable. In-memory negative controls deliberately change our hello
+case's expected value, not JS-Interpreter: both engines report **3 pass /
+one fail / zero not run** normally, **zero pass / one fail / three not run**
+with fail-fast, and nonzero exit in either mode. This verifies that a bad
+result is not reported as a successful suite.
+
+One fresh-process sample per engine, same four cases:
+
+| Outer engine | Process wall seconds | Peak RSS KiB | Harness elapsed ms | Library load ms |
+| --- | ---: | ---: | ---: | ---: |
+| Direct Node | 0.28 | 67520 | 218.000 | 7.000 |
+| Direct Node `--jitless` | 0.28 | 55784 | 234.000 | 5.000 |
+| Freestanding guest | 2.66 | 59008 | 2345.223 | 1625.656 |
+
+These small cold integration trials are **not benchmark scores or a general
+JIT/jitless performance comparison**. Process time includes launcher startup;
+harness time starts after reading its controller/registry and includes loading
+the external source. Setup includes Acorn parsing and normal interpreter
+polyfill initialization; execution time excludes that constructor work.
+Guest source loading includes its own parsing/compilation, not only file I/O.
+The clock is the outer engine's Date clock and has its available resolution.
+The three-repeat guest invocation takes 3860.524 ms inside the harness; it
+reuses loaded library code, not prebuilt interpreter instances.
+
+No VM fix is needed for these cases. The newly built snapshot is byte-identical
+to the previously validated contract-171 image (SHA-256
+`9ec57706371ac4fc58297475cdb58fcf0370055e7b1219aaa2f42f6aa9e9847f`).
+No full ECMA/Test262/Octane or Windows cycle is claimed for this new harness;
+the existing VM source and compatibility version are unchanged.
+
+The two loaded external files have the same SHA-256 before and after testing:
+
+```text
+6146ec5e6d71caa6c5a6c117002278389db27cf5855609301b8d66d4cac46b96  acorn.js
+9ee1e02e128c1890c766f417daa1877734463933fafd84c0c9cfe29bf553f8d6  interpreter.js
+```
+
+Temporary receipts use `artifacts/js-interpreter-*`, including separate Node,
+jitless, guest, hosted, repeat and negative-control logs. They are ignored,
+not guaranteed to survive cleanup, and are not dependencies of either runner.

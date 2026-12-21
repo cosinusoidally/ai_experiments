@@ -161,7 +161,15 @@ TZ=UTC ./artifacts/js_runner.exe artifacts/snap ecma_tests_runner.js --verbose
 TZ=UTC node ecma_tests_runner_node.js --verbose
 ./artifacts/js_runner.exe artifacts/snap octane_runner.js zlib
 node --jitless octane_node_runner.js zlib
+./artifacts/guest_vm.exe js_interpreter_runner.js
+node js_interpreter_runner_node.js
 ```
+
+The [JS-Interpreter harness](../../JS_INTERPRETER.md) loads the two unmodified
+external source scripts and runs a shared small end-to-end selection. It is
+not the minimized bundle or a full upstream conformance suite. Its Node entry
+point runs without the guest VM; both use the same synchronous RegExp policy,
+expected results and per-case timing/summary contract.
 
 Default ECMA selection has four documented slow exclusions; timeouts are
 failures, not passes. Imported Test262 coverage does not contain all built-in

@@ -361,6 +361,26 @@ selection of unchanged external JSON tests. The same checks run with
 while `node json_runner.js` checks our codec. See [JSON_CHECKS.md](JSON_CHECKS.md)
 for the selected coverage, remaining limitations and harness details.
 
+### JS-Interpreter integration checks
+
+The shared harness loads the unmodified external
+`../../js_tests/JS-Interpreter/acorn.js` and then `interpreter.js`. It does not
+build or load the minimized bundle, invoke Closure Compiler, or use Python.
+
+```sh
+./artifacts/guest_vm.exe js_interpreter_runner.js
+node js_interpreter_runner_node.js
+node --jitless js_interpreter_runner_node.js
+./artifacts/guest_vm.exe js_interpreter_runner.js --list
+./artifacts/guest_vm.exe js_interpreter_runner.js --repeat 3 fibonacci collections
+```
+
+Both entry points use the same named cases, completion/output checks, per-case
+timings, failure/continuation policy and summary. Initial guest/Node acceptance
+is four end-to-end cases, not full upstream feature coverage. See
+[JS_INTERPRETER.md](JS_INTERPRETER.md) for setup, selectors, synchronous RegExp
+policy, limitations and measured comparison. No VM source change is required.
+
 ### libc-only static web server
 
 `net.js` uses only libc through the MMVM FFI for its network and filesystem
