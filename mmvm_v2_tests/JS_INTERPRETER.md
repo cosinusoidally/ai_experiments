@@ -227,13 +227,14 @@ do not overwrite the Node reference outputs.
 On 21 December 2026 a freshly built current guest executable completed the
 direct case: parse/serialization 1887.376 ms; whole process 3.88 s; peak RSS
 74880 KiB. Its captured `artifacts/acorn-self-guest-direct.ast.json` matches
-the Node JSON byte-for-byte. The interpreted case did **not** complete:
+the Node JSON byte-for-byte. The initial interpreted case, before the harness
+polyfill described below, did **not** complete:
 it was terminated after 315.31 s, with peak RSS 58880 KiB. Its last progress
 record exceeded 24 million steps, versus 11129454 for the completed Node
 case. No interpreted AST was produced, so neither correctness nor a completed
 execution-time comparison can be claimed for this guest self-parsing case.
-This is an unresolved issue, not merely an established slowdown; no guest VM
-implementation changes were attempted. Logs and measurements are in
+That run was not a valid slowdown measurement; no guest VM implementation
+changes were attempted. Logs and measurements are in
 `artifacts/acorn-self-guest-{direct,interpreted}.{log,time}`. The successful
 small-fixture guest comparison below is a separate, less demanding test.
 
@@ -260,10 +261,38 @@ match index 1 with `lastIndex` 0. Node reports `flags === "g"`, clone global,
 match indices 1 then 3 then no match on the same two-newline input.
 Diagnostic logs are `artifacts/acorn-self-regexp-diagnostic-{guest,node}.log`;
 temporary bounded state traces are `artifacts/acorn-self-{guest,node}-trace.log`.
-The tracing code was removed after diagnosis. No runtime fixes, polyfills or
-external source modifications have been applied. Supporting the expected
-flags accessor (or an explicit harness compatibility shim) is a separate
-decision; `flags` itself is not an ES5.1 requirement.
+The tracing code was removed after diagnosis. No runtime fixes or external
+source modifications were applied; `flags` itself is not an ES5.1 requirement.
+
+#### Harness compatibility polyfill
+
+All JS-Interpreter harnesses now load `js_interpreter_polyfills.js` in the
+outer realm before loading Acorn and JS-Interpreter. Where the outer host has
+no own `RegExp.prototype.flags` descriptor, it installs a non-enumerable,
+configurable getter that constructs the flags string from `global`,
+`ignoreCase` and `multiline`, in canonical `gim` order. Existing native
+accessors, including Node's, are left untouched. This is explicitly an
+ES5-flags subset: it does not add support for newer regex flags or modify the
+guest VM. It lets this JS-Interpreter revision clone ES5 regexes correctly
+without modifying the external library or altering its parsing algorithm.
+
+The polyfilled guest self-parsing run on 21 December 2026 completes:
+parse/serialization **143759.340 ms**, whole-process wall time **147.53 s**,
+peak RSS **127104 KiB** (124.1 MiB). It executes **11129454 steps**, exactly
+matching Node. The captured output
+`artifacts/acorn-self-guest-interpreted.ast.json` is byte-identical to the
+direct Node, interpreted Node and direct guest reference outputs; its SHA-256
+is `ea94c319e7c158f4b93a48a7aada95caae0b3b1cf1815151095ecbf2e140cf7b`.
+Logs/timing are `artifacts/acorn-self-guest-interpreted-polyfill.{log,time}`.
+Compared with the earlier Node observations, guest parse/serialization is
+about 4.81 times slower than jitless Node and 9.13 times slower than JIT Node.
+These remain single-run measurements, not a statistical performance study.
+
+Post-polyfill validation also passes all four baseline JS-Interpreter cases
+on both direct Node and the guest executable, plus the small syntax-fixture
+JSON comparison on both hosts. External Acorn/interpreter source hashes are
+unchanged. No VM implementation or snapshot regeneration was required for
+the polyfill.
 
 ### Small syntax fixture comparison
 

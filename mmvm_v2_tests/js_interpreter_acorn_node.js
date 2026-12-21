@@ -50,9 +50,12 @@
     }
     log("Loading unmodified acorn.js then interpreter.js into " + (shell ? "guest shell" : "Node"));
     if (shell) {
+        load("js_interpreter_polyfills.js");
         load(path.join(directory, "acorn.js"));
         load(path.join(directory, "interpreter.js"));
     } else {
+        new vm.Script(fs.readFileSync(path.join(base, "js_interpreter_polyfills.js"), "utf8"),
+            {filename: "js_interpreter_polyfills.js"}).runInContext(context);
         new vm.Script(acornSource, {filename: "acorn.js"}).runInContext(context);
         new vm.Script(interpreterSource, {filename: "interpreter.js"}).runInContext(context);
     }

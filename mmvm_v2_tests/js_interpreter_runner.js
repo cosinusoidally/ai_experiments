@@ -57,6 +57,7 @@
     }
     var started = clock(), loadStarted = started;
     if (!summaryOnly) output("LOAD " + directory + "/acorn.js");
+    load("js_interpreter_polyfills.js");
     load(directory + "/acorn.js");
     if (!summaryOnly) output("LOAD " + directory + "/interpreter.js");
     load(directory + "/interpreter.js");

@@ -30,8 +30,14 @@
         else fs.writeSync(1, s + "\n");
     }
     var start = clock(), json, parseStart;
-    if (shell) load(directory + "/acorn.js");
-    else new vm.Script(source, {filename: "acorn.js"}).runInContext(context);
+    if (shell) {
+        load("js_interpreter_polyfills.js");
+        load(directory + "/acorn.js");
+    } else {
+        new vm.Script(fs.readFileSync(path.join(__dirname, "js_interpreter_polyfills.js"), "utf8"),
+            {filename: "js_interpreter_polyfills.js"}).runInContext(context);
+        new vm.Script(source, {filename: "acorn.js"}).runInContext(context);
+    }
     if (mode === "direct") {
         parseStart = clock();
         json = JSON.stringify(context.acorn.parse(source, options));
