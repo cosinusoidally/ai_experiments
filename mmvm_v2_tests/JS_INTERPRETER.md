@@ -177,6 +177,32 @@ not guaranteed to survive cleanup, and are not dependencies of either runner.
 
 ## Node and guest-shell interpreted Acorn comparison
 
+### Optional Node self-parsing benchmark
+
+`js_interpreter_acorn_self_node.js` measures the larger case where the target
+is Acorn's complete original source, not the small syntax fixture. Run the two
+modes in separate processes, serially, for independent peak-RSS measurements:
+
+```sh
+/usr/bin/time -v node js_interpreter_acorn_self_node.js direct
+/usr/bin/time -v node js_interpreter_acorn_self_node.js interpreted
+cmp artifacts/acorn-self-direct.ast.json artifacts/acorn-self-interpreted.ast.json
+```
+
+On 21 December 2026, Node v24.14.1 with its default JIT enabled parsed the
+75382-byte source (75368 UTF-16 code units). Direct parse/serialization took
+65.962 ms; interpreted parse/serialization took 15753.872 ms, about 239 times
+longer. Separate complete processes took 0.14 s / 62116 KiB peak RSS and
+15.99 s / 154552 KiB peak RSS respectively. RSS includes Node, loaded code,
+interpreter state and AST/JSON allocations; it is not isolated AST storage.
+The interpreted run took 11129454 steps including Acorn initialization.
+Both JSON outputs are byte-identical (1117911 JSON bytes, plus a trailing
+newline in each file). These are single cold-process observations, not a
+statistically aggregated benchmark. Neither mode modifies external sources,
+and no guest-VM execution is involved in this self-parsing benchmark.
+
+### Small syntax fixture comparison
+
 This optional follow-up runs directly under Node or the guest executable.
 The historical filename is retained. It is separate from the four baseline
 cases in the shared harness. Run from `mmvm_v2_tests`:
