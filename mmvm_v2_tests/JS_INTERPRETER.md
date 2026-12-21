@@ -174,3 +174,55 @@ The two loaded external files have the same SHA-256 before and after testing:
 Temporary receipts use `artifacts/js-interpreter-*`, including separate Node,
 jitless, guest, hosted, repeat and negative-control logs. They are ignored,
 not guaranteed to survive cleanup, and are not dependencies of either runner.
+
+## Node-only interpreted Acorn comparison
+
+This optional follow-up is deliberately **Node-only**. It does not add an
+Acorn case to the shared guest harness or run the nested parser under the
+guest VM; that next stage awaits a separate decision.
+
+```sh
+node js_interpreter_acorn_node.js
+node js_interpreter_acorn_node.js path/to/program.js
+```
+
+The default target program is `var answer = 6 * 7;` followed by a newline.
+Both paths use the same local unmodified Acorn source and options
+`{ecmaVersion: 5, locations: true, ranges: true}`:
+
+1. Acorn executes directly on Node and parses the target.
+2. JS-Interpreter parses and **interprets the complete original Acorn source**,
+   then its public `appendCode` API adds a call to that interpreted parser.
+   The target text is a string argument; it is not parsed by the outer parser
+   as part of the appended invocation.
+3. The complete serialized AST data is recursively compared, including every
+   field, value, array, source location and range. The raw JSON strings must
+   also match; no location stripping, key filtering or normalization is used.
+
+Outer Acorn necessarily parses JS-Interpreter's initial/appended programs.
+During each **interpreted execution** phase, however, the comparison replaces
+outer Acorn.parse with a throwing diagnostic guard and restores it afterward.
+The successful run records **zero calls to outer Acorn.parse during execution**;
+the inner parser is not a native forwarding wrapper. This guard changes no
+external file. Synchronous RegExp mode remains the same documented policy as
+the ordinary harness.
+
+The 21 December 2026 Node run succeeds: both pretty-printed AST files are
+**2854 bytes** and compare byte-for-byte:
+
+- `artifacts/js-interpreter-acorn-direct.ast.json`
+- `artifacts/js-interpreter-acorn-interpreted.ast.json`
+
+Both complete ASTs are also printed to stdout. One diagnostic observation:
+direct parse/serialization **2.411 ms**; JS-Interpreter construction
+**105.413 ms**; interpreted library initialization **16.403 ms / 2491 steps**;
+appended-invocation compilation **1.457 ms**; interpreted parse/serialization
+**29.407 ms / 8112 steps**. Whole process **0.23 s / 62520 KiB** peak RSS.
+These cold measurements separate initialization from parsing, are not a general
+performance benchmark, and do not predict guest-VM execution time.
+
+The step loop provides progress every 50000 steps and a cooperative 120-second
+diagnostic bound, not preemption of a blocking native operation. The two
+external source-file hashes above are unchanged after this check. The optional
+comparison and its output do not build or load the minimized bundle, run a
+compiler or require Python. Its AST outputs/logs remain ignored artifacts.
