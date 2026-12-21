@@ -201,6 +201,17 @@ newline in each file). These are single cold-process observations, not a
 statistically aggregated benchmark. Neither mode modifies external sources,
 and no guest-VM execution is involved in this self-parsing benchmark.
 
+Repeating both modes serially with Node v24.14.1 `--jitless` on the same day:
+direct parse/serialization 70.657 ms, whole process 0.17 s, peak RSS 50760 KiB;
+interpreted parse/serialization 29857.659 ms, whole process 30.12 s, peak RSS
+141708 KiB. The interpreted run again executes 11129454 steps. Both AST JSON
+files match each other and the earlier JIT-enabled outputs (SHA-256
+`ea94c319e7c158f4b93a48a7aada95caae0b3b1cf1815151095ecbf2e140cf7b`).
+Thus the long interpreted workload is about 1.90 times slower without the
+outer Node JIT; the short direct parse is about 1.07 times slower in these
+single cold runs. Logs/timing files use `artifacts/acorn-self-*-jitless.*`;
+the AST filenames are reused by the benchmark.
+
 ### Small syntax fixture comparison
 
 This optional follow-up runs directly under Node or the guest executable.
