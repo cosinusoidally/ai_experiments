@@ -1,6 +1,6 @@
 /* Experiment-only interpreted host adapter. The WSH-named globals implement
  * existing build-host interfaces; this is not Microsoft WSH impersonation.
- * Node callbacks below perform only I/O, clocks, GC and byte-memory primitives.
+ * Outer-host callbacks perform only I/O, clocks, GC and byte-memory primitives.
  */
 var arguments = JSON.parse(__experimentArguments());
 var experimentGlobal = this;

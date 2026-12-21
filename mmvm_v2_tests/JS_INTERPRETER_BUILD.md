@@ -2,10 +2,12 @@
 
 This is an optional experiment, separate from the normal guest VM build and
 the default JS-Interpreter tests. It must not change guest VM modules or the
-external JS-Interpreter checkout. No compiler or VM operation is forwarded to
-Node: JS-Interpreter executes the ordinary `guest_runner.js` and loaded build
-sources. Node supplies only host memory, source access, filesystem I/O, clocks,
-GC and supervision.
+external JS-Interpreter checkout. JS-Interpreter executes the ordinary
+`guest_runner.js` and loaded build sources; no compiler or VM operation is
+forwarded to the outer engine. In the completed Node-hosted variant, Node
+supplies only host memory, source access, filesystem I/O, clocks, GC and
+supervision. A separate [bounded native-guest-hosted experiment](#bounded-build-under-the-native-guest-executable)
+now runs the build far enough to measure compiler progress and estimate time.
 
 ## Invocation and boundary
 
@@ -229,3 +231,170 @@ updated. The compatibility bridges are not installed in the general harness.
 Later results must retain failures and safety stops rather than relabel this
 as a successful build. If an image completes, compare it byte-for-byte with
 the current ordinary build before testing its launcher/executable behavior.
+
+## Bounded build under the native guest executable
+
+21 December 2026. The next experiment puts the native guest executable at the
+bottom, rather than Node:
+
+```text
+native guest executable
+  JS-Interpreter (original Acorn + interpreter sources)
+    guest_runner.js + ordinary guest VM build sources
+      compiler / assembler / target-runtime preparation
+```
+
+This is now running far enough to measure real builder progress. It is **not
+a completed snapshot build**. The bounded adapter deliberately disables image
+publication; it must not be left running as though it were a validated full
+build host.
+
+### Reproduction
+
+Run from `mmvm_v2_tests`, with fresh artifact names:
+
+```sh
+# Ordinary build of the bottom executable, not the nested experiment:
+node guest_runner.js --vm-native --snapshot artifacts/js-interpreter-outer.snap
+node guest_vm/tools/snapshot_to_exe.js artifacts/js-interpreter-outer.snap artifacts/js-interpreter-outer.exe
+
+# All build computation takes place in that guest executable. Node only
+# supervises the child and reads Linux /proc for safety/measurements:
+node js_interpreter_build_guest_monitor.js artifacts/js-interpreter-outer.exe artifacts/NEW-trial.snap 300
+```
+
+The executable can run the ES3 experiment adapter directly, without Node:
+
+```sh
+./artifacts/js-interpreter-outer.exe js_interpreter_build_guest.js artifacts/NEW-trial.snap 300
+```
+
+Use the supervised form for safety: the direct invocation lacks independent
+RSS/system-memory monitoring and cannot interrupt a long outer parser call
+until control returns. Both accept a trial duration of 1–600 seconds. The
+cooperative time check is made at progress checkpoints; the supervisor kills
+the child at the requested duration plus 30 seconds if necessary. It also
+samples every 250 ms and stops on RSS above 768 MiB, less than 512 MiB system
+MemAvailable, or any child VmSwap. Trials run serially, with no execution
+threads or parallel build workers.
+
+`js_interpreter_build_guest.js` reuses the existing interpreted
+`js_interpreter_build_bootstrap.js` and existing WSH-named cross-build hooks.
+It does not pass its raw FFI into the interpreted realm: doing so would select
+the wrong host path and could execute generated code instead of interpreting
+the compiler. Its filesystem callbacks use the bottom guest's existing
+facilities; sparse byte/word/copy/fill callbacks use libc-allocated 64-KiB
+pages and the bottom guest's peek/poke operations. These callbacks implement
+byte storage, not guest VM allocation/GC/compilation algorithms.
+
+The experiment-only Function.toString bridge attaches non-enumerable source
+span metadata to parsed function nodes. It retains the original source text
+and offsets, not separate copied source strings for each function. The outer
+guest does not supply WeakMap, so this avoids introducing a strong registry
+of interpreted allocation owners.
+
+Two limitations are intentional for this bounded measurement:
+
+- Native pages are retained until trial shutdown, rather than reclaimed when
+  an interpreted owner becomes unreachable. A 64 MiB total-page ceiling is
+  enforced; all allocated pages are released in `finally` on cooperative exit
+  (and by process teardown on forced exit). No owners are rooted by the native
+  pointer list. This policy is **not a proposed full-build lifetime design**.
+- Binary input and snapshot publication report explicit unsupported-service
+  errors. The real source-loading and compiler paths are exercised, but this
+  adapter does not yet provide the full Node experiment's output services.
+
+This JS-Interpreter revision internally calls ES6 `Array.from` on array-like
+arguments. The bottom ES5.1 VM lacks it. The adapter installs only the one
+array-like-argument form needed here, in its own outer experiment process;
+it does not claim iterable/mapping support or modify the general harness.
+It also loads the already documented harness flags/encodeURI shims. No guest
+VM module, external Acorn or external interpreter source was modified.
+
+### Measured progress and time estimate
+
+The ordinary bottom snapshot is the same 8333784-byte image as the prior
+validated build, SHA-256
+`9ec57706371ac4fc58297475cdb58fcf0370055e7b1219aaa2f42f6aa9e9847f`.
+i386 execution passed before starting the experiment.
+
+The first successful bounded run (`js-interpreter-guest-trial-3.snap` prefix):
+
+- Clean cooperative stop, exit **0**, after **303.159 s** process wall time;
+  requested budget 300 s. No image produced, as intended.
+- **2,510,000 JS-Interpreter steps**, 57 source reads,
+  **3,109,681 UTF-16 source code units**, five Function.toString requests.
+  Code units are not claimed to be UTF-8 file bytes.
+- The builder's source-loading phase completed in **108894.503 ms**. Subsequent
+  locations moved through `tokenizer.js`, `parser.js`, and `kernel_compiler.js`
+  parsing/lowering routines, while source-request counts increased from one
+  to five. This is compiler execution, not merely a source-load smoke test.
+  Whole main-kernel compilation/runtime preparation had not completed.
+- Peak sampled kernel VmHWM **398748 KiB** (**389.4 MiB**), 1209 memory samples,
+  zero mapped swap, minimum system MemAvailable **1434272 KiB** (1.37 GiB).
+  No trial native pages had been allocated yet; later byte-memory/output
+  phases therefore are **not validated by this run**.
+- Last CPU sample at 302.928 s: **30062 user ticks / 77 system ticks**.
+  This host reports `CLK_TCK=100`, giving **300.62 s user / 0.77 s system**
+  at that checkpoint. These are sampled values, not exact final process CPU
+  totals. The worker was CPU-bound, not waiting on I/O or swapping.
+
+Step throughput is phase-dependent. One early interval is only about 1000
+steps/s; later it rises to roughly 26000–31000 steps/s. Between 234.154 s /
+510000 steps and 302.973 s / 2510000 steps, the average is **29062 steps/s**.
+The previous complete Node-hosted JS-Interpreter build took approximately
+4.0666 billion steps. Dividing that count by the later measured rate gives
+**38.9 hours**; the observed later interval range suggests roughly **36–43
+hours**. This is a throughput extrapolation, **not a completion prediction**:
+later phases, GC, native-memory services and memory limits may change it
+substantially. Budget **one to several days**, not five hours, for an
+unoptimized complete attempt after completing the adapter's missing services.
+The earlier estimate obtained by scaling the unrelated Acorn self-parse
+benchmark is not reliable for this much larger workload.
+
+The experiment demonstrates genuine forward progress but also a substantial
+large-workload performance problem. It does not establish its root cause or
+claim that a full build fits the default guest heap. Investigating that issue
+would be a separate VM-performance task; no VM changes were made here.
+
+The final adapter also reports the first five requested function names/source
+lengths, and reads existing JS-Interpreter scopes to report an active
+tokenizer's input filename, index, length and percentage where available.
+That percentage describes **one parser input**, never whole-build completion.
+It does not execute the tokenizer or modify its state to obtain progress.
+
+The follow-up telemetry run (`js-interpreter-guest-trial-4.snap` prefix)
+requested 150 s and stopped cooperatively with exit **0** after **150.451 s**.
+It recorded **1,015,000 steps**, three function-source requests, 57 source
+reads and **398436 KiB** peak RSS, with no swap. Source loading took
+**113868.276 ms**. The `propertyCloneKernel` parser input advanced from
+**23/1907 code units (1.21%)** at 123.749 s to **762/1907 (39.96%)** at
+129.142 s and **1498/1907 (78.55%)** at 134.496 s. Execution then moved
+through compiler validation/lowering routines and onto
+`packedPropertyCloneKernel`; the final tokenizer checkpoint was **588/1429
+(41.15%)**. This verifies actual input advancement and transition between
+functions, not just repeated execution at different source lines.
+
+The first requested function was `initializerKernel` (406 source code units),
+followed by `propertyCloneKernel` (1891) and `packedPropertyCloneKernel`
+(1413), all from `guest_vm/aot/record_initializer.js`. Parser input lengths
+include the compiler's source wrapper and therefore differ from raw function
+source lengths. Neither bounded run completed the main native interpreter
+kernel or produced a snapshot. The second run also demonstrates substantial
+early timing variation: it reached the second function much sooner than the
+first run. This reinforces the limits of whole-build extrapolation.
+
+For a trial output prefix `artifacts/NAME.snap`, receipts are:
+
+- `artifacts/NAME.snap.guest-experiment.log`: build/function-source/progress
+  messages, source locations/snippets and the cooperative-stop marker.
+- `artifacts/NAME.snap.guest-experiment.memory.jsonl`: RSS/VmHWM, swap,
+  MemAvailable and sampled child CPU ticks.
+- `artifacts/NAME.snap.guest-experiment.result.json`: exit/stop reason, peak
+  RSS, minimum available memory, last progress, and whether a file appeared.
+
+Two initial adapter-only attempts failed after about two seconds at the
+unsupported Array.from call in JS-Interpreter's Date constructor. One also
+hit unsupported native error-stack formatting while reporting the first
+failure; the adapter now prints String(error) instead. Both failures remain
+in their receipts and are not successful build measurements.
