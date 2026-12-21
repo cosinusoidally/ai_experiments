@@ -13,6 +13,8 @@ For architectural tradeoffs, measured bottlenecks and proposed improvements,
 see the [JS-Interpreter architecture review](JS_INTERPRETER_REVIEW.md) and
 [CPU profiling report](JS_INTERPRETER_PROFILE.md). These review the external
 library; they are not proposed changes already applied to our guest VM.
+The separate [supervised snapshot-build experiment](JS_INTERPRETER_BUILD.md)
+documents its host adapter, safety limits, progress receipts and build status.
 
 ## Layout and invocation
 
