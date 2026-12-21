@@ -177,6 +177,56 @@ not guaranteed to survive cleanup, and are not dependencies of either runner.
 
 ## Node and guest-shell interpreted Acorn comparison
 
+### Pre-execution serialization example
+
+Run `node js_interpreter_serialize_node.js` for an optional Node demonstration
+of the local library's unmodified `demos/serialize.js`, as described in its
+`docs.html` serialization section. This is unrelated to guest VM snapshots.
+The example writes:
+
+- `artifacts/js-interpreter-hello.js`: the target source.
+- `artifacts/js-interpreter-hello.image.json`: the full pretty-printed image.
+- `artifacts/js-interpreter-hello.image-report.json`: counts and verification.
+
+The target is `var greeting = "Hello, world!"; print(greeting);`. The script
+loads our flags polyfill, original Acorn, original interpreter, and original
+serializer into a Node classic-script realm. It registers a native `print`
+binding, then constructs `new Interpreter(source, initializer)`. Construction
+parses the user program and initializes builtins/polyfills; no user `step()`
+or `run()` occurs before `serialize(instance)`. The serializer returns an array
+of typed object records, which the harness writes using `JSON.stringify`.
+
+In the 21 December 2026 run this array has 4089 records: 2562 AST nodes,
+761 null-prototype maps, 353 arrays, 244 pseudo-objects, 148 native-function
+records, 13 scopes, 6 ordinary objects, 1 regex and 1 execution state.
+The compact representation is 380623 bytes; the indented file with final
+newline is 650165 bytes. Builtin polyfill ASTs account for much of this size.
+Record indices are references, not memory addresses: `{"#":4072}` refers to
+array entry 4072. Record 0 holds roots; its `stateStack` points to 4071, whose
+single entry is state 4072. That state has `done:false`, global scope 32 and
+program AST 4073. Program body array 4074 contains the two target statements.
+String-literal node 4079 holds `"Hello, world!"`.
+
+To verify a real round trip, the harness creates a fresh realm and a fresh
+interpreter from an **empty** source, registering identical host bindings in
+the same order. It reads the image from disk and calls
+`deserialize(JSON.parse(text), freshInterpreter)`, then `run()`. The target
+outputs exactly `Hello, world!`; no output occurred before serialization or
+during deserialization. The outer parser is replaced by a throwing guard
+after the empty interpreter is initialized, proving the restore/run does not
+reparse the target.
+
+This is a logical interpreter-state graph, **not** bytecode, native code or
+a standalone executable. It includes ASTs, scopes, interpreted objects and
+execution state. Native functions are represented by IDs and must be supplied
+again by a compatible initialized interpreter. The serializer requires the
+uncompressed sources and depends on their internal layout; it is not a stable
+cross-version format. Its native wrappers must belong to the serializer's
+realm (the harness constructs them there). Builtins still initialize in the
+fresh interpreter, so this demonstration does not establish a startup-speed
+benefit or a fully self-contained image. No guest execution or library changes
+are involved in this Node-only demonstration.
+
 ### Optional self-parsing benchmark
 
 `js_interpreter_acorn_self_node.js` measures the larger case where the target
