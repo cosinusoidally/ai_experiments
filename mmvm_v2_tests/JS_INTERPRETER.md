@@ -264,7 +264,8 @@ leaving Node reference images untouched. The artifact directory must exist.
 Invocation is `artifacts/js-interpreter-guest.exe js_interpreter_serialize_node.js
 self-build` (or `self-verify`, after a successful build).
 
-The first guest build is **blocked**: the unchanged external serializer calls
+The first guest build, **before the encodeURI harness polyfill**, was blocked:
+the unchanged external serializer calls
 `encodeURI(loc.source)` in `demos/serialize.js:453`. The standalone guest has
 no native implementation for that global: `installURIFunction` in
 `guest_vm/runtime.js` assigns `NativeIntrinsics.NONE` to `encodeURI`, unlike
@@ -272,9 +273,42 @@ no native implementation for that global: `installURIFunction` in
 therefore exits with opcode 23 / detail 20 (`CALL_REJECT_INTRINSIC_ID`). This
 is not an exhausted maximum heap. It failed after 12.12 s wall, 11.93 s user
 CPU and 0.11 s system CPU, with 75392 KiB peak RSS. No image was produced;
-there is **no successful guest performance result or image-equality claim**.
-The VM and external serializer were left unchanged pending user direction.
+that attempt established no successful performance or image-equality result.
+The VM and external serializer were left unchanged.
 Diagnostic output is `artifacts/js-interpreter-self-guest-build.{log,time}`.
+
+After installing the user-approved harness-only `encodeURI` polyfill, both
+build and restore/reserialization complete. Fresh serial measurements on
+21 December 2026, with the same updated combined source on both hosts:
+
+- Node build: **1.12 s wall / 1.02 s user CPU / 0.21 s system CPU**,
+  **167256 KiB** peak RSS (163.3 MiB).
+- Guest build: **37.11 s wall / 36.42 s user CPU / 0.36 s system CPU**,
+  **219136 KiB** peak RSS (214.0 MiB).
+- Node restore and graph reserialization: **1.44 s wall**, 1.30 s user CPU,
+  0.18 s system CPU, **193996 KiB** peak RSS (189.4 MiB).
+- Guest restore and graph reserialization: **50.27 s wall**, 49.64 s user CPU,
+  0.39 s system CPU, **258616 KiB** peak RSS (252.6 MiB).
+- Node phases: construct/parse 174 ms, graph serialization 523 ms, JSON
+  stringification 196 ms, output 83 ms. Guest: 1121 ms, 21713 ms, 9689 ms,
+  1229 ms respectively. Whole build is about 33.1 times slower on the guest.
+  The external serializer uses its optional ES6 `Map` on Node and its existing
+  array/indexOf fallback on the ES5.1 guest; these are stock library paths,
+  not a controlled same-algorithm performance comparison.
+
+Each host produces 32834 records from the same 248532 source bytes.
+**The self-image dumps are not byte-identical:** Node compact image 3919659
+bytes, readable 6471665; guest compact 3921756, readable 6476278. Recursive
+comparison identifies exactly **148 differences**, all `props.name`: Node's
+names are strings, the guest's values are encoded undefined. In
+`interpreter.js:2726`, `createNativeFunction` reads `nativeFunc.name`, which
+the guest does not currently supply. All remaining graph data, including
+record ordering/references, matches; no fields were removed or normalized.
+Each host separately passes byte-identical restore/reserialization. This is
+not a claim of cross-host image identity. No Function.name workaround or VM
+change was applied. Differences are saved in
+`artifacts/js-interpreter-self-host-differences.json`; current run logs/timing
+are `artifacts/js-interpreter-self-{node,guest}-{build,verify}-polyfill.{log,time}`.
 
 #### Hello-world image
 
@@ -424,6 +458,26 @@ accessors, including Node's, are left untouched. This is explicitly an
 ES5-flags subset: it does not add support for newer regex flags or modify the
 guest VM. It lets this JS-Interpreter revision clone ES5 regexes correctly
 without modifying the external library or altering its parsing algorithm.
+
+The same helper also temporarily replaces outer-host `encodeURI` when
+`typeof get_dlsym === "function"` identifies an MMVM/guest FFI host. Checking
+for an absent function would not work: the standalone guest exposes the
+function but cannot execute its implementation. The shim calls the supported
+`encodeURIComponent`, then restores the eleven reserved URI characters
+`; / ? : @ & = + $ , #` from their percent escapes. It preserves encoding of
+literal percent signs, delegates UTF-8 and malformed-surrogate handling to
+`encodeURIComponent`, and leaves Node's native `encodeURI` untouched. This is
+only a test-harness compatibility layer, not a guest VM implementation fix;
+remove the explicit replacement when standalone encodeURI is implemented.
+
+The shim matches native Node values/exceptions for 142 diagnostic inputs:
+all ASCII characters individually, reserved URI syntax, literal percent
+escapes, non-ASCII and supplementary characters, malformed surrogate strings
+and primitive coercions. Receipt:
+`artifacts/js-interpreter-encodeuri-polyfill-check.log`. Both hosts also pass
+all four baseline JS-Interpreter cases after this addition, and Node's
+hello-world serialization round trip still passes. This does not replace
+the full ECMA/Test262 URI tests or prove exhaustive URI compliance.
 
 The polyfilled guest self-parsing run on 21 December 2026 completes:
 parse/serialization **143759.340 ms**, whole-process wall time **147.53 s**,
