@@ -13,6 +13,27 @@
     }
     loadExternal("acorn.js"); loadExternal("interpreter.js");
     context.Interpreter.prototype.REGEXP_MODE = 1;
+    /* Experiment-local source bridge. Record original spans before the library
+     * strips/rewrites locations for polyfills and eval. Neither the source
+     * registry nor this prototype replacement is installed in other harnesses. */
+    var functionSources = new WeakMap(), sourceRequests = 0;
+    var originalParse = context.acorn.parse;
+    context.acorn.parse = function (text, options) {
+        var ast = originalParse(text, options), pending = [ast];
+        while (pending.length) {
+            var node = pending.pop();
+            if (!node || typeof node !== "object") continue;
+            if (node.type === "FunctionDeclaration" || node.type === "FunctionExpression") {
+                functionSources.set(node, {text: text, start: node.start, end: node.end});
+            }
+            var keys = Object.keys(node);
+            for (var index = 0; index < keys.length; index++) {
+                var child = node[keys[index]];
+                if (child && typeof child === "object") pending.push(child);
+            }
+        }
+        return ast;
+    };
     /* Use the official classic-script dependency order. These are the exact
      * original module texts, concatenated for this host without a load API. */
     var bootstrap = fs.readFileSync(path.join(base, "guest_vm/guest_vm.js"), "utf8");
@@ -27,14 +48,28 @@
     log("PARSE PASS: " + files + " original modules, " + bytes + " bytes; ms: " +
         (clock() - started).toFixed(3));
     sources.push('report("guest VM modules loaded");\n' +
-        'report("GuestVM.toString(): " + GuestVM.toString());\n' +
+        'report("GuestVM.toString prefix: " + GuestVM.toString().slice(0, 80));\n' +
         'var innerVM = new GuestVM({heapBytes: 2 * 1024 * 1024, maxHeapBytes: 16 * 1024 * 1024});\n' +
         'report("guest VM constructed");\n' +
-        'var value = innerVM.run("6 * 7;", "nested-guest.js");\n' +
+        'innerVM.run("var answer = 6 * 7;", "nested-guest.js");\n' +
+        'var value = innerVM.runtime.getGlobal(innerVM.context, "answer");\n' +
         'if (value !== 42) throw new Error("incorrect guest result");\n' +
         'report("guest result: " + value);\n' +
         'innerVM.destroy();\n');
     var interpreter = new context.Interpreter(sources.join("\n"), function (instance, global) {
+        instance.setProperty(instance.FUNCTION_PROTO, "toString",
+            instance.createNativeFunction(function () {
+                if (!instance.isa(this, instance.FUNCTION)) {
+                    instance.throwException(instance.TYPE_ERROR, "Function.toString requires a function");
+                }
+                if (this.node) {
+                    var span = functionSources.get(this.node);
+                    if (!span) throw new Error("missing experiment function-source metadata");
+                    sourceRequests++;
+                    return span.text.slice(span.start, span.end);
+                }
+                return "function () { [native code] }";
+            }, false), context.Interpreter.NONENUMERABLE_DESCRIPTOR);
         instance.setProperty(global, "report", instance.createNativeFunction(function (text) {
             log("OUTPUT: " + text + "; ms: " + (clock() - started).toFixed(3));
         }));
@@ -51,10 +86,12 @@
             }
         }
     } catch (error) {
+        log("Experiment-local function-source requests: " + sourceRequests);
         log("EXECUTION FAIL after " + steps + " steps: " + error);
         if (error && error.stack) log(String(error.stack));
         process.exitCode = 1;
         return;
     }
+    log("Experiment-local function-source requests: " + sourceRequests);
     log("EXECUTION PASS: portable guest VM computed 42; steps: " + steps);
 }());

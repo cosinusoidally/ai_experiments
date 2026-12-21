@@ -190,8 +190,9 @@ The optional bounded probe is:
 node --max-old-space-size=384 js_interpreter_guestvm_node.js
 ```
 
-This is a diagnostic, not part of the default passing four-case suite. On
-21 December 2026 it **parses and loads, but cannot construct/run the VM**:
+This is an optional experiment, not part of the default four-case suite.
+On 21 December 2026 the initial run **without** a function-source bridge
+parsed and loaded, but could not construct/run the VM:
 
 - The original Acorn parser accepts all 53 original modules named by the
   public shell bootstrap, totaling 3024740 source bytes, in 381 ms.
@@ -218,12 +219,48 @@ the VM. The subsequent module execution and attempted VM construction really
 are interpreted. No dependency on host typed arrays blocks this stage: the
 portable memory layer has an ordinary-array fallback.
 
-There may be later compatibility gaps; construction has not reached them.
-No Function.toString bridge, module changes or external JS-Interpreter changes
-were applied. The probe exits nonzero on the known execution failure. It has
-a cooperative 60-second execution limit and a 384 MiB V8 old-space limit in
-the documented invocation (not a hard total-RSS limit).
-Receipts: `artifacts/js-interpreter-guestvm-probe.{log,time}`.
+That original receipt is `artifacts/js-interpreter-guestvm-probe.{log,time}`.
+
+#### Experiment-local function-source polyfill: successful execution
+
+The current probe installs a Function.prototype.toString source bridge **only
+inside this experiment's JS-Interpreter instance**. It is not added to
+`js_interpreter_polyfills.js` or any general harness. A parser wrapper records
+original source strings and function spans in a Node-owned WeakMap keyed by
+function AST nodes, before the library changes locations for eval/polyfills.
+The native wrapper installed through JS-Interpreter's existing API returns
+the original source slice for an interpreted function; non-function receivers
+raise TypeError, absent metadata errors explicitly, and native functions get
+a native-code representation rather than an invented interpreted body.
+Source strings are retained by reference, not copied once per function.
+
+This lets our kernel compiler obtain its genuine input source and generate
+its JS backend normally. Generated Function-constructor code is parsed and
+executed by JS-Interpreter, not compiled/executed directly by Node on the
+probe's behalf. It is still a host-assisted source-introspection experiment,
+not a claim that stock JS-Interpreter supports source-preserving toString.
+
+The bounded run now **passes**:
+
+- All 53 original modules parse, then their initialization is interpreted.
+- The portable guest VM constructs, compiles and executes
+  `var answer = 6 * 7;` using its own parser/compiler/interpreter and heap.
+- Reading `innerVM.runtime.getGlobal(innerVM.context, "answer")` gives **42**;
+  the probe checks it and destroys the VM. Ordinary `VM.run()` returns
+  undefined for script completion, so it is not used as the result assertion.
+- 61 function-source requests (including the displayed source preview),
+  65270966 outer interpreter steps; construction milestone at 32.017 s and
+  checked result at 32.476 s from the start of the probe's parse phase.
+- Whole process **32.56 s wall**, **32.74 s user CPU**, **0.38 s system CPU**,
+  **306708 KiB peak RSS** (299.5 MiB). These are one run's observations,
+  dominated by VM construction, not an application throughput benchmark.
+
+The probe keeps a cooperative 60-second execution limit and the documented
+384 MiB V8 old-space limit (not a hard total-RSS limit). Current receipts:
+`artifacts/js-interpreter-guestvm-source-probe.{log,time}`. No native x86
+execution, full guest standard-library/application coverage, or broader
+Function.toString conformance is established. Neither the external
+JS-Interpreter sources nor any guest VM implementation modules were modified.
 
 ### Running JS-Interpreter inside itself
 
