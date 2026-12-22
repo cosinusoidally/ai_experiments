@@ -398,3 +398,88 @@ unsupported Array.from call in JS-Interpreter's Date constructor. One also
 hit unsupported native error-stack formatting while reporting the first
 failure; the adapter now prints String(error) instead. Both failures remain
 in their receipts and are not successful build measurements.
+
+### Separating source parsing from interpreted initialization
+
+The approximately two-minute source-loading time above includes Acorn parsing,
+the experiment's source-metadata traversal, file reads and interpreted module
+initialization. It must not be described as two minutes of JS-Interpreter
+dispatch overhead. Acorn and the metadata traversal run directly on the outer
+guest VM; they are not themselves interpreted by JS-Interpreter in this phase.
+
+For an attributed, source-loading-only run:
+
+```sh
+node js_interpreter_build_guest_monitor.js artifacts/js-interpreter-timing-outer.exe artifacts/js-interpreter-source-timing.snap 300 --source-loading-only
+```
+
+Use a compatible ordinary executable, packaged with the existing snapshot
+tools as above. The duration argument is still a safety ceiling, not a request
+to continue after loading. This mode stops immediately after the inner runner's
+`guest VM source loading:` message, before runtime construction starts. It
+requires a completed timing report for monitor success; reaching only the time
+budget is not a successful source-loading measurement.
+
+The measurement window starts at the callback announcing
+`load guest_vm/guest_vm.js` and ends on entering the callback that receives
+`guest VM source loading:`. This closely follows, but is not identical to,
+the runner's own clock window: it excludes parsing the initial guest_runner
+script and the small amount of runner setup before that first module load.
+Preparation of the outer executable and JS-Interpreter is excluded too.
+
+Wall-clock timers separately accumulate calls to the original Acorn parser,
+the following source-metadata traversal, source reads, remaining experiment
+host callbacks and progress reporting. Read time is subtracted from callback
+time to avoid double counting. The unaccounted remainder is interpreted loader
+and module initialization plus remaining harness/clock/bookkeeping costs.
+It is **not** a measurement of pure dispatch overhead versus useful module
+work: both are inside JS-Interpreter execution. Ordinary builtin operations
+invoked by the interpreter are in this remainder too. GC and descheduling are
+charged to whichever timed category contains them; these are wall times,
+not sampled CPU attribution. Clock/callback boundary bookkeeping introduces
+small measurement overhead and boundary error.
+
+The log emits `SOURCE LOADING TIMING` with millisecond category totals and
+the monitor copies it into `sourceLoadingTiming` in the result JSON. The
+read/code-unit/step counters in that record are cumulative through the end
+of loading, rather than deltas for the narrower timing window.
+
+22 December 2026, one fresh serial native-guest-hosted run:
+
+| Source-loading category | Wall seconds | Share of measured window |
+| --- | ---: | ---: |
+| Acorn parsing, directly on outer guest VM | 55.713 | 56.33% |
+| Experiment source-metadata traversal, directly on outer guest VM | 31.956 | 32.31% |
+| Source-read callbacks, including host decoding/allocation | 5.928 | 5.99% |
+| Interpreted loader/module initialization and unmeasured harness | **5.286** | **5.35%** |
+| Other experiment callbacks and progress reporting | 0.015 | 0.01% |
+| Total attributed loading window | **98.898** | **100%** |
+
+Rounded percentages need not sum exactly to 100%. The residual's 5.286 s
+includes useful interpreted initialization as well as interpretation machinery
+and unmeasured harness overhead. It is not a claim that dispatch overhead alone
+costs 5.286 s; that overhead is only part of this bucket. Conversely, the
+55.713 s parser category is **Acorn running on the outer guest**, not the
+nested VM's parser running under JS-Interpreter. The 31.956 s metadata category
+is specific to this experiment's Function.toString source bridge and accounts
+for nearly a third of the measured loading window.
+
+The inner runner's own slightly narrower source clock reported **98.265 s**.
+Whole-process wall time was **101.405 s**, with exit **0**, a complete timing
+report, and no runtime construction or snapshot output. The bottom snapshot
+remains byte-identical to the prior normal image (SHA-256
+`9ec57706371ac4fc58297475cdb58fcf0370055e7b1219aaa2f42f6aa9e9847f`).
+Peak VmHWM was **382144 KiB (373.2 MiB)**, with no child swap and minimum
+system MemAvailable **1513500 KiB**. The final sampled CPU values were 10009
+user ticks / 46 system ticks (100.09 s / 0.46 s on this 100-Hz host), not exact
+final process CPU totals. The run recorded 53771 interpreter steps, 57 source
+reads and 3109681 source code units through the end of loading.
+
+Receipts use
+`artifacts/js-interpreter-source-timing.snap.guest-experiment.{log,memory.jsonl,result.json}`.
+The lower total than the previous 109–114 s observations is a fresh-run
+variation, not evidence of an optimization: no VM/library algorithms were
+changed. Timing is scoped to source loading only, and does not revise the
+full snapshot-build estimate. Syntax/whitespace checks and a short ordinary
+bounded-run smoke check accompany this experiment-only instrumentation;
+no new full VM conformance/performance cycle is implied.

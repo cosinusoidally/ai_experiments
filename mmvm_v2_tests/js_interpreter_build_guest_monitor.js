@@ -1,11 +1,13 @@
 /* Node is only a supervisor; the child guest executable runs all computation.
  * node js_interpreter_build_guest_monitor.js EXE artifacts/NEW.snap SECONDS
+ * Add --source-loading-only to require the completed source-loading report.
  */
 (function () {
     var fs = require("fs"), childProcess = require("child_process"), path = require("path");
     var args = process.argv.slice(2), seconds = Number(args[2]);
-    if (args.length !== 3 || !(seconds >= 1 && seconds <= 600) ||
-            !/^artifacts\/[A-Za-z0-9_.-]+$/.test(args[1])) throw new Error("expected EXE artifacts/NEW.snap SECONDS (1..600)");
+    var sourceOnly = args[3] === "--source-loading-only";
+    if (args.length !== (sourceOnly ? 4 : 3) || !(seconds >= 1 && seconds <= 600) ||
+            !/^artifacts\/[A-Za-z0-9_.-]+$/.test(args[1])) throw new Error("expected EXE artifacts/NEW.snap SECONDS (1..600), optionally --source-loading-only");
     var output = args[1], prefix = output + ".guest-experiment";
     if (fs.existsSync(output)) throw new Error("output must not exist");
     var log = fs.openSync(prefix + ".log", "wx"), samples = fs.openSync(prefix + ".memory.jsonl", "wx");
@@ -20,7 +22,9 @@
     var rssLimit = 768 * 1024, availableFloor = 512 * 1024;
     if (memory("/proc/meminfo").MemAvailable < rssLimit + availableFloor) throw new Error("insufficient available memory");
     var began = Date.now(), peak = 0, stopReason = null, minimumAvailable = Infinity, cpuTicks = null;
-    var child = childProcess.spawn(path.resolve(args[0]), ["js_interpreter_build_guest.js", output, String(seconds)],
+    var childArguments = ["js_interpreter_build_guest.js", output, String(seconds)];
+    if (sourceOnly) childArguments.push("--source-loading-only");
+    var child = childProcess.spawn(path.resolve(args[0]), childArguments,
         {cwd: __dirname, stdio: ["ignore", "pipe", "pipe"]});
     child.stdout.on("data", function (chunk) { fs.writeSync(log, chunk); process.stdout.write(chunk); });
     child.stderr.on("data", function (chunk) { fs.writeSync(log, chunk); process.stderr.write(chunk); });
@@ -52,15 +56,20 @@
         var text = fs.readFileSync(prefix + ".log", "utf8"), checkpoints = text.split("\n").filter(function (line) {
             return line.indexOf("PROGRESS ") === 0;
         });
+        var loadingReports = text.split("\n").filter(function (line) {
+            return line.indexOf("SOURCE LOADING TIMING ") === 0;
+        });
         var result = {exitCode: code, signal: signal, stopReason: stopReason,
             wallSeconds: (Date.now() - began) / 1000, observedPeakRssKiB: peak,
             minimumAvailableKiB: minimumAvailable, outputExists: fs.existsSync(output),
             lastSampleCpuTicks: cpuTicks,
+            sourceLoadingTiming: loadingReports.length ? JSON.parse(loadingReports[loadingReports.length - 1].slice("SOURCE LOADING TIMING ".length)) : null,
             progress: checkpoints.length ? JSON.parse(checkpoints[checkpoints.length - 1].slice(9)) : null,
             boundedTrialCompleted: text.indexOf("TRIAL COMPLETE") >= 0,
             limits: {seconds: seconds, hardSeconds: seconds + 30, rssKiB: rssLimit, availableKiB: availableFloor}};
         fs.writeFileSync(prefix + ".result.json", JSON.stringify(result, null, 2) + "\n");
         console.log("RESULT " + JSON.stringify(result));
-        process.exitCode = code === 0 && !stopReason && result.boundedTrialCompleted ? 0 : 1;
+        process.exitCode = code === 0 && !stopReason && result.boundedTrialCompleted &&
+            (!sourceOnly || result.sourceLoadingTiming !== null) ? 0 : 1;
     });
 }());

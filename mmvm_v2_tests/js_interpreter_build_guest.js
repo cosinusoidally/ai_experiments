@@ -1,17 +1,26 @@
 /* Optional, bounded snapshot-build experiment. ES3 syntax; run from this dir:
  *   artifacts/guest.exe js_interpreter_build_guest.js artifacts/NEW.snap 300
+ * Add --source-loading-only to stop after module initialization and report
+ * exclusive parser/metadata/I/O times plus residual interpreted-loader time.
  * No guest VM or external JS-Interpreter implementation is modified.
  * Use js_interpreter_build_guest_monitor.js for independent memory/time limits.
  */
 (function (root, args) {
-    if (args.length !== 2 || !/^artifacts\/[A-Za-z0-9_.-]+$/.test(args[0])) {
-        throw new Error("expected a new artifacts/NAME and trial duration in seconds");
+    var sourceOnly = args[2] === "--source-loading-only";
+    if (args.length !== (sourceOnly ? 3 : 2) || !/^artifacts\/[A-Za-z0-9_.-]+$/.test(args[0])) {
+        throw new Error("expected a new artifacts/NAME, trial seconds, optionally --source-loading-only");
     }
     var output = args[0], seconds = Number(args[1]);
     if (!(seconds >= 1 && seconds <= 600)) throw new Error("trial must be 1..600 seconds");
     var fs = require("fs"), began = Date.now(), steps = 0, reads = 0, bytesRead = 0;
     var requests = 0, milestone = "loading outer JS-Interpreter", lastRead = null;
     var sourceTags = {}, realParse, instance, nextProgress = began;
+    var timing = {parseMs: 0, metadataMs: 0, readMs: 0, callbacksMs: 0, progressMs: 0};
+    var loadingStarted = null, loadingFinished = null, loadingBaseline = null, loadingTotals = null;
+    function timingSnapshot() {
+        return {parseMs: timing.parseMs, metadataMs: timing.metadataMs, readMs: timing.readMs,
+            callbacksMs: timing.callbacksMs, progressMs: timing.progressMs};
+    }
     var symbols = {}, resolver = get_dlsym();
     /* All raw calls stay in this outer adapter, never in the interpreted realm. */
     function libc(name, a, b, c, d) {
@@ -63,7 +72,10 @@
     root.Interpreter.prototype.REGEXP_MODE = 1;
     realParse = root.acorn.parse;
     root.acorn.parse = function (text, options) {
-        var ast = realParse(text, options), pending = [ast];
+        var parseStarted = Date.now(), ast = realParse(text, options);
+        var metadataStarted = Date.now();
+        timing.parseMs += metadataStarted - parseStarted;
+        var pending = [ast];
         var origin = options && options.sourceFile || "generated";
         if (lastRead && text.indexOf(lastRead.text) >= 0) origin = lastRead.filename;
         if (ast.loc && ast.loc.source) sourceTags[ast.loc.source] = {text: text, origin: origin};
@@ -80,6 +92,7 @@
                     text: text, start: node.start, end: node.end, origin: origin}});
             }
         }
+        timing.metadataMs += Date.now() - metadataStarted;
         return ast;
     };
     /* Sparse primitive memory, not an implementation of VM records/GC.
@@ -153,10 +166,24 @@
     }
     var bindings = {
         __experimentArguments: function () { return JSON.stringify(["--vm-native", "--snapshot", output]); },
-        __experimentPrint: function (text) { milestone = String(text); print("BUILD " + milestone); },
-        __experimentMilestone: function (text) { milestone = String(text); print("STAGE " + milestone); },
+        __experimentPrint: function (text) {
+            milestone = String(text);
+            if (loadingStarted !== null && milestone.indexOf("guest VM source loading:") === 0) {
+                loadingFinished = Date.now(); loadingTotals = timingSnapshot();
+            }
+            print("BUILD " + milestone);
+        },
+        __experimentMilestone: function (text) {
+            milestone = String(text);
+            if (milestone === "load guest_vm/guest_vm.js") {
+                loadingStarted = Date.now(); loadingBaseline = timingSnapshot();
+            }
+            print("STAGE " + milestone);
+        },
         __experimentRead: function (filename) {
-            var text = read(String(filename)); reads++; bytesRead += text.length;
+            var started = Date.now(), text = read(String(filename));
+            timing.readMs += Date.now() - started;
+            reads++; bytesRead += text.length;
             lastRead = {filename: filename, text: text}; return text;
         },
         __experimentReadBinary: function () { throw new Error("binary input not implemented in bounded trial"); },
@@ -174,10 +201,17 @@
         __experimentOpen: trialWriteUnavailable, __experimentWrite: trialWriteUnavailable,
         __experimentCommit: trialWriteUnavailable, __experimentCancel: trialWriteUnavailable
     };
+    function timedBinding(fn) {
+        return function () {
+            var started = Date.now();
+            try { return fn.apply(this, arguments); }
+            finally { timing.callbacksMs += Date.now() - started; }
+        };
+    }
     instance = new root.Interpreter(read("js_interpreter_build_bootstrap.js"), function (interpreter, globalObject) {
         var names = Object.keys(bindings);
         for (var i = 0; i < names.length; i++) {
-            interpreter.setProperty(globalObject, names[i], interpreter.createNativeFunction(bindings[names[i]]));
+            interpreter.setProperty(globalObject, names[i], interpreter.createNativeFunction(timedBinding(bindings[names[i]])));
         }
         interpreter.setProperty(interpreter.FUNCTION_PROTO, "toString", interpreter.createNativeFunction(function () {
             if (!interpreter.isa(this, interpreter.FUNCTION)) interpreter.throwException(interpreter.TYPE_ERROR, "not a function");
@@ -212,6 +246,7 @@
         return null;
     }
     function progress() {
+        var started = Date.now();
         var state = instance.stateStack[instance.stateStack.length - 1];
         var node = state && state.node, tag = node && node.loc && node.loc.source, origin = sourceTags[tag];
         print("PROGRESS " + JSON.stringify({elapsedSeconds: (Date.now() - began) / 1000,
@@ -220,11 +255,31 @@
             location: node ? {source: origin ? origin.origin : tag,
                 line: node.loc && node.loc.start.line, type: node.type,
                 snippet: origin ? origin.text.slice(node.start, Math.min(node.end, node.start + 100)) : ""} : null}));
+        timing.progressMs += Date.now() - started;
+    }
+    function reportLoadingTiming() {
+        var total = loadingFinished - loadingStarted;
+        var parsing = loadingTotals.parseMs - loadingBaseline.parseMs;
+        var metadata = loadingTotals.metadataMs - loadingBaseline.metadataMs;
+        var reading = loadingTotals.readMs - loadingBaseline.readMs;
+        var callbacks = loadingTotals.callbacksMs - loadingBaseline.callbacksMs;
+        var reporting = loadingTotals.progressMs - loadingBaseline.progressMs;
+        print("SOURCE LOADING TIMING " + JSON.stringify({totalMs: total,
+            acornParsingMs: parsing, sourceMetadataMs: metadata, sourceReadsMs: reading,
+            otherHostCallbacksMs: callbacks - reading, progressReportingMs: reporting,
+            interpretedLoaderAndUnmeasuredHarnessMs: total - parsing - metadata - callbacks - reporting,
+            reads: reads, sourceCodeUnitsRead: bytesRead, steps: steps,
+            boundary: "load guest_vm/guest_vm.js callback to guest VM source loading message"}));
     }
     try {
         print("READY outer JS-Interpreter; elapsedSeconds=" + (Date.now() - began) / 1000);
         while (instance.step()) {
             steps++;
+            if (sourceOnly && loadingFinished !== null) {
+                reportLoadingTiming();
+                print("TRIAL COMPLETE source-loading measurement; runtime construction not started; no snapshot produced");
+                return;
+            }
             if (steps % 5000 === 0 && Date.now() >= nextProgress) {
                 progress(); nextProgress = Date.now() + 5000;
                 if (Date.now() - began >= seconds * 1000) {
