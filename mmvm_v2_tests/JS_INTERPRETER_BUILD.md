@@ -234,6 +234,11 @@ the current ordinary build before testing its launcher/executable behavior.
 
 ## Bounded build under the native guest executable
 
+For the follow-up direct-parser investigation, see
+[Acorn performance on the native guest VM](JS_INTERPRETER_ACORN_GUEST_PROFILE.md).
+It separates direct Acorn execution from this nested build and identifies
+full-heap GC, temporary-root retention and remaining execution costs.
+
 21 December 2026. The next experiment puts the native guest executable at the
 bottom, rather than Node:
 

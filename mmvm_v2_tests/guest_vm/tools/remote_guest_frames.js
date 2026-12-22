@@ -9,7 +9,7 @@ var LINUX_I386_PAGE_BYTES = 4096;
 var WORD_BYTES = require("../host_memory.js").WORD_BYTES;
 var MAX_FRAMES = 12, MAX_SOURCE_UNITS = 160;
 
-exports.read = function (descriptor, pid, snapshotPath) {
+function openGuestHeap(descriptor, pid, snapshotPath) {
     var image = fs.readFileSync(snapshotPath), fields = Format.fields;
     if (image.readUInt32LE(fields.magic) !== Format.magic ||
             image.readUInt32LE(fields.version) !== Format.version) {
@@ -74,7 +74,30 @@ exports.read = function (descriptor, pid, snapshotPath) {
             return byte[0];
         }};
     var records = new Records(heap, {heap: heap});
-    var frame = records.engineCurrentFrame(selected.engine), seen = {}, result = [];
+    return {heap: heap, records: records, state: selected.engine};
+}
+
+exports.readGC = function (descriptor, pid, snapshotPath) {
+    var view = openGuestHeap(descriptor, pid, snapshotPath);
+    var records = view.records, state = view.state;
+    var diagnostics = records.engineGCDiagnostics(state);
+    return {collections: records.engineGCCollections(state),
+        lastMarkMicroseconds: diagnostics.mark,
+        lastSweepMicroseconds: diagnostics.sweep,
+        lastIndexMicroseconds: diagnostics.index,
+        totalGCMicroseconds: diagnostics.total,
+        maximumPauseMicroseconds: diagnostics.maximum,
+        lastLiveBytes: diagnostics.live,
+        tailBump: records.engineNativeTailBump(state),
+        tailLimit: records.engineNativeTailLimit(state),
+        maximumLimit: records.engineNativeMaximumLimit(state),
+        stressInterval: records.engineGCStressInterval(state)};
+};
+
+exports.read = function (descriptor, pid, snapshotPath) {
+    var view = openGuestHeap(descriptor, pid, snapshotPath);
+    var heap = view.heap, records = view.records;
+    var frame = records.engineCurrentFrame(view.state), seen = {}, result = [];
     while (frame && result.length < MAX_FRAMES) {
         if (seen["$" + frame]) throw new Error("cyclic remote frame chain");
         seen["$" + frame] = true;
