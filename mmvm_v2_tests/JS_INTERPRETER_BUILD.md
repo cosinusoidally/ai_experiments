@@ -17,6 +17,16 @@ From `mmvm_v2_tests`, with a new output name under the existing `artifacts/`:
 node js_interpreter_build_node.js artifacts/NEW.snap
 ```
 
+The external implementation remains the default. To use the attributed local
+single-file alternative, add `--interpreter js_interpreter_opt.js`; the same
+selector is accepted by the bounded native-guest supervisor described below.
+See [local implementation and measurements](JS_INTERPRETER_OPT.md). When the
+selected implementation provides `runSteps`, build adapters use finite
+execution batches for progress and safety checks instead of entering public
+debugger stepping for every AST node. Source-loading-only trials retain exact
+single-step stop boundaries. Batched progress counts AST transitions, which
+must not be confused with the older public-step counts in historical results.
+
 To check only the interpreted exit adapter, without loading/building the VM:
 
 ```sh
@@ -28,7 +38,7 @@ an interpreted `quit(0)` reaches the supervisor as successful termination.
 Normal builds require an actually published output as well as exit success.
 
 The supervisor starts one Node worker with a 512 MiB V8 old-space limit.
-The worker loads original `acorn.js` and `interpreter.js` into a plain-global
+The worker loads original `acorn.js` and, by default, `interpreter.js` into a plain-global
 Node realm and executes `js_interpreter_build_bootstrap.js` inside
 JS-Interpreter. That interpreted adapter implements the existing
 `GuestVMWSHHost` / `GuestVMWSHMemory` interfaces. The names are existing

@@ -5,7 +5,7 @@
     var directory = "../../js_tests/JS-Interpreter";
     var interpreterPath = null;
     var selectors = [], repeat = 1, failFast = false, summaryOnly = false;
-    var list = false, help = false, benchmarks = false, index = 0;
+    var list = false, help = false, benchmarks = false, batchSize = null, index = 0;
     function fail(message) { throw new Error("JS-Interpreter runner: " + message); }
     function clock() { return Date.now ? Date.now() : +new Date(); }
     function output(message) { print(message); }
@@ -19,6 +19,12 @@
             if (index === runnerArguments.length) fail("--interpreter needs a file path");
             interpreterPath = String(runnerArguments[index++]);
             if (!interpreterPath) fail("--interpreter needs a nonempty file path");
+        } else if (option === "--batch-size") {
+            if (index === runnerArguments.length) fail("--batch-size needs a positive integer");
+            batchSize = Number(runnerArguments[index++]);
+            if (!(batchSize > 0 && batchSize <= 1000000 && batchSize === Math.floor(batchSize))) {
+                fail("--batch-size must be 1..1000000");
+            }
         } else if (option === "--repeat") {
             if (index === runnerArguments.length) fail("--repeat needs an integer");
             repeat = Number(runnerArguments[index++]);
@@ -35,7 +41,7 @@
     }
     if (help) {
         output("JS-Interpreter: [--directory PATH] [--interpreter FILE] [--repeat N] [--fail-fast] " +
-            "[--benchmarks] [--summary-only] [--list] [all|CASE ...]");
+            "[--benchmarks] [--batch-size N] [--summary-only] [--list] [all|CASE ...]");
         return;
     }
     if (benchmarks) load("js_interpreter_benchmarks.js");
@@ -97,7 +103,14 @@
                         // interpreter, including an uncaught nested exception.
                         var active = root.Interpreter.currentInterpreter_;
                         var nested = new root.Interpreter("6 * 7;");
+                        var originalStep = nested.step, hookCalls = 0;
+                        nested.step = function () {
+                            hookCalls++;
+                            this.step = originalStep;
+                            return originalStep.call(this);
+                        };
                         if (nested.run() || nested.value !== 42) fail("nested host callback result");
+                        if (hookCalls !== 1) fail("run ignored a dynamic public step hook");
                         if (root.Interpreter.currentInterpreter_ !== active) fail("nested interpreter leaked context");
                         var throwing = new root.Interpreter('throw "nested bridge failure";');
                         var caughtNested = false;
@@ -109,6 +122,26 @@
                         if (!caughtNested || root.Interpreter.currentInterpreter_ !== active) {
                             fail("nested interpreter exception/context restoration");
                         }
+                        if (typeof nested.runSteps === "function") {
+                            // A bounded driver must yield for real async work,
+                            // then resume the same activation without losing it.
+                            var resume;
+                            var suspended = new root.Interpreter("suspend() + 2;", function (inner, globals) {
+                                inner.setProperty(globals, "suspend", inner.createAsyncFunction(function (callback) {
+                                    resume = callback;
+                                }));
+                            });
+                            var blocked = suspended.runSteps(1000);
+                            if (!blocked.waiting || !blocked.paused || blocked.done || typeof resume !== "function") {
+                                fail("batch did not yield at asynchronous bridge");
+                            }
+                            resume(40);
+                            var resumed = suspended.runSteps(1000);
+                            if (!resumed.done || resumed.waiting || suspended.value !== 42 ||
+                                    root.Interpreter.currentInterpreter_ !== active) {
+                                fail("asynchronous batch resumption/context restoration");
+                            }
+                        }
                         checkedReentrancy = true;
                     }
                     captured.push(String(text));
@@ -118,7 +151,20 @@
             setupTime = clock() - caseStarted;
             phase = "run";
             var runStarted = clock();
-            if (interpreter.run()) fail("unexpected pending asynchronous work in " + label);
+            if (batchSize === null) {
+                if (interpreter.run()) fail("unexpected pending asynchronous work in " + label);
+            } else {
+                if (typeof interpreter.runSteps !== "function") fail("selected interpreter has no runSteps API");
+                var batch;
+                do {
+                    batch = interpreter.runSteps(batchSize);
+                    if (batch.steps < 0 || batch.steps > batchSize || batch.steps !== Math.floor(batch.steps)) {
+                        fail("invalid execution batch count");
+                    }
+                    if (batch.waiting || batch.paused) fail("unexpected asynchronous batch");
+                    if (!batch.done && !batch.steps) fail("execution batch made no progress");
+                } while (!batch.done);
+            }
             runTime = clock() - runStarted;
             phase = "completion value";
             if (interpreter.value !== entry.expected) {

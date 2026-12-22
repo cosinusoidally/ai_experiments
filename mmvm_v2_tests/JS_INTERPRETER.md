@@ -44,10 +44,16 @@ The optional local modified copy is `js_interpreter_opt.js`; see
 `--benchmarks` selects representative optional workloads instead of the four
 default correctness cases, and can be combined with `--interpreter FILE`.
 
-Selection also applies to `js_interpreter_guestvm_node.js` and the bounded
-`js_interpreter_build_guest.js` / `js_interpreter_build_guest_monitor.js`
-experiments. The other standalone serialization/profiling experiments retain
-their explicitly documented external inputs.
+Selection also applies to `js_interpreter_guestvm_node.js`,
+`js_interpreter_build_node.js`, the bounded `js_interpreter_build_guest.js` /
+`js_interpreter_build_guest_monitor.js` experiments,
+`js_interpreter_acorn_self_node.js` and `js_interpreter_serialize_node.js`.
+The profiling experiments retain their explicitly documented external inputs.
+The local implementation's optional `runSteps(limit)` API permits bounded
+batches without per-node debugger overhead; `--batch-size N` exercises it in
+the shared controller and `--batch` selects it for the self-parse experiment.
+All defaults still select the external implementation. See the local
+implementation document for API details and measured/rejected candidates.
 
 22 December 2026 validation: the unchanged default interpreter passes all
 four cases on direct Node and the native guest executable. Explicitly selecting

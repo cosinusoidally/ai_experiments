@@ -279,14 +279,23 @@
     }
     try {
         print("READY outer JS-Interpreter; elapsedSeconds=" + (Date.now() - began) / 1000);
-        while (instance.step()) {
-            steps++;
+        var executionBatched = !sourceOnly && typeof instance.runSteps === "function";
+        while (true) {
+            if (executionBatched) {
+                var batch = instance.runSteps(5000);
+                steps += batch.steps;
+                if (batch.waiting) throw new Error("unexpected async wait in bounded build");
+                if (batch.done) break;
+            } else {
+                if (!instance.step()) break;
+                steps++;
+            }
             if (sourceOnly && loadingFinished !== null) {
                 reportLoadingTiming();
                 print("TRIAL COMPLETE source-loading measurement; runtime construction not started; no snapshot produced");
                 return;
             }
-            if (steps % 5000 === 0 && Date.now() >= nextProgress) {
+            if ((executionBatched || steps % 5000 === 0) && Date.now() >= nextProgress) {
                 progress(); nextProgress = Date.now() + 5000;
                 if (Date.now() - began >= seconds * 1000) {
                     print("TRIAL COMPLETE bounded progress measurement; no snapshot produced"); return;

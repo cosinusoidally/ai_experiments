@@ -415,76 +415,142 @@ Interpreter.prototype.appendCode = function(code) {
   state.done = false;
 };
 
-/**
- * Execute one step of the interpreter.
- * @returns {boolean} True if a step was executed, false if no more instructions.
+/* One batched AST transition using the same handlers as debugger stepping.
+ * The caller owns active-interpreter context and exception handling. The
+ * cursor contains only flags: never retain an AST/scope/stack in it.
+ */
+Interpreter.prototype.advanceStep_ = function(cursor, trackExecuted) {
+  var stack = this.stateStack;
+  if (trackExecuted) cursor.executed = false;
+  var state = stack[stack.length - 1];
+  var node = state && state.node;
+  var nodeType = node && node.type;
+  if (!state || (nodeType === 'Program' && state.done)) {
+    state = this.runnableTaskState_();
+    if (state === false) return false;
+    if (!state) return true;
+    node = state.node;
+    nodeType = node.type;
+  }
+  if (trackExecuted) cursor.executed = true;
+  cursor.inHandler = true;
+  var nextState = this.stepFunctions_[nodeType].call(this, stack, state, node);
+  cursor.inHandler = false;
+  if (nextState) stack.push(nextState);
+  if (this.getterStep_ || this.setterStep_) this.throwUnhandledAccessor_();
+  return true;
+};
+
+/* Shared cold scheduling policy. False means finished; null means waiting. */
+Interpreter.prototype.runnableTaskState_ = function() {
+  return this.tasks.length ? this.nextTask_() : false;
+};
+
+Interpreter.prototype.handleStepError_ = function(error) {
+  if (error !== Interpreter.STEP_ERROR) {
+    if (this.value !== error) this.value = undefined;
+    throw error;
+  }
+};
+
+Interpreter.prototype.throwUnhandledAccessor_ = function() {
+  this.value = undefined;
+  throw Error(this.getterStep_ ? 'Getter not supported in this context' :
+      'Setter not supported in this context');
+};
+
+/** Latency-sensitive debugger entry, including bounded hidden polyfill work.
+ * Keep this driver lean: an extra cursor/helper on every public step regresses
+ * jitless Node. Language handlers, scheduling and error semantics stay shared
+ * with the batched driver; only its execution-control policy differs.
  */
 Interpreter.prototype.step = function() {
-  var stack = this.stateStack;
-  var endTime;
+  var stack = this.stateStack, endTime;
   do {
     var state = stack[stack.length - 1];
-    if (this.paused_) {
-      // Blocked by an asynchronous function.
-      return true;
-    } else if (!state || (state.node.type === 'Program' && state.done)) {
-      if (!this.tasks.length) {
-        // Main program complete and no queued tasks.  We're done!
-        return false;
-      }
-      state = this.nextTask_();
-      if (!state) {
-        // Main program complete, queued tasks, but nothing to run right now.
-        return true;
-      }
-      // Found a queued task, execute it.
+    if (this.paused_) return true;
+    if (!state || (state.node.type === 'Program' && state.done)) {
+      state = this.runnableTaskState_();
+      if (state === false) return false;
+      if (!state) return true;
     }
     var node = state.node;
-    // Record the interpreter in a global property so calls to toString/valueOf
-    // can execute in the proper context.
     var oldInterpreterValue = Interpreter.currentInterpreter_;
-    // run() owns this context across its loop. Public single-step calls and
-    // re-entry into another interpreter still acquire/restore it here.
     if (oldInterpreterValue !== this) Interpreter.currentInterpreter_ = this;
     try {
       var nextState = this.stepFunctions_[node.type].call(this, stack, state, node);
-    } catch (e) {
+    } catch (error) {
       try {
-        // Eat any step errors.  They have been thrown on the stack.
-        if (e !== Interpreter.STEP_ERROR) {
-          // This is a real internal error or an uncaught interpreted error.
-          if (this.value !== e) this.value = undefined;
-          throw e;
-        }
+        this.handleStepError_(error);
       } finally {
-        // The cold exceptional path still restores context if error handling
-        // itself throws. The ordinary dispatch needs only its catch handler,
-        // not a catch + finally pair allocated on every AST step by the host.
         if (oldInterpreterValue !== this) Interpreter.currentInterpreter_ = oldInterpreterValue;
       }
     }
     if (oldInterpreterValue !== this) Interpreter.currentInterpreter_ = oldInterpreterValue;
-    if (nextState) {
-      stack.push(nextState);
-    }
-    if (this.getterStep_) {
-      // Getter from this step was not handled.
-      this.value = undefined;
-      throw Error('Getter not supported in this context');
-    }
-    if (this.setterStep_) {
-      // Setter from this step was not handled.
-      this.value = undefined;
-      throw Error('Setter not supported in this context');
-    }
-    // This may be polyfill code.  Keep executing until we arrive at user code.
-    if (!endTime && !node.end) {
-      // Ideally this would be defined at the top of the function, but that
-      // wastes time if the step isn't a polyfill.
-      endTime = Date.now() + this['POLYFILL_TIMEOUT'];
-    }
+    if (nextState) stack.push(nextState);
+    if (this.getterStep_ || this.setterStep_) this.throwUnhandledAccessor_();
+    if (!endTime && !node.end) endTime = Date.now() + this['POLYFILL_TIMEOUT'];
   } while (!node.end && endTime > Date.now());
   return true;
+};
+Interpreter.standardStep_ = Interpreter.prototype.step;
+
+/* One exception/context boundary per batch, not per ordinary AST node.
+ * A STEP_ERROR unwinds the handler call, then resumes this same dispatcher.
+ * Public step overrides remain observable, including changes made mid-run.
+ */
+Interpreter.prototype.executeStepBatch_ = function(limit, yieldWhenWaiting) {
+  var cursor = {inHandler: false, executed: false};
+  var oldInterpreterValue = Interpreter.currentInterpreter_;
+  if (oldInterpreterValue !== this) Interpreter.currentInterpreter_ = this;
+  var count = 0, done = false, waiting = false;
+  var standardStep = Interpreter.standardStep_;
+  var bounded = limit !== Infinity;
+  try {
+    while (!this.paused_) {
+      try {
+        while (!this.paused_) {
+          if (bounded && count >= limit) break;
+          var pending;
+          if (this.step === standardStep) {
+            pending = this.advanceStep_(cursor, yieldWhenWaiting);
+          } else {
+            cursor.inHandler = false;
+            pending = this.step();
+            cursor.executed = !!pending;
+          }
+          if (!pending) { done = true; break; }
+          if (yieldWhenWaiting) {
+            if (cursor.executed) count++;
+            else { waiting = true; break; }
+          }
+        }
+        break;
+      } catch (error) {
+        if (!cursor.inHandler) throw error;
+        if (yieldWhenWaiting && cursor.executed) count++;
+        this.handleStepError_(error);
+        cursor.inHandler = false;
+        if (this.getterStep_ || this.setterStep_) this.throwUnhandledAccessor_();
+        if (bounded && count >= limit) break;
+      }
+    }
+    return {steps: count, done: done, paused: this.paused_,
+        waiting: waiting || this.paused_};
+  } finally {
+    if (oldInterpreterValue !== this) Interpreter.currentInterpreter_ = oldInterpreterValue;
+  }
+};
+
+/** Bounded execution; counts AST transitions (override calls if step is wrapped).
+ * Returns {steps, done, paused, waiting}. No threads or host code generation.
+ * A batch can end at a hidden polyfill transition, unlike debugger step().
+ */
+Interpreter.prototype.runSteps = function(limit) {
+  if (typeof limit !== 'number' || !(limit > 0) || limit !== Math.floor(limit)) {
+    throw new RangeError('runSteps requires a positive integer or Infinity');
+  }
+  return this.executeStepBatch_(limit, true);
 };
 
 /**
@@ -493,14 +559,7 @@ Interpreter.prototype.step = function() {
  *     false if no more instructions.
  */
 Interpreter.prototype.run = function() {
-  var oldInterpreterValue = Interpreter.currentInterpreter_;
-  if (oldInterpreterValue !== this) Interpreter.currentInterpreter_ = this;
-  try {
-    while (!this.paused_ && this.step()) {}
-    return this.paused_;
-  } finally {
-    if (oldInterpreterValue !== this) Interpreter.currentInterpreter_ = oldInterpreterValue;
-  }
+  return this.executeStepBatch_(Infinity, false).paused;
 };
 
 /**
@@ -5026,6 +5085,7 @@ Interpreter.prototype['stepWhileStatement'] =
 // Add others as needed.
 Interpreter.nativeGlobal['Interpreter'] = Interpreter;
 Interpreter.prototype['step'] = Interpreter.prototype.step;
+Interpreter.prototype['runSteps'] = Interpreter.prototype.runSteps;
 Interpreter.prototype['run'] = Interpreter.prototype.run;
 Interpreter.prototype['getStatus'] = Interpreter.prototype.getStatus;
 Interpreter.prototype['appendCode'] = Interpreter.prototype.appendCode;

@@ -1,4 +1,4 @@
-/* Supervised, experiment-only snapshot build inside unmodified JS-Interpreter.
+/* Supervised, experiment-only snapshot build inside JS-Interpreter.
  * node --expose-gc js_interpreter_build_node.js artifacts/NEW.snap
  * Compiler/assembler/heap algorithms stay interpreted; native services are
  * limited to ordinary filesystem, byte memory, monitoring and source access.
@@ -217,9 +217,18 @@
     });
     var nextProgress = Date.now();
     try {
-        while (interpreter.step()) {
-            steps++;
-            if (steps % 50000 === 0) {
+        var executionBatched = typeof interpreter.runSteps === "function";
+        while (true) {
+            if (executionBatched) {
+                var batch = interpreter.runSteps(50000);
+                steps += batch.steps;
+                if (batch.waiting) throw new Error("unexpected async wait in interpreted snapshot build");
+                if (batch.done) break;
+            } else {
+                if (!interpreter.step()) break;
+                steps++;
+            }
+            if (executionBatched || steps % 50000 === 0) {
                 if (process.memoryUsage().heapUsed > MAX_HEAP_BYTES) {
                     var beforeCollection = process.memoryUsage().heapUsed;
                     if (global.gc) global.gc();

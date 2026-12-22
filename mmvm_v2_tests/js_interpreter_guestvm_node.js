@@ -1,5 +1,6 @@
 /* Optional bounded Node probe: run the existing portable guest VM inside
- * unmodified JS-Interpreter. No forwarding of guest VM execution to Node. */
+ * JS-Interpreter (external by default; optionally a selected local version).
+ * No forwarding of guest VM execution to Node. */
 (function () {
     var fs = require("fs"), path = require("path"), vm = require("vm");
     var base = __dirname, directory = path.resolve(base, "../../js_tests/JS-Interpreter");
@@ -24,7 +25,7 @@
     var PROGRESS_INTERVAL_STEPS = 50000, PROGRESS_INTERVAL_MS = 5000;
     function clock() { var t = process.hrtime(); return t[0] * 1000 + t[1] / 1000000; }
     function log(s) { fs.writeSync(1, s + "\n"); }
-    var phases = [], activePhase = null;
+    var phases = [], activePhase = null, executionBatched = false;
     var backend = direct ? (process.execArgv.indexOf("--jitless") >= 0 ? "direct-jitless" : "direct") : "nested";
     function phaseBegin(name) {
         if (activePhase) {
@@ -55,6 +56,7 @@
         }
         var result = {backend: backend, passed: passed, fixtureCount: cases.length,
             interpreter: direct ? null : path.relative(base, interpreterPath),
+            stepUnits: direct ? null : executionBatched ? "AST transitions" : "public step calls",
             phases: phases, totalsMilliseconds: totals};
         var suffix = !direct && interpreterPath !== path.join(directory, "interpreter.js") ?
             "-" + path.basename(interpreterPath) : "";
@@ -147,9 +149,18 @@
     log("Constructed JS-Interpreter; ms: " + (clock() - started).toFixed(3));
     var steps = 0, runStarted = clock(), lastProgress = runStarted;
     try {
-        while (interpreter.step()) {
-            steps++;
-            if (steps % PROGRESS_INTERVAL_STEPS === 0) {
+        executionBatched = typeof interpreter.runSteps === "function";
+        while (true) {
+            if (executionBatched) {
+                var batch = interpreter.runSteps(PROGRESS_INTERVAL_STEPS);
+                steps += batch.steps;
+                if (batch.waiting) throw new Error("unexpected async wait in nested VM probe");
+                if (batch.done) break;
+            } else {
+                if (!interpreter.step()) break;
+                steps++;
+            }
+            if (executionBatched || steps % PROGRESS_INTERVAL_STEPS === 0) {
                 var elapsed = clock() - runStarted;
                 if (clock() - lastProgress >= PROGRESS_INTERVAL_MS) {
                     log("progress: " + steps + " steps; run ms: " + elapsed.toFixed(3));

@@ -7,14 +7,15 @@
     var fs, vm, path, directory, source;
     var args = shell ? shellArguments : process.argv.slice(2);
     var mode = args[0];
-    var plainGlobal = false, interpreterPath = null;
+    var plainGlobal = false, interpreterPath = null, batch = false;
     for (var option = 1; option < args.length; option++) {
         if (args[option] === "--plain-global" && !shell) plainGlobal = true;
+        else if (args[option] === "--batch") batch = true;
         else if (args[option] === "--interpreter" && option + 1 < args.length) interpreterPath = String(args[++option]);
         else throw new Error("unknown/incomplete self-parse option: " + args[option]);
     }
     if ((mode !== "direct" && mode !== "interpreted") || mode === "direct" && interpreterPath !== null) {
-        throw new Error("usage: js_interpreter_acorn_self_node.js direct|interpreted [--plain-global (Node only)] [--interpreter FILE]");
+        throw new Error("usage: js_interpreter_acorn_self_node.js direct|interpreted [--plain-global (Node only)] [--interpreter FILE] [--batch]");
     }
     if (shell) {
         directory = "../../js_tests/JS-Interpreter";
@@ -65,12 +66,26 @@
         function execute() {
             context.acorn.parse = refuseParse;
             try {
-                while (interpreter.step()) {
-                    steps++;
-                    if (steps % 50000 === 0 && clock() - lastProgress >= 5000) {
-                        log("progress: " + steps + " steps; elapsed ms: " +
-                            (clock() - start).toFixed(3));
-                        lastProgress = clock();
+                if (batch && typeof interpreter.runSteps === "function") {
+                    var result;
+                    do {
+                        result = interpreter.runSteps(50000);
+                        steps += result.steps;
+                        if (result.waiting) throw new Error("unexpected async wait in self parse");
+                        if (clock() - lastProgress >= 5000) {
+                            log("progress: " + steps + " AST transitions; elapsed ms: " +
+                                (clock() - start).toFixed(3));
+                            lastProgress = clock();
+                        }
+                    } while (!result.done);
+                } else {
+                    while (interpreter.step()) {
+                        steps++;
+                        if (steps % 50000 === 0 && clock() - lastProgress >= 5000) {
+                            log("progress: " + steps + " steps; elapsed ms: " +
+                                (clock() - start).toFixed(3));
+                            lastProgress = clock();
+                        }
                     }
                 }
             } finally { context.acorn.parse = realParse; }
