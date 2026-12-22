@@ -1,8 +1,9 @@
 /* Shared JS-Interpreter harness. Run through guest_runner.js or a standalone
  * guest executable; direct Node uses js_interpreter_runner_node.js.
- * External acorn.js/interpreter.js are loaded in place and never rewritten. */
+ * External sources are never rewritten; --interpreter selects a local file. */
 (function (root, runnerArguments) {
     var directory = "../../js_tests/JS-Interpreter";
+    var interpreterPath = null;
     var selectors = [], repeat = 1, failFast = false, summaryOnly = false;
     var list = false, help = false, index = 0;
     function fail(message) { throw new Error("JS-Interpreter runner: " + message); }
@@ -14,6 +15,10 @@
         if (option === "--directory") {
             if (index === runnerArguments.length) fail("--directory needs a path");
             directory = String(runnerArguments[index++]);
+        } else if (option === "--interpreter") {
+            if (index === runnerArguments.length) fail("--interpreter needs a file path");
+            interpreterPath = String(runnerArguments[index++]);
+            if (!interpreterPath) fail("--interpreter needs a nonempty file path");
         } else if (option === "--repeat") {
             if (index === runnerArguments.length) fail("--repeat needs an integer");
             repeat = Number(runnerArguments[index++]);
@@ -28,7 +33,7 @@
         else selectors.push(option);
     }
     if (help) {
-        output("JS-Interpreter: [--directory PATH] [--repeat N] [--fail-fast] " +
+        output("JS-Interpreter: [--directory PATH] [--interpreter FILE] [--repeat N] [--fail-fast] " +
             "[--summary-only] [--list] [all|CASE ...]");
         return;
     }
@@ -59,8 +64,12 @@
     if (!summaryOnly) output("LOAD " + directory + "/acorn.js");
     load("js_interpreter_polyfills.js");
     load(directory + "/acorn.js");
-    if (!summaryOnly) output("LOAD " + directory + "/interpreter.js");
-    load(directory + "/interpreter.js");
+    if (interpreterPath === null) interpreterPath = directory + "/interpreter.js";
+    if (!summaryOnly) output("LOAD " + interpreterPath);
+    /* A reused embedding must not silently retain an earlier implementation
+     * if the selected script forgets to export its constructor. */
+    root.Interpreter = undefined;
+    load(interpreterPath);
     if (!root.acorn || typeof root.acorn.parse !== "function" ||
             typeof root.Interpreter !== "function") fail("source scripts did not export acorn/Interpreter");
     /* Documented synchronous RegExp mode, identical on both outer engines.

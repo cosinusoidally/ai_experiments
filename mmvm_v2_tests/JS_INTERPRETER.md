@@ -9,6 +9,49 @@ Python, downloads dependencies or writes into the external checkout.
 This is an initial four-case integration suite, not an upstream conformance
 suite or proof that every JS-Interpreter feature works on the guest VM.
 
+### Selecting a local alternative interpreter
+
+The shared four-case harness accepts `--interpreter FILE` on both hosts:
+
+```sh
+node js_interpreter_runner_node.js --interpreter js_interpreter_stub.js
+./artifacts/guest_vm.exe js_interpreter_runner.js --interpreter js_interpreter_stub.js
+```
+
+Without this option, it still loads the original external
+`../../js_tests/JS-Interpreter/interpreter.js`. `--directory PATH` continues
+to select the external source directory: Acorn always loads from there, and
+the interpreter also loads from there unless explicitly overridden. Option
+order does not affect that resolution. The Node wrapper resolves relative
+file paths from `mmvm_v2_tests`; run the guest invocation from that directory
+too. No package.json, npm packages or external-source edits are needed.
+
+The alternative is loaded **instead of**, not after, the external interpreter.
+It is an ES3-compatible classic script exporting the constructor as
+`this.Interpreter`. It can use the already-loaded `this.acorn`. It must meet
+the same constructor/callback, run/step/appendCode, property/native-function
+bridge and completion-value contract exercised by the existing cases.
+
+`js_interpreter_stub.js` is a local skeleton documenting that interface.
+It deliberately throws an actionable not-implemented error: selecting it
+must report failures and exit nonzero, not pretend to pass or delegate
+execution to Node/the guest host. Default case execution, output checks,
+timings, selection, repetition and fail-fast behavior are unchanged.
+`--list` and `--help` still return before loading either interpreter.
+
+This selection option applies to `js_interpreter_runner.js` and its direct
+Node wrapper. The separate build, serialization and profiling experiments
+retain their explicitly documented external interpreter inputs.
+
+22 December 2026 validation: the unchanged default interpreter passes all
+four cases on direct Node and the native guest executable. Explicitly selecting
+the external interpreter also passes on both hosts (Node additionally passes
+two repetitions, eight cases). Selecting the local stub reports zero passes,
+four failures and a nonzero exit on both hosts; Node fail-fast reports one
+failure and three not run. Missing `--interpreter` arguments are rejected,
+and `--help` advertises the option. No VM implementation or external library
+changes were required.
+
 For architectural tradeoffs, measured bottlenecks and proposed improvements,
 see the [JS-Interpreter architecture review](JS_INTERPRETER_REVIEW.md) and
 [CPU profiling report](JS_INTERPRETER_PROFILE.md). These review the external
