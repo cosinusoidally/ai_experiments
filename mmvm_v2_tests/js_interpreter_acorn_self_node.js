@@ -7,10 +7,14 @@
     var fs, vm, path, directory, source;
     var args = shell ? shellArguments : process.argv.slice(2);
     var mode = args[0];
-    var plainGlobal = !shell && args[1] === "--plain-global";
-    if ((args.length !== 1 && !(args.length === 2 && plainGlobal)) ||
-            (mode !== "direct" && mode !== "interpreted")) {
-        throw new Error("usage: js_interpreter_acorn_self_node.js direct|interpreted [--plain-global (Node only)]");
+    var plainGlobal = false, interpreterPath = null;
+    for (var option = 1; option < args.length; option++) {
+        if (args[option] === "--plain-global" && !shell) plainGlobal = true;
+        else if (args[option] === "--interpreter" && option + 1 < args.length) interpreterPath = String(args[++option]);
+        else throw new Error("unknown/incomplete self-parse option: " + args[option]);
+    }
+    if ((mode !== "direct" && mode !== "interpreted") || mode === "direct" && interpreterPath !== null) {
+        throw new Error("usage: js_interpreter_acorn_self_node.js direct|interpreted [--plain-global (Node only)] [--interpreter FILE]");
     }
     if (shell) {
         directory = "../../js_tests/JS-Interpreter";
@@ -48,9 +52,10 @@
         json = JSON.stringify(context.acorn.parse(source, options));
         log("parse/serialize ms: " + (clock() - parseStart).toFixed(3));
     } else {
-        if (shell) load(directory + "/interpreter.js");
-        else new vm.Script(fs.readFileSync(path.join(directory, "interpreter.js"), "utf8"),
-                {filename: "interpreter.js"}).runInContext(context);
+        var selectedInterpreter = interpreterPath === null ? directory + "/interpreter.js" : interpreterPath;
+        if (shell) load(selectedInterpreter);
+        else new vm.Script(fs.readFileSync(path.resolve(__dirname, selectedInterpreter), "utf8"),
+                {filename: selectedInterpreter}).runInContext(context);
         context.Interpreter.prototype.REGEXP_MODE = 1;
         var interpreter = new context.Interpreter(source);
         var realParse = context.acorn.parse, steps = 0, lastProgress = clock();
@@ -88,9 +93,10 @@
     } else {
         var outputDirectory = path.join(__dirname, "artifacts");
         if (!fs.existsSync(outputDirectory)) fs.mkdirSync(outputDirectory);
-        var output = path.join(outputDirectory, "acorn-self-" + mode + ".ast.json");
+        var suffix = interpreterPath === null ? "" : "-" + path.basename(interpreterPath);
+        var output = path.join(outputDirectory, "acorn-self-" + mode + suffix + ".ast.json");
         fs.writeFileSync(output, json + "\n");
-        log("AST: artifacts/acorn-self-" + mode + ".ast.json");
+        log("AST: artifacts/acorn-self-" + mode + suffix + ".ast.json");
     }
     log("source code units: " + source.length + "; AST JSON code units: " + json.length);
     log("total harness ms: " + (clock() - start).toFixed(3));

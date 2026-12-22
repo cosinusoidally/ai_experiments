@@ -65,7 +65,10 @@ var Interpreter = function(code, opt_initFunc) {
   for (var methodName in this) {
     if ((typeof this[methodName] === 'function') &&
         (m = methodName.match(stepMatch))) {
-      this.stepFunctions_[m[1]] = this[methodName].bind(this);
+      // Keep the handler itself. A bound wrapper makes every AST step enter
+      // the host's general bound-call machinery (including argument-vector
+      // allocation on the guest VM). Supply the receiver at dispatch instead.
+      this.stepFunctions_[m[1]] = this[methodName];
     }
   }
   // Create and initialize the global scope.
@@ -440,24 +443,27 @@ Interpreter.prototype.step = function() {
     // Record the interpreter in a global property so calls to toString/valueOf
     // can execute in the proper context.
     var oldInterpreterValue = Interpreter.currentInterpreter_;
-    Interpreter.currentInterpreter_ = this;
+    // run() owns this context across its loop. Public single-step calls and
+    // re-entry into another interpreter still acquire/restore it here.
+    if (oldInterpreterValue !== this) Interpreter.currentInterpreter_ = this;
     try {
-      var nextState = this.stepFunctions_[node.type](stack, state, node);
+      var nextState = this.stepFunctions_[node.type].call(this, stack, state, node);
     } catch (e) {
-      // Eat any step errors.  They have been thrown on the stack.
-      if (e !== Interpreter.STEP_ERROR) {
-        // This is a real error, either in the JS-Interpreter, or an uncaught
-        // error in the interpreted code.  Rethrow.
-        if (this.value !== e) {
-          // Uh oh.  Internal error in the JS-Interpreter.
-          this.value = undefined;
+      try {
+        // Eat any step errors.  They have been thrown on the stack.
+        if (e !== Interpreter.STEP_ERROR) {
+          // This is a real internal error or an uncaught interpreted error.
+          if (this.value !== e) this.value = undefined;
+          throw e;
         }
-        throw e;
+      } finally {
+        // The cold exceptional path still restores context if error handling
+        // itself throws. The ordinary dispatch needs only its catch handler,
+        // not a catch + finally pair allocated on every AST step by the host.
+        if (oldInterpreterValue !== this) Interpreter.currentInterpreter_ = oldInterpreterValue;
       }
-    } finally {
-      // Restore to previous value (probably null, maybe nested toString calls).
-      Interpreter.currentInterpreter_ = oldInterpreterValue;
     }
+    if (oldInterpreterValue !== this) Interpreter.currentInterpreter_ = oldInterpreterValue;
     if (nextState) {
       stack.push(nextState);
     }
@@ -487,8 +493,14 @@ Interpreter.prototype.step = function() {
  *     false if no more instructions.
  */
 Interpreter.prototype.run = function() {
-  while (!this.paused_ && this.step()) {}
-  return this.paused_;
+  var oldInterpreterValue = Interpreter.currentInterpreter_;
+  if (oldInterpreterValue !== this) Interpreter.currentInterpreter_ = this;
+  try {
+    while (!this.paused_ && this.step()) {}
+    return this.paused_;
+  } finally {
+    if (oldInterpreterValue !== this) Interpreter.currentInterpreter_ = oldInterpreterValue;
+  }
 };
 
 /**
@@ -1054,8 +1066,8 @@ Interpreter.prototype.initObject = function(globalObject) {
       return undefined;
     }
     var descriptor = Object.getOwnPropertyDescriptor(obj.properties, prop);
-    var getter = obj.getter[prop];
-    var setter = obj.setter[prop];
+    var getter = obj.getter ? obj.getter[prop] : undefined;
+    var setter = obj.setter ? obj.setter[prop] : undefined;
 
     var pseudoDescriptor =
         thisInterpreter.createObjectProto(thisInterpreter.OBJECT_PROTO);
@@ -2966,7 +2978,7 @@ Interpreter.prototype.getProperty = function(obj, name) {
   }
   do {
     if (obj.properties && name in obj.properties) {
-      var getter = obj.getter[name];
+      var getter = obj.getter && obj.getter[name];
       if (getter) {
         // Flag this function as being a getter and thus needing immediate
         // execution (rather than being the value of the property).
@@ -3088,10 +3100,12 @@ Interpreter.prototype.setProperty = function(obj, name, value, opt_descriptor) {
     // Define the property.
     var descriptor = {};
     if ('get' in opt_descriptor && opt_descriptor['get']) {
+      if (!obj.getter) obj.getter = Object.create(null);
       obj.getter[name] = opt_descriptor['get'];
       descriptor['get'] = this.setProperty.placeholderGet_;
     }
     if ('set' in opt_descriptor && opt_descriptor['set']) {
+      if (!obj.setter) obj.setter = Object.create(null);
       obj.setter[name] = opt_descriptor['set'];
       descriptor['set'] = this.setProperty.placeholderSet_;
     }
@@ -3103,17 +3117,17 @@ Interpreter.prototype.setProperty = function(obj, name, value, opt_descriptor) {
     }
     if ('writable' in opt_descriptor) {
       descriptor['writable'] = opt_descriptor['writable'];
-      delete obj.getter[name];
-      delete obj.setter[name];
+      if (obj.getter) delete obj.getter[name];
+      if (obj.setter) delete obj.setter[name];
     }
     if ('value' in opt_descriptor) {
       descriptor['value'] = opt_descriptor['value'];
-      delete obj.getter[name];
-      delete obj.setter[name];
+      if (obj.getter) delete obj.getter[name];
+      if (obj.setter) delete obj.setter[name];
     } else if (value !== Interpreter.VALUE_IN_DESCRIPTOR) {
       descriptor['value'] = value;
-      delete obj.getter[name];
-      delete obj.setter[name];
+      if (obj.getter) delete obj.getter[name];
+      if (obj.setter) delete obj.setter[name];
     }
     try {
       Object.defineProperty(obj.properties, name, descriptor);
@@ -3122,10 +3136,10 @@ Interpreter.prototype.setProperty = function(obj, name, value, opt_descriptor) {
     }
     // Now that the definition has suceeded, clean up any obsolete get/set funcs.
     if ('get' in opt_descriptor && !opt_descriptor['get']) {
-      delete obj.getter[name];
+      if (obj.getter) delete obj.getter[name];
     }
     if ('set' in opt_descriptor && !opt_descriptor['set']) {
-      delete obj.setter[name];
+      if (obj.setter) delete obj.setter[name];
     }
   } else {
     // Set the property.
@@ -3880,8 +3894,12 @@ Interpreter.Scope = function(parentScope, strict, object) {
  * @constructor
  */
 Interpreter.Object = function(proto) {
-  this.getter = Object.create(null);
-  this.setter = Object.create(null);
+  // Most pseudo objects have no accessors. Allocate the side dictionaries
+  // only when a descriptor installs one, rather than two empty objects for
+  // every scope, array, function and ordinary object. Null is an empty map;
+  // descriptor/query/delete paths handle it without changing guest behavior.
+  this.getter = null;
+  this.setter = null;
   this.properties = Object.create(null);
   this.proto = proto;
 };

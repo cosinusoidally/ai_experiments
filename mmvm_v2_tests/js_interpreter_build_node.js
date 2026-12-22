@@ -8,10 +8,15 @@
     var base = __dirname, worker = process.argv[2] === "--worker";
     var outputIndex = worker ? 3 : 2;
     var output = process.argv[outputIndex];
-    var checkExit = process.argv[outputIndex + 1] === "--check-exit";
-    if (!output || process.argv.length !== outputIndex + 1 + (checkExit ? 1 : 0)) {
-        throw new Error("expected one new snapshot path, optionally followed by --check-exit");
+    var checkExit = false, interpreterPath = path.resolve(base, "../../js_tests/JS-Interpreter/interpreter.js");
+    var customInterpreter = false;
+    for (var option = outputIndex + 1; option < process.argv.length; option++) {
+        if (process.argv[option] === "--check-exit") checkExit = true;
+        else if (process.argv[option] === "--interpreter" && option + 1 < process.argv.length) {
+            interpreterPath = path.resolve(base, process.argv[++option]); customInterpreter = true;
+        } else throw new Error("expected --check-exit or --interpreter FILE");
     }
+    if (!output) throw new Error("expected one new snapshot path");
     output = path.resolve(output);
     var artifacts = path.join(base, "artifacts") + path.sep;
     if (output.indexOf(artifacts) !== 0 || fs.existsSync(output)) throw new Error("output must be a new file in artifacts/");
@@ -34,6 +39,7 @@
         var started = Date.now(), peak = 0, stopped = null, progress = null;
         var childArguments = ["--expose-gc", "--max-old-space-size=512", __filename, "--worker", output];
         if (checkExit) childArguments.push("--check-exit");
+        if (customInterpreter) childArguments.push("--interpreter", interpreterPath);
         var child = childProcess.spawn(process.execPath, childArguments,
             {cwd: base, stdio: ["ignore", "pipe", "pipe", "ipc"]});
         child.stdout.on("data", function (data) { fs.writeSync(log, data); process.stdout.write(data); });
@@ -65,6 +71,7 @@
             var result = {exitCode: code, signal: signal, stopped: stopped,
                 wallSeconds: (Date.now() - started) / 1000, observedPeakRssKiB: peak,
                 progress: progress, outputExists: fs.existsSync(output), exitAdapterCheck: checkExit,
+                interpreter: path.relative(base, interpreterPath),
                 limits: {rssKiB: MAX_RSS_KIB, availableKiB: MIN_AVAILABLE_KIB,
                     workerOldSpaceMiB: 512, workerHeapBytes: MAX_HEAP_BYTES, seconds: MAX_SECONDS}};
             fs.writeFileSync(receipt + ".result.json", JSON.stringify(result, null, 2) + "\n");
@@ -77,7 +84,9 @@
     var vm = require("vm"), context = vm.createContext(vm.constants.DONT_CONTEXTIFY);
     var external = path.resolve(base, "../../js_tests/JS-Interpreter");
     ["acorn.js", "interpreter.js"].forEach(function (name) {
-        new vm.Script(fs.readFileSync(path.join(external, name), "utf8"), {filename: name}).runInContext(context);
+        var filename = name === "interpreter.js" ? interpreterPath : path.join(external, name);
+        new vm.Script(fs.readFileSync(filename, "utf8"),
+            {filename: customInterpreter && name === "interpreter.js" ? path.relative(base, filename) : name}).runInContext(context);
     });
     context.Interpreter.prototype.REGEXP_MODE = 1;
     var sourceSpans = new WeakMap(), sourceTags = {}, realParse = context.acorn.parse;

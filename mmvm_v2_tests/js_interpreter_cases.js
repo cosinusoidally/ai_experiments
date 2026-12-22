@@ -8,7 +8,8 @@
             description: "completion value and an explicitly exposed print API",
             source: 'print("Hello, world!"); 6 * 7;',
             expected: 42,
-            output: ["Hello, world!"]
+            output: ["Hello, world!"],
+            checkReentrancy: true
         },
         {
             name: "fibonacci",
@@ -33,6 +34,21 @@
                 'var caught; try { throw "caught"; } catch (e) { caught = e; }' +
                 'finally { sum++; }' +
                 'if (caught !== "caught") { throw new Error("lost exception"); }' +
+                'var holder = {}, stored = 0;' +
+                'Object.defineProperty(holder, "x", {get: function() { return stored; },' +
+                'set: function(v) { stored = v; }, configurable: true});' +
+                'holder.x = 11; var descriptor = Object.getOwnPropertyDescriptor(holder, "x");' +
+                'if (holder.x !== 11 || typeof descriptor.get !== "function" ||' +
+                'typeof descriptor.set !== "function") throw "accessor descriptor";' +
+                'Object.defineProperty(holder, "x", {value: 13, writable: true});' +
+                'descriptor = Object.getOwnPropertyDescriptor(holder, "x");' +
+                'if (holder.x !== 13 || descriptor.get !== undefined ||' +
+                'descriptor.value !== 13) throw "accessor replacement";' +
+                'Object.defineProperty(holder, "y", {set: function(v) { stored = v; }, configurable: true});' +
+                'descriptor = Object.getOwnPropertyDescriptor(holder, "y");' +
+                'if (descriptor.get !== undefined || typeof descriptor.set !== "function") throw "setter-only descriptor";' +
+                'holder.y = 17; delete holder.y;' +
+                'if (stored !== 17 || "y" in holder) throw "accessor deletion";' +
                 'JSON.stringify({sum: sum, value: item.read(), twice: item.twice,' +
                 'match: /a(b+)/.exec("abbb")[1]});',
             expected: '{"sum":10,"value":7,"twice":14,"match":"bbb"}'

@@ -42,17 +42,21 @@
     var directory = path.resolve(base, "../../js_tests/JS-Interpreter");
     var outputDirectory = path.join(base, "artifacts");
     var program = 'var greeting = "Hello, world!";\nprint(greeting);\n';
-    var mode = args[0] || "hello";
-    if (args.length > 1 ||
-            (mode !== "hello" && mode !== "self-build" && mode !== "self-verify")) {
-        throw new Error("usage: node js_interpreter_serialize_node.js [hello|self-build|self-verify]");
+    var mode = "hello", modeSet = false, interpreterPath = null;
+    for (var option = 0; option < args.length; option++) {
+        if (args[option] === "--interpreter" && option + 1 < args.length) interpreterPath = String(args[++option]);
+        else if (!modeSet && (args[option] === "hello" || args[option] === "self-build" || args[option] === "self-verify")) {
+            mode = args[option]; modeSet = true;
+        } else throw new Error("usage: js_interpreter_serialize_node.js [hello|self-build|self-verify] [--interpreter FILE]");
     }
+    var selectedInterpreter = interpreterPath === null ? path.join(directory, "interpreter.js") : path.resolve(base, interpreterPath);
+    var variant = interpreterPath === null ? "" : "-" + interpreterPath.replace(/\\/g, "/").split("/").pop();
     if (shell && mode === "hello") throw new Error("guest shell supports self-build/self-verify only");
     if (!fs.existsSync(outputDirectory)) fs.mkdirSync(outputDirectory);
     function realm() {
         var context = shell ? root : vm.createContext({});
         var files = [path.join(base, "js_interpreter_polyfills.js"),
-            path.join(directory, "acorn.js"), path.join(directory, "interpreter.js"),
+            path.join(directory, "acorn.js"), selectedInterpreter,
             path.join(directory, "demos/serialize.js")];
         for (var i = 0; i < files.length; i++) {
             if (shell) load(files[i]);
@@ -87,11 +91,11 @@
         var started = clock(), phaseStarted = started, timings = {};
         var selfRealm = realm();
         timings.loadHostMilliseconds = clock() - phaseStarted;
-        var selfPrefix = path.join(outputDirectory, shell ? "js-interpreter-self-guest" : "js-interpreter-self");
+        var selfPrefix = path.join(outputDirectory, (shell ? "js-interpreter-self-guest" : "js-interpreter-self") + variant);
         if (mode === "self-build") {
             var selfSource = fs.readFileSync(path.join(base, "js_interpreter_polyfills.js"), "utf8") +
                 "\n" + fs.readFileSync(path.join(directory, "acorn.js"), "utf8") +
-                "\n" + fs.readFileSync(path.join(directory, "interpreter.js"), "utf8") +
+                "\n" + fs.readFileSync(selectedInterpreter, "utf8") +
                 "\nInterpreter.prototype.REGEXP_MODE = 1;\n";
             phaseStarted = clock();
             var selfInstance = new selfRealm.Interpreter(selfSource, selfRealm.demoInitialize);
@@ -157,9 +161,10 @@
      * not a JSON string despite its older JSDoc return annotation. */
     var image = originalRealm.serialize(original);
     var compact = JSON.stringify(image), pretty = JSON.stringify(image, null, 2) + "\n";
-    var imageFile = path.join(outputDirectory, "js-interpreter-hello.image.json");
+    var imagePrefix = "js-interpreter-hello" + variant;
+    var imageFile = path.join(outputDirectory, imagePrefix + ".image.json");
     fs.writeFileSync(imageFile, pretty);
-    fs.writeFileSync(path.join(outputDirectory, "js-interpreter-hello.js"), program);
+    fs.writeFileSync(path.join(outputDirectory, imagePrefix + ".js"), program);
     if (originalOutput.length) throw new Error("user program ran before serialization");
 
     /* Fresh realm recreates builtin/native functions in the same order.
@@ -186,9 +191,9 @@
         recordTypes: counts, outputBeforeSerialization: originalOutput,
         restoredOutput: restoredOutput,
         targetParsedDuringRestore: false};
-    fs.writeFileSync(path.join(outputDirectory, "js-interpreter-hello.image-report.json"),
+    fs.writeFileSync(path.join(outputDirectory, imagePrefix + ".image-report.json"),
         JSON.stringify(report, null, 2) + "\n");
     console.log(JSON.stringify(report, null, 2));
     console.log("PASS: restored pre-execution image printed Hello, world! without reparsing the target");
-    console.log("Image: artifacts/js-interpreter-hello.image.json");
+    console.log("Image: artifacts/" + imagePrefix + ".image.json");
 }(this, typeof arguments === "undefined" ? [] : arguments));

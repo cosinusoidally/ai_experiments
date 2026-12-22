@@ -87,11 +87,30 @@
         var iteration = Math.floor(executed / selected.length) + 1;
         var label = entry.name + (repeat > 1 ? " #" + iteration : "");
         var caseStarted = clock(), setupTime = 0, runTime = 0, steps = 0;
-        var phase = "construction", captured = [], interpreter = null;
+        var phase = "construction", captured = [], interpreter = null, checkedReentrancy = false;
         if (!summaryOnly) output("RUN " + label);
         try {
             interpreter = new root.Interpreter(entry.source, function (instance, globalObject) {
                 instance.setProperty(globalObject, "print", instance.createNativeFunction(function (text) {
+                    if (entry.checkReentrancy && !checkedReentrancy) {
+                        // Exercise the real native bridge with another active
+                        // interpreter, including an uncaught nested exception.
+                        var active = root.Interpreter.currentInterpreter_;
+                        var nested = new root.Interpreter("6 * 7;");
+                        if (nested.run() || nested.value !== 42) fail("nested host callback result");
+                        if (root.Interpreter.currentInterpreter_ !== active) fail("nested interpreter leaked context");
+                        var throwing = new root.Interpreter('throw "nested bridge failure";');
+                        var caughtNested = false;
+                        try { throwing.run(); }
+                        catch (error) {
+                            if (String(error) !== "nested bridge failure") throw error;
+                            caughtNested = true;
+                        }
+                        if (!caughtNested || root.Interpreter.currentInterpreter_ !== active) {
+                            fail("nested interpreter exception/context restoration");
+                        }
+                        checkedReentrancy = true;
+                    }
                     captured.push(String(text));
                     if (!summaryOnly) output("OUTPUT " + label + ": " + text);
                 }));
@@ -105,6 +124,7 @@
             if (interpreter.value !== entry.expected) {
                 fail(label + " expected " + entry.expected + ", got " + interpreter.value);
             }
+            if (entry.checkReentrancy && !checkedReentrancy) fail("missing native-bridge reentrancy check");
             var expectedOutput = entry.output || [];
             if (captured.length !== expectedOutput.length) fail(label + " print count mismatch");
             for (index = 0; index < expectedOutput.length; index++) {
