@@ -5,9 +5,14 @@
 (function () {
     var fs = require("fs"), childProcess = require("child_process"), path = require("path");
     var args = process.argv.slice(2), seconds = Number(args[2]);
-    var sourceOnly = args[3] === "--source-loading-only";
-    if (args.length !== (sourceOnly ? 4 : 3) || !(seconds >= 1 && seconds <= 600) ||
-            !/^artifacts\/[A-Za-z0-9_.-]+$/.test(args[1])) throw new Error("expected EXE artifacts/NEW.snap SECONDS (1..600), optionally --source-loading-only");
+    var sourceOnly = false;
+    for (var option = 3; option < args.length; option++) {
+        if (args[option] === "--source-loading-only") sourceOnly = true;
+        else if (args[option] === "--interpreter" && option + 1 < args.length) option++;
+        else throw new Error("expected trial options --source-loading-only, --interpreter FILE");
+    }
+    if (args.length < 3 || !(seconds >= 1 && seconds <= 600) ||
+            !/^artifacts\/[A-Za-z0-9_.-]+$/.test(args[1])) throw new Error("expected EXE artifacts/NEW.snap SECONDS (1..600)");
     var output = args[1], prefix = output + ".guest-experiment";
     if (fs.existsSync(output)) throw new Error("output must not exist");
     var log = fs.openSync(prefix + ".log", "wx"), samples = fs.openSync(prefix + ".memory.jsonl", "wx");
@@ -23,7 +28,7 @@
     if (memory("/proc/meminfo").MemAvailable < rssLimit + availableFloor) throw new Error("insufficient available memory");
     var began = Date.now(), peak = 0, stopReason = null, minimumAvailable = Infinity, cpuTicks = null;
     var childArguments = ["js_interpreter_build_guest.js", output, String(seconds)];
-    if (sourceOnly) childArguments.push("--source-loading-only");
+    childArguments = childArguments.concat(args.slice(3));
     var child = childProcess.spawn(path.resolve(args[0]), childArguments,
         {cwd: __dirname, stdio: ["ignore", "pipe", "pipe"]});
     child.stdout.on("data", function (chunk) { fs.writeSync(log, chunk); process.stdout.write(chunk); });

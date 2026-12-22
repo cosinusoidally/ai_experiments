@@ -5,8 +5,11 @@
     var base = __dirname;
     var context = vm.createContext({arguments: process.argv.slice(2),
         print: function (text) { fs.writeSync(1, String(text) + "\n"); }});
+    context.read = function (filename) {
+        return fs.readFileSync(path.resolve(base, filename), "utf8");
+    };
     context.load = function (filename) {
-        var source = fs.readFileSync(path.resolve(base, filename), "utf8");
+        var source = context.read(filename);
         new vm.Script(source, {filename: filename}).runInContext(context);
     };
     try { context.load("js_interpreter_runner.js"); }

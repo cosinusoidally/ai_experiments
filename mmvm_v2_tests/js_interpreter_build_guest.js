@@ -6,9 +6,14 @@
  * Use js_interpreter_build_guest_monitor.js for independent memory/time limits.
  */
 (function (root, args) {
-    var sourceOnly = args[2] === "--source-loading-only";
-    if (args.length !== (sourceOnly ? 3 : 2) || !/^artifacts\/[A-Za-z0-9_.-]+$/.test(args[0])) {
-        throw new Error("expected a new artifacts/NAME, trial seconds, optionally --source-loading-only");
+    var sourceOnly = false, interpreterPath = "../../js_tests/JS-Interpreter/interpreter.js";
+    for (var option = 2; option < args.length; option++) {
+        if (args[option] === "--source-loading-only") sourceOnly = true;
+        else if (args[option] === "--interpreter" && option + 1 < args.length) interpreterPath = String(args[++option]);
+        else throw new Error("expected trial options --source-loading-only, --interpreter FILE");
+    }
+    if (args.length < 2 || !/^artifacts\/[A-Za-z0-9_.-]+$/.test(args[0])) {
+        throw new Error("expected a new artifacts/NAME and trial seconds");
     }
     var output = args[0], seconds = Number(args[1]);
     if (!(seconds >= 1 && seconds <= 600)) throw new Error("trial must be 1..600 seconds");
@@ -68,7 +73,8 @@
     }, configurable: true, writable: true});
     load("js_interpreter_polyfills.js");
     load("../../js_tests/JS-Interpreter/acorn.js");
-    load("../../js_tests/JS-Interpreter/interpreter.js");
+    print("INTERPRETER " + interpreterPath);
+    load(interpreterPath);
     root.Interpreter.prototype.REGEXP_MODE = 1;
     realParse = root.acorn.parse;
     root.acorn.parse = function (text, options) {

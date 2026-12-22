@@ -4,10 +4,12 @@
     var fs = require("fs"), path = require("path"), vm = require("vm");
     var base = __dirname, directory = path.resolve(base, "../../js_tests/JS-Interpreter");
     var args = process.argv.slice(2), core = false, direct = false;
+    var interpreterPath = path.join(directory, "interpreter.js");
     for (var arg = 0; arg < args.length; arg++) {
         if (args[arg] === "--core" && !core) core = true;
         else if (args[arg] === "--direct" && !direct) direct = true;
-        else throw new Error("usage: js_interpreter_guestvm_node.js [--core] [--direct]");
+        else if (args[arg] === "--interpreter" && arg + 1 < args.length) interpreterPath = path.resolve(base, args[++arg]);
+        else throw new Error("usage: js_interpreter_guestvm_node.js [--core] [--direct] [--interpreter FILE]");
     }
     var fixtures = core ? ["language/arithmetic.js", "language/for_loop.js",
         "language/functions_objects.js", "language/object_control.js",
@@ -52,8 +54,11 @@
             if (!phases[index].incomplete) totals[kind] = (totals[kind] || 0) + phases[index].milliseconds;
         }
         var result = {backend: backend, passed: passed, fixtureCount: cases.length,
+            interpreter: direct ? null : path.relative(base, interpreterPath),
             phases: phases, totalsMilliseconds: totals};
-        fs.writeFileSync(path.join(base, "artifacts/js-interpreter-guestvm-phased-" + backend + ".json"),
+        var suffix = !direct && interpreterPath !== path.join(directory, "interpreter.js") ?
+            "-" + path.basename(interpreterPath) : "";
+        fs.writeFileSync(path.join(base, "artifacts/js-interpreter-guestvm-phased-" + backend + suffix + ".json"),
             JSON.stringify(result, null, 2) + "\n");
         log("PHASE TOTALS " + JSON.stringify(totals));
     }
@@ -74,7 +79,8 @@
             {filename: name}).runInContext(context);
     }
     phaseBegin("host-library-load");
-    loadExternal("acorn.js"); loadExternal("interpreter.js");
+    loadExternal("acorn.js");
+    new vm.Script(fs.readFileSync(interpreterPath, "utf8"), {filename: path.relative(base, interpreterPath)}).runInContext(context);
     phaseEnd("host-library-load");
     context.Interpreter.prototype.REGEXP_MODE = 1;
     /* Experiment-local source bridge. Record original spans before the library

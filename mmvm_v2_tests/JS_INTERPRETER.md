@@ -39,9 +39,15 @@ execution to Node/the guest host. Default case execution, output checks,
 timings, selection, repetition and fail-fast behavior are unchanged.
 `--list` and `--help` still return before loading either interpreter.
 
-This selection option applies to `js_interpreter_runner.js` and its direct
-Node wrapper. The separate build, serialization and profiling experiments
-retain their explicitly documented external interpreter inputs.
+The optional local modified copy is `js_interpreter_opt.js`; see
+[local interpreter provenance, benchmarks and changes](JS_INTERPRETER_OPT.md).
+`--benchmarks` selects representative optional workloads instead of the four
+default correctness cases, and can be combined with `--interpreter FILE`.
+
+Selection also applies to `js_interpreter_guestvm_node.js` and the bounded
+`js_interpreter_build_guest.js` / `js_interpreter_build_guest_monitor.js`
+experiments. The other standalone serialization/profiling experiments retain
+their explicitly documented external inputs.
 
 22 December 2026 validation: the unchanged default interpreter passes all
 four cases on direct Node and the native guest executable. Explicitly selecting

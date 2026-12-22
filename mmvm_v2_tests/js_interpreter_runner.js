@@ -5,7 +5,7 @@
     var directory = "../../js_tests/JS-Interpreter";
     var interpreterPath = null;
     var selectors = [], repeat = 1, failFast = false, summaryOnly = false;
-    var list = false, help = false, index = 0;
+    var list = false, help = false, benchmarks = false, index = 0;
     function fail(message) { throw new Error("JS-Interpreter runner: " + message); }
     function clock() { return Date.now ? Date.now() : +new Date(); }
     function output(message) { print(message); }
@@ -26,6 +26,7 @@
                 fail("--repeat must be an integer from 1 to 1000");
             }
         } else if (option === "--fail-fast") failFast = true;
+        else if (option === "--benchmarks") benchmarks = true;
         else if (option === "--summary-only") summaryOnly = true;
         else if (option === "--list") list = true;
         else if (option === "--help" || option === "-h") help = true;
@@ -34,11 +35,13 @@
     }
     if (help) {
         output("JS-Interpreter: [--directory PATH] [--interpreter FILE] [--repeat N] [--fail-fast] " +
-            "[--summary-only] [--list] [all|CASE ...]");
+            "[--benchmarks] [--summary-only] [--list] [all|CASE ...]");
         return;
     }
-    load("js_interpreter_cases.js");
-    var cases = root.JSInterpreterCases, selected = [];
+    if (benchmarks) load("js_interpreter_benchmarks.js");
+    else load("js_interpreter_cases.js");
+    var cases = benchmarks ? root.JSInterpreterBenchmarkCases(directory) : root.JSInterpreterCases;
+    var selected = [];
     for (index = 0; index < selectors.length; index++) {
         var found = selectors[index] === "all";
         for (var candidate = 0; candidate < cases.length; candidate++) {
