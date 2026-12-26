@@ -13,6 +13,7 @@
         else throw new Error("unknown application validation option: " + args[option]);
     }
     var phase = onlyPhase || "snapshot", results = [], index = 0;
+    var runner = process.env.JS_RUNNER_BINARY || "./artifacts/js_runner.exe";
     if (args.length < 3 || onlyPhase && onlyPhase !== "snapshot" && onlyPhase !== "exe" ||
             path.resolve(output).indexOf(path.resolve("artifacts") + path.sep) !== 0) {
         throw new Error("usage: validate_snapshot_exe_apps.js SNAP EXE artifacts/NEW_DIRECTORY [--phase snapshot|exe] [--only-programs]");
@@ -108,7 +109,7 @@
         var environment = {}, environmentName;
         for (environmentName in process.env) environment[environmentName] = process.env[environmentName];
         if (!environment.XAUTHORITY) environment.XAUTHORITY = path.join(environment.HOME, ".Xauthority");
-        var child = cp.spawn(phase === "snapshot" ? "./artifacts/js_runner.exe" : executable,
+        var child = cp.spawn(phase === "snapshot" ? runner : executable,
             launch, {stdio: ["ignore", fd, fd], env: environment});
         fs.closeSync(fd); console.log("START " + stem + (phase === "exe" ? " (snapshot absent)" : ""));
         var timeout = setTimeout(function () { finish(new Error("application watchdog")); }, 120000);
