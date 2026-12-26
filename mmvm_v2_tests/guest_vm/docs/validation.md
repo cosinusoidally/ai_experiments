@@ -3,7 +3,8 @@
 This page identifies the latest completed checkpoint first, then retains
 older acceptance history. Current source: 26 December 2026, native
 contract 172, standalone file format 2. The [caller implementation](legacy-function-caller.md)
-records focused results and pending gates; the latest complete multi-platform
+records corrected-image Linux corpus/core/GC/application/build results and
+the narrower Octane scope; the latest complete multi-platform
 acceptance remains contract 171. The completed [full-cycle report](isfinite-full-validation.md)
 distinguishes interrupted contract-170 gates from the corrected full run after the
 [program-adoption correction](program-adoption-transactions.md).

@@ -1,5 +1,18 @@
 # Test262 status
 
+2026-12-26, immutable activation-backed function caller, native contract 172:
+
+- Corrected Linux executable: **3292/3292 pass**, zero failures/timeouts/unrun;
+  corpus, harness, strict/sloppy policy and instruction limits unchanged.
+- Process **358.63 s / 228388 KiB**, harness **357701.274 ms**, summed tests
+  **329649.547 ms**. Receipt: `artifacts/ecma172-stable-test262.time`.
+- Initial candidate also passed 3292/3292 (335.40 s / 211096 KiB), before
+  the shared-template SameValue guard. That earlier run is not relabeled as
+  acceptance of the correction. Both full runs are retained.
+- This is a regression check, not new Test262 coverage or an ES5.1-compliance
+  claim; the separate full ECMA run gains two specific Node-passing files.
+- See [caller implementation and precise gate scope](guest_vm/docs/legacy-function-caller.md).
+
 2026-12-20, phased program reservation, native contract 171:
 
 - Full Linux snapshot launcher: **3292/3292 pass**, zero failures/timeouts/

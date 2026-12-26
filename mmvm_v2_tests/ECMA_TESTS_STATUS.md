@@ -19,11 +19,15 @@ that run remains below and in its separate matrix column. The actual semantic
 progress is **two additional Node-passing files**, not four.
 
 The corrected image preserves the shared null caller template on accepted
-SameValue redefinitions. Node core passes 15 programs / 376 assertions; the
-final-image Test262/GC/js_min checks are running serially. No new Windows/WSH
-or full-stock Octane acceptance is claimed. The full ECMA observation is
-slower than the preceding 499.19 s sample; it is not called performance
-parity without matched controls. See [implementation and exact gates](guest_vm/docs/legacy-function-caller.md).
+SameValue redefinitions. Node and js_min core each pass 15 programs / 376
+assertions. Final-image Test262 passes 3292/3292; Node/native structural GC,
+all 15 serial Octane quick-correctness groups and all 11 bounded executable
+demo/server outcomes pass. Node/js_min/genuine-self snapshots are bit-identical.
+No new Windows/WSH, mishmashvm or all-suite full-stock Octane acceptance is
+claimed. The full ECMA wall observation is slower than the preceding 499.19 s
+sample; initial/corrected CPU times are essentially flat. Two matched stock
+controls are approximately flat (Richards 98.4/99.4, Box2D 418/416). See
+[implementation, timings and exact gates](guest_vm/docs/legacy-function-caller.md).
 Receipts: `artifacts/ecma172-stable-ecma.log` / `.time`.
 
 ## Caller compatibility, 26 December 2026, native contract 172
