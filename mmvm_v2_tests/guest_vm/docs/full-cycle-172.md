@@ -1,0 +1,82 @@
+# Contract-172 full-cycle completion
+
+## Scope and inputs, 26 December 2026
+
+VM source checkpoint: `f7d3893`; native contract 172, snapshot format 2.
+Validation tooling may change independently without changing the VM image.
+Snapshot SHA-256:
+
+```text
+d7e6df932de08427d4413aebb3e10d5798ca709297b725d1521860efb0aab425
+```
+
+This work completes the full cycle requested after the
+[caller checkpoint](legacy-function-caller.md). Completed same-image checks
+are reused explicitly, not rerun or silently promoted to broader coverage.
+All heavy jobs run serially. No internet, Python, corpus/demo edits, enlarged
+heap or js_min rebuild is needed. Stop if i386 execution breaks. Windows
+tests use the existing 32-bit Wine prefix, not the read-only XP image.
+
+## Already completed and retained
+
+The caller report identifies the corrected image's receipts:
+
+- Linux executable full ECMA: 1148/181/four skips, no unrun or lost baseline
+  passes; full imported Test262 3292/3292.
+- Node/js_min core: 15 programs / 376 assertions each; Node/native structural
+  GC: 24 rounds / 30 audits each.
+- All 15 Octane quick-correctness groups, not stock scores.
+- Stock Richards and Box2D old/new controls: current scores 99.4 and 416.
+  These two completed current-image stock runs are reused in the executable
+  full-suite score list; the remaining thirteen groups are freshly measured.
+- All eleven bounded executable demo/server outcomes, source snapshot absent.
+- Node/js_min/Linux-self source-build identity, plus a separately timed Node
+  build, and normal snapshot-loader hello/two caller cases.
+
+## Remaining gates
+
+- Full missing Linux executable language/core/JSON gates and thirteen stock
+  Octane groups. Receipts: `artifacts/cycle172-exe/`.
+- Full snapshot-launcher language/core/GC/JSON/application/Test262/ECMA and
+  fifteen stock Octane groups, plus self-build identity. The disposable input
+  is deleted on completion. Receipt prefix: `cycle172-snapshot`.
+- Seven additional program outcomes under each launcher, reusing already
+  completed structural GC where possible; native file/network/HTTP checks.
+- Kernel debug/non-debug and optimization-mode equivalence, deterministic
+  debug artifacts, cross-host debug builds and debugger acceptance on js_min
+  and the guest executable.
+- Node Windows packaging, Wine language/shell/ctypes/filesystem/network/HTTP
+  checks, full Wine Test262, Windows source self-build identity.
+- Genuine Microsoft cscript source build and packaging, real-process peak
+  memory/zero-swap monitoring, snapshot/PE identity with independent Node.
+- Clean original-tree Linux and Windows mishmashvm bootstraps, all eight
+  reference object hashes, and bounded Linux test(0)/(16), Windows test(2)/(16)
+  including input, continued rendering and normal close. No application
+  source edits; preserve/restore any temporarily substituted Windows shell.
+
+Failures and incomplete/guard-stopped runs remain recorded. An existing
+watchdog boundary or corpus expectation is not converted into a passing
+result by changing limits, skips or tests. Fix genuine regressions forward.
+
+## Selecting missing gates without duplicate suite runs
+
+The existing resumable `tools/validate_snapshot_exe_suites.js` now accepts
+`--phase snapshot|exe` and `--only NAME,NAME`. Defaults still run both full
+passes. Selected runs record `partialSelection`, their exact phase/job list,
+and only claim those gates; they cannot masquerade as complete two-launcher
+acceptance. Resume requires the same selection and image identities.
+
+Use a fresh disposable copy of the known image, not the only retained copy.
+Snapshot-only validation deletes it after all selected jobs; executable-only
+validation deletes it before the first job. Job names are validated before
+deletion. Existing snapshot-independence and no-mutation checks remain active.
+
+Both selection modes pass real-hello smoke checks in
+`cycle172-selector-{snapshot,exe}/`. Normal default behavior is preserved.
+Per-job state, logs and metrics are saved immediately so a reboot does not
+require repeating completed long benchmarks.
+
+## Results
+
+In progress. No pending platform, stock benchmark or debug gate is claimed
+as passed until its completed receipt is recorded here.

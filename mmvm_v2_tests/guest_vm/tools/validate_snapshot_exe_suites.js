@@ -2,6 +2,9 @@
  * process supervisor; every tested program executes inside the guest VM.
  * Usage: node guest_vm/tools/validate_snapshot_exe_suites.js SNAP EXE OUTDIR
  * Optional: --ecma-baseline LOG. Reinvoke the same command to resume.
+ * --phase snapshot|exe and --only NAME,NAME select explicitly partial gates;
+ * omitted options retain both full passes. Each selection owns a disposable
+ * snapshot copy, deleted after snapshot-only or before executable-only runs.
  * --test262-confirmation PREFIX supplies a clean .log/.time.json receipt if
  * an earlier completed summary was recovered without its process exit code.
  * The input snapshot is deliberately deleted between the two full passes.
@@ -11,14 +14,22 @@
     var crypto = require("crypto");
     var args = process.argv.slice(2), snapshot = args[0], executable = args[1], output = args[2];
     var baselinePath = null, recoverTest262 = false, confirmationPrefix = null;
+    var selectedPhase = null, selectedNames = null;
     for (var option = 3; option < args.length; option++) {
         if (args[option] === "--ecma-baseline") baselinePath = args[++option];
         else if (args[option] === "--recover-test262-summary") recoverTest262 = true;
         else if (args[option] === "--test262-confirmation") confirmationPrefix = args[++option];
+        else if (args[option] === "--phase") {
+            selectedPhase = args[++option];
+            if (selectedPhase !== "snapshot" && selectedPhase !== "exe") throw new Error("invalid --phase");
+        } else if (args[option] === "--only") {
+            if (!args[option + 1]) throw new Error("--only needs comma-separated job names");
+            selectedNames = args[++option].split(",");
+        }
         else throw new Error("unknown validation option: " + args[option]);
     }
     if (!output) {
-        throw new Error("usage: validate_snapshot_exe_suites.js SNAP EXE OUTDIR [--ecma-baseline LOG] [--recover-test262-summary] [--test262-confirmation PREFIX]");
+        throw new Error("usage: validate_snapshot_exe_suites.js SNAP EXE OUTDIR [--phase snapshot|exe] [--only NAME,NAME] [--ecma-baseline LOG] [--recover-test262-summary] [--test262-confirmation PREFIX]");
     }
     if (path.resolve(output).indexOf(path.resolve("artifacts") + path.sep) !== 0) {
         throw new Error("results must be beneath artifacts/");
@@ -54,6 +65,10 @@
         report = JSON.parse(fs.readFileSync(stateFile, "utf8"));
         if (report.snapshot !== snapshot || report.executable !== executable ||
                 report.exeSHA256 !== digest(executable)) throw new Error("resume inputs changed");
+        if ((report.selectedPhase || null) !== selectedPhase ||
+                JSON.stringify(report.selectedNames || null) !== JSON.stringify(selectedNames)) {
+            throw new Error("resume selection changed");
+        }
         if (report.phase === "snapshot" && report.snapshotSHA256 !== digest(snapshot)) {
             throw new Error("snapshot changed during validation");
         }
@@ -61,7 +76,10 @@
         fs.mkdirSync(output);
         report = {started: new Date().toISOString(), snapshot: snapshot, executable: executable,
             snapshotSHA256: digest(snapshot), exeSHA256: digest(executable), phase: "snapshot",
-            nextJob: 0, sourceDeleted: null, results: [], baseline: null};
+            nextJob: 0, sourceDeleted: null, results: [], baseline: null,
+            selectedPhase: selectedPhase, selectedNames: selectedNames,
+            partialSelection: !!(selectedPhase || selectedNames)};
+        if (selectedPhase === "exe") report.phase = "exe";
         if (baselinePath) report.baseline = {sha256: digest(baselinePath), files: records(fs.readFileSync(baselinePath, "utf8"))};
         save();
     }
@@ -89,6 +107,19 @@
     }
     var rebuild = path.join(output, "rebuild.snap");
     job("self-build", ["guest_runner.js", "--vm-native", "--snapshot", rebuild], "wrote standalone snapshot:", 300);
+    if (selectedNames) {
+        var filtered = [], found = {};
+        for (var selectedIndex = 0; selectedIndex < jobs.length; selectedIndex++) {
+            if (selectedNames.indexOf(jobs[selectedIndex].name) >= 0) {
+                found[jobs[selectedIndex].name] = true;
+                filtered.push(jobs[selectedIndex]);
+            }
+        }
+        for (selectedIndex = 0; selectedIndex < selectedNames.length; selectedIndex++) {
+            if (!found[selectedNames[selectedIndex]]) throw new Error("unknown job: " + selectedNames[selectedIndex]);
+        }
+        jobs = filtered;
+    }
     var environment = {}, key;
     for (key in process.env) environment[key] = process.env[key];
     environment.TZ = "UTC";
@@ -181,7 +212,8 @@
             }
         }
         for (index = 0; index < jobs.length; index++) {
-            if (!seen["snapshot:" + jobs[index].name] || !seen["exe:" + jobs[index].name]) {
+            if ((!selectedPhase || selectedPhase === "snapshot") && !seen["snapshot:" + jobs[index].name] ||
+                    (!selectedPhase || selectedPhase === "exe") && !seen["exe:" + jobs[index].name]) {
                 unexpected.push("missing launcher result: " + jobs[index].name);
             }
         }
@@ -213,7 +245,7 @@
             analyze(); save(); line("completed report comparisons refreshed; accepted=" + report.accepted); return;
         }
         if (report.nextJob === jobs.length) {
-            if (report.phase === "snapshot") {
+            if (report.phase === "snapshot" && selectedPhase !== "snapshot") {
                 if (digest(snapshot) !== report.snapshotSHA256) throw new Error("source snapshot mutated");
                 if (digest(executable) !== report.exeSHA256) throw new Error("executable mutated");
                 fs.unlinkSync(snapshot);
@@ -221,8 +253,14 @@
                 report.phase = "exe"; report.nextJob = 0; save();
                 line("DELETED source snapshot: " + snapshot + "; starting executable-only phase");
             } else {
+                if (report.phase === "snapshot") {
+                    if (digest(snapshot) !== report.snapshotSHA256) throw new Error("source snapshot mutated");
+                    fs.unlinkSync(snapshot);
+                    report.sourceDeleted = new Date().toISOString();
+                }
                 report.phase = "finished"; report.finished = new Date().toISOString();
-                analyze(); save(); line("completed both full passes; accepted=" + report.accepted + "; see results.json"); return;
+                analyze(); save(); line((report.partialSelection ? "completed selected gates" : "completed both full passes") +
+                    "; accepted=" + report.accepted + "; see results.json"); return;
             }
         }
         if (report.phase === "exe" && fs.existsSync(snapshot)) throw new Error("source snapshot must remain absent");
@@ -259,6 +297,12 @@
             line("END " + stem + " status=" + status + " pass=" + entry.pass + " elapsed_ms=" + entry.elapsedMs);
             next();
         });
+    }
+    if (selectedPhase === "exe" && !report.sourceDeleted) {
+        if (digest(snapshot) !== report.snapshotSHA256) throw new Error("source snapshot mutated");
+        fs.unlinkSync(snapshot);
+        report.sourceDeleted = new Date().toISOString();
+        save();
     }
     if (recoverTest262) {
         /* Explicit recovery for a completed worker whose supervisor vanished
