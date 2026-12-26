@@ -97,6 +97,10 @@
     function auditHeap() {
         var heap = vm.runtime.linearHeap, records = vm.runtime.heapRecords;
         checkEngineLinks();
+        var callerTemplate = vm.runtime.legacyFunctionCallerProperty;
+        if (callerTemplate && vm.runtime.readHeapValue(records.propertyValueCell(callerTemplate)) !== null) {
+            throw new Error("GC stress: activation leaked into shared caller property template");
+        }
         var boundFunctions = [];
         var boundaries = {}, position = Heap.FIRST_RECORD;
         var freeCount = 0, freeIndex = {}, index;

@@ -36,8 +36,14 @@ An existing js_min needs its library path set, not a rebuild.
 
 ## Current implementation and acceptance
 
-Current native interpreter contract: **171**. Standalone file format: **2**.
+Current native interpreter contract: **172**. Standalone file format: **2**.
 These version numbers describe compatibility, not language compliance.
+
+Contract 172 adds [legacy function caller introspection](legacy-function-caller.md).
+Both targeted ECMA files and the portable core pass; full regression gates are
+in progress. The optional structured compiler's activation limitation is
+documented there. The complete multi-platform acceptance below remains the
+dated contract-171 result, not a claim that every gate has been rerun for 172.
 
 The [20 December 2026 full-cycle report](isfinite-full-validation.md) records
 the completed checks and exact images. In brief:

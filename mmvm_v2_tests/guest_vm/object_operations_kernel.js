@@ -230,6 +230,10 @@
                     ownPropertyEntryDescriptorKernel(heapBase, owner, entry), stringSupport) !== 0) {
                 value = engineScratchRightAddress(heapBase, state);
                 if (legacyFunctionArgumentsKernel(heapBase, state, owner, value, stringSupport) === 0) return 0;
+            } else if (isLegacyCallerDescriptorKernel(heapBase,
+                    ownPropertyEntryDescriptorKernel(heapBase, owner, entry), stringSupport) !== 0) {
+                value = engineScratchRightAddress(heapBase, state);
+                legacyFunctionCallerKernel(heapBase, state, owner, value);
             }
             if (type === HEAP_TYPE_ARRAY && index >= 0) {
                 var mapped = argumentsMappedCellKernel(heapBase, owner, index);

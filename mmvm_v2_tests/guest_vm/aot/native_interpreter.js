@@ -302,6 +302,7 @@
     RuntimeSupportLayout.CALLER_KEY = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.ARGUMENTS_KEY = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.LEGACY_ARGUMENTS_PROPERTY = RuntimeSupportLayout.COUNT++;
+    RuntimeSupportLayout.LEGACY_CALLER_PROPERTY = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.RESTRICTED_PROPERTY_MESSAGE = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.NULL_PROPERTY_MESSAGE = RuntimeSupportLayout.COUNT++;
     RuntimeSupportLayout.TO_OBJECT_NULL_MESSAGE = RuntimeSupportLayout.COUNT++;
@@ -5459,6 +5460,33 @@
         return invocation;
     }
 
+    function isLegacyCallerDescriptorKernel(heapBase, descriptor, stringSupport) {
+        if (descriptor === legacyPropertyDescriptorAddress(heapBase, valueCellReference(0,
+                vectorCellAddress(heapBase, stringSupport, RuntimeSupportLayout.LEGACY_CALLER_PROPERTY)))) return 1;
+        return 0;
+    }
+
+    /* Eval programs and native implementation frames are not user callers.
+     * Never expose a strict caller through a sloppy function's legacy field. */
+    function legacyFunctionCallerKernel(heapBase, state, callable, target) {
+        var invocation = legacyFunctionInvocationKernel(heapBase, state, callable);
+        var frame = 0;
+        if (invocation !== 0) frame = frameCaller(heapBase, invocation);
+        while (frame !== 0) {
+            var program = frameProgram(heapBase, frame);
+            var caller = frameCallable(heapBase, frame);
+            if (caller !== 0 && recordType(heapBase, caller) === RecordLayout.HEAP_TYPE_BYTECODE_FUNCTION &&
+                    (programFlags(heapBase, program) & PROGRAM_FLAG_EVAL_CODE) === 0) {
+                if ((programFlags(heapBase, program) & PROGRAM_FLAG_STRICT) !== 0) break;
+                setValueCellReference(target, caller);
+                return 1;
+            }
+            frame = frameCaller(heapBase, frame);
+        }
+        setValueCellNull(target);
+        return 1;
+    }
+
     /* Read-only compatibility data property. Original inputs belong to the
      * activation, not to mutable formals, mapped arguments or an apply array.
      * Each read creates an independent, unmapped Arguments snapshot. Reserve
@@ -6493,6 +6521,8 @@
                 if (legacyFunctionArgumentsKernel(heapBase, state, propertyOwner,
                         propertyTarget, stringSupport) === 0) return unsupportedExitKernel(
                     heapBase, state, frame, pc, opcode, instructions);
+            } else if (isLegacyCallerDescriptorKernel(heapBase, resolvedPropertyDescriptor, stringSupport) !== 0) {
+                legacyFunctionCallerKernel(heapBase, state, propertyOwner, propertyTarget);
             } else copyValueCell(propertyTarget, propertySource);
         }
         if (propertyAccessorEntered === 1) return PropertyInstructionResult.FRAME_ENTERED;
@@ -15303,6 +15333,13 @@
             return DEFINE_PROPERTY_REJECTED;
         }
         if (existingProperty !== 0) oldValueCell = ownPropertyEntryValueCellKernel(heapBase, object, existingProperty);
+        var legacyCallerProperty = 0;
+        if (existingProperty !== 0) legacyCallerProperty = isLegacyCallerDescriptorKernel(heapBase,
+                ownPropertyEntryDescriptorKernel(heapBase, object, existingProperty), stringSupport);
+        if (legacyCallerProperty !== 0) {
+            oldValueCell = engineScratchRightAddress(heapBase, state);
+            legacyFunctionCallerKernel(heapBase, state, object, oldValueCell);
+        }
         var stringKind = stringVirtualPropertyKindKernel(heapBase, object, key, stringSupport);
         if (stringKind !== 0) {
             exists = 1;
@@ -15378,6 +15415,12 @@
                     (writableCell !== 0 && (requested & PropertyAttributes.WRITABLE) === 0))) {
                 if (detachArgumentMappingKernel(heapBase, state, object, arrayIndex) === 0) return 2;
             }
+        }
+        /* Validation above permits only no-op redefinitions of this shared
+         * immutable property. Do not copy the live caller into its backing. */
+        if (legacyCallerProperty !== 0) {
+            copyValueCell(target, objectCell);
+            return 1;
         }
         property = existingProperty;
         if (property === 0) {
@@ -19764,6 +19807,8 @@
             isRestrictedPropertyAccessorKernel: isRestrictedPropertyAccessorKernel,
             intrinsicPropertyAccessorKernel: intrinsicPropertyAccessorKernel,
             isLegacyArgumentsDescriptorKernel: isLegacyArgumentsDescriptorKernel,
+            isLegacyCallerDescriptorKernel: isLegacyCallerDescriptorKernel,
+            legacyFunctionCallerKernel: legacyFunctionCallerKernel,
             findFunctionInvocationKernel: findFunctionInvocationKernel,
             legacyFunctionInvocationKernel: legacyFunctionInvocationKernel,
             legacyFunctionArgumentsKernel: legacyFunctionArgumentsKernel,
@@ -20425,6 +20470,9 @@
         runtime.valueCells.writeReferenceAt(runtime.heapRecords.vectorCell(
             this.stringSupportAddress, RuntimeSupportLayout.LEGACY_ARGUMENTS_PROPERTY),
             runtime.ensureLegacyFunctionArgumentsProperty());
+        runtime.valueCells.writeReferenceAt(runtime.heapRecords.vectorCell(
+            this.stringSupportAddress, RuntimeSupportLayout.LEGACY_CALLER_PROPERTY),
+            runtime.ensureLegacyFunctionCallerProperty());
         runtime.valueCells.writeReferenceAt(runtime.heapRecords.vectorCell(
             this.stringSupportAddress, RuntimeSupportLayout.RESTRICTED_PROPERTY_MESSAGE),
             runtime.internStringAddress("restricted arguments property"));

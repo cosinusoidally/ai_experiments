@@ -12,9 +12,11 @@
      * A retained introspection snapshot must own it after the call returns. */
     function makeLegacyArguments(input) {
         input = null;
+        Object.defineProperty(makeLegacyArguments, "caller", {value: makeLegacyArguments.caller});
         return makeLegacyArguments.arguments;
     }
-    var legacyArguments = makeLegacyArguments({seed: 73});
+    function invokeLegacyArguments() { return makeLegacyArguments({seed: 73}); }
+    var legacyArguments = invokeLegacyArguments();
 
     /* Two evals at setup, not a repeated compilation workload. Keep both
      * declaration-order variants alive through the ordinary graph audits. */

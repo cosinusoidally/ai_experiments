@@ -1,3 +1,19 @@
+function captureLegacyCaller() {
+    Object.defineProperty(captureLegacyCaller, "caller", {value: captureLegacyCaller.caller});
+    return [captureLegacyCaller.caller,
+        Object.getOwnPropertyDescriptor(captureLegacyCaller, "caller").value];
+}
+function invokeLegacyCaller() { return captureLegacyCaller(); }
+var legacyCallerResult = invokeLegacyCaller();
+assertEqual(legacyCallerResult[0] === invokeLegacyCaller, true,
+            "legacy caller identifies the active calling function");
+assertEqual(legacyCallerResult[1] === invokeLegacyCaller, true,
+            "legacy caller descriptor agrees with ordinary reads");
+assertEqual(captureLegacyCaller.caller, null,
+            "inactive function has no legacy caller");
+function strictLegacyCaller() { "use strict"; return captureLegacyCaller(); }
+assertEqual(strictLegacyCaller()[0], null,
+            "legacy caller does not expose a strict calling function");
 assertEqual(parseInt("8000", 10), 8000, "parseInt decimal");
 assertEqual(parseFloat("12.5px"), 12.5, "parseFloat prefix");
 assertEqual(isNaN("not a number"), true, "isNaN conversion");

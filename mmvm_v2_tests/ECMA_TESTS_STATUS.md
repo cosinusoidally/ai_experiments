@@ -1,6 +1,70 @@
 # Historical ECMA test bring-up
 
-## Current target: Node-passing files, with Date and Unicode postponed
+## Corrected caller checkpoint, 26 December 2026, native contract 172
+
+Final-image full ECMA: **1148 pass / 181 fail (19 timeouts) / four existing
+skips / zero unrun**, **538.53 s / 241812 KiB**. Every one of 1333 filenames
+is compared with contract 171: **two gains, zero lost passes, zero missing
+files**. The two gains are `function-properties.js` and
+`function-caller-skips-eval-frames.js`, both under `ecma_5/extensions/`.
+Matrix column: `caller172_stable_2026_12_26`.
+
+Current Node overlap: **1115 common / 103 Node-only / 33 guest-only**.
+The remaining 103 comprise 81 Date-related files, five Unicode-related files,
+seven large watchdog workloads, six other compatibility/diagnostic cases and
+four post-ES5.1 Proxy/destructuring cases. Thus **17** remain outside the
+parked Date/Unicode groups, not all standard-ES5.1 semantic defects.
+The first candidate's incidental Date and dictionary-6 passes did not repeat;
+that run remains below and in its separate matrix column. The actual semantic
+progress is **two additional Node-passing files**, not four.
+
+The corrected image preserves the shared null caller template on accepted
+SameValue redefinitions. Node core passes 15 programs / 376 assertions; the
+final-image Test262/GC/js_min checks are running serially. No new Windows/WSH
+or full-stock Octane acceptance is claimed. The full ECMA observation is
+slower than the preceding 499.19 s sample; it is not called performance
+parity without matched controls. See [implementation and exact gates](guest_vm/docs/legacy-function-caller.md).
+Receipts: `artifacts/ecma172-stable-ecma.log` / `.time`.
+
+## Caller compatibility, 26 December 2026, native contract 172
+
+These are the initial candidate's completed counts. A subsequent source audit
+added a no-write guard for accepted SameValue caller redefinitions, plus a
+shared-template GC invariant. Final-image regression runs are in progress;
+the initial results are retained rather than relabeled as final acceptance.
+
+Full Linux executable run: **1150 pass / 179 fail (18 timeouts included) /
+four configured skips / zero unrun**, **490.19 s / 245008 KiB**. Every one
+of 1333 filenames was compared with `standalone171_2026_12_20`: **four gained
+passes, zero lost passes, zero missing files**. Matrix column:
+`caller172_2026_12_26`.
+
+Two gains are the implemented caller semantics:
+
+- `ecma_5/extensions/function-properties.js`
+- `ecma_5/extensions/function-caller-skips-eval-frames.js`
+
+Two additional gains are not claimed as new semantic implementations:
+
+- `ecma/Date/15.9.5.4-1.js`: no Date source was changed. The old-image control
+  fails when `TIME_NOW` contains fractional milliseconds and the constructor
+  clips them. This is clock-value-sensitive, not a Date feature gain.
+- `ecma_5/Object/15.2.3.6-dictionary-redefinition-6-of-8.js`: passes inside
+  the unchanged ten-second watchdog. This is timing-dependent headroom, not
+  proof of a general execution-throughput improvement.
+
+Observed Node overlap is **1117 common / 101 Node-only / 33 guest-only**.
+If the two incidental gains change on another run, the two caller fixes alone
+would leave 103 Node-only files. Date/Unicode remain parked, and guest-only
+passes do not cancel missing Node passes. The borderline Function/eval file
+also retains its pass, in 9169.199 ms.
+
+The Node-hosted core passes 15 programs / 376 assertions. Full Test262 and
+broader gates are in progress; this is not a fresh all-platform full-cycle
+claim. See [implementation, precise scope and backend limitation](guest_vm/docs/legacy-function-caller.md).
+Receipts: `artifacts/ecma172-full.log` / `.time`.
+
+## Preceding contract-171 target classification (20 December)
 
 ### Full two-launcher validation, 2026-12-20, native contract 171
 
@@ -26,7 +90,7 @@ difference above, not a lost baseline pass. See the
 [full-cycle report](guest_vm/docs/isfinite-full-validation.md).
 Receipts: `artifacts/cycle171-suites/{snapshot,exe}-ecma.{log,time.json}`.
 
-### Current Node-parity gap: 105 files, Date/Unicode work parked
+### Contract-171 Node-parity gap: 105 files, Date/Unicode work parked
 
 The direct Node reference passes 1218 files. The latest executable shares
 1113 of those passes, leaving **105 specific Node-passing files** to fix;

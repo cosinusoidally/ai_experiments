@@ -449,7 +449,7 @@
     /* Executable compatibility changes independently of the heap layout.
      * Bump when native kernel/backend semantics change: loaders deliberately
      * do not fingerprint current sources at startup. */
-    Records.NativeInterpreterContractVersion = 171;
+    Records.NativeInterpreterContractVersion = 172;
     Records.ProgramFlags = {USES_ARGUMENTS: 1, STRICT: 2, EVAL_CODE: 4};
     Records.HeapSizePolicy = Heap.SizePolicy;
     Records.ProgramDebugLayout = ProgramDebugLayout;
@@ -1480,13 +1480,13 @@
         return property;
     };
 
-    /* A shared immutable tail for function property lists. Only null data
-     * with no writable/configurable bits can be shared: neither deletion nor
-     * successful descriptor redefinition can change its observable state. */
-    Records.prototype.allocateImmutableNullProperty = function (keyAddress) {
+    /* Shared immutable function-property tails. The successor, when present,
+     * is another immutable tail. No writable/configurable bits are permitted;
+     * dynamic arguments/caller values are resolved from the activation. */
+    Records.prototype.allocateImmutableNullProperty = function (keyAddress, nextProperty) {
         this.heap.requireRecord(keyAddress, Heap.Types.STRING);
         var property = this.heap.allocateRecordWords(Heap.Types.PROPERTY,
-            PROPERTY_BYTES, 0, keyAddress, 0, 0);
+            PROPERTY_BYTES, nextProperty || 0, keyAddress, 0, 0);
         this.cells.writePrimitiveAt(this.propertyValueCell(property), null);
         return property;
     };

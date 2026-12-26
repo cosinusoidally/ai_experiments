@@ -1,5 +1,9 @@
 # Legacy Function.arguments compatibility
 
+This page retains the arguments feature's dated acceptance history. Current
+ordinary function tails also include `caller`; see [caller compatibility](legacy-function-caller.md)
+for its separate implementation, backend limitation and validation status.
+
 ## Scope, 2026-12-11
 
 This is requested compatibility with ordinary non-strict functions in Node
