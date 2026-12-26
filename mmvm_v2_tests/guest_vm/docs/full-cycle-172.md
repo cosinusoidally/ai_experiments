@@ -78,5 +78,35 @@ require repeating completed long benchmarks.
 
 ## Results
 
-In progress. No pending platform, stock benchmark or debug gate is claimed
-as passed until its completed receipt is recorded here.
+### Linux executable completion, 26 December, approximately 12:33 UTC
+
+The selected missing gates in `artifacts/cycle172-exe/results.json` finish
+with `accepted=true`: core, tokenizer, language, objects, automatic GC, JSON
+and the thirteen remaining stock Octane groups all pass. The disposable source
+snapshot is absent for every executable child. Together with the retained
+same-image Richards and Box2D stock controls, **all fifteen stock groups pass**.
+These are full benchmark runs, not the earlier quick-correctness samples.
+
+Current executable scores (not an adjacent Node comparison):
+
+| Group | Score |
+| --- | ---: |
+| Richards | 99.4 |
+| DeltaBlue | 101 |
+| Crypto | 179 |
+| RayTrace | 232 |
+| EarleyBoyer | 443 |
+| RegExp | 3.24 |
+| Splay | 574 |
+| NavierStokes | 258 |
+| PdfJS | 1020 |
+| Mandreel | 343 |
+| Gameboy | 891 |
+| CodeLoad | 100 |
+| Box2D | 416 |
+| zlib | 572 |
+| Typescript | 1313 |
+
+The full snapshot-only queue is now running independently, with receipt prefix
+`artifacts/cycle172-snapshot`. No pending platform, snapshot, stock benchmark
+or debug gate is claimed as passed until its completed receipt is recorded.
