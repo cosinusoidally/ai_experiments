@@ -4,11 +4,18 @@
  * The caller selects the shell using PATH (Linux) or the batch file's normal
  * js.exe pathname (Windows), and must restore any substituted shell.
  * Preserve only the eight generated outputs; never remove compiler inputs.
+ * Optional leading --windows-shell EXE SHELL_DIR temporarily substitutes
+ * SHELL_DIR/js.exe, retaining a persistent backup and restoring bytes/mode/time.
  */
 (function () {
     var fs = require("fs"), path = require("path");
     var cp = require("child_process"), crypto = require("crypto");
-    var args = process.argv.slice(2), root = args.shift(), receipt = args.shift();
+    var args = process.argv.slice(2), replacementPath = null, shellDirectory = null;
+    if (args[0] === "--windows-shell") {
+        args.shift(); replacementPath = args.shift(); shellDirectory = args.shift();
+        if (!replacementPath || !shellDirectory) throw new Error("--windows-shell needs EXE SHELL_DIR");
+    }
+    var root = args.shift(), receipt = args.shift();
     var command = args.shift();
     if (!root || !receipt || !command) {
         throw new Error("expected ROOT RECEIPT_DIR COMMAND [ARGS...]");
@@ -31,6 +38,34 @@
     }
     if (fs.existsSync(receipt)) throw new Error("receipt directory already exists");
     makeDirectory(receipt);
+    var shell = null, originalShell = null, originalStat = null, restored = false;
+    var originalShellHash = null, replacementShellHash = null, shellState = null;
+    function restoreShell() {
+        if (!shell || restored) return;
+        fs.writeFileSync(shell, originalShell); fs.chmodSync(shell, originalStat.mode);
+        if (!fs.readFileSync(shell).equals(originalShell)) throw new Error("shell restoration failed");
+        fs.utimesSync(shell, originalStat.atime, originalStat.mtime);
+        restored = true;
+        shellState.restored = true;
+        fs.writeFileSync(path.join(receipt, "shell-state.json"), JSON.stringify(shellState, null, 2) + "\n");
+    }
+    if (replacementPath) {
+        shell = path.join(path.resolve(shellDirectory), "js.exe");
+        replacementPath = path.resolve(replacementPath);
+        if (shell === replacementPath) throw new Error("replacement must not be the target shell");
+        originalStat = fs.statSync(shell); originalShell = fs.readFileSync(shell);
+        var replacement = fs.readFileSync(replacementPath);
+        if (replacement[0] !== 77 || replacement[1] !== 90) throw new Error("replacement is not a Windows executable");
+        originalShellHash = digest(originalShell); replacementShellHash = digest(replacement);
+        fs.writeFileSync(path.join(receipt, "original-js.exe"), originalShell, {flag: "wx"});
+        shellState = {targetRelativeToReceipt: path.relative(receipt, shell),
+            originalSHA256: originalShellHash, replacementSHA256: replacementShellHash,
+            mode: originalStat.mode, atimeMs: Number(originalStat.atime),
+            mtimeMs: Number(originalStat.mtime), restored: false};
+        fs.writeFileSync(path.join(receipt, "shell-state.json"), JSON.stringify(shellState, null, 2) + "\n", {flag: "wx"});
+        process.on("exit", restoreShell);
+        fs.writeFileSync(shell, replacement);
+    }
     var files = [], name, index;
     for (name in expected) if (Object.prototype.hasOwnProperty.call(expected, name)) {
         files.push(name, name + ".new");
@@ -46,15 +81,22 @@
     }
     var log = fs.openSync(path.join(receipt, "bootstrap.log"), "wx");
     var started = Date.now();
-    var child = cp.spawn(command, args, {cwd: root, stdio: ["ignore", log, log]});
+    var child = cp.spawn(command, args, {cwd: root, detached: !!shell, stdio: ["ignore", log, log]});
     fs.closeSync(log);
-    function interrupt(signal) { try { child.kill(signal); } catch (error) {} }
+    function interrupt(signal) {
+        try { if (shell) process.kill(-child.pid, signal); else child.kill(signal); }
+        catch (error) {}
+    }
     process.on("SIGINT", function () { interrupt("SIGINT"); });
     process.on("SIGTERM", function () { interrupt("SIGTERM"); });
     child.on("error", function (error) { console.error(error); process.exitCode = 1; });
     child.on("close", function (code, signal) {
         var result = {command: command, arguments: args, elapsedMs: Date.now() - started,
             exitCode: code, signal: signal, objects: [], passed: code === 0};
+        restoreShell();
+        result.shellRestored = shell ? restored : null;
+        result.originalShellSHA256 = originalShellHash;
+        result.replacementShellSHA256 = replacementShellHash;
         for (index = 0; index < files.length; index++) {
             name = files[index];
             var row = {path: name, expected: expected[name.replace(/\.new$/, "")]};
