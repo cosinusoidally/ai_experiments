@@ -1,5 +1,15 @@
 # Historical ECMA test bring-up
 
+## Contract 178 executable confirmation, 27 December 2026
+
+Full executable ECMA: **1153 pass / 176 fail (19 timeouts) / four configured
+skips / zero unrun**, 523.558 seconds. All 1333 filename statuses exactly match
+the snapshot-loader column below: **five intended gains, zero lost baseline
+passes**. Disposable snapshot absent throughout execution. Matrix column:
+`standalone178_2026_12_27`. Both launchers have 1120 common Node passes,
+98 Node-only passes and 33 guest-only passes. Remaining full stock/platform
+validation is tracked in [contract 178](guest_vm/docs/full-cycle-178.md).
+
 ## Contract 178 snapshot-loader run, 27 December 2026
 
 Full ECMA: **1153 pass / 176 fail (19 watchdog timeouts included) / four

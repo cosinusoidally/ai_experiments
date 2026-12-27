@@ -142,8 +142,13 @@ With the disposable snapshot absent, executable hello, alternate, core
 (15 programs / 376 assertions), tokenizer, language/object, GC workload,
 JSON and all eleven bounded application outcomes pass. Full Test262 passes
 **3292/3292**, zero fail / timeout / unrun, harness **366290.423 ms** and
-individual-test sum **342450.506 ms**. ECMA is running; no executable ECMA or
-stock-score result is inferred from the completed snapshot half.
+individual-test sum **342450.506 ms**. Full executable ECMA also completes:
+**1153 pass / 176 fail (19 timeouts included) / four configured skips / zero
+unrun**, harness **523558.298 ms**. Every one of 1333 filename statuses matches
+the snapshot half exactly; five intended gains and zero lost baseline passes.
+Matrix column `standalone178_2026_12_27` preserves the independent receipt.
+Executable stock Octane is running; its scores are not inferred from the
+completed snapshot half.
 
 ## Outstanding final acceptance
 
