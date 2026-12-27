@@ -130,14 +130,23 @@ on each call; it captures no runtime, heap or owner. The wrapper retains owner
 validation, and the explicitly checked entry API retains its bounds/deletion
 checks. Do not replace a checked accessor with this resolved-only operation.
 
-Small objects scan entries. At 32 live properties native packed lookup can
+Small objects scan entries. At 32 live properties ordinary packed lookup can
 build an optional power-of-two, linear-probed `PROPERTY_INDEX`, with capacity at least twice
-the indexed count. Hash buckets point into storage; they do not own property
+the indexed count. Objects reached as prototypes use the shared lower threshold
+of four live properties: an inherited dictionary is reused by many receivers.
+This is a lookup-role policy, not a special case for builtin identities. It
+does not give every small instance a hash index. Hash buckets point into storage; they do not own property
 values and do not define enumeration order. A cached FNV-style hash over
 UTF-16 code units avoids rehashing each lookup; split partial multiplication
 preserves the exact low 32 bits on the different JS hosts. String equality
 still handles distinct records with
 equal text. Optional indexes retain their owner/storage and epoch guards.
+Deletion repairs the affected linear-probe cluster in place using the shared
+`propertyIndexRemoveKernel`, then advances the index/storage epoch together.
+It preserves surviving entry IDs and insertion order without allocating.
+Empty indexes and stale/failed repairs are retired by the owning allocator;
+growth or compaction still invalidates an index tied to the old storage.
+
 The native property cache is different: each key-hash bucket retains two
 recent numeric one-based insertion-order slots, never owner, key or storage
 pointers. A hint succeeds

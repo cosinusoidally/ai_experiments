@@ -110,10 +110,14 @@
      * address or a newly allocated descriptor. Positive entry caches supply
      * the caller's subsequent entry read. No callback/GC occurs in this walk. */
     function createNamedPropertyOwnerResolver(findOwnPropertyEntryKernel,
-            objectPrototypeReferenceKernel) {
+            objectPrototypeReferenceKernel, findPrototypeOwnPropertyEntryKernel) {
+        if (!findPrototypeOwnPropertyEntryKernel) findPrototypeOwnPropertyEntryKernel = findOwnPropertyEntryKernel;
         return function namedPropertyOwnerKernel(heapBase, state, owner, key) {
+            if (owner === 0) return 0;
+            if (findOwnPropertyEntryKernel(heapBase, state, owner, key) !== 0) return owner;
+            owner = objectPrototypeReferenceKernel(heapBase, owner);
             while (owner !== 0) {
-                if (findOwnPropertyEntryKernel(heapBase, state, owner, key) !== 0) return owner;
+                if (findPrototypeOwnPropertyEntryKernel(heapBase, state, owner, key) !== 0) return owner;
                 owner = objectPrototypeReferenceKernel(heapBase, owner);
             }
             return 0;

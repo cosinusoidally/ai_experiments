@@ -1981,6 +1981,7 @@
             var runtime = this;
             this.namedPropertyOwnerResolver = PropertySemantics.createNamedPropertyOwnerResolver(
                 function (heapBase, state, owner, keyAddress) {
+                    runtime.heapRecords.preparePrototypePropertyIndex(owner);
                     return runtime.heapOwnPropertyEntry(runtime.readHeapReference(owner), keyAddress, false);
                 }, function (heapBase, owner) { return runtime.heapRecords.objectPrototype(owner); });
         }

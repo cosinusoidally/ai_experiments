@@ -48,6 +48,14 @@
         return findLinkedPropertyEntryKernel(heapBase, owner, key);
     }
 
+    function findPrototypeOwnPropertyEntryKernel(heapBase, state, owner, key) {
+        if (recordType(heapBase, owner) === HEAP_TYPE_OBJECT) {
+            prepareObjectPropertyIndexWithMinimumKernel(heapBase, state, owner,
+                PROPERTY_INDEX_MINIMUM_PROTOTYPE_PROPERTIES);
+        }
+        return findOwnPropertyEntryKernel(heapBase, state, owner, key);
+    }
+
     function findLinkedPropertyEntryKernel(heapBase, owner, key) {
         var entry = lastOwnPropertyEntryKernel(heapBase, owner);
         while (entry !== 0) {
@@ -264,6 +272,43 @@
         return 0;
     }
 
+    /* Remove a bucket without tombstones or allocation. Reinsert only the
+     * following occupied cluster so each surviving key remains reachable
+     * from its original hash bucket. Entry IDs and enumeration order stay
+     * unchanged. A malformed/stale accelerator may always be discarded. */
+    function propertyIndexRemoveKernel(heapBase, storage, index, entry) {
+        if (propertyIndexHead(heapBase, index) !== storage ||
+                propertyIndexVersion(heapBase, index) !== recordFlags(heapBase, storage)) return 0;
+        var capacity = propertyIndexCapacity(heapBase, index);
+        var mask = capacity - 1;
+        var key = propertyStorageKeyAt(heapBase, storage, entry - 1);
+        var bucket = stringKeyHashKernel(heapBase, key) & mask;
+        var probes = 0;
+        while (probes < capacity) {
+            var candidate = propertyIndexSlot(heapBase, index, bucket);
+            if (candidate === 0) return 0;
+            if (candidate === entry) break;
+            bucket = (bucket + 1) & mask;
+            probes = probes + 1;
+        }
+        if (probes === capacity) return 0;
+        setPropertyIndexSlot(heapBase, index, bucket, 0);
+        bucket = (bucket + 1) & mask;
+        probes = 0;
+        while (probes < capacity) {
+            var displaced = propertyIndexSlot(heapBase, index, bucket);
+            if (displaced === 0) {
+                setPropertyIndexCount(heapBase, index, propertyIndexCount(heapBase, index) - 1);
+                return 1;
+            }
+            setPropertyIndexSlot(heapBase, index, bucket, 0);
+            if (propertyIndexInsertKernel(heapBase, index, displaced) === 0) return 0;
+            bucket = (bucket + 1) & mask;
+            probes = probes + 1;
+        }
+        return 0;
+    }
+
     /* Allocation-free lookup after the caller has prepared an optional index.
      * Index construction belongs to the active allocator, not to this read.
      * Keys may be noninterned equal strings, slices, ropes or mixed encodings.
@@ -286,6 +331,11 @@
     }
 
     function prepareObjectPropertyIndexKernel(heapBase, state, object) {
+        return prepareObjectPropertyIndexWithMinimumKernel(heapBase, state, object,
+            PROPERTY_INDEX_MINIMUM_PROPERTIES);
+    }
+
+    function prepareObjectPropertyIndexWithMinimumKernel(heapBase, state, object, minimumProperties) {
         var storage = objectPropertyHead(heapBase, object);
         if (storage === 0) return 0;
         var index = propertyStorageHashIndex(heapBase, storage);
@@ -294,8 +344,8 @@
             discardPropertyStorageIndexKernel(heapBase, state, storage);
         }
         var count = propertyStorageLiveCount(heapBase, storage);
-        if (count < PROPERTY_INDEX_MINIMUM_PROPERTIES) return 0;
-        var capacity = PROPERTY_INDEX_MINIMUM_PROPERTIES * 2;
+        if (count < minimumProperties) return 0;
+        var capacity = minimumProperties * 2;
         while (capacity < count * 2) capacity = capacity * 2;
         var bytes = PROPERTY_INDEX_RECORD_BYTES + capacity * HEAP_WORD_BYTES;
         /* Reuse another available arena when this one is too small. An
@@ -457,9 +507,13 @@
         return property;
     }
 
-    /* Clear every field, including unused padding and value payloads. The
-     * caller owns index retirement; this operation never allocates or frees. */
+    /* Clear every field, including unused padding and value payloads. Return
+     * whether the optional index was preserved. The caller retires an index
+     * only on repair failure; this operation never allocates or frees. */
     function clearPropertyStorageEntryKernel(heapBase, storage, entry) {
+        var index = propertyStorageHashIndex(heapBase, storage);
+        var preserved = 0;
+        if (index !== 0) preserved = propertyIndexRemoveKernel(heapBase, storage, index, entry);
         setPropertyStorageKeyAt(heapBase, storage, entry - 1, 0);
         setPropertyStorageAttributesAt(heapBase, storage, entry - 1, 0);
         setPropertyStorageSetterAt(heapBase, storage, entry - 1, 0);
@@ -468,14 +522,18 @@
         setPropertyStorageLiveCount(heapBase, storage,
             propertyStorageLiveCount(heapBase, storage) - 1);
         setRecordFlags(heapBase, storage, nextPropertyStorageEpochKernel(heapBase, storage));
-        return 1;
+        if (preserved !== 0 && propertyStorageLiveCount(heapBase, storage) !== 0) {
+            setPropertyIndexVersion(heapBase, index, recordFlags(heapBase, storage));
+        } else preserved = 0;
+        return preserved;
     }
 
     function removeOwnPropertyEntryKernel(heapBase, state, owner, entry, previous) {
         if (recordType(heapBase, owner) === HEAP_TYPE_OBJECT) {
             var storage = objectPropertyHead(heapBase, owner);
-            clearPropertyStorageEntryKernel(heapBase, storage, entry);
-            discardPropertyStorageIndexKernel(heapBase, state, storage);
+            if (clearPropertyStorageEntryKernel(heapBase, storage, entry) === 0) {
+                discardPropertyStorageIndexKernel(heapBase, state, storage);
+            }
         } else {
             var next = propertyNext(heapBase, entry);
             if (previous !== 0) setPropertyNext(heapBase, previous, next);
@@ -491,6 +549,7 @@
         ownPropertyEpochKernel: ownPropertyEpochKernel,
         replaceRegExpContentsKernel: replaceRegExpContentsKernel,
         findOwnPropertyEntryKernel: findOwnPropertyEntryKernel,
+        findPrototypeOwnPropertyEntryKernel: findPrototypeOwnPropertyEntryKernel,
         findLinkedPropertyEntryKernel: findLinkedPropertyEntryKernel,
         ownPropertyEntryAttributesKernel: ownPropertyEntryAttributesKernel,
         ownPropertyEntryValueCellKernel: ownPropertyEntryValueCellKernel,
@@ -511,7 +570,9 @@
         findPropertyStorageEntryKernel: findPropertyStorageEntryKernel,
         clearPropertyStorageEntryKernel: clearPropertyStorageEntryKernel,
         propertyIndexInsertKernel: propertyIndexInsertKernel,
+        propertyIndexRemoveKernel: propertyIndexRemoveKernel,
         prepareObjectPropertyIndexKernel: prepareObjectPropertyIndexKernel,
+        prepareObjectPropertyIndexWithMinimumKernel: prepareObjectPropertyIndexWithMinimumKernel,
         indexedOwnObjectPropertyKernel: indexedOwnObjectPropertyKernel,
         growOwnPropertyStorageKernel: growOwnPropertyStorageKernel,
         appendOwnPropertyEntryKernel: appendOwnPropertyEntryKernel,

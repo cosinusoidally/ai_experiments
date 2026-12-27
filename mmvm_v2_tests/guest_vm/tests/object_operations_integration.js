@@ -6,6 +6,36 @@
     function check(condition, message) {
         if (!condition) throw new Error(message);
     }
+    var mutationDictionary = {}, mutationKey, mutationRound, mutationIndex;
+    for (mutationIndex = 0; mutationIndex < 96; mutationIndex++) {
+        mutationDictionary["field" + mutationIndex] = mutationIndex;
+    }
+    for (mutationRound = 0; mutationRound < 3; mutationRound++) {
+        for (mutationIndex = 0; mutationIndex < 96; mutationIndex += 2) {
+            delete mutationDictionary["field" + mutationIndex];
+        }
+        for (mutationIndex = 0; mutationIndex < 96; mutationIndex++) {
+            mutationKey = "field" + mutationIndex;
+            check(mutationIndex % 2 ? mutationDictionary[mutationKey] === mutationIndex :
+                  !(mutationKey in mutationDictionary), "indexed deletion preserves surviving probe chains");
+        }
+        for (mutationIndex = 0; mutationIndex < 96; mutationIndex += 2) {
+            mutationDictionary["field" + mutationIndex] = mutationIndex;
+        }
+        var mutationNames = Object.keys(mutationDictionary);
+        check(mutationNames.length === 96 && mutationNames[0] === "field1" &&
+              mutationNames[95] === "field94", "reinserted properties append without changing hash enumeration order");
+    }
+    var mutablePrototype = {north: 1, south: 2, east: 3, west: 4};
+    var inheritedMutation = Object.create(mutablePrototype);
+    for (mutationRound = 0; mutationRound < 24; mutationRound++) {
+        check(inheritedMutation.west === 4 && "west" in inheritedMutation,
+              "prototype index observes inherited data");
+        delete mutablePrototype.west;
+        check(inheritedMutation.west === undefined && !("west" in inheritedMutation),
+              "prototype index cannot resurrect deleted entries");
+        mutablePrototype.west = 4;
+    }
     function conditionalDeclarations(enabled) {
         if (enabled) function selected() { return "selected"; }
         if (false) function selected() { return "not selected"; }

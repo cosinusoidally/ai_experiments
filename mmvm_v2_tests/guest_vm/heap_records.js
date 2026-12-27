@@ -111,6 +111,9 @@
     var PROPERTY_INDEX_CAPACITY = 12;
     var PROPERTY_INDEX_SLOTS = 16;
     var PROPERTY_INDEX_MINIMUM_PROPERTIES = 32;
+    /* Prototype dictionaries are shared by many receivers; an optional
+     * index amortizes at a smaller size than an ordinary instance's index. */
+    var PROPERTY_INDEX_MINIMUM_PROTOTYPE_PROPERTIES = 4;
     var PROPERTY_STORAGE_LENGTH = 0;
     var PROPERTY_STORAGE_CAPACITY = 4;
     var PROPERTY_STORAGE_LIVE_COUNT = 8;
@@ -449,7 +452,7 @@
     /* Executable compatibility changes independently of the heap layout.
      * Bump when native kernel/backend semantics change: loaders deliberately
      * do not fingerprint current sources at startup. */
-    Records.NativeInterpreterContractVersion = 175;
+    Records.NativeInterpreterContractVersion = 176;
     Records.ProgramFlags = {USES_ARGUMENTS: 1, STRICT: 2, EVAL_CODE: 4};
     Records.HeapSizePolicy = Heap.SizePolicy;
     Records.ProgramDebugLayout = ProgramDebugLayout;
@@ -734,6 +737,7 @@
         PROPERTY_INDEX_SLOTS: Heap.HEADER_SIZE + PROPERTY_INDEX_SLOTS,
         PROPERTY_INDEX_RECORD_BYTES: Heap.HEADER_SIZE + PROPERTY_INDEX_SLOTS,
         PROPERTY_INDEX_MINIMUM_PROPERTIES: PROPERTY_INDEX_MINIMUM_PROPERTIES,
+        PROPERTY_INDEX_MINIMUM_PROTOTYPE_PROPERTIES: PROPERTY_INDEX_MINIMUM_PROTOTYPE_PROPERTIES,
         PROPERTY_INDEX_UNAVAILABLE: -1,
         PLATFORM_MEMSET_POINTER: Heap.HEADER_SIZE + PLATFORM_MEMSET_POINTER,
         HEAP_TYPE_BYTECODE: Heap.Types.BYTECODE,
@@ -2781,7 +2785,14 @@
         }
         return false;
     };
-    Records.prototype.preparePropertyStorageIndex = function (storage) {
+    Records.prototype.preparePrototypePropertyIndex = function (owner) {
+        if (this.heap.recordType(owner) !== Heap.Types.OBJECT) return 0;
+        var storage = this.ownPropertyStorage(owner);
+        return storage ? this.preparePropertyStorageIndex(storage,
+            PROPERTY_INDEX_MINIMUM_PROTOTYPE_PROPERTIES) : 0;
+    };
+    Records.prototype.preparePropertyStorageIndex = function (storage, minimumProperties) {
+        if (minimumProperties === undefined) minimumProperties = PROPERTY_INDEX_MINIMUM_PROPERTIES;
         var index = this.propertyStorageHashIndex(storage);
         var epoch = this.heap.flags(storage);
         if (index) {
@@ -2789,8 +2800,8 @@
             this.discardPropertyStorageIndex(storage);
         }
         var count = this.propertyStorageLiveCount(storage);
-        if (count < PROPERTY_INDEX_MINIMUM_PROPERTIES) return 0;
-        var capacity = PROPERTY_INDEX_MINIMUM_PROPERTIES * 2;
+        if (count < minimumProperties) return 0;
+        var capacity = minimumProperties * 2;
         while (capacity < count * 2) capacity *= 2;
         var bytes = Heap.HEADER_SIZE + PROPERTY_INDEX_SLOTS + capacity * Heap.WORD_BYTES;
         if (this.heap.bump + bytes > this.heap.allocationLimit) return 0;
@@ -2859,8 +2870,9 @@
         if (!this.propertyClearKernel) {
             this.propertyClearKernel = compilePropertyStorageKernel("clearPropertyStorageEntryKernel", this.heap.memory);
         }
-        this.propertyClearKernel(this.heap.memory, 0, storage, entry);
-        this.discardPropertyStorageIndex(storage);
+        if (this.propertyClearKernel(this.heap.memory, 0, storage, entry) === 0) {
+            this.discardPropertyStorageIndex(storage);
+        }
         return true;
     };
     Records.prototype.growPropertyStorage = function (storage, required) {

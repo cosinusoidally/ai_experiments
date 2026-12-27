@@ -1,6 +1,6 @@
 # Validation scope and current limitations
 
-The current source contract is **175**. The [property compatibility batch](property-compatibility-batch.md)
+The current source contract is **176**. The [property compatibility batch](property-compatibility-batch.md)
 records its candidate ECMA result and narrower validation, without inheriting
 the previous image's full platform/benchmark acceptance.
 

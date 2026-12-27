@@ -173,3 +173,55 @@ declaration and recompilation files both pass on the freestanding i386 image
 with the packaging snapshot renamed away (`parity175-native-core.log`). Broader
 acceptance is pending; contract-174 full-corpus results above are not relabeled
 as contract 175.
+
+## Index policy and lifetime, contract 176
+
+A bounded CPU profile of dictionary redefinition partition 1, with all 67
+corpus harnesses preloaded, collected 724 native samples over eight seconds
+after a two-second warmup. Dispatch accounted for 34.4%, frame entry 11.0%,
+bytecode call 5.8%, membership 5.7%, named get 3.7%, and several smaller
+lookup/cache/index functions. This does not identify hashing as the only or
+dominant remaining interpreter cost. Profiling intentionally stops execution;
+it is not a test pass (`parity175-descriptor-profile.log`).
+
+The shared prototype-owner resolver now distinguishes an initial receiver from
+ancestors. Prototype-role lookups may prepare optional indexes at four live
+properties; ordinary instances keep the 32-property threshold. Native reads,
+membership and inherited writes, and portable prototype resolution use this
+policy. It needs no new heap-layout fields, builtin-identity exceptions,
+negative cache or persistent raw descriptor address.
+
+The initial lower-threshold trial was not accepted: descriptor redefinition
+timed out even at the diagnostic 20-second watchdog, and dictionary partition
+6 was slower. The existing deletion path unconditionally discarded a whole
+index, making a lower threshold costly under mutation. `propertyIndexRemoveKernel`
+now repairs only the occupied probe cluster following a deleted bucket,
+without allocation, moves of entry IDs or changes to insertion order. The
+shared clear kernel updates the index epoch after storage mutation. The
+allocator retires empty indexes or stale/failed repairs; backing replacement
+still retires an index for its old storage. Both portable and native deletion
+use this one repair implementation.
+
+Matched full-harness diagnostic controls (20-second watchdog, not default
+acceptance) are **4596.664 / 4236.798 ms** for descriptor redefinition partition
+4, and **10054.322 / 10065.147 ms** for dictionary partition 6 (old/repaired).
+The descriptor observation improves about 8%; dictionary throughput is flat,
+not a claimed large general speedup. Receipts use `parity175-*-control.log`
+and `parity176-repair-{descriptor,dictionary}.log`.
+
+Final-image Node core passes 15 programs / 376 assertions, including the broad
+integration fixture's repeated indexed delete/reinsert enumeration checks and
+mutable-prototype read/membership checks. Structural GC passes 24 rounds /
+30 audits, 169327 edges, 425 property-index and 57 binding-index audits, 86
+embedding collections, maximum observed bump 515664 under the 8 MiB cap.
+Receipts: `parity176-final-node-core.log`, `parity176-final-gc.log`. Source-build
+identity and the full acceptance cycle are in progress; old cycle results are
+not inherited by this image.
+
+Node, js_min and genuine Linux-self source builds now produce bit-identical
+normal snapshots, SHA-256
+`d13f4c853a76de235ebf30bc941ed2581e0f214cbf4a7c58aff4559b45b17278`.
+The js_min build takes 108.88 s / 299784 KiB peak RSS; self-hosting takes
+87.24 s / 245888 KiB. Receipts use `parity176-{jsmin,self}-build.{log,time}`.
+The existing js_min binary is not rebuilt; only its library path is set.
+These are observed build costs, not an adjacent old/new performance claim.

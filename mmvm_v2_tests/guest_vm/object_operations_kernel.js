@@ -751,6 +751,7 @@
          * unsuccessful integer-index probe is not a missing-property result. */
         if (key === 0 && numericKey === 0) return 0;
         var current = valueCellReference(0, objectCell);
+        var receiver = current;
         while (current !== 0) {
             var currentType = recordType(heapBase, current);
             if (stringWrapperOwnPropertyKeyKernel(heapBase, current, keyCell,
@@ -821,7 +822,10 @@
                  * A canonical numeric spelling already held as a string
                  * also has an exact lookup key; only raw numeric operands
                  * need the allocation-free decimal-index comparison below. */
-                if (findOwnPropertyEntryKernel(heapBase, state, current, key) !== 0) {
+                var namedEntry = 0;
+                if (current === receiver) namedEntry = findOwnPropertyEntryKernel(heapBase, state, current, key);
+                else namedEntry = findPrototypeOwnPropertyEntryKernel(heapBase, state, current, key);
+                if (namedEntry !== 0) {
                     setValueCellTrue(targetCell);
                     return 1;
                 }

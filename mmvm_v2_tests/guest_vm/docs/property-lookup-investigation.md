@@ -1,8 +1,10 @@
 # Property lookup: implementation and shortcomings
 
 Investigation dated **14 December 2026**, against `c84751b` (native contract
-166). This is a source-level investigation, not an implementation change or
-a new performance measurement. It covers named properties, their interaction
+166), with the index-policy/lifetime follow-up updated **27 December 2026**
+for contract 176. Original architectural observations are retained; the
+[compatibility batch report](property-compatibility-batch.md) separates new
+measurements from that original source-level investigation. This covers named properties, their interaction
 with indexed/exotic properties, and the native and JS execution paths.
 
 ## Summary
@@ -130,6 +132,9 @@ collection boundaries; validity does not rely solely on those resets.
 `prepareObjectPropertyIndexKernel` reuses an index only if its stored version
 matches the storage epoch. At **32 live properties** it can lazily allocate
 an index, with power-of-two bucket capacity at least twice the live count.
+Contract 176 uses the same policy with a four-property threshold when an
+owner is reached as a prototype. Ordinary-instance lookup retains 32; the
+lower threshold is not applied to every newly created small object.
 Buckets use linear probing and hold entry IDs; zero terminates a miss.
 `propertyIndexFindKernel` verifies the actual key at each occupied bucket.
 
@@ -149,8 +154,10 @@ previous allocation-failure state if this optional reservation fails.
 - Appending a property advances the structural epoch. An existing valid
   index is updated in place if insertion succeeds and load remains at most
   one half; otherwise it is discarded.
-- Deleting a packed entry discards the **whole index**. A later lookup can
-  rebuild it if the live count remains above the threshold.
+- Deleting a packed entry repairs the affected linear-probe cluster in place
+  through the same kernel on both backends, without allocation or entry-ID
+  changes. Empty indexes and failed/stale repairs are retired; deletion no
+  longer unconditionally throws away the whole accelerator (contract 176).
 - Backing growth/compaction publishes replacement storage and retires the
   old index/backing, subject to snapshot pinning and allocator ownership.
 - A normal data-value overwrite need not rebuild the key index. Descriptor
@@ -280,11 +287,12 @@ measurement before choosing a change.
    search each owner. Repeated method reads can repeatedly traverse the same
    prototypes. Any replacement must guard shadowing, deletion, descriptor and
    prototype changes along the relevant chain—not just the final owner.
-4. **Deletion can make lookup rebuild a dictionary.** Delete/read cycles on
-   a sufficiently large object can repeatedly discard and reconstruct its
-   entire optional index. Construction scans used slots, including tombstones,
-   and allocates another index record. Correctness is conservative, but
-   mutation-heavy cost and temporary allocation can be substantial.
+4. **Replacement storage still rebuilds a dictionary.** Contract 176 removes
+   unconditional whole-index discard on deletion through allocation-free
+   probe-cluster repair. Growth/compaction still needs an index for its new
+   storage; optional allocation failure can still leave a linear fallback.
+   Construction scans used slots, including tombstones. Those remaining
+   costs must be measured separately from the resolved delete/read churn.
 5. **Search results are sometimes discarded too early.** Owner-only traversal
    followed by entry lookup repeats work. An own accessor found by the const
    data probe enters full lookup without carrying the found entry forward.

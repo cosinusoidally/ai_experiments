@@ -151,7 +151,15 @@
     var heapMarkKernel = HeapSweeper.markKernel;
     var namedPropertyOwnerKernel = PropertySemantics.createNamedPropertyOwnerResolver(
         PropertyStorageKernels.findOwnPropertyEntryKernel,
-        ObjectOperationKernels.functions.objectPrototypeReferenceKernel);
+        ObjectOperationKernels.functions.objectPrototypeReferenceKernel,
+        PropertyStorageKernels.findPrototypeOwnPropertyEntryKernel);
+    function namedPrototypePropertyOwnerKernel(heapBase, state, owner, key) {
+        if (owner !== 0 && recordType(heapBase, owner) === RecordLayout.HEAP_TYPE_OBJECT) {
+            prepareObjectPropertyIndexWithMinimumKernel(heapBase, state, owner,
+                RecordLayout.PROPERTY_INDEX_MINIMUM_PROTOTYPE_PROPERTIES);
+        }
+        return namedPropertyOwnerKernel(heapBase, state, owner, key);
+    }
     var heapSweepKernel = HeapSweeper.sweepKernel;
     var BUFFER_BACKING_EXTERNAL_FLAG = HeapRecords.KernelConstants.BUFFER_BACKING_EXTERNAL_FLAG;
     var LARGE_BUFFER_BYTES = HeapRecords.KernelConstants.LARGE_BUFFER_BYTES;
@@ -6140,7 +6148,7 @@
             setPropertyRecord = findCachedOwnObjectPropertyKernel(heapBase, state, setPropertyObject, setPropertyNamedKey);
         } else setPropertyRecord = findOwnPropertyEntryKernel(heapBase, state, setPropertyObject, setPropertyNamedKey);
         if (setPropertyRecord === 0) {
-            var inheritedSetObject = namedPropertyOwnerKernel(heapBase, state,
+            var inheritedSetObject = namedPrototypePropertyOwnerKernel(heapBase, state,
                 objectPrototypeReferenceKernel(heapBase, setPropertyObject), setPropertyNamedKey);
             if (inheritedSetObject !== 0) {
                 var inheritedSetEntry = findOwnPropertyEntryKernel(heapBase, state,
@@ -6438,7 +6446,10 @@
             if (objectReferenceIsObjectKernel(heapBase, propertyObject) === 0) {
                 return unsupportedExitKernel(heapBase, state, frame, pc, opcode, instructions);
             }
-            propertyRecord = findOwnPropertyEntryKernel(heapBase, state, propertyObject, propertyConstantKey);
+            if (propertyObject === propertyReceiver) {
+                propertyRecord = findOwnPropertyEntryKernel(heapBase, state, propertyObject, propertyConstantKey);
+            } else propertyRecord = findPrototypeOwnPropertyEntryKernel(heapBase, state,
+                propertyObject, propertyConstantKey);
             if (propertyRecord !== 0) { propertyOwner = propertyObject; break; }
             if (recordType(heapBase, propertyObject) === RecordLayout.HEAP_TYPE_ARRAY) {
                 if (arrayReserved(heapBase, propertyObject) === 0 &&
@@ -20088,6 +20099,7 @@
         kernelDependencies.rejectedPropertyWriteKernel = rejectedPropertyWriteKernel;
         kernelDependencies.typeErrorAtInstructionKernel = typeErrorAtInstructionKernel;
         kernelDependencies.namedPropertyOwnerKernel = namedPropertyOwnerKernel;
+        kernelDependencies.namedPrototypePropertyOwnerKernel = namedPrototypePropertyOwnerKernel;
         var snapshotRequested = runtime.nativeSnapshotRead ||
                                 runtime.nativeSnapshotWrite;
         var kernelConstants = nativeKernelBindings(
