@@ -156,5 +156,21 @@ Receipts: `artifacts/cycle172-snapshot/results.json`, per-job logs/metrics and
 the completed supervisor log. Platform/debug/program gates listed above are
 still pending; no previous-contract Windows acceptance is promoted to a new
 result. On 27 December, independent Node PE packaging passes all 17 checks
-and embeds the expected snapshot unchanged; genuine Microsoft cscript 5.7
-source building is running under the unchanged zero-swap memory guard.
+and embeds the expected snapshot unchanged.
+
+### Cscript guard-stopped attempt, 27 December, approximately 11:35 UTC
+
+The actual Microsoft cscript 5.7 source build completes lowering, assembly,
+runtime construction and standalone preparation, but its unchanged zero-swap
+guard terminates the process during binary output. **This attempt does not
+pass and provides no snapshot/PE identity result.** Source-process observed
+VmHWM is **1102152 KiB**, 595 samples, with **4788 KiB** maximum process and
+mapped swap. Command time is **596.704 s**, minimum host available memory
+**806796 KiB**. A binary-conversion helper is separately observed (20860 KiB
+VmHWM); maximum aggregate resident-plus-swap is 1123012 KiB. The source
+process's incomplete observed peak is not the finished build's requirement.
+
+Receipts: `artifacts/cycle172-wsh-build.result.json`, `.memory.jsonl` and `.log`.
+No guard, heap, OS setting or source was changed to obtain a pass. Lower-memory
+Windows checks proceed with the independently Node-built PE; WSH remains an
+outstanding gate until a separately recorded successful attempt.
