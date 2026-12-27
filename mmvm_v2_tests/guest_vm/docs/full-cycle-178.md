@@ -100,6 +100,42 @@ recompilation and legacy accessor definitions. Node overlap is 1120 common /
 all filenames. Descriptor redefinition partition 4 passes in 4295.484 ms.
 Stock Octane is running. Sources and images remain fixed.
 
+### Completed snapshot stock benchmarks
+
+All fifteen groups pass. Historical comparison below uses the **snapshot
+launcher** table in contract 172, not its executable table. These historical
+runs are not adjacent controls; lower scores remain concerns, not attributed
+automatically to either code or machine conditions. Splay/Mandreel combined
+scores include latency, so score changes must not be equated with CPU changes.
+
+| Group | Historical snapshot score | Current snapshot score | Current wall s | Current peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: |
+| Richards | 103 | 95.6 | 3.51 | 23680 |
+| DeltaBlue | 105 | 96.6 | 4.42 | 58624 |
+| Crypto | 189 | 178 | 26.07 | 38016 |
+| RayTrace | 245 | 220 | 12.51 | 58624 |
+| EarleyBoyer | 461 | 438 | 28.02 | 58752 |
+| RegExp | 3.05 | 3.10 | 530.17 | 59008 |
+| Splay | 662 | 551 | 5.02 | 294656 |
+| NavierStokes | 251 | 247 | 11.16 | 27520 |
+| PdfJS | 985 | 993 | 19.74 | 105500 |
+| Mandreel | 338 | 304 | 140.09 | 376580 |
+| Gameboy | 914 | 812 | 17.14 | 65024 |
+| CodeLoad | 102 | 91.3 | 32.31 | 58752 |
+| Box2D | 424 | 365 | 15.81 | 58880 |
+| zlib | 575 | 520 | 294.23 | 60032 |
+| Typescript | 1304 | 1203 | 118.21 | 270992 |
+
+An earlier progress message compared current RegExp 3.10 with historical
+**executable** 3.24; that was the wrong launcher baseline. The correct
+historical snapshot 3.05 is retained here. Other slower observations still
+need matched same-launcher controls before any performance-parity conclusion.
+
+The genuine snapshot-launcher source rebuild also passes its SHA-256 check.
+The supervisor then deletes `artifacts/cycle178.snap` and begins executable
+acceptance with that source absent. Hello and alternate program pass; core
+is running. Receipts remain under `artifacts/cycle178/`.
+
 ## Outstanding final acceptance
 
 Still required: both full Linux launcher
