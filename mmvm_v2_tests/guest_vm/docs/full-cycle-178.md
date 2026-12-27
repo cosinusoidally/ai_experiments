@@ -136,6 +136,15 @@ The supervisor then deletes `artifacts/cycle178.snap` and begins executable
 acceptance with that source absent. Hello and alternate program pass; core
 is running. Receipts remain under `artifacts/cycle178/`.
 
+### Executable half in progress
+
+With the disposable snapshot absent, executable hello, alternate, core
+(15 programs / 376 assertions), tokenizer, language/object, GC workload,
+JSON and all eleven bounded application outcomes pass. Full Test262 passes
+**3292/3292**, zero fail / timeout / unrun, harness **366290.423 ms** and
+individual-test sum **342450.506 ms**. ECMA is running; no executable ECMA or
+stock-score result is inferred from the completed snapshot half.
+
 ## Outstanding final acceptance
 
 Still required: both full Linux launcher

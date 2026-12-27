@@ -1,5 +1,14 @@
 # Test262 status
 
+2026-12-27, contract 178 executable full run:
+
+- **3292/3292**, zero failures/timeouts/unrun; harness **366290.423 ms**,
+  individual-test total **342450.506 ms**. Receipt:
+  `artifacts/cycle178/exe-test262.log`.
+- The disposable snapshot is absent throughout executable acceptance. Both
+  Linux launchers now pass the full imported subset. This is not a fresh
+  Wine result or completed performance-acceptance claim.
+
 2026-12-27, contract 178 snapshot-loader full run:
 
 - **3292/3292**, zero failures/timeouts/unrun; harness **384965.555 ms**,
