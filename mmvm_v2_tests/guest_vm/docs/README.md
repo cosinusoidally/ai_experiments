@@ -46,6 +46,8 @@ full ECMA run are recorded separately; broader platform acceptance is pending.
 The latest completed full-cycle checkpoint remains contract 172, below.
 Contract 176 adds role-based optional prototype indexing and shared in-place
 index deletion repair; see the same batch report for measurements and scope.
+The [contract-176 acceptance report](full-cycle-176.md) tracks the current
+five-host build identity, memory observations and running full-suite queue.
 
 Contract 172 adds [legacy function caller introspection](legacy-function-caller.md).
 The [27 December 2026 full-cycle report](full-cycle-172.md) records the

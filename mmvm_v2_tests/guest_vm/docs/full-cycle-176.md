@@ -27,14 +27,47 @@ self-hosted build. The snapshot is generated from source, not copied.
 
 - js_min: 108.88 seconds, 299784 KiB peak RSS.
 - Linux-self: 87.24 seconds, 245888 KiB peak RSS.
-- An adjacent prior-VM rebuild of the same current sources is in progress.
-- Microsoft cscript 5.7 is confirmed in the existing Wine prefix; genuine WSH
-  source/PE build and Windows-self identity checks are pending. Memory guards
+- An adjacent contract-175 rebuild of these same current sources produces
+  identical bytes in 87.37 seconds / 242868 KiB. Against 87.24 seconds /
+  245888 KiB on contract 176, throughput is flat and peak RSS is 1.24% higher,
+  not a claimed build-speed or general memory improvement. Receipt:
+  `parity176-control-self-build.{log,time}`.
+- Genuine Microsoft cscript 5.7 source building completes in 600.998 seconds
+  and produces the same snapshot. Source-process peak RSS-plus-swap is
+  1112324 KiB (0.90% above contract 172's completed 1102420 KiB); helper peak
+  is 20752 KiB and simultaneous aggregate peak 1133076 KiB. All tracked
+  process swap is zero, with no memory-guard failure. Historical contract-172
+  time is 633.068 seconds; this is not an adjacent CPU attribution.
+- Cscript PE packaging completes in 48.047 seconds with aggregate peak
+  79160 KiB and zero swap. Its executable is byte-identical to Node's PE.
+  The original packaging input is renamed before Windows-self execution.
+- Windows-self also produces identical bytes: GNU-time observation is
+  92.33 seconds / 237952 KiB. An adjacent contract-175 Windows rebuild of the
+  same sources takes 95.49 seconds / 252480 KiB and produces identical bytes.
+  The pair shows no build-throughput/RSS regression; it does not establish
+  general Windows speedup. All five source-build hosts now agree.
+- Memory guards
   allow at most 8192 KiB cold target swap, retain a 192 MiB host reserve and
   stop sustained swap exchange; guard interruptions are failures, not passes.
 
 Receipts: `parity176-final-*`, `parity176-{jsmin,self}-build.*` and
-`parity176-cscript-version.log`.
+`parity176-cscript-version.log`, `parity176-wsh-{build,pack}.*`.
+
+## Running Linux queue
+
+`artifacts/cycle176/results.json` and its progress/per-job logs checkpoint one
+serial pass per launcher. The disposable input is `artifacts/cycle176.snap`;
+the supervisor deletes it before the executable half and verifies executable
+immutability after each job. The baseline file is explicitly derived from
+matrix column `caller172_stable_2026_12_26`, not represented as a fresh control
+execution. Current source/image files stay fixed throughout the queue.
+
+Before the queue, Octane RegExp quick correctness passes both images. An
+adjacent contract-172/current pair takes **59.25 / 61.92 seconds**, peak RSS
+**59008 / 59136 KiB**. The 4.5% slower wall sample is retained as a concern for
+the full stock comparison, not called performance parity. Receipts:
+`parity176-regexp-{control,current}.{log,time}`. These quick runs do not claim
+stock scores or substitute for the scheduled complete benchmark runs.
 
 ## Outstanding acceptance gates
 

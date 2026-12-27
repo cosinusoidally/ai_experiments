@@ -225,3 +225,7 @@ The js_min build takes 108.88 s / 299784 KiB peak RSS; self-hosting takes
 87.24 s / 245888 KiB. Receipts use `parity176-{jsmin,self}-build.{log,time}`.
 The existing js_min binary is not rebuilt; only its library path is set.
 These are observed build costs, not an adjacent old/new performance claim.
+The subsequently completed adjacent contract-175 rebuild of these same sources
+takes 87.37 s / 242868 KiB and produces the same bytes: source-build throughput
+is flat, while the new source-process peak RSS is 1.24% higher. This control
+does not compare old source trees or establish all-benchmark parity.
