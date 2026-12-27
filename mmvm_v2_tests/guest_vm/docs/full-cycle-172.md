@@ -242,3 +242,24 @@ only 12936 bytes (0.16%). No speculative VM memory fix is applied.
 Receipts: `artifacts/cycle172-wsh-retry-build.{result.json,memory.jsonl,log}`;
 snapshot `artifacts/cycle172-wsh-retry.snap` (may subsequently be renamed for
 snapshot-independent PE acceptance). Remaining validation can now resume.
+
+### Windows build, shell and HTTP completion, 27 December, approximately 11:55 UTC
+
+Cscript Windows packaging succeeds in **46.723 s**. Source process peak
+RSS-plus-swap **58508 KiB**, helper **20940 KiB**, simultaneous aggregate
+**78980 KiB**, zero swap. Its PE equals the independent Node-built PE byte for
+byte and passes all **17** structural checks. The packaging input snapshot is
+renamed to `cycle172-wsh-retained.snap` before that executable runs hello.
+
+Windows genuine source self-building succeeds in **87.455 s / 232236 KiB**
+source-process RSS-plus-swap, zero swap. Its output also matches the common
+snapshot SHA-256. Thus **all five source-build hosts** (Node, js_min,
+Linux-self, Windows-self and Microsoft WSH) produce identical snapshots.
+Receipts: `cycle172-wsh-pack`, `cycle172-wsh-pe*`, `cycle172-win-self`.
+
+The Windows executable also passes shell/ctypes integration, raw MSVCRT
+packaging (including rejection of an existing destination), and HTTP acceptance
+with both explicit loopback and default all-interface binding: **106 checks
+per mode**. The CRT-packaged PE is byte-identical as well. Receipts:
+`cycle172-win-shell.log`, `cycle172-win-crt.log`, `cycle172-win-http{,-all}.log`.
+These remain Wine results, not a fresh physical Windows XP or Win11 test.
