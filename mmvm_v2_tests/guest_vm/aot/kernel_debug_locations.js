@@ -2,8 +2,10 @@
  * Only debug builds traverse this pass. A loop body cannot establish a value
  * after the loop (it may execute zero times); both arms must agree at a join.
  * Optimized loops discard incoming ownership: backedges may have reused slots.
- * Inlined early returns need a richer CFG; those callers deliberately retain
- * unavailable locals. Under-reporting is safer than displaying stale data. */
+ * Inlined expressions invalidate incoming slot ownership at their containing
+ * statement, rather than hiding safe locations throughout the whole caller.
+ * Inline bodies/early returns remain opaque. Subsequent explicit assignments
+ * can establish ownership again. Under-reporting is safer than stale data. */
 (function (root) {
     var own = Object.prototype.hasOwnProperty;
     function copy(set) {
@@ -25,8 +27,26 @@
         }
         return false;
     }
+    function clearAnnotations(node) {
+        if (!node || typeof node !== "object") return;
+        delete node.debugDefinedBefore;
+        delete node.debugDefinedAfter;
+        var key;
+        for (key in node) {
+            if (key !== "debugLocation" && own.call(node, key)) clearAnnotations(node[key]);
+        }
+    }
+    function statementExpression(node) {
+        if (node.op === "set_local") return node.value;
+        if (node.op === "if" || node.op === "while") return node.test;
+        if (node.op === "block" || node.op === "opcode_dispatch") return null;
+        return node;
+    }
     function prepare(body, slots, optimized) {
-        if (optimized && containsInline(body)) return false;
+        /* Reused IR must not retain old annotations inside opaque inline
+         * bodies. Their emitted statements must inherit the cleared state,
+         * never reopen stale caller ranges from a previous debug build. */
+        clearAnnotations(body);
         function slot(index) { return slots ? slots[index] : index; }
         function sequence(statements, incoming) {
             var defined = incoming, index = 0;
@@ -34,6 +54,7 @@
             return defined;
         }
         function statement(node, incoming) {
+            if (optimized && containsInline(statementExpression(node))) incoming = {};
             var outgoing = incoming;
             node.debugDefinedBefore = incoming;
             if (node.op === "set_local") {

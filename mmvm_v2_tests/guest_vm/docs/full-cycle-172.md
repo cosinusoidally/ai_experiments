@@ -320,3 +320,42 @@ The cross-host debug/optimization queue is in progress, receipt prefix
 rejection, input-removal/no-mutation checks and Node/js_min debug snapshot plus
 sidecar identity pass so far. No unfinished self-hosted/debugger gate is claimed
 as passed at this checkpoint.
+
+### Debug consumer failure and forward correction, 27 December, approximately 12:44 UTC
+
+The entire original cross-host debug build/runtime matrix completes: normal,
+`-g`, `-O0`, `-g -O0`, renamed outputs, js_min/self-hosted identities, a genuine
+unoptimized-host rebuild, per-policy hello/core/GC/Richards and a debug-executable
+core run with its source snapshot absent. Each core run passes 15 programs /
+376 assertions. This does not by itself prove consumer variable locations.
+
+The actual GDB consumer then finds a failure: at the initial condition in
+`canonicalDecimalAsciiKernel`, initialized `negative` and `input` both appear
+unavailable. Disassembly confirms the native stores precede the breakpoint.
+The debug-location pass deliberately abandoned **all** optimized local coverage
+when a function contained any inline call, even a later one. The increasingly
+inlined formatter therefore invalidates the old whole-function assumption.
+The assertion and the failure receipt are retained, not relaxed.
+
+`aot/kernel_debug_locations.js` now treats inline expressions as conservative
+ownership barriers at their containing statement. Earlier proven locations
+remain available; subsequent explicit assignments may establish ownership.
+Opaque inline bodies do not claim locals, and stale annotations are removed
+before analysis. This is general dataflow handling, not a formatter-name or
+breakpoint-specific exception. It changes debug metadata, not emitted code.
+
+Fresh Node controls prove the normal snapshot remains **byte-identical** to
+the fully tested image, and the unoptimized snapshot **and sidecar** remain
+byte-identical too. Broad debug/non-debug code equivalence still passes:
+optimized 831064 bytes / 386 functions, unoptimized 568981 bytes / 386 functions.
+The improved optimized sidecar describes 2839 locals with safe ranges and is
+1176280 bytes; the unchanged unoptimized sidecar is 650796 bytes.
+
+Fresh GDB acceptance with the corrected sidecar passes: initialized optimized
+locals read as zero, uninitialized `count` remains unavailable, and source
+disassembly, native/inline unwinding and entry/push/frame/return boundary checks
+all pass. Earlier failure logs remain under `cycle172-debug`; corrected consumer
+receipts are under `cycle172-debug-fixed` and `cycle172-debug-fixed-gdb.log`.
+Normal-image language/application/platform results remain valid because their
+image bytes are unchanged. Optimized debug cross-host identity is being refreshed;
+kernel-debugger acceptance is still running, so neither is claimed yet.

@@ -73,9 +73,14 @@ Optimized parameters have register or canonical stack locations; tail-frame
 replacement ranges are unavailable. Optimized locals use conservative ownership
 ranges: reuse invalidates the previous binding, joins intersect ownership, and
 loops discard uncertain backedge ownership. Register-resident values use their
-actual register (EDX uses its write-through canonical home). Callers containing
-inlined early returns currently leave locals unavailable; their full control
-flow needs richer lifetime analysis. Inline ranges retain their callee origin
+actual register (EDX uses its write-through canonical home). An inline-containing
+expression invalidates incoming ownership at its containing statement; it does
+not hide safe locations earlier in the caller. Inline bodies and their early
+returns remain opaque. Explicit later assignments can establish ownership again,
+while joins and loops retain the conservative rules above. Debug annotations
+are cleared before analysis so reused IR cannot reopen stale ranges inside an
+opaque inline body. Richer inline lifetime coverage still needs fuller control
+flow analysis. Inline ranges retain their callee origin
 and source call site. Use `-O0` when inspecting or
 editing named locals is important. Source stepping is statement-level; several
 instructions and inline helpers may correspond to the same statement.
