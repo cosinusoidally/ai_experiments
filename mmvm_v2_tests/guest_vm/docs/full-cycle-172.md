@@ -107,6 +107,54 @@ Current executable scores (not an adjacent Node comparison):
 | zlib | 572 |
 | Typescript | 1313 |
 
-The full snapshot-only queue is now running independently, with receipt prefix
-`artifacts/cycle172-snapshot`. No pending platform, snapshot, stock benchmark
-or debug gate is claimed as passed until its completed receipt is recorded.
+### Completed snapshot-launcher queue, 26 December, 13:12 UTC
+
+The independent queue finishes all selected jobs and deletes its disposable
+input snapshot. Hello, alternate program, core (15 programs / 376 assertions),
+84 tokenizer checks, language/object integration, automatic GC, twelve JSON
+cases, all eleven applications, all fifteen stock Octane groups and genuine
+source self-building pass. Self-building takes **89.35 s / 235168 KiB** and
+produces the identical snapshot. Core takes **158.27 s / 340772 KiB**.
+
+Full Test262: **3292 pass / zero fail / zero timeout / zero unrun**,
+**348.81 s / 212336 KiB**, harness 348259.395 ms. Full ECMA:
+**1148 pass / 181 fail (19 timeouts included) / four skips / zero unrun**,
+**488.97 s / 246812 KiB**. These equal the retained executable totals, but
+are **not identical sets of passing files**. The strict validator correctly
+retains `accepted=false`: `ecma/FunctionObjects/15.3.1.1-3.js` reaches the
+unchanged 10-second worker watchdog (10018.043 ms), whereas the executable
+baseline passes at 9835.614 ms. Equal totals must not hide this difference.
+
+An isolated snapshot-launched control on 27 December passes the unchanged test
+at **9304.338 ms**, without increasing its watchdog. Whole command time is
+32.74 s / 152576 KiB; that includes harness setup, not just the test body.
+Receipt: `artifacts/cycle172-function-constructor-control.log`. This supports
+a watchdog-boundary explanation, but does not rewrite the failed full-sweep
+observation or turn its strict acceptance flag into a pass.
+
+Snapshot stock scores / process wall seconds / peak RSS KiB:
+
+| Group | Score | Seconds | KiB |
+| --- | ---: | ---: | ---: |
+| Richards | 103 | 3.33 | 23552 |
+| DeltaBlue | 105 | 3.34 | 54144 |
+| Crypto | 189 | 23.99 | 36992 |
+| RayTrace | 245 | 11.29 | 58624 |
+| EarleyBoyer | 461 | 26.57 | 58752 |
+| RegExp | 3.05 | 537.78 | 58880 |
+| Splay | 662 | 5.04 | 294528 |
+| NavierStokes | 251 | 10.98 | 27264 |
+| PdfJS | 985 | 20.27 | 105376 |
+| Mandreel | 338 | 131.38 | 376716 |
+| Gameboy | 914 | 15.26 | 56960 |
+| CodeLoad | 102 | 29.26 | 58880 |
+| Box2D | 424 | 13.66 | 58752 |
+| zlib | 575 | 266.09 | 60160 |
+| Typescript | 1304 | 109.21 | 271076 |
+
+Receipts: `artifacts/cycle172-snapshot/results.json`, per-job logs/metrics and
+the completed supervisor log. Platform/debug/program gates listed above are
+still pending; no previous-contract Windows acceptance is promoted to a new
+result. On 27 December, independent Node PE packaging passes all 17 checks
+and embeds the expected snapshot unchanged; genuine Microsoft cscript 5.7
+source building is running under the unchanged zero-swap memory guard.
