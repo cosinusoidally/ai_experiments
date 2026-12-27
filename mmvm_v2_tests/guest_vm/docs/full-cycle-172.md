@@ -174,3 +174,36 @@ Receipts: `artifacts/cycle172-wsh-build.result.json`, `.memory.jsonl` and `.log`
 No guard, heap, OS setting or source was changed to obtain a pass. Lower-memory
 Windows checks proceed with the independently Node-built PE; WSH remains an
 outstanding gate until a separately recorded successful attempt.
+
+On the user's clarification, a few MiB of cold swap is acceptable; the
+requirement is no substantial memory regression and no swap thrashing. A
+new attempt uses the monitor's explicit `--max-swap-kib 8192` option. The
+default remains zero for existing callers. Both attempts remain recorded;
+the first is not retroactively relabelled successful.
+
+The monitor preserves each process's largest **simultaneous** RSS plus
+`max(VmSwap, mapped Swap)` sample, and the largest simultaneous aggregate
+across selected processes. It does not double-count the two swap views or
+add RSS and swap peaks from different times. Major-fault counts and host
+`pswpin`/`pswpout` page counters are also recorded. More than the allowed
+aggregate target swap, less than 192 MiB host available memory, or at least
+five seconds of sustained host swap-in **and** swap-out at 256 pages/second
+while targets have swapped pages stops the run. Host-wide I/O is conservative
+guard evidence, not proof that those I/O events belong to cscript.
+
+For scale, contract 171's successful source process peaks at 1096384 KiB
+with zero swap; the interrupted new source process's RSS-plus-swap peak is
+1102152 KiB, **5768 KiB / 0.53% higher**. Its small swap allocation by itself
+does not establish a meaningful regression. A completed new build is still
+needed for the final comparison. An actual short-lived process probe verifies
+the new report fields (`cycle172-memory-monitor-matched`); an earlier probe
+matched no process because this Node version's comm is `MainThread`, not
+`node`, and is correctly retained as unsuccessful.
+
+### Windows Test262, 27 December, approximately 11:41 UTC
+
+The already-running Node-built Windows executable finishes **3292/3292**,
+zero failures/timeouts/unrun. Harness elapsed 363369.068 ms, test sum
+334418.509 ms; actual guest process observed VmHWM **232024 KiB**, zero swap.
+Receipt prefix: `artifacts/cycle172-win-test262`. Remaining platform and
+application validation is held while the cscript memory retry is assessed.
