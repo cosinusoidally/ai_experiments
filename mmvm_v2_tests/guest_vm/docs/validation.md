@@ -1,5 +1,9 @@
 # Validation scope and current limitations
 
+The current source contract is **174**. The [property compatibility batch](property-compatibility-batch.md)
+records its candidate ECMA result and narrower validation, without inheriting
+the previous image's full platform/benchmark acceptance.
+
 This page identifies the latest completed checkpoint first, then retains
 older acceptance history. Current checkpoint: **27 December 2026**, native
 contract **172**, standalone file format **2**. The completed

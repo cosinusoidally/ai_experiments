@@ -18,6 +18,64 @@
     var makeRegExp = __guestRegExpPrimitive;
     var RegExpConstructor = RegExp;
     var TypeErrorConstructor = TypeError;
+    var substring = String.prototype.substring;
+    var LEGACY_CAPTURE_LIMIT = 9;
+    /* Constructor result accessors own their state, not a returned mutable
+     * match array. Keep only the public captures and final capture; never
+     * retain a caller-controlled result array or all of its extra fields. */
+    var legacyResult = {subject: "", input: "", match: "", lastParen: "",
+                        index: 0, captureCount: 0, captures: []};
+    for (var legacyCapture = 0; legacyCapture < LEGACY_CAPTURE_LIMIT; legacyCapture++) {
+        legacyResult.captures[legacyCapture] = "";
+    }
+    function rememberMatch(match, input) {
+        var count = match.length - 1;
+        var retained = count > LEGACY_CAPTURE_LIMIT ? LEGACY_CAPTURE_LIMIT : count;
+        var index = 0, value;
+        while (index < retained) {
+            value = match[index + 1];
+            legacyResult.captures[index++] = value === undefined ? "" : value;
+        }
+        while (index < legacyResult.captureCount) legacyResult.captures[index++] = "";
+        legacyResult.captureCount = retained;
+        legacyResult.lastParen = count && match[count] !== undefined ? match[count] : "";
+        legacyResult.subject = input;
+        legacyResult.input = input;
+        legacyResult.match = match[0];
+        legacyResult.index = match.index;
+        return match;
+    }
+    function resultGetter(field, captureIndex) {
+        return function () {
+            "use strict";
+            if (this !== RegExpConstructor) return "";
+            if (field === "capture") return legacyResult.captures[captureIndex];
+            if (field === "left") return call(substring, legacyResult.subject, 0, legacyResult.index);
+            if (field === "right") return call(substring, legacyResult.subject,
+                legacyResult.index + legacyResult.match.length);
+            return legacyResult[field];
+        };
+    }
+    function setResultInput(value) {
+        "use strict";
+        if (this === RegExpConstructor) legacyResult.input = convertString(value);
+    }
+    function ignoreResultWrite(value) { "use strict"; }
+    var resultDefinitions = [];
+    var resultNames = ["input", "$_", "lastMatch", "$&", "lastParen", "$+",
+                       "leftContext", "$`", "rightContext", "$'"];
+    var resultFields = ["input", "input", "match", "match", "lastParen", "lastParen",
+                        "left", "left", "right", "right"];
+    for (var resultIndex = 0; resultIndex < resultNames.length; resultIndex++) {
+        var resultField = resultFields[resultIndex];
+        resultDefinitions.push({name: resultNames[resultIndex], get: resultGetter(resultField),
+            set: resultField === "input" ? setResultInput : ignoreResultWrite});
+    }
+    for (legacyCapture = 0; legacyCapture < LEGACY_CAPTURE_LIMIT; legacyCapture++) {
+        resultDefinitions.push({name: "$" + (legacyCapture + 1),
+            get: resultGetter("capture", legacyCapture), set: ignoreResultWrite});
+    }
+    this.__guestRegExpResultDefinitions = resultDefinitions;
     function isRegExp(value) {
         return value !== null && (typeof value === "object" || typeof value === "function") &&
             call(objectToString, value) === "[object RegExp]";
@@ -995,7 +1053,7 @@
             literalMatch.index = literalStart;
             literalMatch.input = input;
             if (global) regexp.lastIndex = literalStart + parsed.literalText.length;
-            return literalMatch;
+            return rememberMatch(literalMatch, input);
         }
         var machine = {input: input, ignoreCase: !!regexp.ignoreCase,
                        multiline: !!regexp.multiline};
@@ -1037,7 +1095,7 @@
                 match.index = start;
                 match.input = input;
                 if (global) regexp.lastIndex = result.position;
-                return match;
+                return rememberMatch(match, input);
             }
             start++;
         }

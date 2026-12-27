@@ -434,6 +434,21 @@
                     "intrinsic", regexpConstructor.nativeIntrinsic));
             loadLibrary("guest_vm/regexp_parser.js");
             loadLibrary("guest_vm/regexp_runtime.js");
+            var resultDefinitions = runtime.getGlobal(context, "__guestRegExpResultDefinitions");
+            var resultDefinitionCount = runtime.getProperty(resultDefinitions, "length");
+            for (var resultIndex = 0; resultIndex < resultDefinitionCount; resultIndex++) {
+                var resultDefinition = runtime.getProperty(resultDefinitions, String(resultIndex));
+                var resultName = runtime.getProperty(resultDefinition, "name");
+                var resultGetter = runtime.makeGuestBuiltin("get " + resultName,
+                    runtime.getProperty(resultDefinition, "get"));
+                var resultSetter = runtime.makeGuestBuiltin("set " + resultName,
+                    runtime.getProperty(resultDefinition, "set"));
+                runtime.defineDataProperty(resultGetter, "length", 0, 0);
+                runtime.defineDataProperty(resultSetter, "length", 1, 0);
+                runtime.defineAccessorProperty(regexpConstructor, runtime.internStringAddress(resultName),
+                    resultGetter, resultSetter, HeapRecords.Attributes.CONFIGURABLE);
+            }
+            runtime.deleteProperty(context.globalObject, "__guestRegExpResultDefinitions", false);
             runtime.setGuestConstructorImplementation(regexpConstructor,
                 runtime.getGlobal(context, "__guestRegExpConstructor"));
             runtime.deleteProperty(context.globalObject, "__guestRegExpConstructor", false);

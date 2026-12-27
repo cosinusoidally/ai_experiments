@@ -523,6 +523,20 @@
     catch (legacyReceiverError) { invalidLegacyReceiver = legacyReceiverError instanceof TypeError; }
     check(invalidLegacyAccessor && invalidLegacyReceiver && legacyKeyReads === 1,
           "legacy accessor validation rejects bad callbacks/receivers before key conversion");
+    var legacyMatch = /(left)|(right)/.exec("right");
+    legacyMatch[0] = legacyMatch[2] = legacyMatch.input = "changed result";
+    check(RegExp.lastMatch === "right" && RegExp.$1 === "" && RegExp.$2 === "right",
+          "legacy result state does not alias the returned mutable match array");
+    /no-match/.test("different input");
+    check(RegExp.lastMatch === "right", "failed matching preserves the last successful result");
+    /(keep)/.test("before keep after");
+    RegExp.input = "replacement input";
+    check(RegExp.input === "replacement input" && RegExp.leftContext === "before " &&
+          RegExp.rightContext === " after", "legacy input setter does not replace the matched subject");
+    check(RegExp["$&"] === "keep" && RegExp.lastParen === "keep",
+          "legacy result aliases share the same successful state");
+    var legacyCaptureDescriptor = Object.getOwnPropertyDescriptor(RegExp, "$1");
+    check(legacyCaptureDescriptor.get.call({}) === "", "borrowed result getter returns empty state");
     var message = "object operations integration passed";
     if (typeof print === "function") print(message);
     else console.log(message);

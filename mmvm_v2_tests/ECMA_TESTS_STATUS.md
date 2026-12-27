@@ -1,5 +1,22 @@
 # Historical ECMA test bring-up
 
+## Candidate compatibility batch, 27 December 2026, contract 174
+
+Full Linux executable run: **1151 pass / 178 fail (19 watchdog timeouts
+included) / four configured skips / zero unrun**, 497.412 seconds. Exact
+filename comparison with the maintained contract-172 column finds three
+intended compatibility gains (legacy accessor definitions, RegExp.lastMatch,
+RegExp captures), an incidental dictionary partition 6 pass and a descriptor
+redefinition pass lost to the unchanged watchdog. The latter passes isolated
+control/current reruns in 4032.133 / 4124.045 ms; that does not erase its
+full-run failure or establish full-suite performance parity. The matrix adds
+`regexp174_candidate_2026_12_27` without changing any prior column; contract
+172 remains the completed full-cycle baseline pending batch completion. See the
+[batch report](guest_vm/docs/property-compatibility-batch.md) for exact files,
+receipts and outstanding gates.
+Candidate Node overlap is **1118 common / 100 Node-only / 33 guest-only**;
+guest-only passes do not cancel missing Node passes.
+
 ## Full-cycle completion, 27 December 2026, native contract 172
 
 The corrected executable checkpoint below remains the maintained matrix:

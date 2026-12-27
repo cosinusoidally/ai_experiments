@@ -69,3 +69,68 @@ GC passes **24 rounds / 30 audits**, 169156 edges, 254 property-index audits,
 57 binding-index audits, maximum observed bump 523520 under the 8 MiB cap.
 Receipts: `parity173-{node-core,native-core,accessors-ecma,accessors-gc}.log`.
 These are working-point checks, not fresh full-corpus/Octane/platform acceptance.
+
+## RegExp result state, 27 December 2026, contract 174
+
+Successful matches now update guest-owned constructor result state, including
+`lastMatch`, `lastParen`, `leftContext`, `rightContext`, `input`, `$1` through
+`$9`, and their legacy aliases. These are compatibility extensions used by
+the corpus, not additional ES5.1 requirements. Matching still uses the same
+guest parser and matcher; no host RegExp operation supplies this state.
+
+The state copies the public capture values into a fixed nine-element array.
+It does not retain the mutable returned match array. Failed matches preserve
+the last successful state; changing `input` does not change the subject used
+for left/right context. Getters and setters are non-enumerable guest builtins
+on the existing RegExp constructor. Their state follows the current shared
+builtin graph, not a new per-context realm or test-specific reset mechanism.
+
+The full Linux executable ECMA run completed all 1333 files in 497.412 seconds:
+**1151 pass / 178 fail (19 watchdog timeouts included) / four configured skips /
+zero unrun**. Compared by filename with `caller172_stable_2026_12_26`, three
+intended gains are:
+
+- `ecma_3/Statements/regress-642975.js` (last match).
+- `ecma_3/extensions/regress-220367-002.js` (capture result properties).
+- `ecma_5/extensions/es5ish-defineGetter-defineSetter.js` (contract 173).
+
+There is also an incidental dictionary-redefinition partition 6 pass and a
+lost pass for `ecma_5/Object/15.2.3.6-redefinition-4-of-4.js`, which exhausted
+the unchanged 10-second worker watchdog. These are not counted as semantic
+gains or dismissed as harmless: matched control reruns are required before
+accepting the candidate as regression-free. Receipt:
+`artifacts/parity174-full-ecma.log`; exact statuses are retained in matrix
+column `regexp174_candidate_2026_12_27`. This is a candidate result, not a
+replacement for the completed contract-172 platform/benchmark acceptance.
+The candidate's Node overlap is **1118 common / 100 Node-only / 33 guest-only**.
+
+Portable Node core passes 15 programs / 376 assertions, including the existing
+broad object-operations fixture's new result-state isolation checks. An initial
+attempt put these checks in the deliberately bare-runtime standard-library
+fixture, where the composite RegExp library is not installed; the checks were
+moved to the appropriate existing integration fixture, not skipped or weakened.
+Receipt: `artifacts/parity174-node-core-fixed.log`.
+
+Native core also passes 15 programs / 376 assertions with the original
+packaging snapshot renamed away (`parity174-native-core.log`). Native GC stress
+passes 24 rounds / 30 structural audits, 169156 edges, 254 property-index and
+57 binding-index audits, maximum observed bump 523520 under the 8 MiB cap
+(`parity174-statics-gc.log`). Isolated old/current descriptor-watchdog reruns
+both pass, in 4032.133 / 4124.045 ms. Unlike the full run, these isolated
+selections do not preload the entire corpus's harness set or execute preceding
+tests; they do not invalidate the recorded full-run timeout.
+
+Matched stock CodeLoad scores are **100 control / 101 candidate**, with each
+full benchmark run separately and serially (`parity174-codeload-{control,current}.log`).
+This is a targeted regression control for match bookkeeping, not a fresh
+all-Octane claim or evidence of a general speedup.
+
+The complete imported Test262 subset passes on the freestanding executable:
+**3292/3292, zero fail / timeout / unrun**, harness elapsed 327400.867 ms
+and individual-test total 303339.123 ms (`parity174-test262.log`). Corpus,
+harness, strict/sloppy policy and limits are unchanged. The packaging snapshot
+remains renamed away. Other-platform and source-build identity gates still
+belong to the final batch validation, not this narrower working point.
+
+Octane RegExp quick correctness also passes (`parity174-regexp-quick.log`).
+This is one deterministic correctness run, not a stock RegExp score.

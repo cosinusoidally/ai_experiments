@@ -1,5 +1,16 @@
 # Test262 status
 
+2026-12-27, compatibility working point, native contract 174:
+
+- Full Linux freestanding executable: **3292/3292**, zero failures, timeouts
+  or unrun tests; harness elapsed **327400.867 ms**, individual-test total
+  **303339.123 ms**. Receipt: `artifacts/parity174-test262.log`.
+- The packaging snapshot was renamed away before execution. Corpus, harness,
+  variant policy and instruction limits are unchanged.
+- This validates the accessor/RegExp-result changes, not a fresh Wine,
+  snapshot-launcher, source-build identity or all-suite acceptance cycle.
+  See [the batch report](guest_vm/docs/property-compatibility-batch.md).
+
 2026-12-27, completed full cycle, native contract 172:
 
 - Full Linux snapshot launcher: **3292/3292**, zero failures/timeouts/unrun;
