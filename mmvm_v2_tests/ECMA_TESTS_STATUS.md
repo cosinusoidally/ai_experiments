@@ -1,5 +1,26 @@
 # Historical ECMA test bring-up
 
+## Contract 178 snapshot-loader run, 27 December 2026
+
+Full ECMA: **1153 pass / 176 fail (19 watchdog timeouts included) / four
+configured skips / zero unrun**, 505.617 seconds. Every one of 1333 filenames
+is compared with `caller172_stable_2026_12_26`: **five intended gains, zero
+lost passes**. Matrix column: `snapshot178_2026_12_27`.
+
+The five gains are conditional function initialization (`ecma_3/FunExpr/fe-001.js`),
+RegExp.lastMatch (`ecma_3/Statements/regress-642975.js`), capture properties
+(`ecma_3/extensions/regress-220367-002.js`), in-place recompilation
+(`ecma_3/extensions/regress-327170.js`) and legacy accessor definitions
+(`ecma_5/extensions/es5ish-defineGetter-defineSetter.js`). The descriptor file
+lost to a watchdog in the contract-174 candidate passes here in 4295.484 ms.
+
+Node overlap: **1120 common / 98 Node-only / 33 guest-only**. The 98 are
+81 Date files, five Unicode files, seven watchdog workloads, four post-ES5
+Proxy/destructuring files and one unspecified Error-message comparison.
+No parked group or corpus expectation is changed. This is snapshot-loader
+acceptance, not yet a completed executable/platform/stock-score cycle; see
+[contract 178](guest_vm/docs/full-cycle-178.md).
+
 ## Candidate compatibility batch, 27 December 2026, contract 174
 
 Full Linux executable run: **1151 pass / 178 fail (19 watchdog timeouts

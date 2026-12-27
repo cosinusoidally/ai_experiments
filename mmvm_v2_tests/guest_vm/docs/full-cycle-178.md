@@ -44,10 +44,65 @@ matching execution times. An initial graph-arity check caught two missed
 internal callers during the explicit-threshold refactor; corrected core runs
 are the accepted working-point receipts.
 
+## Source builds completed so far
+
+Node, js_min, genuine Linux-self and Microsoft cscript source builds produce
+identical normal snapshots, SHA-256
+`d4e5064956ec93a7513d53ca2ec415c366ecb698b7f5fd97d6422ac4937df773`.
+
+- js_min: 100.09 s / 299808 KiB peak RSS, existing binary with library path set.
+- Linux-self: 91.44 s / 233128 KiB.
+- Adjacent contract-175 rebuild of the same current sources: 87.77 s /
+  233680 KiB, identical bytes. Current wall time is about 4.2% higher; memory
+  is essentially flat. This is retained as a performance concern, not called
+  source-build parity.
+- Microsoft cscript 5.7: 637.994 s, source RSS-plus-swap peak 1111480 KiB,
+  helper 20876 KiB, simultaneous aggregate 1132356 KiB. All observed target
+  swap is zero, no guard failure. Peak is effectively unchanged from contract
+  176's 1112324 KiB and 0.82% above completed contract 172's 1102420 KiB.
+  Time is higher than contract 176's 600.998 s, and close to contract 172's
+  633.068 s. These different-source/run observations do not establish a build
+  speedup. Both earlier receipts remain rather than selecting one silently.
+
+Receipts: `parity178-{jsmin,self}-build.*`, `parity178-control-self.*` and
+`parity178-wsh-build.{log,result.json,memory.jsonl}`. Windows-self and cscript
+PE packaging identity also pass: cscript packaging takes 54.855 s, aggregate
+peak 79272 KiB, zero swap, and its PE is byte-identical to Node's. Windows-self
+produces the common snapshot in 95.34 s / 262748 KiB GNU-time peak. All five
+source-build hosts agree. The original packaging input was renamed before
+executable execution. No generated output is checked in.
+
+The full serial two-launcher Linux queue is now running under
+`artifacts/cycle178/`, using disposable `artifacts/cycle178.snap` and executable
+`artifacts/parity178.exe`. It checkpoints every job and removes the disposable
+input before the executable half. Report source and executable hashes are
+checked throughout; earlier-cycle completed receipts are not relabeled.
+
+## Linux snapshot-loader queue
+
+Hello, alternate, core (15 programs / 376 assertions), tokenizer,
+language/object integration, GC workload, JSON and all eleven bounded
+demo/server outcomes pass. Core costs **179.64 s / 344872 KiB**; this is
+higher wall time than the earlier images, not silently called parity.
+
+Full imported Test262 passes **3292/3292**, zero fail / timeout / unrun;
+harness **384965.555 ms**, individual-test sum **357425.864 ms**. Correctness
+passes, but whole-suite performance is not established by the isolated
+heavy-file pair: full-run heavy timings are again around 71 seconds. A process
+sample reports 99.4% CPU, with no cgroup throttling. Run an adjacent old-image
+full-suite control before attributing the difference or claiming restoration.
+Full ECMA completes **1153 pass / 176 fail (19 timeouts included) / four
+configured skips / zero unrun**, harness **505617.405 ms**. Exact comparison
+with the maintained contract-172 baseline finds five intended gains and
+zero lost passes: conditional declarations, lastMatch, capture properties,
+recompilation and legacy accessor definitions. Node overlap is 1120 common /
+98 Node-only / 33 guest-only. Matrix column `snapshot178_2026_12_27` preserves
+all filenames. Descriptor redefinition partition 4 passes in 4295.484 ms.
+Stock Octane is running. Sources and images remain fixed.
+
 ## Outstanding final acceptance
 
-Source-build identity is in progress. Still required: five-host snapshot and
-Node/cscript PE identity with guarded WSH memory; both full Linux launcher
+Still required: both full Linux launcher
 queues (core/apps/Test262/ECMA/all fifteen stock Octane groups/self-build);
 additional program/I/O/network/packaging gates; Wine Test262 and shell/HTTP;
 original-tree Linux/Wine mishmashvm clean bootstraps and bounded SDL test(16)

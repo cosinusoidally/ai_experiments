@@ -1,5 +1,18 @@
 # Test262 status
 
+2026-12-27, contract 178 snapshot-loader full run:
+
+- **3292/3292**, zero failures/timeouts/unrun; harness **384965.555 ms**,
+  individual-test total **357425.864 ms**. Receipt:
+  `artifacts/cycle178/snapshot-test262.log`.
+- Correctness passes; whole-suite performance is not called restored from
+  the isolated-file control. The full run remains slower than the older
+  contract-174/172 receipts; an adjacent old-image full-suite comparison is
+  still required. A sampled process reports 99.4% CPU and zero cgroup
+  throttling, so contention is not assumed to explain the difference.
+- Executable/Wine full runs and broader acceptance remain pending. See
+  [contract 178](guest_vm/docs/full-cycle-178.md).
+
 2026-12-27, contract 177 performance-control cycle:
 
 - Full Linux snapshot launcher: **3292/3292**, zero failures/timeouts/unrun;
