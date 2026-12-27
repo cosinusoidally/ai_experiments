@@ -9,11 +9,16 @@
  * a build/execution dependency. --trace-daemon keeps the application the
  * supervisor's direct child: waiting for the tracer/server must not silently
  * delay the next application launch. Each round tests 2 then 16, including i.
+ * --linux EXE MISHMASH_DIR RECEIPTS [ROUNDS] instead tests 0 then 16.
+ * Linux window discovery uses installed xwininfo/xprop and selects the owned
+ * process by _NET_WM_PID; input/normal close use the existing JS X11 driver.
  */
 (function () {
     var fs = require("fs"), path = require("path"), cp = require("child_process");
-    var args = process.argv.slice(2), executable = args.shift(), root = args.shift();
-    var shellDirectory = args.shift(), receipt = args.shift();
+    var args = process.argv.slice(2), linux = args[0] === "--linux";
+    if (linux) args.shift();
+    var executable = args.shift(), root = args.shift();
+    var shellDirectory = linux ? null : args.shift(), receipt = args.shift();
     var tracing = false, daemonTrace = false, rapidTransition = false, rounds = 1;
     while (args.length) {
         var option = args.shift();
@@ -22,25 +27,27 @@
         else if (option === "--rapid-transition") rapidTransition = true;
         else rounds = Number(option);
     }
-    if (!executable || !root || !shellDirectory || !receipt ||
+    if (!executable || !root || (!linux && !shellDirectory) || !receipt ||
             !(rounds >= 1 && rounds <= 5 && rounds === Math.floor(rounds))) {
         throw new Error("expected EXE MISHMASH_DIR SHELL_DIR RECEIPTS [ROUNDS:1..5] [--trace | --trace-daemon] [--rapid-transition]");
     }
     executable = path.resolve(executable); root = path.resolve(root);
-    shellDirectory = path.resolve(shellDirectory); receipt = path.resolve(receipt);
-    var shell = path.join(shellDirectory, "js.exe");
+    if (!linux) shellDirectory = path.resolve(shellDirectory);
+    receipt = path.resolve(receipt);
+    var shell = linux ? null : path.join(shellDirectory, "js.exe");
     var driver = path.resolve(__dirname, "windows_send_keys.js");
     var STARTUP_MS = 90000, OBSERVE_MS = 12000, POLL_MS = 250;
     var MIN_AVAILABLE_KIB = 192 * 1024;
-    var oldStat = fs.statSync(shell);
-    var oldShell = fs.readFileSync(shell), newShell = fs.readFileSync(executable);
+    var oldStat = linux ? null : fs.statSync(shell);
+    var oldShell = linux ? null : fs.readFileSync(shell), newShell = linux ? null : fs.readFileSync(executable);
     var restored = false, active = null;
-    var timer = null, killTimer = null, stopping = false, results = [], round = 0, test = 2;
+    var timer = null, killTimer = null, stopping = false, results = [], round = 0, test = linux ? 0 : 2;
     fs.mkdirSync(receipt); // Require a fresh directory and an existing parent.
-    fs.writeFileSync(path.join(receipt, "original-js.exe"), oldShell, {flag: "wx"});
+    if (!linux) fs.writeFileSync(path.join(receipt, "original-js.exe"), oldShell, {flag: "wx"});
     function windowsPath(file) { return "Z:" + file.split(path.sep).join("/"); }
     function restore() {
         if (restored) return;
+        if (linux) { restored = true; return; }
         fs.writeFileSync(shell, oldShell); fs.chmodSync(shell, oldStat.mode);
         if (!fs.readFileSync(shell).equals(oldShell)) throw new Error("shell restoration failed");
         fs.utimesSync(shell, oldStat.atime, oldStat.mtime);
@@ -54,7 +61,8 @@
             JSON.stringify({passed: !error, error: error || null, rounds: rounds,
                 tracing: tracing, tracerAsGrandchild: daemonTrace,
                 rapidTransition: rapidTransition,
-                runs: results, shellRestored: restored}, null, 2) + "\n");
+                platform: linux ? "linux" : "wine", runs: results,
+                shellRestored: linux ? null : restored}, null, 2) + "\n");
         console.log(error ? "FAIL: " + error : "PASS: all bounded SDL checks");
         if (error) process.exitCode = 1;
     }
@@ -81,7 +89,29 @@
     function send(keys, callback) {
         var run = active;
         var log = fs.openSync(run.prefix + ".input.log", "a");
-        var helper = cp.spawn("wine", [shell, windowsPath(driver)].concat(keys),
+        var inputCommand = "wine", inputArgs = [shell, windowsPath(driver)].concat(keys);
+        if (linux) {
+            if (!run.window) {
+                var tree = cp.execFileSync("xwininfo", ["-root", "-tree"], {encoding: "utf8"});
+                var ids = tree.match(/0x[0-9a-f]+/gi) || [];
+                for (var index = 0; index < ids.length && !run.window; index++) {
+                    var property = cp.spawnSync("xprop", ["-id", ids[index], "_NET_WM_PID"], {encoding: "utf8"});
+                    var pid = /_NET_WM_PID[^=]*=\s*(\d+)/.exec(property.stdout || "");
+                    if (pid && Number(pid[1]) === run.child.pid) run.window = ids[index];
+                }
+                if (!run.window) { fs.closeSync(log); return terminate("no X11 window owned by SDL process"); }
+            }
+            /* Physical keycodes for the existing local Xorg test display. */
+            var keycodes = {right: 114, up: 111, z: 52, r: 27, i: 31};
+            inputCommand = process.execPath;
+            inputArgs = [path.resolve(__dirname, "x11_send_keys.js"), run.window];
+            for (var keyIndex = 0; keyIndex < keys.length; keyIndex++) {
+                if (keys[keyIndex] === "--close") inputArgs.push("--close");
+                else if (keycodes[keys[keyIndex]]) inputArgs.push(String(keycodes[keys[keyIndex]]));
+                else throw new Error("unknown Linux input key: " + keys[keyIndex]);
+            }
+        }
+        var helper = cp.spawn(inputCommand, inputArgs,
             {cwd: root, detached: true, stdio: ["ignore", log, log]});
         run.helper = helper;
         fs.closeSync(log);
@@ -103,7 +133,9 @@
             env[key] = process.env[key];
         }
         if (tracing) env.WINEDEBUG = "+seh";
-        var command = "wine", commandArgs = [shell, "-e", 'load("mishmashvm.js");test(' + test + ')'];
+        var command = linux ? executable : "wine";
+        var commandArgs = ["-e", 'load("mishmashvm.js");test(' + test + ')'];
+        if (!linux) commandArgs.unshift(shell);
         if (tracing) {
             commandArgs = ["-ff", "-tt", "-o", prefix + ".signals",
                 "-e", "trace=kill,tgkill,tkill,exit,exit_group", command].concat(commandArgs);
@@ -133,6 +165,10 @@
             if (!error && /stack overflow|unsupported opcode|TypeError:|ReferenceError:/.test(text)) {
                 error = "application error in log";
             }
+            if (!error && linux && run.test === 0 &&
+                    (text.indexOf("f1(11): 111") < 0 || text.indexOf("s2(): 105") < 0)) {
+                error = "missing non-graphical compiler/linker results";
+            }
             results.push({round: run.round, test: run.test, elapsedMs: Date.now() - run.started,
                 exitCode: code, signal: signal, passed: !error, error: error});
             active = null;
@@ -141,13 +177,14 @@
                 return finish(error);
             }
             console.log("pass round " + run.round + " test " + run.test);
-            if (test === 2) test = 16;
-            else { test = 2; round++; }
+            if (test === 2 || test === 0) test = 16;
+            else { test = linux ? 0 : 2; round++; }
             if (round === rounds) return finish(null);
             start();
         };
         child.on("close", function (code, signal) {
             run.exit = {code: code, signal: signal};
+            if (linux && run.test === 0 && code === 0 && !signal) run.phase = "closing";
             if (code !== 0 || signal || run.phase !== "closing") {
                 if (!run.failure) run.failure = "unexpected application exit in " +
                     run.phase + ": " + code + " / " + signal;
@@ -164,6 +201,7 @@
                 return terminate("application error in log");
             }
             if (now - run.started > STARTUP_MS + OBSERVE_MS + 30000) return terminate("run watchdog");
+            if (linux && test === 0) return;
             if (run.phase === "startup") {
                 var ready = test === 2 ? text.indexOf('"SDL_Event"') >= 0 : text.indexOf("fps:") >= 0;
                 if (!ready && now - run.started > STARTUP_MS) return terminate("startup watchdog");
@@ -187,6 +225,6 @@
             }
         }, POLL_MS);
     }
-    fs.writeFileSync(shell, newShell);
+    if (!linux) fs.writeFileSync(shell, newShell);
     start();
 }());

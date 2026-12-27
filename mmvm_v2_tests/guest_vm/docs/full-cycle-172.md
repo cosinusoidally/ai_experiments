@@ -263,3 +263,38 @@ with both explicit loopback and default all-interface binding: **106 checks
 per mode**. The CRT-packaged PE is byte-identical as well. Receipts:
 `cycle172-win-shell.log`, `cycle172-win-crt.log`, `cycle172-win-http{,-all}.log`.
 These remain Wine results, not a fresh physical Windows XP or Win11 test.
+
+### Original-tree mishmashvm completion, 27 December, approximately 12:06 UTC
+
+Both full clean bootstraps pass at the default guest heap maximum: Linux
+**246.062 s**, Wine **253.406 s** (bootstrap supervisor times). All eight
+generated object hashes equal the reference goldens, and all eight retained
+Linux/Windows output files compare byte-for-byte equal. Only the exact known
+generated outputs are moved aside before each run. No application source or
+configuration is edited. The original Windows `js.exe` is restored, including
+its bytes/mode/timestamps; bootstrap receipt reports `shellRestored=true`.
+
+Windows memory monitoring covers **15 guest processes**, peak simultaneous
+RSS-plus-swap **205520 KiB**, zero swap. The historical contract-171 Wine
+observation is 185204 KiB: retain this **20316 KiB / 10.97% higher** sample;
+do not infer universal unchanged memory from the separate cscript result.
+These are not adjacent controlled runs. Linux's memory selector accidentally
+matches only the three initial `--no-ion` invocations, not later flag-free
+shell calls. That receipt is explicitly **not** an end-to-end peak measurement;
+this limitation does not invalidate its independent eight-file hash acceptance.
+
+Bounded SDL acceptance also passes: Linux **test(0)** (5.504 s) and **test(16)**
+(30.580 s); Wine **test(2)** (22.684 s) and **test(16)** (31.516 s). Both test(16)
+runs acknowledge right/up/z/r/**i**, render after input, and exit zero after
+normal window close. Wine test(2) accepts its key sequence and closes normally.
+The configured temporary directory is recreated after reboot; its existing
+configuration is unchanged. The Windows shell is restored after SDL tests too.
+
+The optional SDL supervisor now supports `--linux EXE ROOT RECEIPTS`, sharing
+the same input/observation/normal-close acceptance logic. Linux window discovery
+selects the child PID, not an unrelated desktop window. The existing Windows
+invocation still tests 2 then 16; Linux tests 0 then 16. Both modes are exercised
+above before committing the tool change.
+
+Receipts: `artifacts/cycle172-mish-{linux,win}/`, their `*-memory` reports,
+and `cycle172-mish-{linux,win}-sdl/`. The application worktree remains clean.
