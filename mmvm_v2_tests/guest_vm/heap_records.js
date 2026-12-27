@@ -449,7 +449,7 @@
     /* Executable compatibility changes independently of the heap layout.
      * Bump when native kernel/backend semantics change: loaders deliberately
      * do not fingerprint current sources at startup. */
-    Records.NativeInterpreterContractVersion = 174;
+    Records.NativeInterpreterContractVersion = 175;
     Records.ProgramFlags = {USES_ARGUMENTS: 1, STRICT: 2, EVAL_CODE: 4};
     Records.HeapSizePolicy = Heap.SizePolicy;
     Records.ProgramDebugLayout = ProgramDebugLayout;
@@ -2025,6 +2025,11 @@
     Records.prototype.regexpFlags = function (regexp) {
         return this.readString(this.heap.readTrustedFieldU32(
             regexp, REGEXP_FLAGS, Heap.Types.REGEXP));
+    };
+
+    Records.prototype.replaceRegExpContents = function (target, replacement) {
+        return compilePropertyStorageKernel("replaceRegExpContentsKernel", this.heap.memory)(
+            this.heap.memory, 0, target, replacement);
     };
 
     Records.prototype.allocateBufferBacking = function (length) {

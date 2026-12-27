@@ -6970,6 +6970,23 @@
                 heapBase, state, frame, pc, opcode, instructions);
         }
         var intrinsicHandled = 0;
+        if (intrinsicId === NativeIntrinsics.REGEXP_REPLACE_CONTENTS) {
+            var regexpTargetCell = programArgumentCellKernel(heapBase,
+                intrinsicArgumentsVector, registerAddress, 0);
+            var regexpReplacementCell = programArgumentCellKernel(heapBase,
+                intrinsicArgumentsVector, registerAddress, 1);
+            var regexpReplaced = 0;
+            if (regexpTargetCell !== 0 && regexpReplacementCell !== 0 &&
+                    valueCellTag(0, regexpTargetCell) === VALUE_TAG_REFERENCE &&
+                    valueCellTag(0, regexpReplacementCell) === VALUE_TAG_REFERENCE) {
+                regexpReplaced = replaceRegExpContentsKernel(heapBase,
+                    valueCellReference(0, regexpTargetCell),
+                    valueCellReference(0, regexpReplacementCell));
+            }
+            if (regexpReplaced === 1) setValueCellTrue(intrinsicTarget);
+            else setValueCellFalse(intrinsicTarget);
+            intrinsicHandled = 1;
+        }
         if (intrinsicId === NativeIntrinsics.OBJECT_PROTO_GET ||
                 intrinsicId === NativeIntrinsics.OBJECT_PROTO_SET) {
             var protoReceiver = 0;

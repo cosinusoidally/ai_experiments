@@ -36,11 +36,12 @@ An existing js_min needs its library path set, not a rebuild.
 
 ## Current implementation and acceptance
 
-Current native interpreter contract: **174**. Standalone file format: **2**.
+Current native interpreter contract: **175**. Standalone file format: **2**.
 These version numbers describe compatibility, not language compliance.
 
-Contracts 173 and 174 add [legacy accessor definitions and RegExp result
-state](property-compatibility-batch.md). Their focused/core checks and candidate
+Contracts 173--175 add [legacy accessor definitions, RegExp result state,
+in-place recompilation and conditional declarations](property-compatibility-batch.md).
+Their focused/core checks and candidate
 full ECMA run are recorded separately; broader platform acceptance is pending.
 The latest completed full-cycle checkpoint remains contract 172, below.
 

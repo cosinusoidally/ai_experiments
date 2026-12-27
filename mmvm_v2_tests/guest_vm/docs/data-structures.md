@@ -643,6 +643,15 @@ structures; native helpers handle supported cases. Portable Runtime still
 has a transitional host RegExp cache, which is not the standalone engine's
 language implementation or authoritative guest `lastIndex` state.
 
+Legacy recompilation replaces internal pattern/flags and their immutable
+public mirrors in place using `replaceRegExpContentsKernel`; it preserves the
+prototype and unrelated own properties. Guest code owns validation and the
+subsequent strict `lastIndex` write. Guest-owned constructor match state copies
+the public capture values rather than retaining a mutable match-result array.
+Callable string replacement completes matching before running callbacks, so
+recompilation cannot restart the active search. See the
+[compatibility implementation](property-compatibility-batch.md).
+
 Primitive wrapper objects are ordinary objects with internal-value properties
 and appropriate prototypes. Date and Error use ordinary-object class identity
 flags plus their internal value/property data; they are not just whichever

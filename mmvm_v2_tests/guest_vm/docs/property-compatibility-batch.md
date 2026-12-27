@@ -134,3 +134,42 @@ belong to the final batch validation, not this narrower working point.
 
 Octane RegExp quick correctness also passes (`parity174-regexp-quick.log`).
 This is one deterministic correctness run, not a stock RegExp score.
+
+## Conditional declarations and recompilation, contract 175
+
+Direct legacy `if`-arm function declarations now reserve their variable-scope
+binding at entry but instantiate the closure only in the selected arm. The
+shared compiler distinguishes this grammar extension from ordinary
+source-element/block hoisting. Closure creation captures the current lexical
+environment; publication uses the variable binding, bypassing a same-named
+property in an intervening `with`. This is not a claim of full modern Annex B
+block-declaration semantics.
+
+`RegExp.prototype.compile` is a guest builtin of length two. Guest code checks
+the receiver, performs conversions, validates syntax and constructs a fresh
+private RegExp. One allocation-free shared kernel, compiled for JS and i386,
+preflights the immutable factory-produced public mirrors, copies their value
+cells and publishes the internal pattern/flag references through named record
+accessors. It never replaces the receiver, prototype, property chain or
+unrelated properties. Invalid syntax leaves the receiver unchanged. The strict
+`lastIndex = 0` write follows publication: a frozen index can reject that write
+without rolling back the pattern, matching the established shell behavior.
+
+The re-entrant integration test exposed an existing replacement-order bug:
+callbacks executed during matching, so recompilation could reset the search
+and make it repeat indefinitely. That diagnostic run was stopped, not counted
+as a pass. Callable replacements now collect matches before invoking any
+callback and do not erase callback writes to `lastIndex`. Literal replacement
+keeps a streaming path to avoid retaining all matches unnecessarily. Both
+paths share the output loop; no host matching or per-corpus specialization is
+introduced.
+
+Portable Node core passes 15 programs / 376 assertions, including the broad
+integration fixture's selected/unselected branches, `with` capture/publication,
+receiver identity, invalid patterns, frozen index and re-entrant replacement
+checks (`parity175-node-core-fixed.log`). The unchanged external conditional
+declaration and recompilation files both pass on the freestanding i386 image
+(`parity175-focused.log`). Native core also passes 15 programs / 376 assertions
+with the packaging snapshot renamed away (`parity175-native-core.log`). Broader
+acceptance is pending; contract-174 full-corpus results above are not relabeled
+as contract 175.

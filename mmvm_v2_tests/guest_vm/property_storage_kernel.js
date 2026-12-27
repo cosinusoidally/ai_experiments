@@ -3,6 +3,40 @@
  * lists. Entry IDs are owner-relative slots, never persistent cell addresses.
  * Every function is ordinary kernel-dialect JS compiled by the shared pipeline. */
 (function (root) {
+    /* Private RegExp recompilation publishes a fresh validated factory
+     * result into the existing receiver. Both records use linked descriptors.
+     * Preflight all immutable public mirrors before changing anything; copy
+     * only those mirrors, never the property chain, prototype or lastIndex.
+     * No allocation, callback or collection can occur inside this operation. */
+    function replaceRegExpContentsKernel(heapBase, target, replacement) {
+        if (recordType(heapBase, target) !== HEAP_TYPE_REGEXP ||
+                recordType(heapBase, replacement) !== HEAP_TYPE_REGEXP) return 0;
+        var sourceEntry = lastOwnPropertyEntryKernel(heapBase, replacement);
+        var targetEntry = 0;
+        while (sourceEntry !== 0) {
+            if (ownPropertyEntryAttributesKernel(heapBase, replacement, sourceEntry) === 0) {
+                targetEntry = findLinkedPropertyEntryKernel(heapBase, target,
+                    ownPropertyEntryKeyKernel(heapBase, replacement, sourceEntry));
+                if (targetEntry === 0 ||
+                        ownPropertyEntryAttributesKernel(heapBase, target, targetEntry) !== 0) return 0;
+            }
+            sourceEntry = previousOwnPropertyEntryKernel(heapBase, replacement, sourceEntry);
+        }
+        sourceEntry = lastOwnPropertyEntryKernel(heapBase, replacement);
+        while (sourceEntry !== 0) {
+            if (ownPropertyEntryAttributesKernel(heapBase, replacement, sourceEntry) === 0) {
+                targetEntry = findLinkedPropertyEntryKernel(heapBase, target,
+                    ownPropertyEntryKeyKernel(heapBase, replacement, sourceEntry));
+                copyValueCell(ownPropertyEntryValueCellKernel(heapBase, target, targetEntry),
+                    ownPropertyEntryValueCellKernel(heapBase, replacement, sourceEntry));
+            }
+            sourceEntry = previousOwnPropertyEntryKernel(heapBase, replacement, sourceEntry);
+        }
+        setRegexpPattern(heapBase, target, regexpPattern(heapBase, replacement));
+        setRegexpFlags(heapBase, target, regexpFlags(heapBase, replacement));
+        return 1;
+    }
+
     /* Entry representations differ: ordinary objects use packed owner-local
      * slots and their optional index/cache; functions and other kinds retain
      * linked descriptors. Never feed a linked descriptor address to a packed
@@ -455,6 +489,7 @@
         nextPropertyStorageEpochKernel: nextPropertyStorageEpochKernel,
         ownPropertyEntryDescriptorKernel: ownPropertyEntryDescriptorKernel,
         ownPropertyEpochKernel: ownPropertyEpochKernel,
+        replaceRegExpContentsKernel: replaceRegExpContentsKernel,
         findOwnPropertyEntryKernel: findOwnPropertyEntryKernel,
         findLinkedPropertyEntryKernel: findLinkedPropertyEntryKernel,
         ownPropertyEntryAttributesKernel: ownPropertyEntryAttributesKernel,

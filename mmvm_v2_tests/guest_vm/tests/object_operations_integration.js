@@ -6,6 +6,20 @@
     function check(condition, message) {
         if (!condition) throw new Error(message);
     }
+    function conditionalDeclarations(enabled) {
+        if (enabled) function selected() { return "selected"; }
+        if (false) function selected() { return "not selected"; }
+        return typeof selected === "undefined" ? "uninitialized" : selected();
+    }
+    check(conditionalDeclarations(true) === "selected" &&
+          conditionalDeclarations(false) === "uninitialized",
+          "direct legacy if declarations initialize only the selected arm");
+    var conditionalScope = {value: "captured", selectedInWith: "untouched"};
+    with (conditionalScope) {
+        if (true) function selectedInWith() { return value; }
+    }
+    check(selectedInWith() === "captured" && conditionalScope.selectedInWith === "untouched",
+          "conditional declaration captures with but publishes in the variable scope");
     function inactiveArgumentsProbe() {}
     var inactiveArgumentsDescriptor = Object.getOwnPropertyDescriptor(
         inactiveArgumentsProbe, "arguments");
@@ -537,6 +551,33 @@
           "legacy result aliases share the same successful state");
     var legacyCaptureDescriptor = Object.getOwnPropertyDescriptor(RegExp, "$1");
     check(legacyCaptureDescriptor.get.call({}) === "", "borrowed result getter returns empty state");
+    var recompiled = /old/g, recompiledPrototype = Object.getPrototypeOf(recompiled);
+    recompiled.extra = "preserved";
+    recompiled.lastIndex = 12;
+    check(recompiled.compile("new", "i") === recompiled && recompiled.source === "new" &&
+          recompiled.ignoreCase && !recompiled.global && recompiled.lastIndex === 0 &&
+          recompiled.test("NEW") && recompiled.extra === "preserved" &&
+          Object.getPrototypeOf(recompiled) === recompiledPrototype,
+          "recompilation publishes internal slots and mirrors without replacing receiver storage");
+    var invalidRecompile = false;
+    try { recompiled.compile("["); }
+    catch (invalidPattern) { invalidRecompile = invalidPattern instanceof SyntaxError; }
+    check(invalidRecompile && recompiled.source === "new", "invalid compilation leaves receiver unchanged");
+    Object.defineProperty(recompiled, "lastIndex", {writable: false});
+    var frozenRecompile = false;
+    try { recompiled.compile("changed", "m"); }
+    catch (frozenIndexError) { frozenRecompile = frozenIndexError instanceof TypeError; }
+    check(frozenRecompile && recompiled.source === "changed" && recompiled.multiline &&
+          recompiled.test("changed"), "frozen lastIndex rejects its write after pattern publication");
+    var callbackRegExp = /test/g;
+    var callbackReplacement = "test test".replace(callbackRegExp, function () {
+        callbackRegExp.compile("string", "g");
+        callbackRegExp.lastIndex = 23;
+        return "replaced";
+    });
+    check(callbackReplacement === "replaced replaced" && callbackRegExp.source === "string" &&
+          callbackRegExp.lastIndex === 23,
+          "replacement callback may recompile its active RegExp without corrupting its plan");
     var message = "object operations integration passed";
     if (typeof print === "function") print(message);
     else console.log(message);

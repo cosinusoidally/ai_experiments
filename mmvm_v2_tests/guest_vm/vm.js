@@ -432,6 +432,13 @@
             context.installGlobal("__guestRegExpPrimitive",
                 runtime.makeNativeFunction("RegExp", regexpConstructor.callback,
                     "intrinsic", regexpConstructor.nativeIntrinsic));
+            context.installGlobal("__guestRegExpReplaceContentsPrimitive",
+                runtime.makeNativeFunction("RegExp.replaceContents", function (receiver, args) {
+                    var target = args[0], replacement = args[1];
+                    return !!(target && replacement && target.guestType === "regexp" &&
+                        replacement.guestType === "regexp" && runtime.heapRecords.replaceRegExpContents(
+                            target.heapAddress, replacement.heapAddress));
+                }, "intrinsic", NativeIntrinsics.REGEXP_REPLACE_CONTENTS));
             loadLibrary("guest_vm/regexp_parser.js");
             loadLibrary("guest_vm/regexp_runtime.js");
             var resultDefinitions = runtime.getGlobal(context, "__guestRegExpResultDefinitions");
@@ -453,6 +460,8 @@
                 runtime.getGlobal(context, "__guestRegExpConstructor"));
             runtime.deleteProperty(context.globalObject, "__guestRegExpConstructor", false);
             runtime.deleteProperty(context.globalObject, "__guestRegExpPrimitive", false);
+            runtime.deleteProperty(context.globalObject, "__guestRegExpReplaceContentsPrimitive", false);
+            installBuiltin(runtime.regexpPrototype, "compile", "__guestRegExpCompile", "RegExp.compile");
             install(runtime.regexpPrototype, "exec", "__guestRegExpExec", "RegExp.exec");
             install(runtime.regexpPrototype, "test", "__guestRegExpTest", "RegExp.test");
             install(runtime.regexpPrototype, "toString", "__guestRegExpToString", "RegExp.toString");

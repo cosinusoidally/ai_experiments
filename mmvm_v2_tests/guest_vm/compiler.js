@@ -609,11 +609,11 @@
         if (statement.type === "IfStatement") {
             var condition = this.compileExpression(statement.test);
             var falseJump = this.emit(op.JUMP_IF_FALSE, condition, 0);
-            this.compileStatement(statement.consequent);
+            this.compileIfBranch(statement.consequent);
             if (statement.alternate) {
                 var endJump = this.emit(op.JUMP, 0);
                 this.patch(falseJump + 2, this.code.length);
-                this.compileStatement(statement.alternate);
+                this.compileIfBranch(statement.alternate);
                 this.patch(endJump + 1, this.code.length);
             } else {
                 this.patch(falseJump + 2, this.code.length);
@@ -1017,6 +1017,17 @@
             return {kind: "local", depth: binding.depth, slot: binding.slot};
         }
         return {kind: "global", name: this.constant(name)};
+    };
+
+    /* The legacy grammar permits a declaration directly in an if arm. It
+     * has a variable-scope binding, but only the selected arm creates and
+     * publishes its closure. Ordinary source-element/block hoisting is not
+     * changed by this compatibility rule. */
+    Compiler.prototype.compileIfBranch = function (statement) {
+        if (statement.type === "FunctionDeclaration") {
+            this.emitFunctionDeclaration(statement,
+                this.referenceForVariableBinding(statement.name));
+        } else this.compileStatement(statement);
     };
 
     /* Declaration publication bypasses intervening with/catch scopes while
@@ -1848,8 +1859,13 @@
         } else if (type === "BlockStatement") {
             collectDeclarationList(statement.body, state, includeFunctions);
         } else if (type === "IfStatement") {
-            collectDeclarationStatement(statement.consequent, state, includeFunctions);
-            collectDeclarationStatement(statement.alternate, state, includeFunctions);
+            /* Direct legacy if-arm declarations reserve bindings here but
+             * execute their initialization in compileIfBranch, not at entry. */
+            collectDeclarationStatement(statement.consequent, state,
+                includeFunctions && statement.consequent.type !== "FunctionDeclaration");
+            collectDeclarationStatement(statement.alternate, state,
+                includeFunctions && !!statement.alternate &&
+                statement.alternate.type !== "FunctionDeclaration");
         } else if (type === "WhileStatement" || type === "DoWhileStatement") {
             collectDeclarationStatement(statement.body, state, includeFunctions);
         } else if (type === "ForStatement" || type === "ForInStatement") {

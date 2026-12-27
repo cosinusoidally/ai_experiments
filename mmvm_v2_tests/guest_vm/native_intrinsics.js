@@ -107,8 +107,9 @@
                       BOOLEAN_VALUE_OF: 140,
                       BOOLEAN_TO_STRING: 141,
                       OBJECT_PROTO_GET: 142,
-                      OBJECT_PROTO_SET: 143};
-    Intrinsics.LAST_ID = Intrinsics.OBJECT_PROTO_SET;
+                      OBJECT_PROTO_SET: 143,
+                      REGEXP_REPLACE_CONTENTS: 144};
+    Intrinsics.LAST_ID = Intrinsics.REGEXP_REPLACE_CONTENTS;
     /* Date construction consumes year through millisecond; later arguments
      * are ignored without conversion. Shared by runtime and kernel dispatch. */
     Intrinsics.DATE_COMPONENT_COUNT = 7;
@@ -185,7 +186,7 @@
         "Date.setMonth": 2, "Date.setUTCMonth": 2,
         "Date.setFullYear": 3, "Date.setUTCFullYear": 3,
         "Date.toUTCString": 0, "Date.toISOString": 0, "Date.toJSON": 1,
-        "RegExp.exec": 1, "RegExp.test": 1, "RegExp.toString": 0,
+        "RegExp.exec": 1, "RegExp.test": 1, "RegExp.toString": 0, "RegExp.compile": 2,
         "Error.toString": 0, "JSON.parse": 2, "JSON.stringify": 3
     };
     Intrinsics.BoundFunctionLayout = {TARGET: 0, THIS: 1, ARGUMENT_BASE: 2};
@@ -237,6 +238,7 @@
         for (index = Intrinsics.DATE_GET_DATE;
                 index <= Intrinsics.DATE_GET_DAY; index++) counts[index] = 0;
         assign([Intrinsics.MATH_ATAN2, Intrinsics.STRING_REPLACE, Intrinsics.FUNCTION_APPLY,
+            Intrinsics.REGEXP_REPLACE_CONTENTS,
             Intrinsics.MATH_POW, Intrinsics.POKE8, Intrinsics.POKE32,
             Intrinsics.BUFFER_WRITE_U32_LE, Intrinsics.BUFFER_WRITE_U8,
             Intrinsics.BUFFER_WRITE_U16_LE, Intrinsics.BUFFER_WRITE_I16_LE], 2);

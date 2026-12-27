@@ -16,6 +16,7 @@
     var primitiveIndexOf = __guestStringOperations.indexOfPrimitive;
     var concatStrings = __guestStringOperations.concatStrings;
     var makeRegExp = __guestRegExpPrimitive;
+    var replaceRegExpContents = __guestRegExpReplaceContentsPrimitive;
     var RegExpConstructor = RegExp;
     var TypeErrorConstructor = TypeError;
     var substring = String.prototype.substring;
@@ -1006,7 +1007,7 @@
     /* The private constructor entry receives `this === true` for Construct
      * and false for Call. All conversions/validation execute as guest code;
      * the captured factory only allocates an already validated pattern. */
-    this.__guestRegExpConstructor = function (pattern, flags) {
+    var constructRegExp = this.__guestRegExpConstructor = function (pattern, flags) {
         "use strict";
         if (isRegExp(pattern)) {
             if (flags !== undefined) throw new TypeErrorConstructor("flags supplied with a RegExp pattern");
@@ -1025,6 +1026,21 @@
         return makeRegExp(pattern, flags);
     };
 
+    this.__guestRegExpCompile = function (pattern, flags) {
+        "use strict";
+        requireRegExp(this);
+        var replacement = call(constructRegExp, true, pattern, flags);
+        if (!replaceRegExpContents(this, replacement)) {
+            throw new TypeErrorConstructor("invalid RegExp recompilation receiver");
+        }
+        /* Like the established shell behavior, pattern publication precedes
+         * the strict lastIndex write. A frozen lastIndex can reject that write
+         * without undoing the new pattern. All callbacks/conversions precede
+         * the allocation-free internal-slot publication above. */
+        this.lastIndex = 0;
+        return this;
+    };
+
     function execute(regexp, value) {
         "use strict";
         requireRegExp(regexp);
@@ -1033,9 +1049,9 @@
          * converting the input and before deciding whether to use the index.
          * Both conversions may execute guest code or throw. */
         var start = convertInteger(regexp.lastIndex);
-        /* RegExp source and flags are immutable in ES5.1. Parsed pattern trees
-         * can therefore be shared by different RegExp instances with the same
-         * source while lastIndex remains instance-local below. */
+        /* Plans are keyed by the current source, not receiver identity:
+         * legacy compile can replace its source between executions. The
+         * active execution still owns its plan/workspace across callbacks. */
         var parsed = compiledPattern(regexp.source);
         var global = !!regexp.global;
         if (!global) start = 0;
@@ -1248,17 +1264,39 @@
         if (global) regexp.lastIndex = 0;
         var output = "";
         var sourcePosition = 0;
-        var match;
-        while ((match = execute(regexp, input)) !== null) {
-            output = concatStrings(output, input.substring(sourcePosition, match.index));
+        var match, matches = null, matchIndex = 0;
+        if (callableReplacement) {
+            /* Matching precedes all replacement callbacks. They may change
+             * lastIndex, recompile this expression, recurse or throw; none
+             * of those actions may restart or alter the selected matches.
+             * Literal replacements keep their allocation-light streaming
+             * path because they execute no observable replacement callback. */
+            matches = [];
+            while ((match = execute(regexp, input)) !== null) {
+                matches.push(match);
+                if (!global || advanceEmptyMatch(regexp, match, input.length)) break;
+            }
+            if (global) regexp.lastIndex = 0;
+        }
+        while (true) {
+            if (callableReplacement) {
+                if (matchIndex === matches.length) break;
+                match = matches[matchIndex];
+                matches[matchIndex++] = null;
+            } else {
+                match = execute(regexp, input);
+                if (match === null) break;
+            }
+            output = concatStrings(output, call(substring, input, sourcePosition, match.index));
             output = concatStrings(output,
                 expandReplacement ? replacementFor(replacement, match, input) : replacement);
             sourcePosition = match.index + match[0].length;
-            if (!global) break;
-            if (advanceEmptyMatch(regexp, match, input.length)) break;
+            if (!callableReplacement) {
+                if (!global || advanceEmptyMatch(regexp, match, input.length)) break;
+            }
         }
-        if (global) regexp.lastIndex = 0;
-        return concatStrings(output, input.substring(sourcePosition));
+        if (global && !callableReplacement) regexp.lastIndex = 0;
+        return concatStrings(output, call(substring, input, sourcePosition));
     };
 
     function splitLimit(value) {
