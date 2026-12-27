@@ -389,6 +389,8 @@
         installFallback(objectConstructor, "getPrototypeOf", "__guestObjectGetPrototypeOf");
         installFallback(runtime.objectPrototype, "hasOwnProperty", "__guestObjectHasOwnProperty");
         installBuiltin(runtime.objectPrototype, "propertyIsEnumerable", "__guestObjectPropertyIsEnumerable", "Object.propertyIsEnumerable");
+        installBuiltin(runtime.objectPrototype, "__defineGetter__", "__guestObjectDefineGetter", "Object.__defineGetter__");
+        installBuiltin(runtime.objectPrototype, "__defineSetter__", "__guestObjectDefineSetter", "Object.__defineSetter__");
         runtime.deleteProperty(context.globalObject, "__guestObjectPrimitives", false);
         runtime.deleteProperty(context.globalObject, "GuestVMIndexedViewDescriptorAllowed", false);
         installBuiltin(runtime.objectPrototype, "toLocaleString", "__guestObjectToLocaleString", "Object.toLocaleString");

@@ -135,6 +135,7 @@
         "Object.getPrototypeOf": 1, "Object.getOwnPropertyDescriptor": 2,
         "Object.getOwnPropertyNames": 1, "Object.create": 2,
         "Object.defineProperty": 3, "Object.defineProperties": 2,
+        "Object.__defineGetter__": 2, "Object.__defineSetter__": 2,
         "Object.seal": 1, "Object.freeze": 1, "Object.preventExtensions": 1,
         "Object.isSealed": 1, "Object.isFrozen": 1,
         "Object.isExtensible": 1, "Object.keys": 1,

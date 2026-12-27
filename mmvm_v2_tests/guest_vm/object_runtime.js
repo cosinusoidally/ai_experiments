@@ -6,7 +6,7 @@
     var names = __guestObjectPrimitives.getOwnPropertyNames, keys = __guestObjectPrimitives.keys;
     var create = Object.create, prevent = Object.preventExtensions;
     var extensible = Object.isExtensible;
-    var string = String;
+    var string = String, object = Object;
     var number = Number, isArray = Array.isArray;
     var indexedViewLength = __guestObjectPrimitives.indexedViewLength;
     var call = __guestObjectPrimitives.call;
@@ -80,7 +80,7 @@
         }
         return result;
     }
-    this.__guestObjectDefineProperty = function (object, key, attributes) {
+    var defineObjectProperty = this.__guestObjectDefineProperty = function (object, key, attributes) {
         requireObject(object);
         /* ToString precedes ToPropertyDescriptor, including user callbacks.
          * The captured primitive receives only normalized descriptor fields. */
@@ -108,6 +108,28 @@
             normalized.value = length;
         }
         return define(object, key, normalized);
+    };
+    function defineLegacyAccessor(receiver, key, accessor, field) {
+        if (receiver === null || receiver === undefined) {
+            throw new TypeError("null or undefined accessor receiver");
+        }
+        if (typeof accessor !== "function") throw new TypeError("accessor is not callable");
+        var target = object(receiver), attributes = create(null);
+        attributes.enumerable = true;
+        attributes.configurable = true;
+        attributes[field] = accessor;
+        /* Capture the guest algorithm, not the mutable public property.
+         * It performs the one key conversion and existing exotic validation;
+         * omitting the opposite accessor preserves it on an existing entry. */
+        defineObjectProperty(target, key, attributes);
+    }
+    this.__guestObjectDefineGetter = function (key, getter) {
+        "use strict";
+        defineLegacyAccessor(this, key, getter, "get");
+    };
+    this.__guestObjectDefineSetter = function (key, setter) {
+        "use strict";
+        defineLegacyAccessor(this, key, setter, "set");
     };
     this.__guestObjectGetOwnPropertyDescriptor = function (object, key) {
         requireObject(object);

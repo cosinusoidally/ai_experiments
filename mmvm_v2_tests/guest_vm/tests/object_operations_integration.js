@@ -498,6 +498,31 @@
           secondReader.scope.declaredReader === "unchanged object property" &&
           typeof declaredReader === "undefined",
           "with declarations capture independent live scopes, publish locally and do not overwrite object properties");
+    var legacyGetter = Object.prototype.__defineGetter__;
+    var legacySetter = Object.prototype.__defineSetter__;
+    var legacyTarget = {}, legacyKeyReads = 0;
+    var legacyKey = {toString: function () { legacyKeyReads++; return "value"; }};
+    var legacyRead = function () { return this.stored; };
+    var legacyWrite = function (value) { this.stored = value; };
+    check(legacyGetter.length === 2 && legacySetter.length === 2 &&
+          !Object.getOwnPropertyDescriptor(Object.prototype, "__defineGetter__").enumerable,
+          "legacy accessor entry points have builtin lengths and non-enumerability");
+    check(legacyGetter.call(legacyTarget, legacyKey, legacyRead) === undefined &&
+          legacyKeyReads === 1, "legacy getter converts a borrowed key once and returns undefined");
+    var publicDefine = Object.defineProperty;
+    try {
+        Object.defineProperty = function () { throw new Error("mutable public DefineProperty consulted"); };
+        legacySetter.call(legacyTarget, "value", legacyWrite);
+        legacyTarget.value = 42;
+        check(legacyTarget.value === 42, "legacy accessors preserve their counterpart and original receiver");
+    } finally { Object.defineProperty = publicDefine; }
+    var invalidLegacyAccessor = false, invalidLegacyReceiver = false;
+    try { legacyGetter.call(legacyTarget, legacyKey, 0); }
+    catch (legacyAccessorError) { invalidLegacyAccessor = legacyAccessorError instanceof TypeError; }
+    try { legacyGetter.call(null, legacyKey, legacyRead); }
+    catch (legacyReceiverError) { invalidLegacyReceiver = legacyReceiverError instanceof TypeError; }
+    check(invalidLegacyAccessor && invalidLegacyReceiver && legacyKeyReads === 1,
+          "legacy accessor validation rejects bad callbacks/receivers before key conversion");
     var message = "object operations integration passed";
     if (typeof print === "function") print(message);
     else console.log(message);
