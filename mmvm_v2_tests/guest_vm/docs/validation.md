@@ -1,16 +1,44 @@
 # Validation scope and current limitations
 
 This page identifies the latest completed checkpoint first, then retains
-older acceptance history. Current source: 26 December 2026, native
-contract 172, standalone file format 2. The [caller implementation](legacy-function-caller.md)
-records corrected-image Linux corpus/core/GC/application/build results and
-the narrower Octane scope; the latest complete multi-platform
-acceptance remains contract 171. The completed [full-cycle report](isfinite-full-validation.md)
-distinguishes interrupted contract-170 gates from the corrected full run after the
+older acceptance history. Current checkpoint: **27 December 2026**, native
+contract **172**, standalone file format **2**. The completed
+[contract-172 full-cycle report](full-cycle-172.md) records both Linux launcher
+passes, Wine, cscript, source-build identity, stock Octane, applications,
+bootstraps and real debug consumers. Normal execution image `f7d3893` remains
+byte-identical after the optional debug-location correction `5c583e1`.
+The [caller implementation](legacy-function-caller.md) describes the semantic
+change; the older [contract-171 full-cycle report](isfinite-full-validation.md)
+preserves its separate diagnosis and measurements after the
 [program-adoption correction](program-adoption-transactions.md).
 The [isFinite report](global-isfinite.md) records focused acceptance;
 contract 169 below is the historical comparison baseline. Historical
 platform/debugger results are not new acceptance.
+
+## Completed cycle, 2026-12-27
+
+Imported Test262 passes **3292/3292** on both Linux launchers and Wine. All
+15 stock Octane groups pass on both Linux launchers. Core, GC, 22 bounded
+application and 14 program outcomes, file/socket/HTTP checks, all five normal
+source-build hosts, Windows packaging, both original-tree mishmashvm bootstraps
+and bounded SDL/input checks complete. Real GDB and our debugger pass after
+fixing overly conservative optimized local availability; normal snapshot bytes
+and all executable instructions remain unchanged.
+
+Full ECMA is **1148 pass / 181 fail / four configured skips**, with zero unrun,
+not full compliance. The strict snapshot comparison remains `accepted=false`
+for one constructor watchdog outcome; equal totals do not conceal its different
+passing set. The complete report retains that difference and optional debug
+build costs rather than asserting universal performance parity.
+
+Cscript's completed source-process peak **RSS-plus-swap is 1102420 KiB**,
+**0.55%** above the earlier successful sample; target swap is zero. The earlier
+strict zero-swap interruption is retained. An adjacent Windows first-TCC control
+finds **1.17%** higher combined memory, effectively identical compile time and
+identical object bytes, not the larger unpaired historical difference.
+These are Wine and bounded functional/stress checks, not fresh physical-XP/
+Win11 tests or indefinite demo stability/FPS guarantees. See
+[full measurements, scope and receipts](full-cycle-172.md).
 
 ## Full corrected-image validation, 2026-12-20
 

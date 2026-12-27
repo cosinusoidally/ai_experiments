@@ -3,6 +3,7 @@
 ## Scope and inputs, 26 December 2026
 
 VM source checkpoint: `f7d3893`; native contract 172, snapshot format 2.
+Optional debug-location correction: `5c583e1`; the normal image is unchanged.
 Validation tooling may change independently without changing the VM image.
 Snapshot SHA-256:
 
@@ -33,7 +34,7 @@ The caller report identifies the corrected image's receipts:
 - Node/js_min/Linux-self source-build identity, plus a separately timed Node
   build, and normal snapshot-loader hello/two caller cases.
 
-## Remaining gates
+## Cycle gates (initial checklist; final disposition below)
 
 - Full missing Linux executable language/core/JSON gates and thirteen stock
   Octane groups. Receipts: `artifacts/cycle172-exe/`.
@@ -348,8 +349,10 @@ Fresh Node controls prove the normal snapshot remains **byte-identical** to
 the fully tested image, and the unoptimized snapshot **and sidecar** remain
 byte-identical too. Broad debug/non-debug code equivalence still passes:
 optimized 831064 bytes / 386 functions, unoptimized 568981 bytes / 386 functions.
-The improved optimized sidecar describes 2839 locals with safe ranges and is
-1176280 bytes; the unchanged unoptimized sidecar is 650796 bytes.
+The optimized equivalence-check DWARF ELF payload describes 2839 locals with
+safe ranges and is 1176280 bytes; the unchanged unoptimized ELF payload is
+650796 bytes. Actual snapshot sidecars add their 88-byte binding container:
+1176368 optimized / 650884 unoptimized bytes.
 
 Fresh GDB acceptance with the corrected sidecar passes: initialized optimized
 locals read as zero, uninitialized `count` remains unavailable, and source
@@ -359,3 +362,116 @@ receipts are under `cycle172-debug-fixed` and `cycle172-debug-fixed-gdb.log`.
 Normal-image language/application/platform results remain valid because their
 image bytes are unchanged. Optimized debug cross-host identity is being refreshed;
 kernel-debugger acceptance is still running, so neither is claimed yet.
+
+### Completed debug consumers and reproducibility, 27 December, approximately 12:52 UTC
+
+The corrected optimized snapshot **and sidecar** compare byte-for-byte equal
+across fresh Node, js_min, genuine guest-self and renamed Node builds. Snapshot
+SHA-256 `17f4479c2246014beb9cf24167685c26fe7e7fc928f248db68538d86d7bec3b0`;
+sidecar SHA-256 `a6a9f422ca75ab74099ebb443aaa6a077921e8604aec6c4fff7d94b9012bb2c5`.
+Fresh packaging of these corrected inputs under Node, js_min and the guest
+also produces byte-identical debug executables (`cycle172-fixed-g-package-*`).
+The fresh unoptimized Node snapshot and sidecar equal the original matrix's
+outputs; those completed cross-host/runtime checks are reused explicitly, not
+described as additional fresh builds after the metadata-only correction.
+
+Actual GDB/objdump consumer acceptance passes **22 checks**, including safe
+optimized initialized/uninitialized locals, source-interleaved disassembly,
+native/inline unwinding, frame boundaries and no input/executable mutation.
+Our kernel debugger passes under **both js_min and the standalone guest**,
+against **both unoptimized and corrected optimized executables**. The bounded
+GC workload is interrupted and resumed successfully in each debugger host.
+
+The richer optimized metadata has a cost; this is not a no-cost debug change.
+Locals with at least one safe range increase **294 to 2839**, while the actual
+sidecar increases **872396 to 1176368 bytes**. New js_min `-g` source build:
+**187.24 s / 401536 KiB**, versus the earlier **157.49 s / 393320 KiB**.
+New guest-self `-g`: **127.11 s / 362352 KiB**, versus earlier
+**111.96 s / 310244 KiB**. These unpaired samples retain their increased optional
+debug-build time/memory rather than asserting parity. Normal production images
+and their measured runtime behavior remain unchanged. Transient debug-analysis
+storage is a possible future optimization, not silently excluded from RSS.
+
+Before the metadata-only correction, every runtime-policy core log contains
+the full **15 programs / 376 assertions** completion marker:
+
+| Policy | Core seconds | Peak RSS KiB | Stock Richards score |
+| --- | ---: | ---: | ---: |
+| optimized | 151.49 | 340992 | 101 |
+| optimized, debug binding | 152.70 | 341008 | 99.9 |
+| unoptimized | 210.91 | 345488 | 64.0 |
+| unoptimized, debug binding | 210.90 | 345432 | 62.4 |
+| debug executable, snapshot absent | 159.45 | 341292 | not measured in this gate |
+
+Those core results are retained on byte-identical execution payloads; the new
+metadata correction is separately tested by the real consumers above. No full
+ECMA/Test262/Octane rerun is needed for a proven unchanged normal image.
+Receipts: `cycle172-debug/results.json` (10 builds, 17 runtime executions),
+`cycle172-debug-fixed/exe-debug-acceptance.json`, `cycle172-kdbg-*`,
+`cycle172-fixed-g-{jsmin,self,renamed}*`, and the equivalence/control logs.
+
+### Windows focused corpus and JS-Interpreter, 27 December, approximately 12:57 UTC
+
+Wine passes **51/51** files, zero failures/timeouts/skips/unrun: all 48 files
+across the maintained Node/guest-passing matrix whose source mentions
+`__proto__`, plus both caller files and the isFinite file. Harness time
+27232.695 ms. Selection is retained alongside the log; an earlier five-file
+extension-directory-only check is not misrepresented as the larger selection.
+Receipts: `cycle172-win-all-prototype{.log,-selectors.json}`.
+
+All **sixteen** standard JS-Interpreter case outcomes pass: four each on Node
+and the guest executable, with the default upstream and local optimized
+interpreter. Approximate total/load times in milliseconds: Node upstream
+443/109, Node local 293/5, guest upstream 2750.624/1633.856, guest local
+2801.111/1639.080. These small functional cases are not the optional long
+nested-build or parser benchmarks; no upstream source is changed.
+Receipts: `cycle172-js-interpreter-{node,guest,opt-node,opt-guest}.log`.
+
+### Adjacent Windows TCC memory control, 27 December, approximately 13:01 UTC
+
+The higher historical full-bootstrap RSS sample is investigated using only
+the first TCC compilation under the retained, hash-verified contract-171 image
+and the current contract-172 image, serially in the original source checkout.
+This does **not** rerun either full bootstrap or modify application source.
+
+| Image | Command seconds | Actual compile seconds | Peak RSS-plus-swap KiB | Swap KiB |
+| --- | ---: | ---: | ---: | ---: |
+| 171 | 87.339 | 35.174171 | 196040 | 0 |
+| 172 | 84.843 | 35.175119 | 198332 | 0 |
+
+The adjacent peak difference is **2292 KiB / 2.24 MiB / 1.17%**, not the
+historical 10.97% comparison. Actual compile time is effectively identical.
+This does not reproduce a large source-induced increase in the measured
+peak-producing stage; the larger historical sample remains recorded rather
+than erased or treated as a controlled regression. Both stage-one objects
+are byte-identical, SHA-256
+`080182b567eabf208f60fcba6182d9c7a11c5f2421398dec530bc9dded852004`.
+The backed-up final compiler object is restored afterward, and **all eight
+final reference hashes are verified again**. These stage-one controls are not
+confused with the final self-bootstrap object. Receipts: `cycle172-tcc-control/`.
+
+## Final disposition, 27 December 2026
+
+The listed cycle gates are complete, including explicitly retained same-image
+receipts. Full stock Octane passes all 15 groups on each Linux launcher;
+imported Test262 passes 3292/3292 on each Linux launcher and Wine. All 22
+bounded application and 14 additional program outcomes pass. Five-host normal
+snapshot identity, Windows packaging/runtime, both original-tree bootstraps,
+interactive SDL, GC, I/O/network and debug consumer gates complete.
+
+One discovered consumer correctness issue is fixed forward in `5c583e1`;
+normal snapshot bytes and executable instructions remain unchanged. There is
+no newly demonstrated normal-runtime semantic regression. The ECMA strict
+snapshot comparator **still has `accepted=false`**, for the explicitly retained
+Function-constructor watchdog difference; full ECMA is **1148/181/four skips**,
+not a claim that every corpus test passes. Filename-level differences, known
+failures, configured skips, optional debug costs and unpaired timing/memory
+observations are not hidden by summary totals.
+
+No demo, external corpus, mishmashvm source, C source or OS setting is changed.
+No generated artifact is checked in. The original Windows shell is restored,
+including its mode and timestamps at the recorded millisecond precision, and
+the application worktree remains clean. This is Wine acceptance and bounded
+demo/stress validation, not a new physical-Windows test or a sustained-FPS/indefinite
+stability guarantee. Optional very slow churn/nested-build experiments are not
+part of this standard cycle. All heavy tests run serially.

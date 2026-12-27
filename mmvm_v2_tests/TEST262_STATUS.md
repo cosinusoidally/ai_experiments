@@ -1,5 +1,22 @@
 # Test262 status
 
+2026-12-27, completed full cycle, native contract 172:
+
+- Full Linux snapshot launcher: **3292/3292**, zero failures/timeouts/unrun;
+  **348.81 s / 212336 KiB**, harness **348259.395 ms**.
+- The retained same-image Linux executable run below passes **3292/3292**,
+  **358.63 s / 228388 KiB**. It is not needlessly rerun or relabelled fresh.
+- Full Wine executable: **3292/3292**, zero failures/timeouts/unrun;
+  **365.614 s / 232032 KiB** actual process high-water, zero swap;
+  harness **363369.068 ms**.
+- Corpus, harness, strict/sloppy policy and limits are unchanged. A later
+  debug-metadata-only correction produces byte-identical normal snapshots,
+  so these execution results remain valid. This is not a claim that all
+  historical ECMA files pass or that this imported corpus proves full ES5.1.
+- Receipts: `artifacts/cycle172-snapshot/snapshot-test262.*`,
+  `artifacts/cycle172-win-test262.*`; complete scope and qualifications are in
+  the [full-cycle report](guest_vm/docs/full-cycle-172.md).
+
 2026-12-26, immutable activation-backed function caller, native contract 172:
 
 - Corrected Linux executable: **3292/3292 pass**, zero failures/timeouts/unrun;

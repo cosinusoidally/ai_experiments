@@ -40,40 +40,39 @@ Current native interpreter contract: **172**. Standalone file format: **2**.
 These version numbers describe compatibility, not language compliance.
 
 Contract 172 adds [legacy function caller introspection](legacy-function-caller.md).
-Full Linux ECMA gains two files with zero lost passes (1148/181/four skips).
-Imported Test262, Node/js_min core, structural GC, all 15 Octane quick groups,
-three-host build identity and all 11 bounded executable demo/server outcomes
-pass. The optional structured compiler's activation limitation is documented
-there. Windows/WSH, mishmashvm and the complete stock Octane sweep were not
-rerun for 172. The complete multi-platform acceptance below remains the dated
-contract-171 result, not a claim that every gate has been rerun for 172.
+The [27 December 2026 full-cycle report](full-cycle-172.md) records the
+completed checks, exact images, failures and measurement qualifications.
+An optional debug-location correction improves optimized variable coverage
+without changing the normal snapshot or executable instructions. In brief:
 
-The [20 December 2026 full-cycle report](isfinite-full-validation.md) records
-the completed checks and exact images. In brief:
-
-- Node and js_min core suites: 15 programs / 372 assertions each.
+- Node and js_min core suites: 15 programs / 376 assertions each.
 - Imported Test262: 3292/3292 on both Linux launchers and under Wine.
 - Full stock Octane: all 15 groups on each Linux launcher.
-- Full ECMA: snapshot 1145 pass / 184 fail / four configured skips;
-  executable 1146 pass / 183 fail / four skips, with no unrun tests.
+- Full ECMA: 1148 pass / 181 fail / four configured skips on each Linux
+  launcher, with zero unrun but differing watchdog-sensitive passing sets.
 - All 22 application and 14 additional program outcomes, GC, I/O, networking
   and kernel-debugger checks complete.
 - Node, js_min, Linux-self, Windows-self and Microsoft cscript source builds
-  produce identical snapshots; Node/cscript PE outputs also match.
+  produce identical snapshots; Node/cscript PE outputs also match. Completed
+  cscript peak RSS-plus-swap is 1102420 KiB, zero swap (0.55% above the prior
+  successful sample); the first strict-guard interruption is retained too.
 - Clean Linux/Wine mishmashvm bootstraps preserve all eight reference hashes;
   bounded interactive checks include `i`, continued rendering and normal close.
 
 One ECMA file passes within the watchdog on the executable but times out on
-the snapshot path. The strict comparator therefore retains `accepted=false`;
-no baseline passing file was lost. Performance differences and clean paired
-controls remain explicit. Do not infer universal speedup, physical-Windows
+the snapshot path; another dictionary file passes only on the snapshot run.
+The strict comparator therefore retains `accepted=false`. The executable
+preserves the previous contract's passes and gains the two caller files.
+Performance differences and adjacent controls remain explicit, including the
+larger optional debug-build cost. Do not infer universal speedup, physical-Windows
 acceptance or sustained demo FPS from these results. See
 [validation](validation.md) before making a coverage or performance claim.
 
-The current changes are [guest-owned isFinite](global-isfinite.md) and
-[transactional program adoption](program-adoption-transactions.md).
-The implementation references above describe their current effects; those
-dated reports preserve the diagnosis and measurements.
+The optional structured compiler's activation limitation remains documented
+in the caller report. Earlier [guest-owned isFinite](global-isfinite.md),
+[transactional program adoption](program-adoption-transactions.md), and
+[contract-171 acceptance](isfinite-full-validation.md) reports retain their
+dated diagnoses and measurements; they are not relabelled as new runs.
 
 ## Operation-specific references
 

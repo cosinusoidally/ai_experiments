@@ -1,5 +1,27 @@
 # Historical ECMA test bring-up
 
+## Full-cycle completion, 27 December 2026, native contract 172
+
+The corrected executable checkpoint below remains the maintained matrix:
+**1148 pass / 181 fail (19 timeouts included) / four skips / zero unrun**,
+**1115 common / 103 Node-only / 33 guest-only**. No new language-feature gain
+is claimed beyond its two caller files. Full snapshot-launcher ECMA also
+finishes at **1148/181/four skips**, in **488.97 s / 246812 KiB**, but the
+passing sets differ: Function-constructor `15.3.1.1-3.js` times out while
+dictionary-redefinition-6 passes. The strict comparator retains
+`accepted=false`. The unchanged constructor test passes a separate control
+at 9304.338 ms; neither limits nor corpus expectations are relaxed.
+
+The broader cycle now completes: imported Test262 on both Linux launchers
+and Wine, all 15 stock Octane groups on both Linux launchers, 22 bounded
+applications, 14 additional programs, core/GC/I/O/network/debug gates,
+five-host source-build identity, genuine cscript source/PE builds, and both
+clean original-tree mishmashvm bootstraps/interactive SDL. Wine also passes
+all 51 selected prototype/caller/isFinite files. An optimized debug-location
+consumer failure is fixed without changing normal snapshot bytes. Known
+failures and timing/memory qualifications remain explicit in the
+[completed full-cycle report](guest_vm/docs/full-cycle-172.md).
+
 ## Corrected caller checkpoint, 26 December 2026, native contract 172
 
 Final-image full ECMA: **1148 pass / 181 fail (19 timeouts) / four existing
