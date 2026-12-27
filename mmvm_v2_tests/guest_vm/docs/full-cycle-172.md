@@ -298,3 +298,25 @@ above before committing the tool change.
 
 Receipts: `artifacts/cycle172-mish-{linux,win}/`, their `*-memory` reports,
 and `cycle172-mish-{linux,win}-sdl/`. The application worktree remains clean.
+
+### Additional Linux programs, I/O and packaging, 27 December, approximately 12:10 UTC
+
+All **fourteen program outcomes** pass (seven each through the normal snapshot
+loader and freestanding executable): structural GC audits, raw FFI, self-hosted
+frontend, compilation of net.js, native compiler dependencies, demo8 runner I/O
+and multiplexed runtime contexts. The source snapshot is deleted between the
+two launcher halves. Receipt: `artifacts/cycle172-programs/`.
+
+The executable passes shell/ctypes integration, large binary descriptor and
+buffered file I/O (including unaligned interior spans), **6854** socket-boundary
+checks, and HTTP acceptance on explicit loopback and default all-interface
+bindings (**106 checks each**). Normal ELF packaging/launch acceptance passes
+**61 checks**, including cross-host generation; production inputs are unchanged.
+Receipts: `cycle172-linux-{shell,file,network,http,http-all}.log` and
+`cycle172-elf-pack.log`.
+
+The cross-host debug/optimization queue is in progress, receipt prefix
+`cycle172-debug`. Node builds, sidecar/output rename determinism, damaged-sidecar
+rejection, input-removal/no-mutation checks and Node/js_min debug snapshot plus
+sidecar identity pass so far. No unfinished self-hosted/debugger gate is claimed
+as passed at this checkpoint.
