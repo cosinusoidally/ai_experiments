@@ -204,6 +204,41 @@ matched no process because this Node version's comm is `MainThread`, not
 
 The already-running Node-built Windows executable finishes **3292/3292**,
 zero failures/timeouts/unrun. Harness elapsed 363369.068 ms, test sum
-334418.509 ms; actual guest process observed VmHWM **232024 KiB**, zero swap.
+334418.509 ms; actual guest process observed VmHWM **232032 KiB**, zero swap.
 Receipt prefix: `artifacts/cycle172-win-test262`. Remaining platform and
 application validation is held while the cscript memory retry is assessed.
+
+### Completed cscript memory assessment, 27 December, approximately 11:52 UTC
+
+The fresh retry **passes** and produces the same 8346720-byte source snapshot
+as Node, js_min and genuine Linux self-hosting (SHA-256 above). Source process
+631 samples; helper 20 samples; command time **633.068 s**. No VM allocator,
+heap setting or OS configuration is changed. The explicit 8 MiB allowance is
+unused: **all tracked processes have zero observed swap**.
+
+- Source process kernel RSS high-water and maximum sampled RSS-plus-swap:
+  **1102420 KiB** (1076.58 MiB). Compared with contract 171's successful
+  **1096384 KiB**, this is **6036 KiB / 5.89 MiB / 0.55% higher**.
+- Helper peak RSS-plus-swap: **20772 KiB**. Largest simultaneous aggregate
+  RSS-plus-swap across the two tracked processes: **1123192 KiB**. The older
+  report does not retain a comparable aggregate, so this aggregate is not
+  miscompared with its source-only peak.
+- Minimum host available memory: **880832 KiB**. Sustained swap-exchange
+  guard duration: **zero**. Source major faults stay **1 to 1** across its
+  samples; helper **0 to 0**. Host swap counters change by 331 pages in and
+  37770 pages out; these are host-wide, not attributed to the build. They do
+  not show target thrashing, and no sustained bidirectional exchange triggers
+  the guard.
+
+**Assessment:** the completed measurements do not show a significant cscript
+memory regression. The initial interruption was a strict zero-swap-policy
+failure, not evidence of a large increase in memory demand. The older
+contract-171 cycle also records a zero-swap-guard interruption before its
+successful retry. The 0.55% comparison uses historical rather than adjacent
+controlled runs; it is not a precise allocator attribution. Source inspection
+finds no record-size increase in the caller change, and the snapshot grows
+only 12936 bytes (0.16%). No speculative VM memory fix is applied.
+
+Receipts: `artifacts/cycle172-wsh-retry-build.{result.json,memory.jsonl,log}`;
+snapshot `artifacts/cycle172-wsh-retry.snap` (may subsequently be renamed for
+snapshot-independent PE acceptance). Remaining validation can now resume.
