@@ -229,3 +229,21 @@ The subsequently completed adjacent contract-175 rebuild of these same sources
 takes 87.37 s / 242868 KiB and produces the same bytes: source-build throughput
 is flat, while the new source-process peak RSS is 1.24% higher. This control
 does not compare old source trees or establish all-benchmark parity.
+
+## Direct standalone accessor correction, contract 177
+
+The contract-176 full queue found that direct native-shaped guest-builtin
+accessors could not enter their bytecode implementation (GET_PROPERTY_CONST,
+opcode 45). Nested core's portable resolver concealed the gap, so its pass
+was not standalone accessor acceptance. The failed direct fixture is retained
+and the incomplete queue was stopped before running the long suites.
+
+The shared bytecode-call entry now unwraps a `GUEST_BUILTIN` on Call while
+preserving the receiver, arguments and explicit continuation. It does not
+unwrap Construct or add a RegExp-specific handler. A common named implementation
+cell accessor replaces duplicated resolution in normal builtin/constructor
+entry as well. Direct standalone object integration now passes, final Node
+core passes 15/376, and structural GC passes 24 rounds / 30 audits with the
+same 425 property-index audits and 515664 maximum bump under 8 MiB. The new
+[contract-177 cycle](full-cycle-177.md) tracks replacement full acceptance;
+earlier image results are not relabeled as current.

@@ -1,5 +1,10 @@
 # Contract 176 acceptance cycle
 
+**Stopped; not accepted.** The queue exposed a direct standalone guest-builtin
+accessor entry gap. See [contract 177](full-cycle-177.md) for the correction and
+replacement validation. Completed build-identity results below remain valid
+for contract 176, not relabeled for the new image.
+
 Started 27 December 2026. This report records current work, not acceptance
 inherited from [contract 172](full-cycle-172.md). Generated receipts remain
 under `artifacts/` and are not checked in. Heavy jobs run serially, with no
@@ -53,7 +58,7 @@ self-hosted build. The snapshot is generated from source, not copied.
 Receipts: `parity176-final-*`, `parity176-{jsmin,self}-build.*` and
 `parity176-cscript-version.log`, `parity176-wsh-{build,pack}.*`.
 
-## Running Linux queue
+## Stopped Linux queue
 
 `artifacts/cycle176/results.json` and its progress/per-job logs checkpoint one
 serial pass per launcher. The disposable input is `artifacts/cycle176.snap`;
@@ -68,6 +73,15 @@ adjacent contract-172/current pair takes **59.25 / 61.92 seconds**, peak RSS
 the full stock comparison, not called performance parity. Receipts:
 `parity176-regexp-{control,current}.{log,time}`. These quick runs do not claim
 stock scores or substitute for the scheduled complete benchmark runs.
+
+Hello, alternate, core (15 programs / 376 assertions), tokenizer, language,
+GC workload, JSON and all eleven bounded demo/server outcomes complete. The
+standalone object fixture fails at line 572 with unsupported GET_PROPERTY_CONST
+(opcode 45): a native-shaped guest builtin used as an accessor cannot enter
+its bytecode implementation. Nested core's portable resolver had concealed
+that entry gap. A full Test262 job started but was intentionally terminated
+after this failure was diagnosed, before a completed result; no full Test262,
+ECMA or stock Octane result is claimed for this cycle. All receipts remain.
 
 ## Outstanding acceptance gates
 

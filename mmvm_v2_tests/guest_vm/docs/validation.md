@@ -1,10 +1,12 @@
 # Validation scope and current limitations
 
-The current source contract is **176**. The [property compatibility batch](property-compatibility-batch.md)
+The current source contract is **177**. The [property compatibility batch](property-compatibility-batch.md)
 records its candidate ECMA result and narrower validation, without inheriting
 the previous image's full platform/benchmark acceptance.
-The [contract-176 cycle report](full-cycle-176.md) records the ongoing complete
-validation and newly completed five-host source-build identity checks.
+The [contract-176 cycle report](full-cycle-176.md) records its five-host identity
+and the direct-accessor failure which stopped full validation. The
+[contract-177 report](full-cycle-177.md) tracks the corrected entry and new
+validation. Neither inherits previous-image full acceptance.
 
 This page identifies the latest completed checkpoint first, then retains
 older acceptance history. Current checkpoint: **27 December 2026**, native

@@ -4653,8 +4653,19 @@
                 callFunctionCell + RecordLayout.VALUE_CELL_LOW);
             if (recordType(heapBase, bytecodeCallable) ===
                 RecordLayout.HEAP_TYPE_NATIVE_FUNCTION) {
-                var originalNativeCallable = bytecodeCallable;
-                if (nativeFunctionMetadata(heapBase,
+                var unforwardedCallable = bytecodeCallable;
+                if (callOperation === CALL_OPERATION_CALL &&
+                        nativeFunctionMetadata(heapBase, bytecodeCallable) === NativeIntrinsics.GUEST_BUILTIN) {
+                    /* Accessors and other explicit call entries may arrive
+                     * with the native-shaped wrapper, not just its bytecode
+                     * implementation. Forward without changing the argument
+                     * protocol, original receiver or instruction advance. */
+                    var builtinImplementation = guestImplementationCellKernel(heapBase, bytecodeCallable);
+                    if (builtinImplementation === 0 ||
+                            valueCellTag(0, builtinImplementation) !== VALUE_TAG_REFERENCE) return 0;
+                    bytecodeCallable = valueCellReference(0, builtinImplementation);
+                    unforwardedCallable = bytecodeCallable;
+                } else if (nativeFunctionMetadata(heapBase,
                     bytecodeCallable) ===
                     NativeIntrinsics.FUNCTION_APPLY) {
                     var applyForwardingValid = 1;
@@ -4805,10 +4816,10 @@
                         }
                     }
                 }
-                /* A declined forwarding case must leave the original native
-                 * apply/call operation intact. Its target is not an ordinary
-                 * call with the original (receiver, argument-list) operands. */
-                if (bytecodeApplyForwarding === 0) bytecodeCallable = originalNativeCallable;
+                /* A declined apply/call forwarding case keeps that native
+                 * operation intact. A guest-builtin wrapper instead keeps
+                 * its unwrapped implementation and original operands. */
+                if (bytecodeApplyForwarding === 0) bytecodeCallable = unforwardedCallable;
             }
             if (recordType(heapBase, bytecodeCallable) ===
                 RecordLayout.HEAP_TYPE_BYTECODE_FUNCTION) {
@@ -6013,12 +6024,17 @@
             instructions, platformServices, NATIVE_APPLY_RECEIVER_REGISTER, targetCell);
     }
 
+    function guestImplementationCellKernel(heapBase, callable) {
+        var closure = functionClosure(heapBase, callable);
+        if (closure === 0) return 0;
+        return vectorCellAddress(heapBase, closure, GUEST_BUILTIN_IMPLEMENTATION);
+    }
+
     function enterGuestBuiltinKernel(heapBase, state, frame, callable, targetIndex,
             currentContext, stringSupport, arrayPrototype, bytecodeAddress,
             registerAddress, pc, receiverIndex, argumentsVector) {
-        var closure = functionClosure(heapBase, callable);
-        if (closure === 0) return 0;
-        var implementation = vectorCellAddress(heapBase, closure, GUEST_BUILTIN_IMPLEMENTATION);
+        var implementation = guestImplementationCellKernel(heapBase, callable);
+        if (implementation === 0) return 0;
         var receiver = engineScratchRightAddress(heapBase, state);
         if (receiverIndex >= 0) receiver = valueCellAddress(0, registerAddress, receiverIndex);
         else setValueCellUndefined(receiver);
@@ -6033,9 +6049,8 @@
     function enterGuestConstructorKernel(heapBase, state, frame, callable, targetIndex,
             context, stringSupport, arrayPrototype, bytecodeAddress,
             registers, pc, operation, argumentsVector) {
-        var closure = functionClosure(heapBase, callable);
-        if (closure === 0) return 0;
-        var implementation = vectorCellAddress(heapBase, closure, GUEST_BUILTIN_IMPLEMENTATION);
+        var implementation = guestImplementationCellKernel(heapBase, callable);
+        if (implementation === 0) return 0;
         var mode = engineScratchRightAddress(heapBase, state);
         var advance = FIVE_WORD_INSTRUCTION;
         setValueCellFalse(mode);
@@ -19934,6 +19949,7 @@
             executionBytecodeAddressKernel: executionBytecodeAddressKernel,
             bytecodePreparationExitKernel: bytecodePreparationExitKernel,
             intrinsicCallKernel: intrinsicCallKernel,
+            guestImplementationCellKernel: guestImplementationCellKernel,
             enterGuestBuiltinKernel: enterGuestBuiltinKernel,
             enterGuestConstructorKernel: enterGuestConstructorKernel,
             enterPropertyGetterKernel: enterPropertyGetterKernel,
