@@ -1,5 +1,10 @@
 # Contract 177 acceptance cycle
 
+**Paused for performance; not full-cycle accepted.** Full snapshot-loader
+Test262 passes 3292/3292, but its timing prompted the cache-first correction
+tracked in [contract 178](full-cycle-178.md). The ECMA job was intentionally
+stopped before completion and no stock Octane score is claimed for this image.
+
 Started 27 December 2026 after the stopped
 [contract-176 cycle](full-cycle-176.md). No external corpus, demo or application
 source is changed. All heavy runs stay serial. This report tracks the actual
@@ -22,6 +27,29 @@ packaging input renamed away; this covers the accessor route which nested
 core did not prove. Structural GC passes 24 rounds / 30 audits, 425 property-index
 and 57 binding-index audits, maximum bump 515664 under the 8 MiB cap. Receipts
 use `artifacts/parity177-final-*`. Replacement full-cycle validation is pending.
+
+## Linux queue in progress
+
+Image snapshot SHA-256:
+`0237e7f878a9f561b5a3a28561ca070b74b066ca77bafd05c9fb32299737f477`.
+Executable: `artifacts/parity177-final.exe`; retained build input:
+`artifacts/parity177-final-retained.snap`. The serial supervisor uses disposable
+`artifacts/cycle177.snap`, checkpoints `artifacts/cycle177/results.json`, and
+will remove the disposable source before the executable half. The baseline
+is the explicitly labeled matrix-derived contract-172 status file from the
+previous cycle, not a new execution log.
+
+Snapshot-loader hello, alternate, core, tokenizer, language/object, GC workload,
+JSON and all eleven bounded demo/server outcomes pass. Core is 15 programs /
+376 assertions, **167.44 s / 360916 KiB**. These are observed costs, not a
+performance-parity claim: the earlier contract-176 core sample was 161.25 s /
+329464 KiB, and the older completed contract-172 snapshot core was 158.27 s /
+340772 KiB. Source/test changes and unpaired variation must not be silently
+called a speedup. Full Test262 completes 3292/3292 with zero fail / timeout /
+unrun, harness 380061.641 ms and individual-test total 353929.321 ms. Four heavy
+lexical files took 13--28% longer than older contract-174 samples. ECMA was
+stopped early so those costs could be investigated before the long stock
+benchmarks. Interrupted jobs are not completed full-suite results.
 
 ## Required final gates
 

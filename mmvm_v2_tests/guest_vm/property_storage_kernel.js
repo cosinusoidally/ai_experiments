@@ -43,17 +43,18 @@
      * storage cache hint, even when a previous lookup happened to work. */
     function findOwnPropertyEntryKernel(heapBase, state, owner, key) {
         if (recordType(heapBase, owner) === HEAP_TYPE_OBJECT) {
-            return findCachedOwnObjectPropertyKernel(heapBase, state, owner, key);
+            return findCachedOwnObjectPropertyKernel(heapBase, state, owner, key,
+                PROPERTY_INDEX_MINIMUM_PROPERTIES);
         }
         return findLinkedPropertyEntryKernel(heapBase, owner, key);
     }
 
     function findPrototypeOwnPropertyEntryKernel(heapBase, state, owner, key) {
         if (recordType(heapBase, owner) === HEAP_TYPE_OBJECT) {
-            prepareObjectPropertyIndexWithMinimumKernel(heapBase, state, owner,
+            return findCachedOwnObjectPropertyKernel(heapBase, state, owner, key,
                 PROPERTY_INDEX_MINIMUM_PROTOTYPE_PROPERTIES);
         }
-        return findOwnPropertyEntryKernel(heapBase, state, owner, key);
+        return findLinkedPropertyEntryKernel(heapBase, owner, key);
     }
 
     function findLinkedPropertyEntryKernel(heapBase, owner, key) {
@@ -391,11 +392,11 @@
         return index;
     }
 
-    function indexedOwnObjectPropertyKernel(heapBase, state, object, key, hash) {
+    function indexedOwnObjectPropertyKernel(heapBase, state, object, key, hash, minimumProperties) {
         if (recordType(heapBase, object) === HEAP_TYPE_OBJECT) {
             var storage = objectPropertyHead(heapBase, object);
             if (storage === 0) return 0;
-            var index = prepareObjectPropertyIndexKernel(heapBase, state, object);
+            var index = prepareObjectPropertyIndexWithMinimumKernel(heapBase, state, object, minimumProperties);
             var found = findPropertyStorageEntryKernel(heapBase, storage, key, index, hash);
             if (found !== PROPERTY_INDEX_UNAVAILABLE) return found;
             setPropertyStorageHashIndex(heapBase, storage, 0);

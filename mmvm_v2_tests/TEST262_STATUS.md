@@ -1,5 +1,16 @@
 # Test262 status
 
+2026-12-27, contract 177 performance-control cycle:
+
+- Full Linux snapshot launcher: **3292/3292**, zero failures/timeouts/unrun;
+  harness **380061.641 ms**, individual-test total **353929.321 ms**.
+- The slower heavy lexical timings prompted a cache-first lookup correction
+  before the remaining long suites. This is not completed all-platform or
+  performance acceptance. Receipt: `artifacts/cycle177/snapshot-test262.log`.
+- Contract 178's fresh adjacent heavy-file control passes in **61414.813 ms**
+  versus **61558.944 ms** on the old image. Full current-image results remain
+  pending; see [contract 178](guest_vm/docs/full-cycle-178.md).
+
 2026-12-27, compatibility working point, native contract 174:
 
 - Full Linux freestanding executable: **3292/3292**, zero failures, timeouts

@@ -147,6 +147,11 @@ It preserves surviving entry IDs and insertion order without allocating.
 Empty indexes and stale/failed repairs are retired by the owning allocator;
 growth or compaction still invalidates an index tied to the old storage.
 
+Role-specific index preparation is behind the positive slot-hint probe, not
+in front of it. A valid cached inherited hit must not prepare and then recheck
+an accelerator it does not need. The shared ancestor traversal preserves the
+same logical owner and original receiver regardless of that optional index.
+
 The native property cache is different: each key-hash bucket retains two
 recent numeric one-based insertion-order slots, never owner, key or storage
 pointers. A hint succeeds

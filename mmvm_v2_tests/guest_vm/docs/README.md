@@ -36,7 +36,7 @@ An existing js_min needs its library path set, not a rebuild.
 
 ## Current implementation and acceptance
 
-Current native interpreter contract: **177**. Standalone file format: **2**.
+Current native interpreter contract: **178**. Standalone file format: **2**.
 These version numbers describe compatibility, not language compliance.
 
 Contracts 173--175 add [legacy accessor definitions, RegExp result state,
@@ -50,6 +50,9 @@ The [contract-176 report](full-cycle-176.md) retains its five-host build identit
 memory observations and the direct-accessor failure that stopped its queue.
 The [contract-177 report](full-cycle-177.md) tracks the generic call-entry
 correction and replacement validation; earlier receipts are not relabeled.
+Contract 178 moves prototype index preparation behind positive cache probes
+and shares the ancestor traversal. The [current cycle](full-cycle-178.md)
+records its adjacent performance controls and pending full acceptance.
 
 Contract 172 adds [legacy function caller introspection](legacy-function-caller.md).
 The [27 December 2026 full-cycle report](full-cycle-172.md) records the

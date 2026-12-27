@@ -153,13 +153,7 @@
         PropertyStorageKernels.findOwnPropertyEntryKernel,
         ObjectOperationKernels.functions.objectPrototypeReferenceKernel,
         PropertyStorageKernels.findPrototypeOwnPropertyEntryKernel);
-    function namedPrototypePropertyOwnerKernel(heapBase, state, owner, key) {
-        if (owner !== 0 && recordType(heapBase, owner) === RecordLayout.HEAP_TYPE_OBJECT) {
-            prepareObjectPropertyIndexWithMinimumKernel(heapBase, state, owner,
-                RecordLayout.PROPERTY_INDEX_MINIMUM_PROTOTYPE_PROPERTIES);
-        }
-        return namedPropertyOwnerKernel(heapBase, state, owner, key);
-    }
+    var namedPrototypePropertyOwnerKernel = namedPropertyOwnerKernel.prototypeLookup;
     var heapSweepKernel = HeapSweeper.sweepKernel;
     var BUFFER_BACKING_EXTERNAL_FLAG = HeapRecords.KernelConstants.BUFFER_BACKING_EXTERNAL_FLAG;
     var LARGE_BUFFER_BYTES = HeapRecords.KernelConstants.LARGE_BUFFER_BYTES;
@@ -991,7 +985,7 @@
                         [Bytecode.GET_GLOBAL, Bytecode.GET_NAME], FIRST_OPERAND, globalTargetIndex), namedBindingCell);
                     globalProperty = PROPERTY_FOUND_SENTINEL;
                 } else if (globalProperty === 0) globalProperty = findCachedOwnObjectPropertyKernel(
-                    heapBase, state, globalObject, globalKey);
+                    heapBase, state, globalObject, globalKey, RecordLayout.PROPERTY_INDEX_MINIMUM_PROPERTIES);
                 var globalAccessor = 0;
                 if (globalProperty > 0) {
                     var globalPropertyDescriptor = ownPropertyEntryDescriptorKernel(
@@ -1085,7 +1079,7 @@
                 }
                 var setGlobalKey = load32(setGlobalKeyCell + RecordLayout.VALUE_CELL_LOW);
                 var setGlobalRecord = findCachedOwnObjectPropertyKernel(
-                    heapBase, state, globalObject, setGlobalKey);
+                    heapBase, state, globalObject, setGlobalKey, RecordLayout.PROPERTY_INDEX_MINIMUM_PROPERTIES);
                 var setGlobalDescriptor = 0;
                 var setGlobalAttributes = 0;
                 if (setGlobalRecord !== 0) {
@@ -3928,7 +3922,7 @@
                 var typeofGlobalKey = valueCellReference(
                     0, typeofGlobalKeyCell);
                 var typeofGlobalFoundProperty = findCachedOwnObjectPropertyKernel(
-                    heapBase, state, globalObject, typeofGlobalKey);
+                    heapBase, state, globalObject, typeofGlobalKey, RecordLayout.PROPERTY_INDEX_MINIMUM_PROPERTIES);
                 var typeofGlobalValueCell = 0;
                 if (typeofGlobalFoundProperty !== 0) {
                     typeofGlobalValueCell = ownPropertyEntryValueCellKernel(
@@ -6160,7 +6154,8 @@
         var setPropertyAccessorEntered = 0;
         var setPropertyRecord = 0;
         if (setPropertyObjectType === RecordLayout.HEAP_TYPE_OBJECT) {
-            setPropertyRecord = findCachedOwnObjectPropertyKernel(heapBase, state, setPropertyObject, setPropertyNamedKey);
+            setPropertyRecord = findCachedOwnObjectPropertyKernel(heapBase, state, setPropertyObject, setPropertyNamedKey,
+                RecordLayout.PROPERTY_INDEX_MINIMUM_PROPERTIES);
         } else setPropertyRecord = findOwnPropertyEntryKernel(heapBase, state, setPropertyObject, setPropertyNamedKey);
         if (setPropertyRecord === 0) {
             var inheritedSetObject = namedPrototypePropertyOwnerKernel(heapBase, state,
@@ -6264,7 +6259,8 @@
         var object = valueCellReference(0, receiver);
         if (recordType(heapBase, object) !== RecordLayout.HEAP_TYPE_OBJECT) return OwnDataProbeResult.NEEDS_FULL_LOOKUP;
         var key = valueCellReference(0, keyCell);
-        var entry = findCachedOwnObjectPropertyKernel(heapBase, state, object, key);
+        var entry = findCachedOwnObjectPropertyKernel(heapBase, state, object, key,
+            RecordLayout.PROPERTY_INDEX_MINIMUM_PROPERTIES);
         if (entry === 0) return OwnDataProbeResult.OWN_ENTRY_ABSENT;
         if ((ownPropertyEntryAttributesKernel(heapBase, object, entry) & RecordLayout.PROPERTY_ATTRIBUTE_ACCESSOR) !== 0) return OwnDataProbeResult.NEEDS_FULL_LOOKUP;
         copyValueCell(target, ownPropertyEntryValueCellKernel(heapBase, object, entry));
@@ -6278,7 +6274,8 @@
         if (valueCellTag(0, receiver) !== RecordLayout.VALUE_TAG_REFERENCE) return 0;
         var object = valueCellReference(0, receiver);
         if (recordType(heapBase, object) !== RecordLayout.HEAP_TYPE_OBJECT) return 0;
-        var entry = findCachedOwnObjectPropertyKernel(heapBase, state, object, valueCellReference(0, keyCell));
+        var entry = findCachedOwnObjectPropertyKernel(heapBase, state, object, valueCellReference(0, keyCell),
+            RecordLayout.PROPERTY_INDEX_MINIMUM_PROPERTIES);
         if (entry === 0) return 0;
         var attributes = ownPropertyEntryAttributesKernel(heapBase, object, entry);
         if ((attributes & (RecordLayout.PROPERTY_ATTRIBUTE_ACCESSOR | PROPERTY_ATTRIBUTE_WRITABLE)) !==
@@ -8624,7 +8621,8 @@
                 /* Weak-table cleanup performs own checks for every entry.
                  * Use the ordinary packed-object index rather than turning
                  * that linear cleanup into a quadratic property scan. */
-                if (findCachedOwnObjectPropertyKernel(heapBase, state, ownObject, ownKey) !== 0) ownFound = 1;
+                if (findCachedOwnObjectPropertyKernel(heapBase, state, ownObject, ownKey,
+                        RecordLayout.PROPERTY_INDEX_MINIMUM_PROPERTIES) !== 0) ownFound = 1;
                 else if (stringWrapperOwnPropertyKeyKernel(heapBase, ownObject, ownKeyCell,
                         valueCellReference(0, vectorCellAddress(heapBase, stringSupport,
                             RuntimeSupportLayout.ARGUMENTS_LENGTH_KEY)), stringSupport) === 1) ownFound = 1;
@@ -15873,7 +15871,7 @@
 
     /* Cache successful own slots, never missing properties or prototype chains.
      * Every lookup observes current shadowing, descriptors and prototypes. */
-    function findCachedOwnObjectPropertyKernel(heapBase, state, object, key) {
+    function findCachedOwnObjectPropertyKernel(heapBase, state, object, key, minimumProperties) {
         /* Content addressing lets freshly constructed but equal computed
          * keys reuse entries. A collision is verified by exact equality. */
         var hash = stringKeyHashKernel(heapBase, key);
@@ -15881,7 +15879,7 @@
         var head = objectPropertyHead(heapBase, object);
         var property = hintedOwnPropertyEntryKernel(heapBase, state, index, head, key);
         if (property !== 0) return property;
-        property = indexedOwnObjectPropertyKernel(heapBase, state, object, key, hash);
+        property = indexedOwnObjectPropertyKernel(heapBase, state, object, key, hash, minimumProperties);
         if (property !== 0) {
             setPropertyCacheSecondarySlot(heapBase, state, index,
                 propertyCachePrimarySlot(heapBase, state, index));
@@ -16531,7 +16529,8 @@
          * atom/metadata tables routinely perform that operation while loading
          * new source. Legacy linked records still need their predecessor. */
         if (objectType === RecordLayout.HEAP_TYPE_OBJECT && numericKey === 0) {
-            found = findCachedOwnObjectPropertyKernel(heapBase, state, object, key);
+            found = findCachedOwnObjectPropertyKernel(heapBase, state, object, key,
+                RecordLayout.PROPERTY_INDEX_MINIMUM_PROPERTIES);
             property = 0;
         }
         while (property !== 0) {

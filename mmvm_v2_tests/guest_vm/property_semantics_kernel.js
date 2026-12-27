@@ -112,16 +112,23 @@
     function createNamedPropertyOwnerResolver(findOwnPropertyEntryKernel,
             objectPrototypeReferenceKernel, findPrototypeOwnPropertyEntryKernel) {
         if (!findPrototypeOwnPropertyEntryKernel) findPrototypeOwnPropertyEntryKernel = findOwnPropertyEntryKernel;
-        return function namedPropertyOwnerKernel(heapBase, state, owner, key) {
-            if (owner === 0) return 0;
-            if (findOwnPropertyEntryKernel(heapBase, state, owner, key) !== 0) return owner;
-            owner = objectPrototypeReferenceKernel(heapBase, owner);
+        function namedPrototypePropertyOwnerKernel(heapBase, state, owner, key) {
             while (owner !== 0) {
                 if (findPrototypeOwnPropertyEntryKernel(heapBase, state, owner, key) !== 0) return owner;
                 owner = objectPrototypeReferenceKernel(heapBase, owner);
             }
             return 0;
-        };
+        }
+        function namedPropertyOwnerKernel(heapBase, state, owner, key) {
+            if (owner === 0) return 0;
+            if (findOwnPropertyEntryKernel(heapBase, state, owner, key) !== 0) return owner;
+            return namedPrototypePropertyOwnerKernel(heapBase, state,
+                objectPrototypeReferenceKernel(heapBase, owner), key);
+        }
+        /* Ordinary JS function composition, shared by the portable resolver
+         * and the kernel graph. Both starting roles use one ancestor loop. */
+        namedPropertyOwnerKernel.prototypeLookup = namedPrototypePropertyOwnerKernel;
+        return namedPropertyOwnerKernel;
     }
 
     /* Returns new attributes or a named negative rejection. mismatches uses

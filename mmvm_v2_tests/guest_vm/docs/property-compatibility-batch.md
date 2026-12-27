@@ -247,3 +247,20 @@ core passes 15/376, and structural GC passes 24 rounds / 30 audits with the
 same 425 property-index audits and 515664 maximum bump under 8 MiB. The new
 [contract-177 cycle](full-cycle-177.md) tracks replacement full acceptance;
 earlier image results are not relabeled as current.
+
+## Cache-first prototype lookups, contract 178
+
+Contract 177's full snapshot Test262 run passes 3292/3292, but heavy lexical
+timings exposed redundant prototype index preparation on already successful
+cache hints. Contract 178 passes an explicit ordinary/prototype threshold
+through one cached lookup and indexed fallback, so successful hints do no
+optional preparation. The resolver factory also composes one ancestor loop
+for both starting roles. Portable owner lookup checks its guarded entry first.
+There is no per-test route or new negative cache.
+
+Node core, direct standalone object integration and structural GC pass.
+A fresh adjacent heavy lexical pair is effectively flat: old contract 172
+61558.944 ms / current 61414.813 ms, unchanged test and limits. Complete-process
+RSS is 140892 / 154676 KiB, so matching execution time is not called memory
+parity. The [current report](full-cycle-178.md) retains the slower earlier
+sample and incomplete previous queues while final validation proceeds.

@@ -351,7 +351,8 @@
         var object = valueCellReference(0, objectCell), key = valueCellReference(0, keyCell);
         if (recordType(heapBase, object) !== HEAP_TYPE_OBJECT ||
             recordType(heapBase, key) !== HEAP_TYPE_STRING) return 0;
-        var entry = findCachedOwnObjectPropertyKernel(heapBase, state, object, key);
+        var entry = findCachedOwnObjectPropertyKernel(heapBase, state, object, key,
+            RecordLayout.PROPERTY_INDEX_MINIMUM_PROPERTIES);
         if (entry === 0) entry = appendOwnPropertyEntryKernel(heapBase, state,
             object, key, DEFAULT_PROPERTY_ATTRIBUTES);
         if (entry === 0) return 0;
@@ -564,7 +565,8 @@
                 }
             }
             if (type === HEAP_TYPE_OBJECT) {
-                if (findCachedOwnObjectPropertyKernel(heapBase, state, nearer, key) !== 0) return 0;
+                if (findCachedOwnObjectPropertyKernel(heapBase, state, nearer, key,
+                        RecordLayout.PROPERTY_INDEX_MINIMUM_PROPERTIES) !== 0) return 0;
             } else {
                 var property = lastOwnPropertyEntryKernel(heapBase, nearer);
                 while (property !== 0) {
