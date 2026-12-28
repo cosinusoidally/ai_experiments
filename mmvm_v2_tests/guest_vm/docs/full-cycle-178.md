@@ -239,5 +239,12 @@ the original `bootstrap.bat` and default heap maximum. All eight outputs match
 the goldens and compare byte-for-byte with the Linux run. The supervisor
 confirms `shellRestored=true`; the original jsshell executable's bytes, mode
 and timestamps are restored. Receipt:
-`artifacts/parity178-mishmash-wine/result.json`. Bounded interactive SDL checks
-remain separate gates, not inferred from successful compiler output.
+`artifacts/parity178-mishmash-wine/result.json`.
+
+Bounded SDL acceptance also passes independently: Linux test(0) **5.881 s**
+and test(16) **31.430 s**; Wine test(2) **23.096 s** and test(16) **31.528 s**.
+Both test(16) runs acknowledge right/up/z/r/**i**, produce another FPS report
+after the final key, and exit zero after a normal close. The Wine supervisor
+reports `shellRestored=true`; the restored shell hash is independently checked.
+The application checkout remains clean. Receipts:
+`artifacts/parity178-sdl-{linux,wine}/result.json` and their input/render logs.
