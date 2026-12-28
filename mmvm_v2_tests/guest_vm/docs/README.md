@@ -52,7 +52,12 @@ The [contract-177 report](full-cycle-177.md) tracks the generic call-entry
 correction and replacement validation; earlier receipts are not relabeled.
 Contract 178 moves prototype index preparation behind positive cache probes
 and shares the ancestor traversal. The [current cycle](full-cycle-178.md)
-records its adjacent performance controls and pending full acceptance.
+records its adjacent performance controls and completed two-launcher Linux
+queue: Test262 3292/3292, ECMA 1153 pass / 176 fail / four configured skips,
+all fifteen stock Octane groups, bounded demos and identical self-rebuilds.
+The ECMA passing set gains five tests with zero lost baseline passes. Remaining
+platform gates and performance concerns are explicitly separate; the latest
+completed cross-platform full-cycle checkpoint is still contract 172.
 
 Contract 172 adds [legacy function caller introspection](legacy-function-caller.md).
 The [27 December 2026 full-cycle report](full-cycle-172.md) records the
