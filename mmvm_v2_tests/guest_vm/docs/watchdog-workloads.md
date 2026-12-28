@@ -100,3 +100,42 @@ including setup. No timeout is reclassified as a pass. Snapshot SHA-256:
 Receipts: `watchdog-verifier2-{node,jsmin}-core.log` and
 `watchdog-verifier2-seven.log`. This is a focused working point, not new
 full-suite/platform acceptance or completion of the seven-workload goal.
+
+## Lookup ownership cleanup, candidate contract 179
+
+Membership now uses the shared prototype accessor rather than another type
+dispatch. It resolves a property-list tail only for the raw-numeric spelling
+scan which actually needs it, not for named lookups using an index/hint.
+Virtual string/array/view properties keep their checks and nearest-owner rules.
+
+Named descriptor-field resolution now returns the nearest physical descriptor
+in one traversal, rather than finding its owner and immediately looking up the
+same entry again. Object descriptor extraction resolves packed/linked storage
+once before reading attributes/value/setter. Interior addresses are consumed
+before allocation/callback/GC, never stored in a cache or persistent record.
+This adds no heap fields, roots or cache invalidation mechanism.
+
+Node core and standalone object integration pass for the final balanced image
+(`watchdog179b.snap`, SHA-256
+`1fde5bd1dfcee1b3fef38fa65e3185abb1446852aea2ca59a5802557b640f896`).
+Its no-watchdog dictionary partition 1 timing is 13116.596 ms versus baseline
+13032.777 ms, with exactly 175704884 guest instructions on both. This is
+effectively flat, not a claimed speedup. Normal-watchdog switch/partitions 1/6
+also still time out on the earlier membership-only candidate.
+Structural GC on the final image passes 24 rounds / 30 audits, 169327 edges,
+425 property-index and 57 binding-index audits, 86 embedding collections and
+maximum bump 515664 bytes under the unchanged 8 MiB cap. Receipt:
+`watchdog179b-gc.log`. Full suites/platform acceptance remain pending.
+
+The existing replicated-dispatch backend is being assessed with an explicit
+diagnostic `build_profile_image.js --dispatch replicated` image; production
+defaults stay balanced. Its switch/partitions 1/6 remain timeouts, so no new
+passes or production policy change is claimed. A diagnostic build is not
+promised to reproduce itself under production-default source rebuilding.
+
+Next candidate: apply the existing bounded kernel inliner to eligible
+tail-position calls as well as non-tail calls. The current blanket exclusion
+can retain forwarding/helper ABI work even when a small leaf is eligible.
+This must preserve normal JS semantics, recursive expansion bounds, source
+and inline debugging metadata, and measured source-build cost. Do not raise
+the inline budget or introduce per-function/application lists without evidence.

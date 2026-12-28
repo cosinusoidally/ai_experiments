@@ -139,6 +139,21 @@
         return readTypedArrayElementKernel(pointer + index * typedArrayElementBytesKernel(kind), kind, target);
     }
 
+    /* Resolve a physical named descriptor in one traversal, keeping the
+     * insertion-order entry with its owner until it is converted. This is a
+     * transient address, like indexedOwnPropertyDescriptorKernel: callers
+     * must consume it before callback/allocation/GC, never cache it. */
+    function namedPropertyDescriptorKernel(heapBase, state, owner, key) {
+        if (owner === 0) return 0;
+        var entry = findOwnPropertyEntryKernel(heapBase, state, owner, key);
+        while (entry === 0) {
+            owner = objectPrototypeReferenceKernel(heapBase, owner);
+            if (owner === 0) return 0;
+            entry = findPrototypeOwnPropertyEntryKernel(heapBase, state, owner, key);
+        }
+        return ownPropertyEntryDescriptorKernel(heapBase, owner, entry);
+    }
+
     /* Resolve the nearest definition. An ancestor accessor shadowed by a
      * nearer data field must neither be invoked nor force a semantic exit.
      * Zero means absent; the named sentinel means a guest call is required.
@@ -147,13 +162,12 @@
             stringSupport, fieldIndex) {
         var key = valueCellReference(0, vectorCellAddress(heapBase, stringSupport,
             RUNTIME_SUPPORT_DESCRIPTOR_KEYS_BASE + fieldIndex));
-        var owner = namedPropertyOwnerKernel(heapBase, state, descriptor, key);
-        if (owner === 0) return 0;
-        var entry = findOwnPropertyEntryKernel(heapBase, state, owner, key);
-        if ((ownPropertyEntryAttributesKernel(heapBase, owner, entry) & PROPERTY_ATTRIBUTE_ACCESSOR) !== 0) {
+        var field = namedPropertyDescriptorKernel(heapBase, state, descriptor, key);
+        if (field === 0) return 0;
+        if ((propertyDescriptorAttributes(0, field) & PROPERTY_ATTRIBUTE_ACCESSOR) !== 0) {
             return DESCRIPTOR_FIELD_NEEDS_CALLBACK;
         }
-        return ownPropertyEntryValueCellKernel(heapBase, owner, entry);
+        return propertyDescriptorValueCell(0, field);
     }
 
     /* String primitives expose immutable virtual own properties without
@@ -223,15 +237,19 @@
             value = engineScratchRightAddress(heapBase, state);
             unsignedWordCellKernel(value, arrayLength(heapBase, owner));
         } else if (entry !== 0) {
-            attributes = ownPropertyEntryAttributesKernel(heapBase, owner, entry);
-            value = ownPropertyEntryValueCellKernel(heapBase, owner, entry);
-            setter = ownPropertyEntrySetterKernel(heapBase, owner, entry);
+            /* Resolve packed/linked storage once. This descriptor address is
+             * consumed before allocation or guest callbacks; only the logical
+             * owner/entry may survive either boundary. */
+            var ownDescriptor = ownPropertyEntryDescriptorKernel(heapBase, owner, entry);
+            attributes = propertyDescriptorAttributes(0, ownDescriptor);
+            value = propertyDescriptorValueCell(0, ownDescriptor);
+            setter = propertyDescriptorSetter(0, ownDescriptor);
             if (isLegacyArgumentsDescriptorKernel(heapBase,
-                    ownPropertyEntryDescriptorKernel(heapBase, owner, entry), stringSupport) !== 0) {
+                    ownDescriptor, stringSupport) !== 0) {
                 value = engineScratchRightAddress(heapBase, state);
                 if (legacyFunctionArgumentsKernel(heapBase, state, owner, value, stringSupport) === 0) return 0;
             } else if (isLegacyCallerDescriptorKernel(heapBase,
-                    ownPropertyEntryDescriptorKernel(heapBase, owner, entry), stringSupport) !== 0) {
+                    ownDescriptor, stringSupport) !== 0) {
                 value = engineScratchRightAddress(heapBase, state);
                 legacyFunctionCallerKernel(heapBase, state, owner, value);
             }
@@ -755,14 +773,13 @@
         var current = valueCellReference(0, objectCell);
         var receiver = current;
         while (current !== 0) {
+            if (objectReferenceIsObjectKernel(heapBase, current) === 0) return 0;
             var currentType = recordType(heapBase, current);
             if (stringWrapperOwnPropertyKeyKernel(heapBase, current, keyCell,
                     arrayLengthKey, stringSupport) === 1) {
                 setValueCellTrue(targetCell);
                 return 1;
             }
-            var property = 0;
-            var propertyAncestor = 0;
             if (currentType === RecordLayout.HEAP_TYPE_ARRAY) {
                 if (numericKey === 1) {
                     var elements = arrayElements(heapBase, current);
@@ -780,42 +797,17 @@
                     setValueCellTrue(targetCell);
                     return 1;
                 }
-                var currentArrayProperties = lastOwnPropertyEntryKernel(heapBase, current);
-                var currentArrayPrototype = arrayPrototype(
-                    heapBase, current);
-                property = currentArrayProperties;
-                propertyAncestor = currentArrayPrototype;
-            } else if (currentType >= RecordLayout.HEAP_TYPE_OBJECT) {
-                if (currentType <= RecordLayout.HEAP_TYPE_BYTECODE_FUNCTION) {
-                    var currentObjectProperties = lastOwnPropertyEntryKernel(heapBase, current);
-                    var currentObjectPrototype = objectPrototype(
-                        heapBase, current);
-                    property = currentObjectProperties;
-                    propertyAncestor = currentObjectPrototype;
-                } else if (currentType === RecordLayout.HEAP_TYPE_REGEXP) {
-                    var currentRegexpProperties = lastOwnPropertyEntryKernel(heapBase, current);
-                    var currentRegexpPrototype = regexpPrototype(
-                        heapBase, current);
-                    property = currentRegexpProperties;
-                    propertyAncestor = currentRegexpPrototype;
-                } else if (currentType === RecordLayout.HEAP_TYPE_BUFFER_VIEW) {
-                    if (numericKey === 1) {
-                        var viewLength = bufferViewLength(heapBase, current);
-                        if (keyIndex < viewLength) {
-                            setValueCellTrue(targetCell);
-                            return 1;
-                        }
-                    } else if (key === arrayLengthKey) {
+            } else if (currentType === RecordLayout.HEAP_TYPE_BUFFER_VIEW) {
+                if (numericKey === 1) {
+                    if (keyIndex < bufferViewLength(heapBase, current)) {
                         setValueCellTrue(targetCell);
                         return 1;
                     }
-                    var currentViewProperties = lastOwnPropertyEntryKernel(heapBase, current);
-                    var currentViewPrototype = bufferViewPrototype(
-                        heapBase, current);
-                    property = currentViewProperties;
-                    propertyAncestor = currentViewPrototype;
-                } else return 0;
-            } else return 0;
+                } else if (key === arrayLengthKey) {
+                    setValueCellTrue(targetCell);
+                    return 1;
+                }
+            }
 
             if (numericKey === 0 || key !== 0) {
                 /* Named membership uses the same guarded packed/linked
@@ -832,6 +824,10 @@
                     return 1;
                 }
             } else {
+                /* Only a raw numeric key needs the allocation-free name
+                 * comparison. Named lookup must not compute a list tail it
+                 * never uses. Prototype selection has one layout authority. */
+                var property = lastOwnPropertyEntryKernel(heapBase, current);
                 while (property !== 0) {
                     var candidateKey = ownPropertyEntryKeyKernel(heapBase, current, property);
                     var numericMatches = propertyKeyMatchesIndexKernel(
@@ -843,7 +839,7 @@
                     property = previousOwnPropertyEntryKernel(heapBase, current, property);
                 }
             }
-            current = propertyAncestor;
+            current = objectPrototypeReferenceKernel(heapBase, current);
         }
         setValueCellFalse(targetCell);
         return 1;
@@ -876,6 +872,7 @@
         stringIndexedValueKernel: stringIndexedValueKernel,
         readBufferViewElementKernel: readBufferViewElementKernel,
         objectIsExtensibleKernel: objectIsExtensibleKernel,
+        namedPropertyDescriptorKernel: namedPropertyDescriptorKernel,
         descriptorDataFieldCellKernel: descriptorDataFieldCellKernel,
         stringOwnPropertyKeyKernel: stringOwnPropertyKeyKernel,
         objectExtensibilityKernel: objectExtensibilityKernel,

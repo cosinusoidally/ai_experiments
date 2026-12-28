@@ -1,6 +1,9 @@
 # Validation scope and current limitations
 
-The current source contract is **178**. The [property compatibility batch](property-compatibility-batch.md)
+The current source contract is **179**, a focused working point in the
+[watchdog-workload cleanup](watchdog-workloads.md): Node core, standalone object
+integration and structural GC pass, but no new watchdog pass or full acceptance
+is claimed. The [property compatibility batch](property-compatibility-batch.md)
 records its implementation and intermediate checks. The final contract-178
 report below records independent full-suite/platform validation, without
 inheriting a previous image's acceptance.
