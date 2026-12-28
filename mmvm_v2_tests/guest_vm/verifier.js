@@ -15,29 +15,56 @@
         var constants = program.constants, pagedConstants = !!constants.pages;
         var jumps = [];
         var pc = 0;
+        var registerCount = program.registerCount;
         while (pc < code.length) {
             var opcode = code[pc];
             var width = op.WIDTHS[opcode];
             if (!width) throw new Error("invalid opcode " + opcode + " at bytecode " + pc);
             if (pc + width > code.length) throw new Error("truncated bytecode at " + pc);
 
+            /* Register ownership comes from the same layout as packing and
+             * execution, not a second opcode classification. CALL's optional
+             * receiver is checked separately below; its other operands obey
+             * the ordinary destination/source contract. No operand arrays or
+             * callbacks are allocated by this walk. */
+            var sources = op.SOURCE_OPERANDS[opcode];
+            var sourceCount = sources.length;
+            if (opcode === op.CALL || opcode === op.CALL_EVAL) sourceCount--;
+            var destination = op.DESTINATION_OPERANDS[opcode];
+            var operandIndex = destination ? -1 : 0;
+            while (operandIndex < sourceCount) {
+                var position = operandIndex < 0 ? destination : sources[operandIndex];
+                var value = code[pc + position];
+                /* Ordinary bytecode registers are signed words. Retain the
+                 * historical numeric validation for unusual public program
+                 * descriptors, rather than truncating or narrowing them. */
+                if (value < 0 || value >= registerCount || value !== (value | 0)) {
+                    requireRegister(program, value, pc);
+                }
+                operandIndex++;
+            }
+
+            /* If the layout accounts for every operand as register storage,
+             * validation is complete. Do not decode ordinary moves/arithmetic
+             * again through the constant/edge/lexical policy below. CALL's
+             * optional receiver was excluded above and cannot take this path. */
+            if (sourceCount + (destination ? 1 : 0) === width - 1) {
+                pc += width;
+                continue;
+            }
+
             if (opcode === op.CONST || opcode === op.GET_GLOBAL ||
                 opcode === op.TYPEOF_GLOBAL ||
                 opcode === op.MAKE_FUNCTION) {
-                requireRegister(program, code[pc + 1], pc);
                 if (code[pc + 2] < 0 || code[pc + 2] >= program.constants.length) {
                     throw new Error("invalid constant at bytecode " + pc);
                 }
-            } else if (opcode === op.GET_THIS) {
-                requireRegister(program, code[pc + 1], pc);
             } else if (opcode === op.SET_GLOBAL) {
                 if (code[pc + 1] < 0 || code[pc + 1] >= program.constants.length) {
                     throw new Error("invalid global name at bytecode " + pc);
                 }
-                requireRegister(program, code[pc + 2], pc);
             } else if (opcode === op.GET_NAME || opcode === op.GET_NAME_RECEIVER || opcode === op.TYPEOF_NAME ||
                        opcode === op.DELETE_NAME) {
-                requireRegister(program, code[pc + 1], pc);
                 if (code[pc + 2] < 0 || code[pc + 2] >= program.constants.length) {
                     throw new Error("invalid name constant at bytecode " + pc);
                 }
@@ -49,49 +76,20 @@
                 if (code[pc + 1] < 0 || code[pc + 1] >= program.constants.length) {
                     throw new Error("invalid name constant at bytecode " + pc);
                 }
-                requireRegister(program, code[pc + 2], pc);
-            } else if (opcode === op.ENTER_WITH || opcode === op.CHECK_PROPERTY_BASE) {
-                requireRegister(program, code[pc + 1], pc);
-            } else if (opcode === op.MOVE || opcode === op.NOT ||
-                       opcode === op.TO_INT32 ||
-                       opcode === op.NEGATE || opcode === op.POSITIVE ||
-                       opcode === op.BIT_NOT || opcode === op.TYPEOF ||
-                       opcode === op.GET_KEYS) {
-                requireRegister(program, code[pc + 1], pc);
-                requireRegister(program, code[pc + 2], pc);
-                if (opcode === op.MAKE_FUNCTION) verify(pagedConstants ?
-                    constants.get(code[pc + 2]) : constants[code[pc + 2]]);
-            } else if (opcode === op.GET_PROPERTY || opcode === op.SET_PROPERTY ||
-                       opcode === op.PREPARE_PROPERTY_KEY || opcode === op.HAS_ENUMERATION_KEY ||
-                       opcode === op.ADD_INT32 || opcode === op.SUBTRACT_INT32 ||
-                       (opcode >= op.ADD && opcode <= op.GREATER_EQUAL) ||
-                       (opcode >= op.BIT_AND && opcode <= op.SHIFT_UNSIGNED_RIGHT) ||
-                       opcode === op.DELETE_PROPERTY || opcode === op.IN ||
-                       opcode === op.INSTANCEOF ||
-                       opcode === op.DEFINE_DATA_PROPERTY || opcode === op.DEFINE_GETTER ||
-                       opcode === op.DEFINE_SETTER) {
-                requireRegister(program, code[pc + 1], pc);
-                requireRegister(program, code[pc + 2], pc);
-                requireRegister(program, code[pc + 3], pc);
             } else if (opcode === op.GET_LOCAL) {
-                requireRegister(program, code[pc + 1], pc);
                 requireLexicalOperand(code[pc + 2], "depth", pc);
                 requireLexicalOperand(code[pc + 3], "slot", pc);
             } else if (opcode === op.SET_LOCAL) {
                 requireLexicalOperand(code[pc + 1], "depth", pc);
                 requireLexicalOperand(code[pc + 2], "slot", pc);
-                requireRegister(program, code[pc + 3], pc);
             } else if (opcode === op.GET_PROPERTY_CONST ||
                        opcode === op.SET_PROPERTY_CONST ||
                        opcode === op.DELETE_PROPERTY_CONST) {
-                requireRegister(program, code[pc + 1], pc);
                 if (opcode === op.SET_PROPERTY_CONST) {
                     if (code[pc + 2] < 0 || code[pc + 2] >= program.constants.length) {
                         throw new Error("invalid property constant at bytecode " + pc);
                     }
-                    requireRegister(program, code[pc + 3], pc);
                 } else {
-                    requireRegister(program, code[pc + 2], pc);
                     if (code[pc + 3] < 0 || code[pc + 3] >= program.constants.length) {
                         throw new Error("invalid property constant at bytecode " + pc);
                     }
@@ -126,32 +124,22 @@
                     throw new Error("invalid catch binding at bytecode " + pc);
                 }
             } else if (opcode === op.JUMP_IF_FALSE) {
-                requireRegister(program, code[pc + 1], pc);
                 jumps.push(code[pc + 2]);
             } else if (opcode === op.CALL || opcode === op.CALL_EVAL) {
-                requireRegister(program, code[pc + 1], pc);
-                requireRegister(program, code[pc + 2], pc);
                 if (code[pc + 3] >= 0) requireRegister(program, code[pc + 3], pc);
                 requireArgumentList(program, code[pc + 4], pc);
             } else if (opcode === op.CONSTRUCT) {
-                requireRegister(program, code[pc + 1], pc);
-                requireRegister(program, code[pc + 2], pc);
                 requireArgumentList(program, code[pc + 3], pc);
             } else if (opcode === op.MAKE_REGEXP) {
-                requireRegister(program, code[pc + 1], pc);
                 if (code[pc + 2] < 0 || code[pc + 2] >= program.constants.length ||
                     code[pc + 3] < 0 || code[pc + 3] >= program.constants.length) {
                     throw new Error("invalid regexp constant at bytecode " + pc);
                 }
             } else if (opcode === op.MAKE_ARRAY) {
-                requireRegister(program, code[pc + 1], pc);
                 if (code[pc + 2] < 0 || code[pc + 2] > MAX_ARRAY_CAPACITY ||
                     code[pc + 2] !== Math.floor(code[pc + 2])) {
                     throw new Error("invalid initial Array capacity at bytecode " + pc);
                 }
-            } else if (opcode === op.RETURN || opcode === op.MAKE_OBJECT ||
-                       opcode === op.THROW) {
-                requireRegister(program, code[pc + 1], pc);
             }
             pc += width;
         }

@@ -13,6 +13,39 @@
         if (vm.runtime.getGlobal("cached") !== 7) {
             throw new Error("compile/execute did not preserve the runtime global");
         }
+        /* Public compiled descriptors must reject corrupt storage operands,
+         * not merely execute the compiler's well-formed output. Exercise the
+         * shared layout over a representative call/property/control program. */
+        var bytecode = typeof module !== "undefined" && module.exports ?
+            require("../bytecode.js") : root.GuestVMBytecode;
+        var checkedProgram = vm.compile(
+            "var verificationObject={value: 40};" +
+            "if (verificationObject.value) verificationObject.value=hostAdd(40,2);",
+            "embedding-verification.js");
+        var words = checkedProgram.code, checkedPC = 0;
+        while (checkedPC < words.length) {
+            var instruction = words[checkedPC];
+            var positions = bytecode.SOURCE_OPERANDS[instruction].slice(0);
+            var outputPosition = bytecode.DESTINATION_OPERANDS[instruction];
+            if (outputPosition) positions.push(outputPosition);
+            for (var operand = 0; operand < positions.length; operand++) {
+                var at = checkedPC + positions[operand], saved = words[at];
+                if (saved < 0) continue; // CALL's absent receiver sentinel.
+                words[at] = checkedProgram.registerCount;
+                var rejected = false;
+                try { VM.Frontend.verify(checkedProgram); }
+                catch (verificationError) {
+                    rejected = verificationError.message.indexOf("invalid register ") === 0;
+                } finally { words[at] = saved; }
+                if (!rejected) throw new Error("corrupt operand accepted at " + at);
+            }
+            checkedPC += bytecode.WIDTHS[instruction];
+        }
+        VM.Frontend.verify(checkedProgram);
+        vm.execute(checkedProgram);
+        if (vm.runtime.getProperty(vm.runtime.getGlobal("verificationObject"), "value") !== 42) {
+            throw new Error("verified public descriptor did not execute");
+        }
         vm.run("function metadataFirst(a) { return a; }" +
                "function metadataSecond(a) { return a; }" +
                "__guestVMProgramSetVector(metadataFirst, 2, 0, 1);" +

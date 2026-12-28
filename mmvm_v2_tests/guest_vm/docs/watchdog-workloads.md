@@ -1,0 +1,102 @@
+# Reducing the remaining ECMA watchdog failures
+
+Started 28 December 2026, from native contract 178. Date and Unicode remain
+parked. External tests, the default ten-second watchdog and instruction policy
+are unchanged. A diagnostic run without the watchdog is not an accepted pass.
+
+## Baseline and scope
+
+The seven remaining performance-limited Node-passing files are:
+
+- `ecma_5/Object/15.2.3.6-dictionary-redefinition-1-of-8.js` through partition 6.
+- `ecma_3/Statements/regress-444979.js`.
+
+The dictionary partitions exercise combinations of descriptors, accessor/data
+transitions, deletion/redefinition, inherited properties and a JS reference
+implementation. They execute many small functions and descriptor comparisons.
+The switch test builds and evaluates a switch containing 64000 increments in
+an unselected case. It tests compilation as well as execution; its source must
+not be shortened or recognized specially.
+
+After the artifacts directory was cleared, an unchanged-source Node build
+reproduced snapshot SHA-256
+`d4e5064956ec93a7513d53ca2ec415c366ecb698b7f5fd97d6422ac4937df773`.
+All seven files reproduce worker watchdog timeouts in a serial targeted run:
+zero pass / seven timeout / zero skip. Receipt:
+`artifacts/watchdog178-seven.log`, harness 91753.884 ms including setup.
+
+## Measurement and implementation policy
+
+1. Measure representative dictionary partitions and the generated switch
+   separately, using the existing single-threaded native sampler and guest
+   stack/phase diagnostics. Distinguish the embedded test VM from the outer
+   VM executing parsing/compilation. Samples outside the selected kernel are
+   not evidence of no CPU work.
+2. Select a shared architectural cost, not a test-name or workload shortcut.
+   Property operations, call/frame entry, compilation and allocation remain
+   candidates until measured. Prefer less duplicate work and clearer ownership
+   over new caches or extra persistent state.
+3. Compare focused tests and normal watchdog results on an old/current pair.
+   Preserve descriptor/prototype semantics, execution budgets, GC safety and
+   source/debug information. Track CPU and memory as well as passing files.
+4. At a useful implementation checkpoint, run the complete ECMA/Test262/Octane,
+   demo/GC and source-build/platform/application acceptance gates serially.
+   Preserve exact passing sets; no gains may conceal lost existing passes.
+
+## Initial observations
+
+An eight-second native sample of dictionary partition 1, after two seconds
+of warmup, contains 702 samples. Approximately 35.3% are in interpreter
+execution, 9.7% in frame entry, 6.6% in bytecode-call handling, 5.7% in slot-hint
+lookup and 4.8% in flat string concatenation. Other named-property/membership
+operations are also visible. This does not establish hashing as the single
+bottleneck or justify a particular cache design.
+
+Receipt: `artifacts/watchdog178-dictionary-profile.log`; the matching kernel
+symbol sidecar is generated with the measurement and remains ignored.
+The same nested-kernel sampling window on the switch gets zero samples:
+the outer execution/compiler path must be measured instead, rather than
+attributing this timeout to the dictionary profile.
+
+Sampling the outer interpreter with the same unmodified switch instead shows
+the guest-owned parser on the stopped stack, and then verifier register checks
+at the end of the window. Of 795 CPU samples, about 53.1% are in interpreter
+execution, 7.2% in marking, 6.7% in cached property lookup and 5.3% in numeric
+property lookup. This is evidence that frontend execution itself matters,
+not that the already compiled switch body is slow. Receipt:
+`artifacts/watchdog178-switch-outer-profile2.log`.
+
+## First cleanup: verifier register ownership
+
+The verifier maintained its own long opcode classification for register
+operands, despite the bytecode module already specifying destinations and
+sources for packing/execution. It now walks that authoritative layout once.
+Ordinary signed-word operands are checked without a helper call; unusual
+public descriptor values still take the historical numeric validator, so this
+does not silently truncate indices or impose a new maximum. CALL's optional
+receiver and argument-vector checks remain explicit.
+
+When the layout accounts for every operand word as a register, checking is
+complete; moves/arithmetic no longer fall through the structural opcode
+classification a second time. Constants, property-name strings, lexical slots,
+edges, catch records, capacities and argument lists keep their validation.
+No compiler-produced code bypasses verification. Existing embedding integration
+now corrupts register operands in a representative compiled call/property/
+control program, checks rejection, restores it and executes it successfully.
+
+The first version (before removing the second register-only decode) completes
+the switch in a no-watchdog diagnostic at 12465.145 ms versus unchanged image
+13121.020 ms. Both report the same 706252 guest test instructions. This modest
+sample is not a default-watchdog pass or an end-to-end build speed claim.
+Receipts: `watchdog{178,-verifier}-switch-run.log`. Final version measurements
+and broader acceptance remain pending.
+
+The final layout-driven verifier passes the full portable core on both Node
+and existing js_min (15 guest programs / 376 assertions, plus embedding/kernel
+checks), including the new corrupt-descriptor check. Its normal-watchdog
+seven-file run is still zero pass / seven timeout / zero skip, 92793.867 ms
+including setup. No timeout is reclassified as a pass. Snapshot SHA-256:
+`ed593d94bfac0503bbc19ff40d2b57d7156120c53d748508507da70a255b2a69`.
+Receipts: `watchdog-verifier2-{node,jsmin}-core.log` and
+`watchdog-verifier2-seven.log`. This is a focused working point, not new
+full-suite/platform acceptance or completion of the seven-workload goal.

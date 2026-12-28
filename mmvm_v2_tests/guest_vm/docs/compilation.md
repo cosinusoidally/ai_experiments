@@ -111,7 +111,15 @@ eval retains its existing live-name publication policy. See
 [implementation and validation](../LEGACY_WITH_DECLARATIONS.md).
 
 [`verifier.js`](../verifier.js) validates compiler products before execution
-or adoption. Runtime registration then materializes a traced program graph.
+or adoption. Register operands come from the shared bytecode destination/source
+layout, rather than a second opcode classification. Instructions whose operand
+words are all registers finish after that check; other instructions also
+validate constants, lexical operands, branches, handlers and argument lists.
+The optional CALL receiver retains its sentinel semantics. The fast signed-word
+check does not truncate public descriptor values: unusual values go through
+the existing numeric validator. See the [watchdog investigation](watchdog-workloads.md)
+for the motivation and current measurement scope.
+Runtime registration then materializes a traced program graph.
 This is not the same as keeping the AST alive. Compact bytecode, constant
 pools, integer vectors, source slices and execution caches are described in
 [data structures](data-structures.md).
