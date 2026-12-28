@@ -134,9 +134,8 @@ historical snapshot 3.05 is retained here. Other slower observations still
 need matched same-launcher controls before any performance-parity conclusion.
 
 The genuine snapshot-launcher source rebuild also passes its SHA-256 check.
-The supervisor then deletes `artifacts/cycle178.snap` and begins executable
-acceptance with that source absent. Hello and alternate program pass; core
-is running. Receipts remain under `artifacts/cycle178/`.
+The supervisor then deleted `artifacts/cycle178.snap` and completed executable
+acceptance with that source absent. Receipts remain under `artifacts/cycle178/`.
 
 ### Completed executable half
 
@@ -206,6 +205,17 @@ Both structural audits report 30 audits / 169327 edges / 425 property indexes /
 under the unchanged 8 MiB cap. Receipts: `artifacts/programs178/results.json`.
 
 Both full Linux launcher queues are complete. Still required:
-additional I/O/network/packaging gates; Wine Test262 and shell/HTTP;
+remaining packaging gates; Wine Test262;
 original-tree Linux/Wine mishmashvm clean bootstraps and bounded SDL test(16)
 including `i`. Do not inherit the earlier images' completed results.
+
+On 28 December, the Linux executable passes large binary file I/O
+(`read`/`write`/`fread`/`fwrite`, aligned and interior spans), all 6854 native
+socket-boundary checks, shell/ctypes integration and 106 HTTP checks each for
+explicit loopback/default all-interface binds. Wine passes hello, shell/ctypes
+and the same two 106-check HTTP variants. The PE structural reader passes all
+17 checks including unchanged embedded snapshot bytes and the intended DLL
+imports. Receipts: `parity178-native-{file,network}.log`,
+`parity178-{linux,wine}-shell.log`, `parity178-{linux,wine}-web{,-all}.log`.
+The five intended ECMA gains also pass individually under Wine (five executed,
+zero fail / timeout / skip); receipt `parity178-wine-ecma-gains.log`.
