@@ -1,5 +1,19 @@
 # Test262 status
 
+2026-12-28, old-image performance control (not new conformance coverage):
+
+- Retained contract-172 executable: **3292/3292**, zero failures/timeouts/unrun;
+  harness **354810.422 ms**, summed tests **331674.582 ms**, wall **355.36 s**,
+  peak RSS **228292 KiB**. Receipt:
+  `artifacts/parity178-full-test262-old-control.{log,time}`.
+- Completed current executable: **366.90 s / 199192 KiB**. Current is about
+  3.2% slower and has lower peak RSS in these samples. These are same-launcher
+  observations, not a repeated alternating pair or exact performance-parity
+  proof. The four dominant lexical tests total 274412.215 / 279818.016 ms
+  old/current; full-suite timing differs from isolated-file timing on both.
+- The current-image full suites were not repeated to obtain this control.
+  See [contract 178](guest_vm/docs/full-cycle-178.md) for the complete scope.
+
 2026-12-28, contract 178 Windows executable under Wine:
 
 - **3292/3292**, zero failures/timeouts/unrun; harness **365505.163 ms**,

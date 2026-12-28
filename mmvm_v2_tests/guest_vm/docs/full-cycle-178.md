@@ -44,7 +44,7 @@ matching execution times. An initial graph-arity check caught two missed
 internal callers during the explicit-threshold refactor; corrected core runs
 are the accepted working-point receipts.
 
-## Source builds completed so far
+## Completed source-build identity
 
 Node, js_min, genuine Linux-self and Microsoft cscript source builds produce
 identical normal snapshots, SHA-256
@@ -198,6 +198,23 @@ cannot be attributed to the implementation. These four pairs do not establish
 suite-wide parity; all results and their limitations are retained. Receipts:
 `parity178-paired-{richards,box2d,codeload,zlib}-{old,new}.{log,time}`.
 
+A fresh full contract-172 executable Test262 control also passes **3292/3292**:
+harness **354810.422 ms**, summed tests **331674.582 ms**, wall **355.36 s**,
+peak RSS **228292 KiB**. The completed current executable run is **366.90 s** /
+**199192 KiB** (harness 366290.423 ms), about **3.2% slower** and **12.7% lower
+peak RSS** in these samples. They use the same launcher type and unchanged
+harness, but are not an immediately alternating or statistically repeated
+pair; no exact parity or universal memory improvement is claimed.
+
+The four dominant lexical files total **274412.215 ms** on this old control
+and **279818.016 ms** on current, about 2% higher. Individual files vary both
+ways: the old full-suite first file takes 73218.413 ms versus current
+69424.443 ms, while the earlier isolated old/current pair is approximately
+61 seconds each. Thus isolated-file timing cannot establish full-suite cost,
+and the large full-versus-isolated difference is not unique to the new image.
+Receipt: `parity178-full-test262-old-control.{log,time}`. No current-image full
+suite was repeated just to obtain this old-image control.
+
 ## Completed integration gates, 28 December
 
 On 28 December the additional seven-program matrix passes on both launchers
@@ -258,3 +275,22 @@ after the final key, and exit zero after a normal close. The Wine supervisor
 reports `shellRestored=true`; the restored shell hash is independently checked.
 The application checkout remains clean. Receipts:
 `artifacts/parity178-sdl-{linux,wine}/result.json` and their input/render logs.
+
+## Disposition, 28 December 2026
+
+The compatibility/index batch's correctness validation is complete: both Linux
+launchers, exact ECMA passing-set comparison, all fifteen stock Octane groups,
+Wine Test262 and focused gains, five-host build identity including cscript,
+structural GC, bounded demos/programs, I/O/networking, packaging and both clean
+application bootstraps/SDL inputs pass their stated gates. Five intended ECMA
+gains and zero lost baseline passes are retained in the filename matrix.
+No demo, external corpus, application source, default skip or limit was changed.
+Normal snapshot bytes remain fixed throughout acceptance. Historical debugger
+consumer checks are not relabeled as fresh current-image checks.
+
+Performance is qualified rather than declared identical: the fresh controls
+are mixed to positive for the four stock groups above, with a roughly 3.2%
+Test262 wall-time cost and an earlier roughly 4.2% same-source self-build cost.
+Neither historical score differences nor these single samples justify hiding
+the costs or claiming a universal speedup. Generated receipts remain ignored;
+only implementation and human-readable documentation are checked in.

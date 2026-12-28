@@ -263,4 +263,9 @@ A fresh adjacent heavy lexical pair is effectively flat: old contract 172
 61558.944 ms / current 61414.813 ms, unchanged test and limits. Complete-process
 RSS is 140892 / 154676 KiB, so matching execution time is not called memory
 parity. The [current report](full-cycle-178.md) retains the slower earlier
-sample and incomplete previous queues while final validation proceeds.
+sample and incomplete previous queues separately from the now completed
+contract-178 correctness cycle. Both Linux launchers gain the same five ECMA
+passes with zero lost baseline passes; all stock Octane groups, Wine Test262,
+five-host build identity, clean Linux/Windows application bootstraps and bounded
+SDL input checks pass. Fresh stock controls and the remaining modest
+Test262/self-build timing costs are recorded without a blanket parity claim.
