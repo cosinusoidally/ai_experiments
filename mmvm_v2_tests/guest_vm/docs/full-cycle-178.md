@@ -225,3 +225,12 @@ timeouts or unrun tests. Harness **365505.163 ms**, summed tests **336283.270 ms
 process wall **366.18 s**, GNU-time peak RSS **214908 KiB**. A live lexical-group
 sample reports zero process swap. This is a fresh current-image Windows run,
 not an inherited Linux result; receipts `parity178-wine-test262.{log,time}`.
+
+The clean original-tree Linux mishmashvm bootstrap passes in **247.626 s** at
+the default heap maximum. All eight generated outputs match the established
+golden hashes, including both `tcc_boot3.o` generations. The supervisor moved
+only its eight known generated outputs aside, retained before/after receipts,
+and made no application source/configuration edits. Receipt:
+`artifacts/parity178-mishmash-linux/result.json`. The existing configured
+temporary directory was recreated after reboot. Windows bootstrap and bounded
+SDL checks are separate pending gates, not inferred from these hashes.
