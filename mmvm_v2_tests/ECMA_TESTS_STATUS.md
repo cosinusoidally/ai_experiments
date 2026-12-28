@@ -7,8 +7,10 @@ skips / zero unrun**, 523.558 seconds. All 1333 filename statuses exactly match
 the snapshot-loader column below: **five intended gains, zero lost baseline
 passes**. Disposable snapshot absent throughout execution. Matrix column:
 `standalone178_2026_12_27`. Both launchers have 1120 common Node passes,
-98 Node-only passes and 33 guest-only passes. Remaining full stock/platform
-validation is tracked in [contract 178](guest_vm/docs/full-cycle-178.md).
+98 Node-only passes and 33 guest-only passes. The subsequent full stock,
+Wine Test262, build identity and application gates also complete; see
+[contract 178](guest_vm/docs/full-cycle-178.md) for scope and separate
+performance qualifications. All five intended gains also pass under Wine.
 
 ## Contract 178 snapshot-loader run, 27 December 2026
 

@@ -194,7 +194,7 @@ cannot be attributed to the implementation. These two pairs do not establish
 suite-wide parity; both results and their limitations are retained. Receipts:
 `parity178-paired-{richards,box2d}-{old,new}.{log,time}`.
 
-## Outstanding final acceptance
+## Completed integration gates, 28 December
 
 On 28 December the additional seven-program matrix passes on both launchers
 (14 outcomes), with its disposable snapshot deleted before the executable half.
@@ -204,10 +204,9 @@ Both structural audits report 30 audits / 169327 edges / 425 property indexes /
 57 binding indexes / 86 embedding collections and maximum bump 515664 bytes
 under the unchanged 8 MiB cap. Receipts: `artifacts/programs178/results.json`.
 
-Both full Linux launcher queues are complete. Still required:
-remaining packaging gates;
-original-tree Linux/Wine mishmashvm clean bootstraps and bounded SDL test(16)
-including `i`. Do not inherit the earlier images' completed results.
+Both full Linux launcher queues and the platform/application gates below are
+complete for this image. Additional adjacent performance controls are being
+collected; correctness acceptance must not be read as suite-wide CPU parity.
 
 On 28 December, the Linux executable passes large binary file I/O
 (`read`/`write`/`fread`/`fwrite`, aligned and interior spans), all 6854 native
@@ -219,6 +218,13 @@ imports. Receipts: `parity178-native-{file,network}.log`,
 `parity178-{linux,wine}-shell.log`, `parity178-{linux,wine}-web{,-all}.log`.
 The five intended ECMA gains also pass individually under Wine (five executed,
 zero fail / timeout / skip); receipt `parity178-wine-ecma-gains.log`.
+
+All **61 ELF/launch checks** pass, including identical packaging through Node,
+js_min, snapshot-loaded and generated-executable hosts; normal js_runner loading,
+symbols, nested error locations, heap flags and no-clobber publication. The
+raw Windows MSVCRT packager also passes, explicitly rejects an existing output,
+and produces an executable byte-identical to Node's PE. Receipts:
+`parity178-elf-check.log` and `parity178-crt-check.log`.
 
 Full Windows Test262 under Wine completes **3292/3292**, zero failures,
 timeouts or unrun tests. Harness **365505.163 ms**, summed tests **336283.270 ms**,

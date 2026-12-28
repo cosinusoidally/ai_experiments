@@ -1,17 +1,24 @@
 # Validation scope and current limitations
 
 The current source contract is **178**. The [property compatibility batch](property-compatibility-batch.md)
-records its candidate ECMA result and narrower validation, without inheriting
-the previous image's full platform/benchmark acceptance.
+records its implementation and intermediate checks. The final contract-178
+report below records independent full-suite/platform validation, without
+inheriting a previous image's acceptance.
 The [contract-176 cycle report](full-cycle-176.md) records its five-host identity
 and the direct-accessor failure which stopped full validation. The
 [contract-177 report](full-cycle-177.md) tracks the corrected entry and new
 validation. Neither inherits previous-image full acceptance.
 The [contract-178 report](full-cycle-178.md) records the cache-first correction
-after contract 177's Test262 performance concern and the new validation.
+after contract 177's Test262 performance concern and the completed current-image
+correctness gates: both Linux launchers, all fifteen stock Octane groups,
+Test262 on Linux/Wine, exact ECMA passing-set comparison, five-host source-build
+identity, cscript packaging, GC, applications, clean Linux/Windows mishmashvm
+bootstraps and bounded SDL input. Adjacent CPU controls and historical debugger
+checks are distinguished explicitly; there is no suite-wide parity claim.
 
 This page identifies the latest completed checkpoint first, then retains
-older acceptance history. Current checkpoint: **27 December 2026**, native
+older acceptance history. The previous broad checkpoint (including debugger
+consumers) is **27 December 2026**, native
 contract **172**, standalone file format **2**. The completed
 [contract-172 full-cycle report](full-cycle-172.md) records both Linux launcher
 passes, Wine, cscript, source-build identity, stock Octane, applications,

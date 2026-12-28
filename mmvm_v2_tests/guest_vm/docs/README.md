@@ -41,9 +41,8 @@ These version numbers describe compatibility, not language compliance.
 
 Contracts 173--175 add [legacy accessor definitions, RegExp result state,
 in-place recompilation and conditional declarations](property-compatibility-batch.md).
-Their focused/core checks and candidate
-full ECMA run are recorded separately; broader platform acceptance is pending.
-The latest completed full-cycle checkpoint remains contract 172, below.
+Their intermediate focused/core checks and candidate full ECMA run are
+recorded separately from the final contract-178 validation below.
 Contract 176 adds role-based optional prototype indexing and shared in-place
 index deletion repair; see the same batch report for measurements and scope.
 The [contract-176 report](full-cycle-176.md) retains its five-host build identity,
@@ -55,9 +54,11 @@ and shares the ancestor traversal. The [current cycle](full-cycle-178.md)
 records its adjacent performance controls and completed two-launcher Linux
 queue: Test262 3292/3292, ECMA 1153 pass / 176 fail / four configured skips,
 all fifteen stock Octane groups, bounded demos and identical self-rebuilds.
-The ECMA passing set gains five tests with zero lost baseline passes. Remaining
-platform gates and performance concerns are explicitly separate; the latest
-completed cross-platform full-cycle checkpoint is still contract 172.
+The ECMA passing set gains five tests with zero lost baseline passes. Wine
+Test262, five-host source-build identity (including cscript), packaging,
+Linux/Windows clean mishmashvm bootstraps and bounded SDL including `i` also
+pass. Performance qualifications remain explicit; historical debugger-consumer
+checks below are not relabeled as current-image checks.
 
 Contract 172 adds [legacy function caller introspection](legacy-function-caller.md).
 The [27 December 2026 full-cycle report](full-cycle-172.md) records the
