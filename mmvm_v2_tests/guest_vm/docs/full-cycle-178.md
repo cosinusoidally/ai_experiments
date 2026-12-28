@@ -72,7 +72,8 @@ produces the common snapshot in 95.34 s / 262748 KiB GNU-time peak. All five
 source-build hosts agree. The original packaging input was renamed before
 executable execution. No generated output is checked in.
 
-The full serial two-launcher Linux queue is now running under
+The full serial two-launcher Linux queue completed on 27 December 2026 at
+23:37 UTC with `accepted=true` and no unexpected outcomes. Receipts are under
 `artifacts/cycle178/`, using disposable `artifacts/cycle178.snap` and executable
 `artifacts/parity178.exe`. It checkpoints every job and removes the disposable
 input before the executable half. Report source and executable hashes are
@@ -98,7 +99,8 @@ zero lost passes: conditional declarations, lastMatch, capture properties,
 recompilation and legacy accessor definitions. Node overlap is 1120 common /
 98 Node-only / 33 guest-only. Matrix column `snapshot178_2026_12_27` preserves
 all filenames. Descriptor redefinition partition 4 passes in 4295.484 ms.
-Stock Octane is running. Sources and images remain fixed.
+All fifteen stock Octane groups subsequently passed. Sources and images
+remained fixed throughout the queue.
 
 ### Completed snapshot stock benchmarks
 
@@ -136,7 +138,7 @@ The supervisor then deletes `artifacts/cycle178.snap` and begins executable
 acceptance with that source absent. Hello and alternate program pass; core
 is running. Receipts remain under `artifacts/cycle178/`.
 
-### Executable half in progress
+### Completed executable half
 
 With the disposable snapshot absent, executable hello, alternate, core
 (15 programs / 376 assertions), tokenizer, language/object, GC workload,
@@ -147,13 +149,39 @@ individual-test sum **342450.506 ms**. Full executable ECMA also completes:
 unrun**, harness **523558.298 ms**. Every one of 1333 filename statuses matches
 the snapshot half exactly; five intended gains and zero lost baseline passes.
 Matrix column `standalone178_2026_12_27` preserves the independent receipt.
-Executable stock Octane is running; its scores are not inferred from the
-completed snapshot half.
+All fifteen executable stock Octane groups and the genuine source rebuild
+also pass. The rebuilt snapshot has the expected SHA-256 above. The disposable
+input snapshot remains absent, and the executable hash stayed unchanged.
+
+Executable scores, recorded independently rather than inferred from the
+snapshot half:
+
+| Group | Executable score |
+| --- | ---: |
+| Richards | 91.4 |
+| DeltaBlue | 92.6 |
+| Crypto | 167 |
+| RayTrace | 216 |
+| EarleyBoyer | 409 |
+| RegExp | 3.04 |
+| Splay | 660 |
+| NavierStokes | 242 |
+| PdfJS | 952 |
+| Mandreel | 320 |
+| Gameboy | 836 |
+| CodeLoad | 93.8 |
+| Box2D | 372 |
+| zlib | 526 |
+| Typescript | 1287 |
+
+These establish correctness, not performance parity. Fresh same-launcher
+controls are still required to distinguish runtime regressions from variation
+between historical runs. The report's `accepted` field describes the queue's
+correctness/baseline checks, not the remaining platform gates or CPU target.
 
 ## Outstanding final acceptance
 
-Still required: both full Linux launcher
-queues (core/apps/Test262/ECMA/all fifteen stock Octane groups/self-build);
+Both full Linux launcher queues are complete. Still required:
 additional program/I/O/network/packaging gates; Wine Test262 and shell/HTTP;
 original-tree Linux/Wine mishmashvm clean bootstraps and bounded SDL test(16)
 including `i`. Do not inherit the earlier images' completed results.
