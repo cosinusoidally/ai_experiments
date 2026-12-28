@@ -187,12 +187,16 @@ on this session, running one stock benchmark at a time:
 | --- | ---: | ---: | --- | --- |
 | Richards | 84.6 | 82.3 | 3.51 / 3.30 | 23552 / 23808 |
 | Box2D | 345 | 369 | 16.82 / 15.69 | 58880 / 59008 |
+| CodeLoad | 101 | 102 | 29.72 / 29.30 | 75520 / 59136 |
+| zlib | 545 | 559 | 281.08 / 274.05 | 60416 / 60544 |
 
-Richards score is about 2.7% lower, Box2D about 7% higher. The old control is
+Richards score is about 2.7% lower, Box2D about 7% higher, CodeLoad about 1%
+higher and zlib about 2.6% higher. Both full stock zlib runs complete normally.
+The old control is
 itself slower than its historical score, so historical differences alone
-cannot be attributed to the implementation. These two pairs do not establish
-suite-wide parity; both results and their limitations are retained. Receipts:
-`parity178-paired-{richards,box2d}-{old,new}.{log,time}`.
+cannot be attributed to the implementation. These four pairs do not establish
+suite-wide parity; all results and their limitations are retained. Receipts:
+`parity178-paired-{richards,box2d,codeload,zlib}-{old,new}.{log,time}`.
 
 ## Completed integration gates, 28 December
 
