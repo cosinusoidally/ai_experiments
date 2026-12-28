@@ -1,5 +1,16 @@
 # Test262 status
 
+2026-12-28, contract 178 Windows executable under Wine:
+
+- **3292/3292**, zero failures/timeouts/unrun; harness **365505.163 ms**,
+  individual-test sum **336283.270 ms**, process wall **366.18 s**.
+- GNU time reports peak RSS **214908 KiB**. A live sample during the lexical
+  group reports 202592 KiB high-water and zero process swap; that sample is
+  not substituted for the final process peak.
+- Receipts: `artifacts/parity178-wine-test262.{log,time}`. The executable is
+  built from the same five-host-identical snapshot as both Linux launchers.
+  Corpus, harness, instruction limits and strict/sloppy policy are unchanged.
+
 2026-12-27, contract 178 executable full run:
 
 - **3292/3292**, zero failures/timeouts/unrun; harness **366290.423 ms**,

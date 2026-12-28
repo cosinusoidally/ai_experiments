@@ -205,7 +205,7 @@ Both structural audits report 30 audits / 169327 edges / 425 property indexes /
 under the unchanged 8 MiB cap. Receipts: `artifacts/programs178/results.json`.
 
 Both full Linux launcher queues are complete. Still required:
-remaining packaging gates; Wine Test262;
+remaining packaging gates;
 original-tree Linux/Wine mishmashvm clean bootstraps and bounded SDL test(16)
 including `i`. Do not inherit the earlier images' completed results.
 
@@ -219,3 +219,9 @@ imports. Receipts: `parity178-native-{file,network}.log`,
 `parity178-{linux,wine}-shell.log`, `parity178-{linux,wine}-web{,-all}.log`.
 The five intended ECMA gains also pass individually under Wine (five executed,
 zero fail / timeout / skip); receipt `parity178-wine-ecma-gains.log`.
+
+Full Windows Test262 under Wine completes **3292/3292**, zero failures,
+timeouts or unrun tests. Harness **365505.163 ms**, summed tests **336283.270 ms**,
+process wall **366.18 s**, GNU-time peak RSS **214908 KiB**. A live lexical-group
+sample reports zero process swap. This is a fresh current-image Windows run,
+not an inherited Linux result; receipts `parity178-wine-test262.{log,time}`.
