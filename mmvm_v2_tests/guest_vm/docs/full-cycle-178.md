@@ -179,9 +179,33 @@ controls are still required to distinguish runtime regressions from variation
 between historical runs. The report's `accepted` field describes the queue's
 correctness/baseline checks, not the remaining platform gates or CPU target.
 
+### Adjacent executable performance controls, 28 December
+
+Using the retained contract-172 executable and current contract-178 executable
+on this session, running one stock benchmark at a time:
+
+| Group | Old score | Current score | Old/current wall s | Old/current peak RSS KiB |
+| --- | ---: | ---: | --- | --- |
+| Richards | 84.6 | 82.3 | 3.51 / 3.30 | 23552 / 23808 |
+| Box2D | 345 | 369 | 16.82 / 15.69 | 58880 / 59008 |
+
+Richards score is about 2.7% lower, Box2D about 7% higher. The old control is
+itself slower than its historical score, so historical differences alone
+cannot be attributed to the implementation. These two pairs do not establish
+suite-wide parity; both results and their limitations are retained. Receipts:
+`parity178-paired-{richards,box2d}-{old,new}.{log,time}`.
+
 ## Outstanding final acceptance
 
+On 28 December the additional seven-program matrix passes on both launchers
+(14 outcomes), with its disposable snapshot deleted before the executable half.
+This covers structural GC, raw FFI, self-hosted frontend and net.js compilation,
+native compiler dependencies, demo8 runner I/O and the three-context demo.
+Both structural audits report 30 audits / 169327 edges / 425 property indexes /
+57 binding indexes / 86 embedding collections and maximum bump 515664 bytes
+under the unchanged 8 MiB cap. Receipts: `artifacts/programs178/results.json`.
+
 Both full Linux launcher queues are complete. Still required:
-additional program/I/O/network/packaging gates; Wine Test262 and shell/HTTP;
+additional I/O/network/packaging gates; Wine Test262 and shell/HTTP;
 original-tree Linux/Wine mishmashvm clean bootstraps and bounded SDL test(16)
 including `i`. Do not inherit the earlier images' completed results.
