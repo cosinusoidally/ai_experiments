@@ -232,5 +232,12 @@ golden hashes, including both `tcc_boot3.o` generations. The supervisor moved
 only its eight known generated outputs aside, retained before/after receipts,
 and made no application source/configuration edits. Receipt:
 `artifacts/parity178-mishmash-linux/result.json`. The existing configured
-temporary directory was recreated after reboot. Windows bootstrap and bounded
-SDL checks are separate pending gates, not inferred from these hashes.
+temporary directory was recreated after reboot.
+
+The clean original-tree Windows bootstrap also passes in **265.803 s**, using
+the original `bootstrap.bat` and default heap maximum. All eight outputs match
+the goldens and compare byte-for-byte with the Linux run. The supervisor
+confirms `shellRestored=true`; the original jsshell executable's bytes, mode
+and timestamps are restored. Receipt:
+`artifacts/parity178-mishmash-wine/result.json`. Bounded interactive SDL checks
+remain separate gates, not inferred from successful compiler output.
