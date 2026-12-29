@@ -256,3 +256,17 @@ harness 351047.766 ms, process wall 351.54 s, peak RSS 215036 KiB, exit zero.
 The source snapshot remained present: this conformance result does not replace
 the source-absent packaging gate, a snapshot-loader run or Windows acceptance.
 See [the chronological Test262 log](../../TEST262_STATUS.md).
+
+### Completed full-cycle confirmation
+
+The [contract-182 cycle](full-cycle-182.md) is complete, including both full
+Linux ECMA runs, Test262 on Linux/Wine, all fifteen stock groups on both
+deployment paths, five-host identity, cscript/packaging, applications/SDL,
+structural GC and real debugger consumers. Both ECMA runs are 1154 pass /
+175 fail / four configured skips, with exactly one gain and zero lost
+contract-178 passes. Partition 6 passes in 9787.774 ms under js_runner and
+9358.786 ms under the source-absent executable. Six original watchdog targets
+remain; the limit is not changed. The maintained filename matrix has both
+complete result columns. Adjacent same-js_runner source builds are effectively
+flat (104.25/103.67 s), not a material speedup claim. See the cycle report for
+remaining memory/performance concerns rather than inferring universal parity.

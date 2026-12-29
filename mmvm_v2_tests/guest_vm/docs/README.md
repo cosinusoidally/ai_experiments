@@ -38,10 +38,14 @@ An existing js_min needs its library path set, not a rebuild.
 
 Current native interpreter contract: **182**. Standalone file format: **2**.
 These version numbers describe compatibility, not language compliance.
-The subsequent [watchdog-workload cleanup](watchdog-workloads.md) is under
-focused validation; the completed contract-178 report below applies to its
-recorded pre-cleanup image, not automatically to later source changes.
-The [contract-182 cycle](full-cycle-182.md) records fresh acceptance separately.
+The [watchdog-workload cleanup](watchdog-workloads.md) has completed its
+[contract-182 validation cycle](full-cycle-182.md): both Linux launchers,
+Linux/Wine Test262 3292/3292, all fifteen stock Octane groups, structural GC,
+five-host source-build identity, packaging/debugger consumers and clean
+Linux/Windows application bootstraps/SDL inputs. Full ECMA is 1154 pass /
+175 fail / four configured skips: one gain and no lost contract-178 passes.
+Performance/memory qualifications and six outstanding watchdog workloads are
+explicit in that report. The contract-178 history below is not relabeled.
 
 Contracts 173--175 add [legacy accessor definitions, RegExp result state,
 in-place recompilation and conditional declarations](property-compatibility-batch.md).
@@ -54,7 +58,7 @@ memory observations and the direct-accessor failure that stopped its queue.
 The [contract-177 report](full-cycle-177.md) tracks the generic call-entry
 correction and replacement validation; earlier receipts are not relabeled.
 Contract 178 moves prototype index preparation behind positive cache probes
-and shares the ancestor traversal. The [current cycle](full-cycle-178.md)
+and shares the ancestor traversal. The [historical cycle](full-cycle-178.md)
 records its adjacent performance controls and completed two-launcher Linux
 queue: Test262 3292/3292, ECMA 1153 pass / 176 fail / four configured skips,
 all fifteen stock Octane groups, bounded demos and identical self-rebuilds.

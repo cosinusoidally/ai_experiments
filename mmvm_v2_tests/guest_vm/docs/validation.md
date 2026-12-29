@@ -1,16 +1,26 @@
 # Validation scope and current limitations
 
-The current source contract is **182**, a focused working point in the
-[watchdog-workload cleanup](watchdog-workloads.md): Node core, standalone object
-integration, structural GC and optimized/O0 debug equivalence pass. Node,
-js_min and genuine self-hosted source builds produce identical snapshots.
-Both Linux launchers pass all 3292 imported Test262 cases and full ECMA at
-1154 pass / 175 fail / four configured skips, with one gain and zero lost
-contract-178 passes. The completed executable half keeps the source snapshot
-absent. The selected Linux queue is accepted; remaining full-cycle/platform
-gates are not yet claimed.
-The [contract-182 cycle report](full-cycle-182.md) tracks the remaining gates
-and the exact checked-in ECMA baseline used after temporary logs were cleared.
+The current source contract is **182**. Its
+[complete fresh validation cycle](full-cycle-182.md) covers both Linux
+launchers, all fifteen stock Octane groups on both deployment paths, all 3292
+imported Test262 cases on Linux/Wine, and exact ECMA passing-set comparison.
+ECMA is **1154 pass / 175 fail (18 timeouts) / four configured skips**: one
+gained Node-passing test, zero lost contract-178 passes. This is not full
+ECMA compliance; Date/Unicode and the other documented gaps remain.
+
+Five source-build hosts produce bit-identical snapshots; cscript/Node PE
+packaging also matches. Structural GC, bounded demos/servers, supplementary
+programs, shell/I/O/networking, ELF/PE publication, real debugger consumers,
+clean Linux/Windows mishmashvm bootstraps and bounded SDL inputs pass. The
+executable-only gates remove their source snapshots. The report preserves
+per-launcher receipts and the immutable baseline used for this cycle.
+
+Resource claims are qualified: matched guest-seed source-build performance is
+flat, not a material speedup; the paired stock scores are mostly higher but
+not universally so. Mandreel peak RSS is roughly 4.4% higher than its old
+control, historical core peak is higher, and unpaired build/Typescript timings
+vary. See the report rather than inferring universal performance parity from
+correctness acceptance. No heavy test/build process remains at handoff.
 The [property compatibility batch](property-compatibility-batch.md)
 records its implementation and intermediate checks. The final contract-178
 report below records independent full-suite/platform validation, without
@@ -27,9 +37,9 @@ identity, cscript packaging, GC, applications, clean Linux/Windows mishmashvm
 bootstraps and bounded SDL input. Adjacent CPU controls and historical debugger
 checks are distinguished explicitly; there is no suite-wide parity claim.
 
-This page identifies the latest completed checkpoint first, then retains
-older acceptance history. The previous broad checkpoint (including debugger
-consumers) is **27 December 2026**, native
+This page identifies contract 182 first, then retains older acceptance history.
+The earlier broad checkpoint (including debugger consumers) on
+**27 December 2026** uses native
 contract **172**, standalone file format **2**. The completed
 [contract-172 full-cycle report](full-cycle-172.md) records both Linux launcher
 passes, Wine, cscript, source-build identity, stock Octane, applications,

@@ -3,8 +3,9 @@
 Started 29 December 2026. This validates the cleanup commits through
 `cbe297c`; documentation and process-supervisor changes do not alter the VM
 image. The implementation and focused measurements are described in
-[watchdog workloads](watchdog-workloads.md). This is an **in-progress report**,
-not an inheritance of contract 178's completed platform acceptance.
+[watchdog workloads](watchdog-workloads.md). The validation cycle described
+here is **complete**. Results are independently collected for this image,
+not inherited from contract 178. Performance qualifications remain explicit.
 
 ## Image and recovered working point
 
@@ -18,7 +19,7 @@ not an inheritance of contract 178's completed platform acceptance.
   retained in the watchdog report; they are not substituted for this cycle.
 - A targeted seven-file ECMA run gains dictionary partition 6: one pass /
   six watchdog failures, with no changed limits or skips. The complete ECMA
-  passing set has not yet been re-established for this image.
+  passing set is independently confirmed by both full Linux runs below.
 
 ## Completed fresh Test262 conformance run
 
@@ -29,7 +30,7 @@ The snapshot remained present for this initial conformance run, so it is not
 the later source-absent packaging/launcher acceptance gate. The pre-crash
 truncated run is not counted. See [Test262 status](../../TEST262_STATUS.md).
 
-## Serial cycle in progress
+## Validation sequence
 
 1. Complete all fifteen stock Octane groups using `octane_compare.js`, pairing
    current and unchanged contract-178 snapshots. Control SHA-256:
@@ -90,9 +91,9 @@ The full stock zlib pair costs 275.64/268.15 s. Mandreel is 125.22/122.81 s,
 but its peak RSS increases about 4.4%, an outstanding memory concern rather
 than a hidden universal memory improvement. PdfJS falls from 19.36 to 17.54 s
 and uses less peak RSS. These results concern the snapshot launcher; executable
-stock-group correctness is an independent pending gate.
+stock-group correctness is independently completed below.
 
-## Linux snapshot-loader queue, in progress
+## Completed Linux snapshot-loader queue
 
 Hello, alternate, core (15 programs / 376 assertions), tokenizer, language,
 objects, GC workload and JSON pass. Core costs 163.43 s / 362080 KiB peak RSS;
@@ -138,7 +139,8 @@ The genuine executable source rebuild reproduces the common hash in 89.61 s /
 237324 KiB peak RSS. The selected queue finishes `accepted=true`, with no
 unexpected outcomes, and the executable hash remains unchanged. Receipts:
 `artifacts/cycle182/`. Remaining executable stock Octane and fresh platform/
-application gates are not implied by this selected queue's acceptance.
+application gates are independently completed below, not inferred from this
+selected queue's acceptance.
 
 ## Completed five-host identity and packaging, 29 December 22:22--22:40 UTC
 
@@ -161,7 +163,7 @@ hash above. Source builds, not seed copying, are exercised on the guest hosts.
 Node and cscript PE executables are bit-identical. Cscript packaging is
 53.113 s / 80144 KiB aggregate peak / zero target swap; all seventeen Node
 PE structural checks pass. Receipts: `artifacts/final182-{node,jsmin,wsh,winself}*`.
-The normal packaging input pathnames are moved aside before the remaining
+The normal packaging input pathnames are moved aside before the
 Windows executable tests; this does not mutate snapshot contents.
 
 These timings are retained, not described as universal performance parity.
@@ -169,7 +171,8 @@ Fresh js_min is slower than the earlier 107.79 s observation; Node is also
 slower than its earlier 5.71 s sample. Different-session results do not isolate
 source changes from environment differences. Cscript time is above the earlier
 637.994 s, while its memory peak is effectively unchanged. Remaining platform
-tests and same-source performance controls are not replaced by build identity.
+tests and same-source performance controls below are not inferred from build
+identity alone.
 
 ## Completed Windows executable gates, 29 December 22:40--22:46 UTC
 
@@ -182,9 +185,9 @@ no-clobber publication and produces a PE byte-identical to Node's.
 
 Receipts: `final182-wine-{hello,test262,shell,web,web-all}.*` and
 `final182-crt-check.log`. These are fresh Wine runs, not physical XP/Win11 or
-a full Windows ECMA acceptance claim. Clean mishmashvm bootstraps and bounded
-SDL input tests follow; the remaining Linux executable stock Octane, broader
-packaging/debug and supplementary program gates are also still pending.
+a full Windows ECMA acceptance claim. Clean mishmashvm bootstraps, bounded
+SDL input, Linux executable stock Octane, packaging/debug and supplementary
+program gates are independently recorded in the following sections.
 
 ## Completed clean application bootstraps and SDL, 29 December 22:47--22:58 UTC
 
@@ -240,17 +243,102 @@ checks also pass; debugging does not mutate either executable. Receipts:
 `debug182-build-check.log`, `debug182-own-debugger.log`, `debug182-gdb.log`,
 and `artifacts/debug182/`.
 
-The remaining gates are the matched-launcher same-source seed build control
-and the separately measured full stock executable Octane selection. The
-already completed paired snapshot Octane results are not rerun for this step.
+The matched-launcher same-source seed build control and the separately
+measured full stock executable Octane selection are recorded below. The
+paired snapshot Octane results are not rerun for this step.
 
 Preliminary same-source construction observations reproduce the expected hash
 from both seeds: old contract 178 through js_runner, 101.72 s / 237556 KiB;
 new contract 182 through the executable, 94.85 s / 235652 KiB. These use
 different launchers and are not treated as a clean interpreter speedup claim.
-A same-js_runner pair follows the executable stock pass so loader differences
-are not silently conflated with runtime improvements. Receipts:
+A same-js_runner pair after the executable stock pass removes this launcher
+difference; its result is recorded below. Preliminary receipts:
 `artifacts/perf182-{oldseed,newseed}.{log,time}`.
+
+## Completed stock executable Octane, 29 December 23:07--23:27 UTC
+
+All **fifteen stock groups pass**, zero unexpected outcomes, selected queue
+`accepted=true`. The disposable input is deleted before the first benchmark
+and remains absent throughout; the executable hash is unchanged. Receipts:
+`artifacts/exe-octane182/`. These are independent executable measurements, not
+snapshot scores relabeled as executable results. The wrapper's `--diagnostics`
+prints benchmark details; upstream sources and default work are unchanged.
+
+| Group | Executable score | Wall s | Peak RSS KiB |
+| --- | ---: | ---: | ---: |
+| Richards | 99.0 | 3.46 | 23808 |
+| DeltaBlue | 103 | 3.38 | 54528 |
+| Crypto | 188 | 24.66 | 38400 |
+| RayTrace | 232 | 12.57 | 59136 |
+| EarleyBoyer | 459 | 26.04 | 59136 |
+| RegExp | 3.24 | 506.44 | 59264 |
+| Splay | 578 | 5.15 | 294912 |
+| NavierStokes | 257 | 10.72 | 27776 |
+| PdfJS | 1027 | 19.57 | 105560 |
+| Mandreel | 347 | 124.49 | 393552 |
+| Gameboy | 898 | 15.47 | 65536 |
+| CodeLoad | 101 | 30.04 | 59008 |
+| Box2D | 407 | 14.07 | 59008 |
+| zlib | 582 | 262.79 | 60544 |
+| Typescript | 1181 | 119.99 | 270920 |
+
+Cross-launcher/time-of-day score differences are not matched performance
+controls. In particular, executable Typescript is slower than the earlier
+snapshot sample, while using less peak RSS; do not silently attribute that
+difference to source changes or call it parity. The earlier paired same-loader
+old/current snapshot table is the proper VM-change control collected here.
+Mandreel's higher peak versus that old control remains explicitly recorded.
+
+## Final matched build control and bounded JS-Interpreter coverage
+
+The adjacent **same-js_runner** old/current pair builds the same frozen source
+tree and produces the expected common snapshot in both cases:
+
+- Old contract-178 seed: **104.25 s / 234984 KiB** peak RSS.
+- Current contract-182 seed: **103.67 s / 234992 KiB** peak RSS.
+
+The roughly 0.6% time difference and 8 KiB RSS difference are effectively
+flat, not evidence of a material build speedup. This removes the launcher
+confound in the preliminary observations above. It measures the two seeds
+executing the same builder, not old versus new builder-source cost on js_min.
+Receipts: `artifacts/perf182-matched-{old,new}.{log,time}`. Both outputs compare
+byte for byte with the Node reference.
+
+All four default bounded JS-Interpreter cases pass for upstream and the local
+optimized interpreter on both direct Node and the guest executable: sixteen
+case outcomes, zero failures/unrun. Receipts: `artifacts/jsinterp182-*.log`.
+This does not rerun the optional long nested/self-parsing experiments or claim
+a speed improvement from these tiny correctness workloads.
+
+## Final disposition, 29 December 2026
+
+The complete stated cycle passes its acceptance gates: both Linux launchers,
+exact ECMA passing-set comparison, all fifteen stock Octane groups on both
+deployment paths, Linux/Wine Test262, bounded demos/servers and supplementary
+programs, structural GC, five-host source-build identity, cscript/CRT/ELF/PE
+packaging, clean Linux/Windows application bootstraps, bounded SDL inputs,
+optimized/O0 debug artifacts and both debugger consumers. No lost baseline
+pass, new crash, heap corruption or hash inconsistency is observed. Source
+snapshots are absent during executable-only gates and input/executable hashes
+remain unchanged. No heavy test/build process is left running at handoff.
+
+ECMA is **1154 pass / 175 fail / four configured skips**, with eighteen
+timeouts, not full compliance. Node parity gains exactly one test in this
+batch; 97 Node-passing files remain guest failures (including parked Date/
+Unicode, six performance-limited files and other documented corpus/extension
+differences). Optional slow churn and long nested experiments are outside
+this standard cycle; no new skip or relaxed limit is introduced.
+
+Correctness acceptance is not universal resource/performance parity. The
+snapshot old/current stock pair has twelve higher and three slightly lower
+scores. Mandreel's roughly 4.4% higher peak RSS and the higher historical core
+peak remain concerns, not hidden gains. Fresh js_min/Node/cscript build times
+are higher than earlier unpaired samples; the matched guest-seed build pair
+is flat. Typescript differs across launcher/time-of-day samples. Do not
+attribute these unpaired differences without further controlled measurement
+or claim that all performance bottlenecks are fixed. The next implementation
+work remains general VM/compiler improvements for the six outstanding
+watchdog workloads, with Date/Unicode still parked.
 
 ## Supervisor baseline and disposable-input handling
 

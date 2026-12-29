@@ -5,8 +5,9 @@
 Microsoft JScript/VBScript 5.7 constructs the common snapshot from source and
 packages a Windows executable bit-identical to Node's. Node, js_min and genuine
 Linux/Windows guest self-builds all produce the same 8463656-byte snapshot.
-See [contract 182](full-cycle-182.md) for the hash and complete scope; remaining
-platform/application acceptance is distinct from completed build identity.
+See [contract 182](full-cycle-182.md) for the hash and completed scope; its
+platform/application acceptance is independently checked, not inferred from
+build identity.
 
 The cscript source build takes **690.292 s**. Actual source-process RSS-plus-swap
 peak is **1116604 KiB**, helper peak **20804 KiB**, simultaneous aggregate

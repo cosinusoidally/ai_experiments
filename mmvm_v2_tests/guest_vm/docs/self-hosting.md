@@ -13,7 +13,7 @@ format 2: independent Node/js_min/Linux-self/Windows-self/Microsoft cscript
 source builds produce identical **8,463,656-byte** snapshots, and Node/cscript
 PE packaging also matches. The [contract-182 report](full-cycle-182.md)
 identifies the exact images, source-build times, actual process memory and
-remaining test gates; this reference describes their implementation. Both Linux
+independent test gates; this reference describes their implementation. Both Linux
 launcher passes independently rebuild identical images from source. These
 are genuine construction runs, not seed-copy operations or proof of a speedup.
 

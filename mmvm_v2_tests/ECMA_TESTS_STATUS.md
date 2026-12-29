@@ -1,5 +1,20 @@
 # Historical ECMA test bring-up
 
+## Completed contract-182 cycle, 29 December 2026
+
+- Both full Linux deployment paths: **1154 pass / 175 fail (18 timeouts) /
+  four configured skips / zero unrun**. All 1333 filename statuses match.
+- Exactly **one gain and zero lost contract-178 passes**. The gained
+  dictionary partition 6 passes in 9787.774 ms under the snapshot loader and
+  9358.786 ms under the source-absent executable, with the same ten-second
+  watchdog. Matrix columns below retain the independent per-file results.
+- Node parity: **1121 common / 97 Node-only / 33 guest-only passes**. Date and
+  Unicode remain parked; six performance-limited Node-passing files remain.
+- The full stated cycle, including platform/application/build/Octane/debugger
+  gates, is complete. This does not make the 175 remaining failures compliant
+  or promise universal performance parity. See
+  [contract 182](guest_vm/docs/full-cycle-182.md).
+
 ## Contract 182 executable confirmation, 29 December 2026, 12:30 UTC
 
 Full executable ECMA: **1154 pass / 175 fail (18 timeouts) / four configured

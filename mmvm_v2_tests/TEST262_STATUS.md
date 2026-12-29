@@ -1,5 +1,20 @@
 # Test262 status
 
+## Completed contract-182 cycle, 29 December 2026
+
+- Latest imported-suite result on **each** Linux snapshot, Linux executable
+  and Wine executable path: **3292 pass / 0 fail / 0 timed out / 0 unrun**.
+  No cases, limits or strict/sloppy policy changed. Detailed runs below retain
+  their own timings, memory measurements and source-absent conditions.
+- Both full Linux ECMA runs preserve all baseline passes and gain one file.
+  All fifteen stock Octane groups pass on both deployment paths; five-host
+  source builds, packaging, applications, GC and real debugger gates complete.
+- This is acceptance of the imported corpus and stated cycle, not a claim of
+  full ES5.1 compliance: ECMA still has known failures and four configured
+  slow skips. See [the complete report](guest_vm/docs/full-cycle-182.md) for
+  exact scope and performance qualifications. No test/build process remains
+  running at handoff.
+
 2026-12-29 22:40--22:46, contract-182 Windows executable under Wine:
 
 - **3292 pass / 0 fail / 0 timed out / 0 unrun**, all imported files/variants.
