@@ -104,8 +104,15 @@ server checks pass (eleven application outcomes, 78.44 s total).
 Full imported Test262 passes **3292 / 3292**, zero fail / timeout / unrun,
 harness 335543.067 ms, summed tests 312078.799 ms, process wall 336.09 s,
 peak RSS 214932 KiB, exit zero. Receipt: `cycle182/snapshot-test262.*`.
-Full ECMA and source rebuilding follow serially. The remaining executable
-and platform gates are not promoted to acceptance by these partial results.
+Full ECMA completes **1154 pass / 175 fail (18 timeouts) / four configured
+skips / zero unrun**, harness 481672.753 ms, process wall 483.00 s, peak RSS
+264640 KiB. Exact comparison of all 1333 filenames against the retained matrix
+finds one gain (dictionary partition 6, 9787.774 ms) and zero lost baseline
+passes. Node overlap is 1121 common / 97 Node-only / 33 guest-only. The new
+matrix columns await the executable half so the supervisor's baseline-file
+hash remains stable throughout this run. Source rebuilding follows serially.
+The remaining executable/platform gates are not promoted to acceptance by
+these partial results. Receipt: `cycle182/snapshot-ecma.*`.
 
 ## Supervisor baseline and disposable-input handling
 

@@ -1,5 +1,23 @@
 # Historical ECMA test bring-up
 
+## Contract 182 snapshot-loader run, 29 December 2026, 12:11 UTC
+
+Full ECMA: **1154 pass / 175 fail (18 watchdog timeouts included) / four
+configured skips / zero unrun**. Harness 481672.753 ms, process wall 483.00 s,
+peak RSS 264640 KiB. Every one of 1333 filenames is compared against the
+maintained `snapshot178_2026_12_27` column: **one gained pass, zero lost passes**.
+The gain is `ecma_5/Object/15.2.3.6-dictionary-redefinition-6-of-8.js`, which
+passes in 9787.774 ms under the unchanged ten-second watchdog. Its margin is
+small; this is not a promise that timeout-sensitive results cannot vary.
+
+Node comparison is **1121 common / 97 Node-only / 33 guest-only passes**.
+Date/Unicode remain parked; no external tests, default skips or limits changed.
+Receipt: `artifacts/cycle182/snapshot-ecma.{log,time.json}`. The baseline matrix
+file is kept immutable while the serial supervisor uses its recorded hash;
+new result columns will be added after the executable half completes. This
+does not promote the pending executable/platform gates to acceptance. See
+[contract 182](guest_vm/docs/full-cycle-182.md).
+
 ## Contract 178 executable confirmation, 27 December 2026
 
 Full executable ECMA: **1153 pass / 176 fail (19 timeouts) / four configured
