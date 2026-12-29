@@ -1,5 +1,23 @@
 # Test262 status
 
+2026-12-29 11:09--11:14, recovered contract-182 Linux executable:
+
+- Complete imported selection: **3292 pass / 0 fail / 0 timed out / 0 unrun**.
+  Harness **351047.766 ms**, summed tests **325428.837 ms**, process wall
+  **351.54 s**, peak RSS **215036 KiB**, exit status zero.
+- Fresh Node build and executable packaging from recovered `cbe297c` sources;
+  snapshot SHA-256
+  `9835485c0f6a57fa26592c895c8b9bfd431f368322a2924daae91fb367670dd8`.
+  Documentation-only recovery commit `df4a152` was current during this run.
+  No harness, corpus, instruction limit or strict/sloppy policy changes.
+- The pre-crash run was truncated and is not counted. Receipts:
+  `artifacts/recovery182-test262.{log,time}`. The source snapshot remained
+  present for this conformance run; this is not the separate source-absent
+  executable packaging gate or fresh snapshot-loader/Windows acceptance.
+- This single run is faster than the historical contract-178 executable
+  sample below, but it is not an adjacent alternating performance control.
+  Full Octane performance controls are running separately and serially.
+
 2026-12-28, old-image performance control (not new conformance coverage):
 
 - Retained contract-172 executable: **3292/3292**, zero failures/timeouts/unrun;

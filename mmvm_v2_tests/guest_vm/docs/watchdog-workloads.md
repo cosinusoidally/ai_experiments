@@ -250,3 +250,9 @@ snapshot hash above exactly; an ordinary js_min hello invocation also passed.
 Validation resumes with a freshly packaged executable and a new complete
 Test262 run (`artifacts/recovery182-test262.log`), not by treating the
 truncated old run as acceptance. The backup remains unchanged.
+
+The fresh run completes **3292 pass / zero fail / zero timeout / zero unrun**,
+harness 351047.766 ms, process wall 351.54 s, peak RSS 215036 KiB, exit zero.
+The source snapshot remained present: this conformance result does not replace
+the source-absent packaging gate, a snapshot-loader run or Windows acceptance.
+See [the chronological Test262 log](../../TEST262_STATUS.md).
