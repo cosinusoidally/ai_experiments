@@ -92,6 +92,21 @@ than a hidden universal memory improvement. PdfJS falls from 19.36 to 17.54 s
 and uses less peak RSS. These results concern the snapshot launcher; executable
 stock-group correctness is an independent pending gate.
 
+## Linux snapshot-loader queue, in progress
+
+Hello, alternate, core (15 programs / 376 assertions), tokenizer, language,
+objects, GC workload and JSON pass. Core costs 163.43 s / 362080 KiB peak RSS;
+the historical contract-178 core is 179.64 s / 344872 KiB. This is not an
+adjacent CPU/memory control: the higher process peak is retained as a concern,
+not hidden behind the lower wall time. All eight bounded demos and three
+server checks pass (eleven application outcomes, 78.44 s total).
+
+Full imported Test262 passes **3292 / 3292**, zero fail / timeout / unrun,
+harness 335543.067 ms, summed tests 312078.799 ms, process wall 336.09 s,
+peak RSS 214932 KiB, exit zero. Receipt: `cycle182/snapshot-test262.*`.
+Full ECMA and source rebuilding follow serially. The remaining executable
+and platform gates are not promoted to acceptance by these partial results.
+
 ## Supervisor baseline and disposable-input handling
 
 The validation supervisor accepts the checked-in matrix directly when old

@@ -1,5 +1,20 @@
 # Test262 status
 
+2026-12-29 11:58--12:03, contract-182 Linux snapshot loader:
+
+- **3292 pass / 0 fail / 0 timed out / 0 unrun**, all imported files/variants.
+  Harness **335543.067 ms**, summed tests **312078.799 ms**, process wall
+  **336.09 s**, peak RSS **214932 KiB**, exit zero.
+- Sources/image are unchanged from `cbe297c`; current validation supervisor
+  is `0c7bce0`. Snapshot SHA-256 is the same as the executable run below.
+  Corpus, harness, strict/sloppy policy and instruction limits are unchanged.
+- Receipts: `artifacts/cycle182/snapshot-test262.{log,time.json}`. This is the
+  completed snapshot-launcher gate; the source-absent executable half and
+  platform/full-cycle gates are still pending. No historical receipt is
+  relabeled and the difference from the earlier executable timing is not a
+  matched same-launcher speedup claim. See
+  [contract 182](guest_vm/docs/full-cycle-182.md).
+
 2026-12-29 11:09--11:14, recovered contract-182 Linux executable:
 
 - Complete imported selection: **3292 pass / 0 fail / 0 timed out / 0 unrun**.
