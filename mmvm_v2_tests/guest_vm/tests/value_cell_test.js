@@ -11,6 +11,9 @@
             var index = 0;
             while (index < values.length) {
                 var expected = values[index++];
+                /* Overwrite a different union member, not just zero-filled
+                 * allocation. Reading and tracing must obey the new tag. */
+                cells.writePrimitive(cell, Math.PI);
                 cells.writePrimitive(cell, expected);
                 var actual = cells.readPrimitive(cell);
                 if (expected !== expected) {
@@ -22,6 +25,23 @@
                 } else if (actual !== expected) {
                     throw new Error("value-cell round trip failed for " + expected +
                                     ": got " + actual);
+                }
+                var cellAddress = heap.trustedPayloadAddress(cell, 0);
+                var beforeLow = cells.payloadLowAt(cellAddress);
+                var beforeHigh = cells.payloadHighAt(cellAddress);
+                var tag = cells.tagAt(cellAddress);
+                cells.canonicalizeAt(cellAddress);
+                if (tag === ValueCells.Tags.DOUBLE &&
+                        (cells.payloadLowAt(cellAddress) !== beforeLow ||
+                         cells.payloadHighAt(cellAddress) !== beforeHigh)) {
+                    throw new Error("snapshot normalization changed active double bits");
+                }
+                if (tag !== ValueCells.Tags.DOUBLE && cells.payloadHighAt(cellAddress) !== 0) {
+                    throw new Error("snapshot normalization retained inactive high word");
+                }
+                if (tag !== ValueCells.Tags.DOUBLE && tag !== ValueCells.Tags.INT32 &&
+                        cells.payloadLowAt(cellAddress) !== 0) {
+                    throw new Error("snapshot normalization retained tag-only payload");
                 }
             }
             var object = heap.allocateRecord(Heap.Types.OBJECT, 8);

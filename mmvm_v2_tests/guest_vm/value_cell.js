@@ -76,6 +76,26 @@
         this.heap.memory.writeU32Trusted(address + AUX_OFFSET, 0);
     };
 
+    /* Snapshot representation only. Runtime setters need not touch inactive
+     * union words; never interpret them as references or floating values.
+     * Preserve tag zero (a hole), active payload and all binary64 bits. */
+    ValueCells.prototype.canonicalizeAt = function (address, inactive) {
+        if (inactive) {
+            this.setTagAt(address, 0);
+            this.clearPayloadAt(address);
+            return;
+        }
+        var tag = this.tagAt(address);
+        if (tag > Tags.REFERENCE) throw new Error("invalid snapshot value tag at " + address);
+        if (tag !== Tags.DOUBLE) {
+            this.heap.memory.writeU32Trusted(address + HIGH_OFFSET, 0);
+            if (tag !== Tags.INT32 && tag !== Tags.REFERENCE) {
+                this.heap.memory.writeU32Trusted(address + LOW_OFFSET, 0);
+            }
+        }
+        this.heap.memory.writeU32Trusted(address + AUX_OFFSET, 0);
+    };
+
     ValueCells.prototype.writePrimitiveAt = function (address, value) {
         if (value === undefined) this.setTagAt(address, Tags.UNDEFINED);
         else if (value === null) this.setTagAt(address, Tags.NULL);

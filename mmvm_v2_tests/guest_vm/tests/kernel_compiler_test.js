@@ -6,8 +6,9 @@
         var compiler = new Compiler();
         var Instruction = typeof module !== "undefined" && module.exports ?
             require("../bytecode.js") : root.GuestVMBytecode;
-        var cellBytes = (typeof module !== "undefined" && module.exports ?
-            require("../value_cell.js") : root.GuestVMValueCells).PAYLOAD_BYTES;
+        var valueCells = typeof module !== "undefined" && module.exports ?
+            require("../value_cell.js") : root.GuestVMValueCells;
+        var cellBytes = valueCells.PAYLOAD_BYTES;
         function operandAddressKernel(base, registers, operand) {
             return instructionRegisterCellAddress(base, registers,
                 Instruction.GET_PROPERTY, 2, operand) +
@@ -584,8 +585,10 @@
                 dispatchX86.destroy();
             }
             var VECTOR_CELLS = 24;
-            var VALUE_CELL_BYTES = 16;
-            var GraphLayout = {BIAS: 1};
+            var VALUE_CELL_BYTES = cellBytes;
+            var GraphLayout = {BIAS: 1, CELL_OFFSET: VECTOR_CELLS + 4 * cellBytes,
+                COUNTER_OFFSET: VECTOR_CELLS + 5 * cellBytes,
+                INITIAL_TAG: valueCells.Tags.UNDEFINED};
             var LOCAL_WEIGHT = 2;
             function graphEntry(base, address, value, fourth, fifth) {
                 store32(base + address, 0);
@@ -595,7 +598,27 @@
                 LOCAL_WEIGHT = LOCAL_WEIGHT - 1;
                 var carried = fourth + value + LOCAL_WEIGHT;
                 graphSink(base, address, value);
+                store32(base + address + GraphLayout.CELL_OFFSET, GraphLayout.INITIAL_TAG);
+                store32(base + address + GraphLayout.COUNTER_OFFSET, 0);
+                setValueCellInt32(graphCellTarget(base, address), graphCellArgument(base, address));
                 return graphMiddle(base, address, value, carried, fifth) + GraphLayout.BIAS;
+            }
+            function graphCellTarget(base, address) {
+                var counter = base + address + GraphLayout.COUNTER_OFFSET;
+                store32(counter, load32(counter) + 1);
+                return base + address + GraphLayout.CELL_OFFSET;
+            }
+            function graphCellArgument(base, address) {
+                return load32(base + address + GraphLayout.CELL_OFFSET);
+            }
+            function checkGraphCellOrdering(heap) {
+                var cell = 64 + GraphLayout.CELL_OFFSET;
+                if (heap.memory.readU32(64 + GraphLayout.COUNTER_OFFSET) !== 1 ||
+                        heap.memory.readU32(cell) !== valueCells.Tags.INT32 ||
+                        heap.memory.readU32(cell + valueCells.KernelConstants.VALUE_CELL_LOW) !==
+                            GraphLayout.INITIAL_TAG) {
+                    throw new Error("kernel value-cell arguments evaluated repeatedly or after stores");
+                }
             }
             function graphSink(base, address, value) {
                 store32(vectorCellAddress(base, address, 2), value);
@@ -631,7 +654,8 @@
             var preparedGraphSource = compiler.prepareSource(
                 graphEntry.toString() + "\n" + graphMiddle.toString() + "\n" +
                 graphForward.toString() + "\n" + graphLeaf.toString() + "\n" + graphSink.toString() +
-                "\n" + graphStep.toString() + "\n" + graphPair.toString());
+                "\n" + graphStep.toString() + "\n" + graphPair.toString() + "\n" +
+                graphCellTarget.toString() + "\n" + graphCellArgument.toString());
             /* Only explicit external bindings join the graph environment.
              * A name cannot denote both a scalar and a namespace there. */
             var rejectedGraphBinding = false;
@@ -654,14 +678,22 @@
                 graphLeaf: graphLeaf,
                 graphSink: graphSink,
                 graphStep: graphStep,
-                graphPair: graphPair
+                graphPair: graphPair,
+                graphCellTarget: graphCellTarget,
+                graphCellArgument: graphCellArgument
             };
-            var graphOptions = {preparedSource: preparedGraphSource,
-                constantNamespaces: {GraphLayout: GraphLayout}, constantBindings: {
+            var graphBindings = {
                 VECTOR_CELLS: VECTOR_CELLS,
                 VALUE_CELL_BYTES: VALUE_CELL_BYTES,
-                LOCAL_WEIGHT: LOCAL_WEIGHT
-            }};
+                LOCAL_WEIGHT: LOCAL_WEIGHT, VALUE_TAG_INT32: valueCells.Tags.INT32
+            };
+            for (var cellField in valueCells.KernelConstants) {
+                if (Object.prototype.hasOwnProperty.call(valueCells.KernelConstants, cellField)) {
+                    graphBindings[cellField] = valueCells.KernelConstants[cellField];
+                }
+            }
+            var graphOptions = {preparedSource: preparedGraphSource,
+                constantNamespaces: {GraphLayout: GraphLayout}, constantBindings: graphBindings};
             var graphIR = compiler.compileGraph(graphEntry, graphDependencies, graphOptions);
             var graphJS = new JSBackend().compile(graphIR);
             var graphX86 = new X86Backend().compile(graphIR);
@@ -673,6 +705,7 @@
                     graphHeap.memory.readU32(120) !== 7) {
                     throw new Error("JavaScript kernel function graph mismatch");
                 }
+                checkGraphCellOrdering(graphHeap);
                 graphHeap.memory.writeU32(104, 0);
                 if (graphX86.fn &&
                     (graphX86.fn(graphHeap.memory.nativeAddress(0), 64, 9,
@@ -682,6 +715,7 @@
                      graphHeap.memory.readU32(120) !== 9)) {
                     throw new Error("i386 kernel function graph mismatch");
                 }
+                if (graphX86.fn) checkGraphCellOrdering(graphHeap);
                 /* Calls may be inlined or tail-jumped. Check behavior above,
                  * not a particular choice of call lowering. The dump must
                  * still expose the graph's named native entry point. */
@@ -707,8 +741,7 @@
             var unoptimizedGraph = compiler.compileGraph(graphEntry,
                 graphDependencies,
                 {optimization: "none", constantNamespaces: {GraphLayout: GraphLayout},
-                    constantBindings: {VECTOR_CELLS: VECTOR_CELLS,
-                        VALUE_CELL_BYTES: VALUE_CELL_BYTES, LOCAL_WEIGHT: LOCAL_WEIGHT}});
+                    constantBindings: graphBindings});
             var unoptimizedJS = new JSBackend().compile(unoptimizedGraph);
             var unoptimizedX86 = new X86Backend().compile(unoptimizedGraph);
             var unoptimizedHeap = new Heap({heapBytes: 4096});
@@ -722,12 +755,14 @@
                         unoptimizedX86.assembly.indexOf("store_eax_at_stack(") < 0) {
                     throw new Error("unoptimized JS graph differs");
                 }
+                checkGraphCellOrdering(unoptimizedHeap);
                 unoptimizedHeap.memory.writeU32(64, 0);
                 if (unoptimizedX86.fn && (unoptimizedX86.fn(
                         unoptimizedHeap.memory.nativeAddress(0), 64, 9, 11, 13) !== unoptimizedExpected ||
                         unoptimizedHeap.memory.readU32(68) !== 12)) {
                     throw new Error("unoptimized native graph differs");
                 }
+                if (unoptimizedX86.fn) checkGraphCellOrdering(unoptimizedHeap);
             } finally {
                 unoptimizedX86.destroy(); unoptimizedHeap.destroy();
             }

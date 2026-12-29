@@ -1,9 +1,11 @@
 # Validation scope and current limitations
 
-The current source contract is **180**, a focused working point in the
+The current source contract is **182**, a focused working point in the
 [watchdog-workload cleanup](watchdog-workloads.md): Node core, standalone object
-integration and structural GC pass, but no new watchdog pass or full acceptance
-is claimed. The [property compatibility batch](property-compatibility-batch.md)
+integration, structural GC and optimized/O0 debug equivalence pass. Node,
+js_min and genuine self-hosted source builds produce identical snapshots.
+Full-suite/platform acceptance and a new ECMA passing set are not yet claimed.
+The [property compatibility batch](property-compatibility-batch.md)
 records its implementation and intermediate checks. The final contract-178
 report below records independent full-suite/platform validation, without
 inheriting a previous image's acceptance.

@@ -1205,6 +1205,7 @@
         /* Identifier bindings are '$'-prefixed. Bookkeeping must not use that
          * namespace: kernelFunctions is also a perfectly valid local name. */
         symbols.kernelFunctions = options.kernelFunctions || null;
+        symbols.loweringLocalNames = localNames;
         symbols.captureDebugLocations = !!options.debugSources;
         if (timings) timings.collect = new Date().getTime() - collectStarted;
         var lowerStarted = timings ? new Date().getTime() : 0;
@@ -1895,6 +1896,16 @@
             source: lowerKernelExpression(source, symbols), wordCount: fields.length};
     }
 
+    function bindValueCellArgument(value, symbols, body) {
+        if (simpleStoreOperand(value)) return value;
+        var names = symbols.loweringLocalNames, index = names.length;
+        var localName = "$valueCellArgument" + index;
+        while (symbolAt(symbols, localName)) localName += "$";
+        names.push(localName);
+        body.push({op: "set_local", index: index, value: value});
+        return {op: "local_i32", index: index, type: "i32"};
+    }
+
     function setValueCellBlock(name, argumentsList, symbols) {
         var tagName = name === "setValueCellUndefined" ?
             "VALUE_TAG_UNDEFINED" : name === "setValueCellNull" ?
@@ -1923,21 +1934,30 @@
         var payloadHigh = doubleBits ?
             lowerKernelExpression(argumentsList[2], symbols) :
             {op: "const_i32", value: 0, type: "i32"};
-        var target = argumentsList[0];
+        var target = lowerKernelExpression(argumentsList[0], symbols);
         var fields = ["VALUE_CELL_TAG", "VALUE_CELL_LOW",
                       "VALUE_CELL_HIGH", "VALUE_CELL_AUX"];
         var values = [{op: "const_i32", value: tag.value, type: "i32"},
                       payload, payloadHigh,
                       {op: "const_i32", value: 0, type: "i32"}];
         var body = [];
+        /* The intrinsic follows an ordinary function call's argument order.
+         * Capture computed arguments before any write; a later argument may
+         * read the destination or have other observable memory effects. */
+        target = bindValueCellArgument(target, symbols, body);
+        if (!tagOnly) values[1] = bindValueCellArgument(payload, symbols, body);
+        if (doubleBits) values[2] = bindValueCellArgument(payloadHigh, symbols, body);
         var index = 0;
-        /* Inactive words have no language meaning, but clearing them here
-         * also keeps retained value cells reproducible across snapshot build
-         * hosts. Omitting these writes requires canonicalizing the serialized
-         * cells first, not merely changing the executable setter. */
-        while (index < fields.length) {
+        var activeWords = tagOnly ? 1 : doubleBits ? 3 : 2;
+        /* Reproducibility belongs to snapshot export, not every runtime
+         * assignment. AUX and inactive payload have no tagged-union meaning. */
+        while (index < activeWords) {
+            var field = symbolAt(symbols, fields[index]);
+            if (!field || field.kind !== "constant") {
+                throw new SyntaxError("value-cell operation requires " + fields[index]);
+            }
             body.push({op: "store_u32",
-                address: valueCellFieldAddress(target, fields[index], symbols),
+                address: offsetAddress(target, field.value),
                 value: values[index]});
             index++;
         }

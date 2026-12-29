@@ -250,6 +250,19 @@ the live builder's process-local state. The output concatenates concrete
 header/data/code/heap bytes; the unused reserved capacity is not a giant
 sparse-file tail. Bootstrap allocates that capacity anonymously at launch.
 
+Since native contract 182, the writer also canonicalizes inactive tagged-union
+words before copying the heap. Runtime setters deliberately leave those words
+unspecified. The shared record traversal covers logical cells and unused
+allocated vector/property/frame capacity; compact constants have their own
+normalization. This runs while external backing pointers are still usable.
+Active double bits are unchanged. Engine scratch is not necessarily tagged
+data: its raw words are saved, zeroed for the image and restored along with
+the other transient builder state. Thus reproducibility does not require
+every interpreted assignment to clear an entire value cell. This pass is
+independent of optional string-backing sharing and cannot be disabled by its
+flag. [Current measurements and validation scope](watchdog-workloads.md)
+distinguish genuine source rebuilding from serialization alone.
+
 Contract 109 external backing descriptors contain image-relative payload
 offsets while serialized; ordinary inline pointers remain zero. The kernel
 `rebindStartupBuffersKernel` reconstructs native allocations after platform

@@ -84,6 +84,18 @@ first. This rule permits overwrites without clearing all sixteen bytes.
 Root slots, registers, environment slots and ordinary data-property values
 use this contract. Compact immutable constant pools have their own encoding.
 
+Native kernel setters follow the same active-union write policy as portable
+setters. They evaluate computed arguments once, left to right, before storing
+anything. Snapshot reproducibility is a separate boundary operation:
+`Records.canonicalizeSnapshotValues()` clears inactive payload/AUX words,
+holes and unused allocated cell slots without changing active double bits.
+It uses `visitReferences(address, visit, cellVisitor)` with an optional internal
+cell visitor. Normal reference tracing still visits only logical live cells;
+the normalization visitor also receives unused capacity, marked inactive.
+This is not an execution-time requirement or a new value representation.
+Engine scratch can contain untagged native data and is instead saved, zeroed
+for serialization and restored. See [the measured rollout](watchdog-workloads.md).
+
 ## Ordinary objects and properties
 
 An ordinary `OBJECT` has prototype, property-storage reference, extensible

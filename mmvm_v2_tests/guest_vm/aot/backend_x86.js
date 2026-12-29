@@ -976,10 +976,14 @@
         var shareStringBackings = options && options.shareStringBackings === true;
         var sharedStrings = shareStringBackings ?
             runtime.shareSnapshotStringBackings() : 0;
+        /* Runtime tagged-union stores deliberately leave inactive words
+         * alone. Normalize through the record layout while external vector
+         * backings still have their live pointers, before suspending them. */
+        records.canonicalizeSnapshotValues();
         if (typeof print === "function") {
             print((shareStringBackings ?
                 "shared " + sharedStrings + " remaining string backings in " :
-                "string backing sharing disabled; normalized free payloads in ") +
+                "string backing sharing disabled; normalized snapshot payloads in ") +
                 (new Date().getTime() - sharingStarted) + " ms");
         }
         var heapImageLength = heap.bump;
@@ -1052,13 +1056,16 @@
                 savedNativeBindingValues.push(
                     runtime.readHeapValue(bindingCell));
                 runtime.writeHeapValue(bindingCell, 0);
+                runtime.valueCells.canonicalizeAt(bindingCell);
             }
         }
+        var savedEngineScratch = records.suspendEngineScratchForSnapshot(nativeInterpreter.stateAddress);
         var heapImage = null;
         try {
             heapImage = heap.memory.createSnapshot(heapImageLength);
             records.writeSnapshotBufferPointers(heapImage, savedBufferPointers);
         } finally {
+            records.restoreEngineScratchAfterSnapshot(nativeInterpreter.stateAddress, savedEngineScratch);
             bindingIndex = 0;
             while (bindingIndex < layout.nativeBindings.length) {
                 if (!layout.nativeBindings[bindingIndex].raw) {

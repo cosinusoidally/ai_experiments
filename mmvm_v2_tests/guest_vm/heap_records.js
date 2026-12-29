@@ -452,7 +452,7 @@
     /* Executable compatibility changes independently of the heap layout.
      * Bump when native kernel/backend semantics change: loaders deliberately
      * do not fingerprint current sources at startup. */
-    Records.NativeInterpreterContractVersion = 180;
+    Records.NativeInterpreterContractVersion = 182;
     Records.ProgramFlags = {USES_ARGUMENTS: 1, STRICT: 2, EVAL_CODE: 4};
     Records.HeapSizePolicy = Heap.SizePolicy;
     Records.ProgramDebugLayout = ProgramDebugLayout;
@@ -2497,6 +2497,19 @@
         return Heap.HEADER_SIZE + FRAME_REGISTERS + register * CELL_BYTES;
     };
 
+    /* Physical tail storage, including unused cached-frame capacity. Unlike
+     * frameRegisterCell this is for snapshot normalization, not execution. */
+    Records.prototype.frameStorageCapacity = function (frame) {
+        return (this.heap.recordSize(frame) - Heap.HEADER_SIZE - FRAME_REGISTERS) / CELL_BYTES;
+    };
+    Records.prototype.frameStorageCell = function (frame, index) {
+        if (index < 0 || index >= this.frameStorageCapacity(frame) || index !== Math.floor(index)) {
+            throw new RangeError("frame storage slot is out of bounds");
+        }
+        return this.heap.trustedPayloadAddress(frame,
+            FRAME_REGISTERS + index * CELL_BYTES, CELL_BYTES, Heap.Types.FRAME);
+    };
+
     Records.prototype.framePCAddress = function (frame) {
         return this.heap.trustedPayloadAddress(
             frame, FRAME_PC, 4, Heap.Types.FRAME);
@@ -2755,6 +2768,15 @@
             throw new RangeError("deleted property storage entry");
         }
         return this.heap.trustedPayloadAddress(storage, offset + PROPERTY_ENTRY_VALUE);
+    };
+
+    Records.prototype.propertyStorageAllocatedValueCell = function (storage, slot) {
+        if (slot < 1 || slot > this.propertyStorageCapacity(storage) || slot !== Math.floor(slot)) {
+            throw new RangeError("property storage slot is out of bounds");
+        }
+        return this.heap.trustedPayloadAddress(storage, PROPERTY_STORAGE_ENTRIES +
+            (slot - 1) * PROPERTY_ENTRY_BYTES + PROPERTY_ENTRY_VALUE, CELL_BYTES,
+            Heap.Types.PROPERTY_STORAGE);
     };
     Records.prototype.findPropertyStorageEntry = function (storage, key) {
         this.heap.requireRecord(key, Heap.Types.STRING);
@@ -3911,8 +3933,9 @@
         visitHeapReference(visit, records.objectPropertyHead(address));
     }
 
-    Records.prototype.visitReferences = function (address, visit) {
+    Records.prototype.visitReferences = function (address, visit, cellVisitor) {
         var records = this;
+        var visitCell = cellVisitor || visitHeapCell;
         var type = this.heap.recordType(address);
         if (type === Heap.Types.OBJECT) {
             visitHeapObjectEdges(records, visit, address);
@@ -3942,24 +3965,30 @@
             visitHeapReference(visit, records.environmentArgumentMap(address));
             var environmentIndex = 0;
             while (environmentIndex < records.environmentSlotCount(address)) {
-                visitHeapCell(records, visit, records.environmentCell(address, environmentIndex++));
+                visitCell(records, visit, records.environmentCell(address, environmentIndex++));
             }
         } else if (type === Heap.Types.PROPERTY_STORAGE) {
             visitHeapReference(visit, records.propertyStorageHashIndex(address));
             var propertyEntry = 1;
-            while (propertyEntry <= records.propertyStorageLength(address)) {
-                var entryKey = records.propertyStorageKey(address, propertyEntry);
+            var usedProperties = records.propertyStorageLength(address);
+            var propertyLimit = cellVisitor ? records.propertyStorageCapacity(address) : usedProperties;
+            while (propertyEntry <= propertyLimit) {
+                var entryKey = propertyEntry <= usedProperties ?
+                    records.propertyStorageKey(address, propertyEntry) : 0;
                 if (entryKey) {
                     visitHeapReference(visit, entryKey);
                     visitHeapReference(visit, records.propertyStorageSetter(address, propertyEntry));
-                    visitHeapCell(records, visit, records.propertyStorageValueCell(address, propertyEntry));
+                    visitCell(records, visit, records.propertyStorageValueCell(address, propertyEntry));
+                } else if (cellVisitor) {
+                    visitCell(records, visit,
+                        records.propertyStorageAllocatedValueCell(address, propertyEntry), true);
                 }
                 propertyEntry++;
             }
         } else if (type === Heap.Types.PROPERTY) {
             visitHeapReference(visit, records.propertyNext(address));
             visitHeapReference(visit, records.propertyKey(address));
-            visitHeapCell(records, visit, records.propertyValueCell(address));
+            visitCell(records, visit, records.propertyValueCell(address));
             if (records.propertyAttributes(address) & ATTR_ACCESSOR) {
                 visitHeapReference(visit, records.propertySetter(address));
             }
@@ -3984,13 +4013,17 @@
         } else if (type === Heap.Types.BUFFER_BACKING) {
             visitHeapReference(visit, records.bufferBackingMetadata(address));
         } else if (type === Heap.Types.ROOT_SLOT) {
-            visitHeapCell(records, visit, this.heap.trustedPayloadAddress(address, 0));
+            visitCell(records, visit, this.heap.trustedPayloadAddress(address, 0));
             visitHeapReference(visit, records.rootSlotNext(address));
         } else if (type === Heap.Types.VALUE_VECTOR) {
             if (this.heap.flags(address) & VECTOR_BACKED_FLAG) visitHeapReference(visit, records.vectorBacking(address));
             var vectorIndex = 0;
-            while (vectorIndex < records.vectorLength(address)) {
-                visitHeapCell(records, visit, records.vectorCell(address, vectorIndex++));
+            var vectorLength = records.vectorLength(address);
+            var vectorLimit = cellVisitor ? records.vectorCapacity(address) : vectorLength;
+            while (vectorIndex < vectorLimit) {
+                visitCell(records, visit, records.vectorCell(address, vectorIndex),
+                    vectorIndex >= vectorLength);
+                vectorIndex++;
             }
         } else if (type === Heap.Types.INTEGER_VECTOR) {
             visitHeapReference(visit, records.integerVectorExecutionCache(address));
@@ -4014,11 +4047,19 @@
             visitHeapReference(visit, records.frameIncomingDescriptors(address));
             var registerIndex = 0;
             while (registerIndex < records.frameRegisterCount(address)) {
-                visitHeapCell(records, visit, records.frameRegisterCell(address, registerIndex++));
+                visitCell(records, visit, records.frameRegisterCell(address, registerIndex++));
             }
             var incomingIndex = 0;
             while (incomingIndex < records.frameIncomingCount(address)) {
-                visitHeapCell(records, visit, records.frameIncomingArgumentCell(address, incomingIndex++));
+                visitCell(records, visit, records.frameIncomingArgumentCell(address, incomingIndex++));
+            }
+            if (cellVisitor) {
+                var usedFrameCells = records.frameRegisterCount(address);
+                if (!records.frameIncomingDescriptors(address)) usedFrameCells += records.frameIncomingCount(address);
+                var allocatedFrameCells = records.frameStorageCapacity(address);
+                while (usedFrameCells < allocatedFrameCells) {
+                    visitCell(records, visit, records.frameStorageCell(address, usedFrameCells++), true);
+                }
             }
         } else if (type === Heap.Types.BYTECODE) {
             visitHeapReference(visit, records.bytecodeExecutionCache(address));
@@ -4050,6 +4091,52 @@
             visitHeapReference(visit, records.engineGCContextHead(address));
             visitHeapReference(visit, records.engineGCNativeFunctionHead(address));
             visitHeapReference(visit, records.engineGCRootSlotHead(address));
+        }
+    };
+
+    function ignoreSnapshotReference() {}
+    function canonicalizeSnapshotCell(records, visit, address, inactive) {
+        records.cells.canonicalizeAt(address, inactive);
+    }
+
+    Records.prototype.canonicalizeSnapshotValues = function () {
+        var records = this;
+        this.heap.visitRecords(function (address, type) {
+            if (type === Heap.Types.FREE) return;
+            records.visitReferences(address, ignoreSnapshotReference, canonicalizeSnapshotCell);
+            if (type === Heap.Types.CONSTANT_POOL) records.canonicalizeConstantPoolPayload(address);
+        });
+    };
+
+    Records.prototype.canonicalizeConstantPoolPayload = function (pool) {
+        var length = this.constantPoolLength(pool), base = this.constantPoolDataAddress(pool);
+        for (var index = 0; index < length; index++) {
+            var tag = this.constantPoolTag(pool, index);
+            if (tag !== ValueCells.Tags.INT32 && tag !== ValueCells.Tags.DOUBLE &&
+                    tag !== ValueCells.Tags.REFERENCE) {
+                this.heap.memory.writeU32Trusted(base + index * CONSTANT_POOL_PAYLOAD_BYTES, 0);
+            }
+        }
+    };
+
+    /* These overlapping scratch areas can contain raw binary64/timeval data,
+     * not necessarily tagged cells. Exclude them as a serialization transaction
+     * and restore exactly; normal tracing must not interpret their words. */
+    Records.prototype.suspendEngineScratchForSnapshot = function (engine) {
+        var words = [], offset = ENGINE_SCRATCH_LEFT;
+        while (offset < ENGINE_PLATFORM_SERVICES) {
+            words.push(this.heap.readTrustedFieldU32(engine, offset, Heap.Types.ENGINE_STATE));
+            this.heap.writeTrustedFieldU32(engine, offset, 0, Heap.Types.ENGINE_STATE);
+            offset += Heap.WORD_BYTES;
+        }
+        return words;
+    };
+    Records.prototype.restoreEngineScratchAfterSnapshot = function (engine, words) {
+        var index = 0;
+        while (index < words.length) {
+            this.heap.writeTrustedFieldU32(engine, ENGINE_SCRATCH_LEFT + index * Heap.WORD_BYTES,
+                words[index], Heap.Types.ENGINE_STATE);
+            index++;
         }
     };
 

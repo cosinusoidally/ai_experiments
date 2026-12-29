@@ -179,3 +179,61 @@ evaluation once, in source order, before any setter write. Keep GC tag-first
 interpretation, exact active double bits and file inspectability. Cross-host
 and genuine self-build byte identity are mandatory gates for this change.
 No new shape/negative cache or weak guest-heap references are planned for it.
+
+## Active-union writes and computed property probes, candidate contract 182
+
+Kernel setters now update only the tag and active payload, matching the
+existing portable value-cell contract. Cells remain 16 bytes with a separate
+tag; neither their stride nor double representation changes. Computed setter
+arguments are captured once, in source order, before any destination write.
+The existing kernel integration fixture checks this ordering on both backends.
+Manual interpreter writes use the same setters where applicable; unused AUX
+stores were removed rather than maintaining a separate cell representation.
+
+Snapshot export normalizes inactive words through the authoritative record
+traversal. Unlike reference tracing, this visits allocated vector capacity,
+deleted property slots and unused frame storage too. Compact constant payloads
+are normalized separately. Active binary64 bits, including negative zero and
+NaN payloads, are preserved. Engine scratch can contain raw timeval/f64 words,
+so it is saved, zeroed for export and restored exactly, not read as tagged
+cells. External vector storage is normalized before its pointers are suspended.
+
+Computed string-name property operations can use the existing own-data probes,
+not just constant-name bytecodes. Accessors, inherited properties, numeric
+indices and exotic objects retain their existing semantic fallback. There is
+no application-specific path or additional persistent cache.
+
+On 29 December 2026, Node, js_min and a genuine self-hosted rebuild produced
+the identical snapshot SHA-256
+`9835485c0f6a57fa26592c895c8b9bfd431f368322a2924daae91fb367670dd8`.
+The self-hosted build took 90.31 s with peak RSS 235692 KiB; js_min took
+107.79 s / 294824 KiB, Node 5.71 s / 317780 KiB. These are single observations,
+not a paired build-regression gate. Export normalization costs roughly four
+seconds under js_min and remains an optimization target.
+
+Updated Node core passes 15 guest programs / 376 assertions, including the
+poisoned-union and setter-ordering checks. Dictionary partition 1 completes
+diagnostically in 11091.525 ms versus baseline 13032.777 ms, with the same
+175704884 guest instructions. That is about 14.9% lower, but still above the
+unchanged ten-second watchdog. An intermediate contract-181 normal run passed
+partition 6 in 9882.174 ms and timed out the other six targets. This timing-bound
+partial result does not update the full ECMA matrix or establish contract-182
+full-suite acceptance. Receipts are `watchdog182-{self-build,node-core-final,
+dictionary-run}.log` and the corresponding build timing files in `artifacts/`.
+
+Structural GC passes 24 rounds and 30 audits, checking 169327 edges, 425
+property indexes and 57 binding indexes. It performs 86 embedding collections,
+with maximum observed bump 515664 bytes under the unchanged 8 MiB cap.
+Optimized and O0 debug checks leave their respective instruction streams
+unchanged (863208 and 557427 bytes), retaining 393 canonical functions and
+valid source/local availability metadata. Receipts: `watchdog182-gc.log` and
+`watchdog182-debug.log`. These bounded checks do not replace full demo/suite
+and cross-platform acceptance.
+
+The final contract-182 seven-file run also passes partition 6 (9649.577 ms),
+with the other six timing out: one pass / six failures, all six watchdogs /
+zero skips / zero unrun, 92116.414 ms including setup. Receipt:
+`watchdog182-seven.log`. Binary file I/O and native networking pass, including
+6854 socket checks (`watchdog182-file.log`, `watchdog182-network.log`). The
+full imported Test262 run follows these checks serially; its outcome must be
+recorded separately when complete.

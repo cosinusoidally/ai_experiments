@@ -1372,9 +1372,14 @@
                 if (arrayGetSupported === 3) {
                     var normalizedGetKey = engineScratchLeftAddress(heapBase, state);
                     setValueCellReference(normalizedGetKey, namedGetKey);
-                    var namedGetResult = executeNamedPropertyGetKernel(heapBase, state, frame, pc, opcode,
-                        initialBudget - budget, arrayGetObjectCell, normalizedGetKey, arrayGetTarget,
-                        stringSupport, arrayLengthKey, arrayPrototype, OwnDataProbeResult.NEEDS_FULL_LOOKUP);
+                    var namedOwnProbe = tryOwnDataPropertyGetKernel(heapBase, state,
+                        arrayGetObjectCell, normalizedGetKey, arrayGetTarget);
+                    var namedGetResult = PropertyInstructionResult.COMPLETED;
+                    if (namedOwnProbe !== OwnDataProbeResult.COMPLETED) {
+                        namedGetResult = executeNamedPropertyGetKernel(heapBase, state, frame, pc, opcode,
+                            initialBudget - budget, arrayGetObjectCell, normalizedGetKey, arrayGetTarget,
+                            stringSupport, arrayLengthKey, arrayPrototype, namedOwnProbe);
+                    }
                     if (namedGetResult === PropertyInstructionResult.FRAME_ENTERED) {
                         return resumeEnteredPropertyFrameKernel(heapBase, state, initialBudget - budget);
                     }
@@ -1468,11 +1473,8 @@
                                 if (indexedViewValue < 0) {
                                     var indexedUnsignedMantissa =
                                         indexedViewValue & IEEE754_ABSOLUTE_MASK;
-                                    store32(arrayGetTarget, VALUE_TAG_DOUBLE);
-                                    store32(arrayGetTarget + RecordLayout.VALUE_CELL_LOW,
-                                        indexedUnsignedMantissa <<
-                                        UINT32_MANTISSA_LOW_SHIFT);
-                                    store32(arrayGetTarget + RecordLayout.VALUE_CELL_HIGH,
+                                    setValueCellDoubleBits(arrayGetTarget, indexedUnsignedMantissa <<
+                                        UINT32_MANTISSA_LOW_SHIFT,
                                         POSITIVE_2147483648_HIGH |
                                         (indexedUnsignedMantissa >>>
                                          UINT32_MANTISSA_HIGH_SHIFT));
@@ -1480,13 +1482,9 @@
                                 }
                             }
                             if (indexedViewStored === 0) {
-                                store32(arrayGetTarget, VALUE_TAG_INT32);
-                                store32(arrayGetTarget + RecordLayout.VALUE_CELL_LOW,
-                                        indexedViewValue);
-                                store32(arrayGetTarget + RecordLayout.VALUE_CELL_HIGH, 0);
+                                setValueCellInt32(arrayGetTarget, indexedViewValue);
                             }
                         }
-                        store32(arrayGetTarget + RecordLayout.VALUE_CELL_AUX, 0);
                     }
                     /* Consume a following conversion only after the original
                      * read has completed. Keep that result cell intact unless
@@ -1537,13 +1535,7 @@
                             arrayGetSource = mappedArgumentSource;
                             arrayGetTag = load32(arrayGetSource);
                         }
-                        store32(arrayGetTarget, arrayGetTag);
-                        store32(arrayGetTarget + RecordLayout.VALUE_CELL_LOW,
-                                load32(arrayGetSource + RecordLayout.VALUE_CELL_LOW));
-                        store32(arrayGetTarget + RecordLayout.VALUE_CELL_HIGH,
-                                load32(arrayGetSource + RecordLayout.VALUE_CELL_HIGH));
-                        store32(arrayGetTarget + RecordLayout.VALUE_CELL_AUX,
-                                load32(arrayGetSource + RecordLayout.VALUE_CELL_AUX));
+                        copyValueCell(arrayGetTarget, arrayGetSource);
                     }
                 }
                 }
@@ -1717,10 +1709,7 @@
                         var arraySetHoleCell = heapBase + arraySetVector +
                             RecordLayout.VECTOR_CELLS +
                             arraySetHole * RecordLayout.VALUE_CELL_BYTES;
-                        store32(arraySetHoleCell, 0);
-                        store32(arraySetHoleCell + RecordLayout.VALUE_CELL_LOW, 0);
-                        store32(arraySetHoleCell + RecordLayout.VALUE_CELL_HIGH, 0);
-                        store32(arraySetHoleCell + RecordLayout.VALUE_CELL_AUX, 0);
+                        setValueCellTag(0, arraySetHoleCell, 0);
                         arraySetHole = arraySetHole + 1;
                     }
                     var arraySetDestination = heapBase + arraySetVector +
@@ -1847,7 +1836,10 @@
                 }
                 var setPropertySourceCell = instructionRegisterCellAddress(0, registerAddress,
                     [Bytecode.SET_PROPERTY, Bytecode.SET_PROPERTY_CONST], THIRD_OPERAND, setPropertySourceIndex);
-                if (opcode === Bytecode.SET_PROPERTY_CONST && tryOwnDataPropertySetKernel(
+                if ((opcode === Bytecode.SET_PROPERTY_CONST ||
+                     (valueCellTag(0, setPropertyKeyCell) === RecordLayout.VALUE_TAG_REFERENCE &&
+                      recordType(heapBase, valueCellReference(0, setPropertyKeyCell)) ===
+                          RecordLayout.HEAP_TYPE_STRING)) && tryOwnDataPropertySetKernel(
                         heapBase, state, setPropertyObjectCell, setPropertyKeyCell, setPropertySourceCell) !== 0) {
                     pc = pc + FOUR_WORD_INSTRUCTION;
                 } else {
@@ -1920,10 +1912,7 @@
                     }
                 }
                 if (remainderIntegerFast === 1) {
-                    store32(remainderTarget, VALUE_TAG_INT32);
-                    store32(remainderTarget + RecordLayout.VALUE_CELL_LOW,
-                            remainderLeftValue % remainderRightValue);
-                    store32(remainderTarget + RecordLayout.VALUE_CELL_HIGH, 0);
+                    setValueCellInt32(remainderTarget, remainderLeftValue % remainderRightValue);
                 } else {
                     store32(remainderTarget, VALUE_TAG_DOUBLE);
                     storeF64(remainderTarget + RecordLayout.VALUE_CELL_LOW,
@@ -1933,7 +1922,6 @@
                             loadNumberF64(remainderRight + RecordLayout.VALUE_CELL_LOW,
                                           remainderRightTag)));
                 }
-                store32(remainderTarget + RecordLayout.VALUE_CELL_AUX, 0);
                 pc = pc + FOUR_WORD_INSTRUCTION;
             } else if (opcode < Bytecode.REMAINDER) {
                 if (opcode >= Bytecode.ADD) {
@@ -2524,7 +2512,6 @@
                                 }
                             }
                             store32(arithmeticTarget, VALUE_TAG_DOUBLE);
-                            store32(arithmeticTarget + RecordLayout.VALUE_CELL_AUX, 0);
                             arithmeticConvertedResult = 1;
                         }
                     }
@@ -2588,7 +2575,6 @@
                                               arithmeticRight + RecordLayout.VALUE_CELL_LOW,
                                               arithmeticRightTag)));
                         }
-                        store32(arithmeticTarget + RecordLayout.VALUE_CELL_AUX, 0);
                     }
                     }
                     }
@@ -3183,10 +3169,7 @@
                             loadNumberF64(comparisonRight + RecordLayout.VALUE_CELL_LOW, comparisonRightTag));
                     }
                     }
-                    store32(comparisonTarget, comparisonValue + VALUE_TAG_FALSE);
-                    store32(comparisonTarget + RecordLayout.VALUE_CELL_LOW, 0);
-                    store32(comparisonTarget + RecordLayout.VALUE_CELL_HIGH, 0);
-                    store32(comparisonTarget + RecordLayout.VALUE_CELL_AUX, 0);
+                    setValueCellTag(0, comparisonTarget, comparisonValue + VALUE_TAG_FALSE);
                     pc = pc + FOUR_WORD_INSTRUCTION;
                     if (budget > 1 && gcStressInterval === 0 &&
                             booleanBranchMatchesKernel(bytecodeAddress, bytecodeWordCount,
@@ -3245,10 +3228,7 @@
                     return unsupportedExitKernel(
                         heapBase, state, frame, pc, opcode, (initialBudget - budget));
                 }
-                store32(notTarget, VALUE_TAG_FALSE + notValue);
-                store32(notTarget + RecordLayout.VALUE_CELL_LOW, 0);
-                store32(notTarget + RecordLayout.VALUE_CELL_HIGH, 0);
-                store32(notTarget + RecordLayout.VALUE_CELL_AUX, 0);
+                setValueCellTag(0, notTarget, VALUE_TAG_FALSE + notValue);
                 pc = pc + THREE_WORD_INSTRUCTION;
             } else if (opcode === Bytecode.NEGATE) {
                 var negateTargetOperand = load32(
@@ -3265,29 +3245,18 @@
                 if (negateTag === VALUE_TAG_INT32) {
                     var negateInteger = load32(negateSource + RecordLayout.VALUE_CELL_LOW);
                     if (negateInteger === 0) {
-                        store32(negateTarget, VALUE_TAG_DOUBLE);
-                        store32(negateTarget + RecordLayout.VALUE_CELL_LOW, 0);
-                        store32(negateTarget + RecordLayout.VALUE_CELL_HIGH,
-                                IEEE754_SIGN_BIT);
-                    } else if (negateInteger === IEEE754_SIGN_BIT) {
-                        store32(negateTarget, VALUE_TAG_DOUBLE);
-                        store32(negateTarget + RecordLayout.VALUE_CELL_LOW, 0);
-                        store32(negateTarget + RecordLayout.VALUE_CELL_HIGH,
-                                POSITIVE_2147483648_HIGH);
-                    } else {
-                        store32(negateTarget, VALUE_TAG_INT32);
-                        store32(negateTarget + RecordLayout.VALUE_CELL_LOW, -negateInteger);
-                        store32(negateTarget + RecordLayout.VALUE_CELL_HIGH, 0);
-                    }
-                    store32(negateTarget + RecordLayout.VALUE_CELL_AUX, 0);
-                } else if (negateTag === VALUE_TAG_DOUBLE) {
-                    store32(negateTarget, VALUE_TAG_DOUBLE);
-                    store32(negateTarget + RecordLayout.VALUE_CELL_LOW,
-                            load32(negateSource + RecordLayout.VALUE_CELL_LOW));
-                    store32(negateTarget + RecordLayout.VALUE_CELL_HIGH,
-                            load32(negateSource + RecordLayout.VALUE_CELL_HIGH) ^
+                        setValueCellDoubleBits(negateTarget, 0,
                             IEEE754_SIGN_BIT);
-                    store32(negateTarget + RecordLayout.VALUE_CELL_AUX, 0);
+                    } else if (negateInteger === IEEE754_SIGN_BIT) {
+                        setValueCellDoubleBits(negateTarget, 0,
+                            POSITIVE_2147483648_HIGH);
+                    } else {
+                        setValueCellInt32(negateTarget, -negateInteger);
+                    }
+                } else if (negateTag === VALUE_TAG_DOUBLE) {
+                    setValueCellDoubleBits(negateTarget, load32(negateSource + RecordLayout.VALUE_CELL_LOW),
+                        load32(negateSource + RecordLayout.VALUE_CELL_HIGH) ^
+                            IEEE754_SIGN_BIT);
                 } else {
                     return unsupportedExitKernel(
                         heapBase, state, frame, pc, opcode, (initialBudget - budget));
@@ -5231,14 +5200,7 @@
                         var clearEnvironmentCell = heapBase +
                             calleeEnvironment + RecordLayout.ENVIRONMENT_CELLS +
                             clearEnvironmentSlot * RecordLayout.VALUE_CELL_BYTES;
-                        store32(clearEnvironmentCell,
-                                VALUE_TAG_UNDEFINED);
-                        store32(clearEnvironmentCell + RecordLayout.VALUE_CELL_LOW,
-                                0);
-                        store32(clearEnvironmentCell + RecordLayout.VALUE_CELL_HIGH,
-                                0);
-                        store32(clearEnvironmentCell + RecordLayout.VALUE_CELL_AUX,
-                                0);
+                        setValueCellUndefined(clearEnvironmentCell);
                         clearEnvironmentSlot =
                             clearEnvironmentSlot + 1;
                     }
@@ -6253,6 +6215,7 @@
      * accessors share the full operation below. The key is a verified name
      * constant. Actual own data entries are authoritative, including immutable
      * wrapper data; virtual properties without entries miss to the full path.
+     * Computed keys enter only after conversion to the same string-name form.
      * It never invokes user code. */
     function tryOwnDataPropertyGetKernel(heapBase, state, receiver, keyCell, target) {
         if (valueCellTag(0, receiver) !== RecordLayout.VALUE_TAG_REFERENCE) return OwnDataProbeResult.NEEDS_FULL_LOOKUP;
@@ -6269,7 +6232,8 @@
 
     /* The write counterpart only accepts an existing writable own data
      * descriptor. Creation, inherited setters, rejection and exotic storage
-     * always use the full [[Put]] path; verified constant keys are strings. */
+     * always use the full [[Put]] path; callers verify a string key, whether
+     * supplied by a constant operand or by a computed-name operand. */
     function tryOwnDataPropertySetKernel(heapBase, state, receiver, keyCell, source) {
         if (valueCellTag(0, receiver) !== RecordLayout.VALUE_TAG_REFERENCE) return 0;
         var object = valueCellReference(0, receiver);
@@ -7233,7 +7197,6 @@
                     loadI32F64(intrinsicTarget + RecordLayout.VALUE_CELL_LOW)),
                 divideF64(loadI32F64(nowTimeval + 4),
                     loadI32F64(intrinsicTarget + RecordLayout.VALUE_CELL_LOW))));
-            store32(intrinsicTarget + RecordLayout.VALUE_CELL_AUX, 0);
             intrinsicHandled = 1;
         }
         if (intrinsicId === NativeIntrinsics.ENCODE_URI_COMPONENT) {
@@ -7751,7 +7714,6 @@
             storeF64(intrinsicTarget + RecordLayout.VALUE_CELL_LOW, divideF64(
                 loadI32F64(engineScratchLeftAddress(heapBase, state)),
                 loadI32F64(engineScratchRightAddress(heapBase, state))));
-            store32(intrinsicTarget + RecordLayout.VALUE_CELL_AUX, 0);
             intrinsicHandled = 1;
         }
         }
@@ -8276,10 +8238,6 @@
                                     RecordLayout.VALUE_CELL_HIGH,
                                     load32(arrayArgumentSource +
                                            RecordLayout.VALUE_CELL_HIGH));
-                            store32(arrayArgumentTarget +
-                                    RecordLayout.VALUE_CELL_AUX,
-                                    load32(arrayArgumentSource +
-                                           RecordLayout.VALUE_CELL_AUX));
                         }
                         arrayConstructIndex =
                             arrayConstructIndex + 1;
@@ -8684,7 +8642,6 @@
                 } else store32(intrinsicTarget, VALUE_TAG_FALSE);
                 store32(intrinsicTarget + RecordLayout.VALUE_CELL_LOW, 0);
                 store32(intrinsicTarget + RecordLayout.VALUE_CELL_HIGH, 0);
-                store32(intrinsicTarget + RecordLayout.VALUE_CELL_AUX, 0);
                 intrinsicHandled = 1;
             }
         }
@@ -9281,7 +9238,6 @@
                                 VALUE_TAG_UNDEFINED);
                         store32(intrinsicTarget + RecordLayout.VALUE_CELL_LOW, 0);
                         store32(intrinsicTarget + RecordLayout.VALUE_CELL_HIGH, 0);
-                        store32(intrinsicTarget + RecordLayout.VALUE_CELL_AUX, 0);
                     } else {
                         store32(intrinsicTarget,
                                 valueCellTag(0, popLastCell));
@@ -9289,8 +9245,6 @@
                             load32(popLastCell + RecordLayout.VALUE_CELL_LOW));
                         store32(intrinsicTarget + RecordLayout.VALUE_CELL_HIGH,
                             load32(popLastCell + RecordLayout.VALUE_CELL_HIGH));
-                        store32(intrinsicTarget + RecordLayout.VALUE_CELL_AUX,
-                            load32(popLastCell + RecordLayout.VALUE_CELL_AUX));
                     }
                     setValueCellUndefined(popLastCell);
                     setVectorLength(heapBase, popVector,
@@ -10774,19 +10728,13 @@
             if (bufferReadValue < 0) {
                 var bufferReadMantissa = bufferReadValue &
                                          IEEE754_ABSOLUTE_MASK;
-                store32(intrinsicTarget, VALUE_TAG_DOUBLE);
-                store32(intrinsicTarget + RecordLayout.VALUE_CELL_LOW,
-                    bufferReadMantissa <<
-                    UINT32_MANTISSA_LOW_SHIFT);
-                store32(intrinsicTarget + RecordLayout.VALUE_CELL_HIGH,
+                setValueCellDoubleBits(intrinsicTarget, bufferReadMantissa <<
+                    UINT32_MANTISSA_LOW_SHIFT,
                     POSITIVE_2147483648_HIGH |
                     (bufferReadMantissa >>>
                      UINT32_MANTISSA_HIGH_SHIFT));
             } else {
-                store32(intrinsicTarget, VALUE_TAG_INT32);
-                store32(intrinsicTarget + RecordLayout.VALUE_CELL_LOW,
-                        bufferReadValue);
-                store32(intrinsicTarget + RecordLayout.VALUE_CELL_HIGH, 0);
+                setValueCellInt32(intrinsicTarget, bufferReadValue);
             }
         } else if ((intrinsicId === NativeIntrinsics.BUFFER_READ_U16_LE) |
                    (intrinsicId === NativeIntrinsics.BUFFER_READ_I16_LE)) {
@@ -10795,21 +10743,13 @@
             if (intrinsicId === NativeIntrinsics.BUFFER_READ_I16_LE) {
                 shortValue = (shortValue << 16) >> 16;
             }
-            store32(intrinsicTarget, VALUE_TAG_INT32);
-            store32(intrinsicTarget + RecordLayout.VALUE_CELL_LOW, shortValue);
-            store32(intrinsicTarget + RecordLayout.VALUE_CELL_HIGH, 0);
+            setValueCellInt32(intrinsicTarget, shortValue);
         } else if (intrinsicId ===
                    NativeIntrinsics.BUFFER_READ_U16_BE) {
-            store32(intrinsicTarget, VALUE_TAG_INT32);
-            store32(intrinsicTarget + RecordLayout.VALUE_CELL_LOW,
-                (loadRaw8(bufferAddress) << 8) |
+            setValueCellInt32(intrinsicTarget, (loadRaw8(bufferAddress) << 8) |
                 loadRaw8(bufferAddress + 1));
-            store32(intrinsicTarget + RecordLayout.VALUE_CELL_HIGH, 0);
         } else if (intrinsicId === NativeIntrinsics.BUFFER_READ_U8) {
-            store32(intrinsicTarget, VALUE_TAG_INT32);
-            store32(intrinsicTarget + RecordLayout.VALUE_CELL_LOW,
-                    loadRaw8(bufferAddress));
-            store32(intrinsicTarget + RecordLayout.VALUE_CELL_HIGH, 0);
+            setValueCellInt32(intrinsicTarget, loadRaw8(bufferAddress));
         } else {
             var bufferValueRegisterCell = heapBase +
                 intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS;
@@ -10838,12 +10778,8 @@
                 storeRaw8(bufferAddress + 1,
                           bufferWriteValue >> 8);
             }
-            store32(intrinsicTarget, VALUE_TAG_INT32);
-            store32(intrinsicTarget + RecordLayout.VALUE_CELL_LOW,
-                    bufferOffset + bufferAccessBytes);
-            store32(intrinsicTarget + RecordLayout.VALUE_CELL_HIGH, 0);
+            setValueCellInt32(intrinsicTarget, bufferOffset + bufferAccessBytes);
         }
-        store32(intrinsicTarget + RecordLayout.VALUE_CELL_AUX, 0);
         return 1;
     }
     }
@@ -11059,7 +10995,6 @@
             }
         }
         store32(target, VALUE_TAG_DOUBLE);
-        store32(target + RecordLayout.VALUE_CELL_AUX, 0);
         return 1;
     }
 
@@ -11321,7 +11256,6 @@
                                 powerExponentCell + RecordLayout.VALUE_CELL_LOW,
                                 powerExponentTag)));
                 }
-                store32(intrinsicTarget + RecordLayout.VALUE_CELL_AUX, 0);
             }
         } else if (intrinsicId === NativeIntrinsics.MATH_LOG) {
             var logTag = load32(unaryMathCell);
@@ -11329,7 +11263,6 @@
             storeF64(intrinsicTarget + RecordLayout.VALUE_CELL_LOW,
                 logF64(loadNumberF64(
                     unaryMathCell + RecordLayout.VALUE_CELL_LOW, logTag)));
-            store32(intrinsicTarget + RecordLayout.VALUE_CELL_AUX, 0);
         } else if (intrinsicId >= NativeIntrinsics.MATH_SIN) {
             var trigTag = load32(unaryMathCell);
             var trigSupported = 1;
@@ -11452,15 +11385,10 @@
                 }
             }
             if (roundNegativeZero === 1) {
-                store32(intrinsicTarget, VALUE_TAG_DOUBLE);
-                store32(intrinsicTarget + RecordLayout.VALUE_CELL_LOW, 0);
-                store32(intrinsicTarget + RecordLayout.VALUE_CELL_HIGH,
-                        MINIMUM_INT32);
+                setValueCellDoubleBits(intrinsicTarget, 0,
+                    MINIMUM_INT32);
             } else {
-                store32(intrinsicTarget, VALUE_TAG_INT32);
-                store32(intrinsicTarget + RecordLayout.VALUE_CELL_LOW,
-                        roundResult);
-                store32(intrinsicTarget + RecordLayout.VALUE_CELL_HIGH, 0);
+                setValueCellInt32(intrinsicTarget, roundResult);
             }
         } else if (intrinsicId >= NativeIntrinsics.MATH_FLOOR) {
             var roundingTag = load32(unaryMathCell);
@@ -11526,9 +11454,7 @@
                 setValueCellDoubleBits(intrinsicTarget, 0, IEEE754_SIGN_BIT);
                 return 1;
             }
-            store32(intrinsicTarget, VALUE_TAG_INT32);
-            store32(intrinsicTarget + RecordLayout.VALUE_CELL_LOW, roundingValue);
-            store32(intrinsicTarget + RecordLayout.VALUE_CELL_HIGH, 0);
+            setValueCellInt32(intrinsicTarget, roundingValue);
         } else if (selectExtreme === 1 && minimumCell !== 0) {
             store32(intrinsicTarget, load32(minimumCell));
             store32(intrinsicTarget + RecordLayout.VALUE_CELL_LOW,
@@ -11536,7 +11462,6 @@
             store32(intrinsicTarget + RecordLayout.VALUE_CELL_HIGH,
                     load32(minimumCell + RecordLayout.VALUE_CELL_HIGH));
         } else return 0;
-        store32(intrinsicTarget + RecordLayout.VALUE_CELL_AUX, 0);
         return 1;
     }
 
@@ -12210,7 +12135,6 @@
             store32(cell, 0);
             store32(cell + RecordLayout.VALUE_CELL_LOW, 0);
             store32(cell + RecordLayout.VALUE_CELL_HIGH, 0);
-            store32(cell + RecordLayout.VALUE_CELL_AUX, 0);
             index = index + 1;
         }
         return index;
@@ -12995,11 +12919,7 @@
                 } else compactRegexpSourceOffset =
                     compactRegexpSourceOffset + 1;
             }
-            store32(intrinsicTarget,
-                VALUE_TAG_FALSE + compactRegexpResult);
-            store32(intrinsicTarget + RecordLayout.VALUE_CELL_LOW, 0);
-            store32(intrinsicTarget + RecordLayout.VALUE_CELL_HIGH, 0);
-            store32(intrinsicTarget + RecordLayout.VALUE_CELL_AUX, 0);
+            setValueCellTag(0, intrinsicTarget, VALUE_TAG_FALSE + compactRegexpResult);
             return 1;
         }
         if (ENABLE_NATIVE_REGEXP_TEST === 1) {
@@ -13358,11 +13278,7 @@
             if (regexpTestSourceIndex !== regexpTestSourceLength) {
                 regexpTestResult = 0;
             }
-            store32(intrinsicTarget,
-                VALUE_TAG_FALSE + regexpTestResult);
-            store32(intrinsicTarget + RecordLayout.VALUE_CELL_LOW, 0);
-            store32(intrinsicTarget + RecordLayout.VALUE_CELL_HIGH, 0);
-            store32(intrinsicTarget + RecordLayout.VALUE_CELL_AUX, 0);
+            setValueCellTag(0, intrinsicTarget, VALUE_TAG_FALSE + regexpTestResult);
             return 1;
         }
         return 0;
@@ -18299,7 +18215,6 @@
                 dateAddResult = dateAddIntegerComponentKernel(heapBase, state,
                     dateValueCell + RecordLayout.VALUE_CELL_LOW, dateMilliseconds, 1);
             }
-            store32(dateValueCell + RecordLayout.VALUE_CELL_AUX, 0);
             setValueCellReference(targetCell, dateObject);
             setEngineHeapBump(heapBase, state, dateAllocationEnd);
             return 1;
@@ -18514,7 +18429,6 @@
         index = callNativeI32(freePointer, nativeString);
         if (valid === 0) return 0;
         store32(targetCell, VALUE_TAG_DOUBLE);
-        store32(targetCell + RecordLayout.VALUE_CELL_AUX, 0);
         return 1;
     }
 
@@ -18629,7 +18543,6 @@
         storeF64(valueCellPayloadAddress(0, target), callNativeF64(strtodPointer, buffer, 0));
         var ignored = callNativeI32(freePointer, buffer);
         store32(target, VALUE_TAG_DOUBLE);
-        store32(target + RecordLayout.VALUE_CELL_AUX, 0);
         return 1;
     }
 
@@ -19195,7 +19108,6 @@
             setValueCellDoubleBits(targetCell, 0, IEEE754_QUIET_NAN_HIGH);
         } else {
             store32(targetCell, VALUE_TAG_DOUBLE);
-            store32(targetCell + RecordLayout.VALUE_CELL_AUX, 0);
         }
         return 1;
     }
@@ -19379,7 +19291,6 @@
             callNativeF64(strtodPointer, nativeBuffer, 0));
         length = callNativeI32(freePointer, nativeBuffer);
         store32(targetCell, VALUE_TAG_DOUBLE);
-        store32(targetCell + RecordLayout.VALUE_CELL_AUX, 0);
         return 1;
     }
 
