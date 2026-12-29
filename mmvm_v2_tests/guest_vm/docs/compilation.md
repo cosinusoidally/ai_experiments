@@ -218,6 +218,16 @@ program-owned register initialization without embedding machine-code sequences
 in interpreter source. See [call setup](call-setup-refactor.md) for its precise
 evaluation, range and overlap contract.
 
+Single-cell setters follow the tagged union's active-field contract: tag-only
+values write one word, int32/reference values write tag and low payload, and
+double-bit setters write tag and both payload words. Computed arguments are
+captured once, in source order, before any store. This uses ordinary IR locals,
+not compile-time local-variable semantics. Inactive words are normalized at
+snapshot export, not on every execution-time assignment. The physical stride
+remains sixteen bytes; bulk cell copying still preserves that full storage.
+See [value storage](data-structures.md#values-explicit-tags-not-nan-boxing) and
+the [contract-182 rollout](watchdog-workloads.md).
+
 The optimized inliner uses a **96-IR-node body budget**, not function names.
 Each outer call site receives one budget. Nested small calls consume the same
 remaining budget, charged conservatively by their entire original bodies;
@@ -269,8 +279,9 @@ function labels follow uniform 16-byte alignment padding made from original
 i386 NOPs; calls target the label after the padding. -O0 layout is unchanged.
 See [call-entry measurements](call-entry-throughput.md) for code-size savings,
 rejected alternatives and the limits of the measured throughput results.
-Real function tail positions
-keep ordinary tail-call lowering. A return inside an inserted body targets
+Eligible real tail-position calls use the same bounded inliner as other
+calls. Calls that remain unexpanded keep ordinary tail-call lowering. A
+return inside an inserted body targets
 its private inline label, not the native function's epilogue; its small
 forwarding call may therefore expand under the same remaining budget.
 Treating that private return as a real tail call left an ordinary native call

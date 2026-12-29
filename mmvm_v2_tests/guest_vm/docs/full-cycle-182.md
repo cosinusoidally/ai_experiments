@@ -240,9 +240,17 @@ checks also pass; debugging does not mutate either executable. Receipts:
 `debug182-build-check.log`, `debug182-own-debugger.log`, `debug182-gdb.log`,
 and `artifacts/debug182/`.
 
-The remaining gates are the adjacent same-source old/new seed build control
+The remaining gates are the matched-launcher same-source seed build control
 and the separately measured full stock executable Octane selection. The
 already completed paired snapshot Octane results are not rerun for this step.
+
+Preliminary same-source construction observations reproduce the expected hash
+from both seeds: old contract 178 through js_runner, 101.72 s / 237556 KiB;
+new contract 182 through the executable, 94.85 s / 235652 KiB. These use
+different launchers and are not treated as a clean interpreter speedup claim.
+A same-js_runner pair follows the executable stock pass so loader differences
+are not silently conflated with runtime improvements. Receipts:
+`artifacts/perf182-{oldseed,newseed}.{log,time}`.
 
 ## Supervisor baseline and disposable-input handling
 
