@@ -171,6 +171,21 @@ source changes from environment differences. Cscript time is above the earlier
 637.994 s, while its memory peak is effectively unchanged. Remaining platform
 tests and same-source performance controls are not replaced by build identity.
 
+## Completed Windows executable gates, 29 December 22:40--22:46 UTC
+
+With both Node/cscript packaging input pathnames absent, Windows hello and
+full Test262 pass: **3292 / 3292**, zero fail / timeout / unrun, harness
+352104.131 ms, summed tests 322759.434 ms, wall 352.84 s, GNU-time peak RSS
+203292 KiB, exit zero. Shell/ctypes and both loopback/default-all-interface
+HTTP variants pass (106 checks each). Raw-MSVCRT packaging passes including
+no-clobber publication and produces a PE byte-identical to Node's.
+
+Receipts: `final182-wine-{hello,test262,shell,web,web-all}.*` and
+`final182-crt-check.log`. These are fresh Wine runs, not physical XP/Win11 or
+a full Windows ECMA acceptance claim. Clean mishmashvm bootstraps and bounded
+SDL input tests follow; the remaining Linux executable stock Octane, broader
+packaging/debug and supplementary program gates are also still pending.
+
 ## Supervisor baseline and disposable-input handling
 
 The validation supervisor accepts the checked-in matrix directly when old

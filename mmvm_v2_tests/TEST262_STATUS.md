@@ -1,5 +1,18 @@
 # Test262 status
 
+2026-12-29 22:40--22:46, contract-182 Windows executable under Wine:
+
+- **3292 pass / 0 fail / 0 timed out / 0 unrun**, all imported files/variants.
+  Harness **352104.131 ms**, summed tests **322759.434 ms**, process wall
+  **352.84 s**, GNU-time peak RSS **203292 KiB**, exit zero.
+- Uses the five-host-identical snapshot, freshly packaged as PE. Original
+  packaging input pathnames are absent throughout executable testing. Corpus,
+  limits and strict/sloppy policy are unchanged. This is Wine acceptance, not
+  a new physical XP/Win11 run or a full Windows ECMA result.
+- Receipts: `artifacts/final182-wine-test262.{log,time}`. Shell/ctypes,
+  loopback/default-bind HTTP (106 checks each), and raw-MSVCRT packaging also
+  pass. See [contract 182](guest_vm/docs/full-cycle-182.md).
+
 2026-12-29 12:17--12:22, contract-182 Linux executable, source snapshot absent:
 
 - **3292 pass / 0 fail / 0 timed out / 0 unrun**, all imported files/variants.
