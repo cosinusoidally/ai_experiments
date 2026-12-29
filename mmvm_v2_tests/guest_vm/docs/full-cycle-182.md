@@ -110,9 +110,15 @@ skips / zero unrun**, harness 481672.753 ms, process wall 483.00 s, peak RSS
 finds one gain (dictionary partition 6, 9787.774 ms) and zero lost baseline
 passes. Node overlap is 1121 common / 97 Node-only / 33 guest-only. The new
 matrix columns await the executable half so the supervisor's baseline-file
-hash remains stable throughout this run. Source rebuilding follows serially.
-The remaining executable/platform gates are not promoted to acceptance by
-these partial results. Receipt: `cycle182/snapshot-ecma.*`.
+hash remains stable throughout this run. Receipt: `cycle182/snapshot-ecma.*`.
+
+The genuine snapshot-launcher source rebuild passes SHA-256 identity in
+94.05 s / 236944 KiB peak RSS. Receipt: `cycle182/snapshot-self-build.*` and
+the saved `rebuildSHA256` in `results.json`. The supervisor deletes its rebuild
+output after checking the hash, then deletes the disposable input snapshot
+before the executable half. The original `recovery182.snap` pathname is also
+absent. Executable hello/alternate pass; the remaining executable/platform
+gates are not promoted to acceptance by these partial results.
 
 ## Supervisor baseline and disposable-input handling
 
