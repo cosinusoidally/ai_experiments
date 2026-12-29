@@ -109,16 +109,36 @@ skips / zero unrun**, harness 481672.753 ms, process wall 483.00 s, peak RSS
 264640 KiB. Exact comparison of all 1333 filenames against the retained matrix
 finds one gain (dictionary partition 6, 9787.774 ms) and zero lost baseline
 passes. Node overlap is 1121 common / 97 Node-only / 33 guest-only. The new
-matrix columns await the executable half so the supervisor's baseline-file
-hash remains stable throughout this run. Receipt: `cycle182/snapshot-ecma.*`.
+matrix columns were added only after both launcher halves completed. The
+recorded baseline file is archived at `artifacts/cycle182-baseline.tsv`, with
+the original recorded hash. Receipt: `cycle182/snapshot-ecma.*`.
 
 The genuine snapshot-launcher source rebuild passes SHA-256 identity in
 94.05 s / 236944 KiB peak RSS. Receipt: `cycle182/snapshot-self-build.*` and
 the saved `rebuildSHA256` in `results.json`. The supervisor deletes its rebuild
 output after checking the hash, then deletes the disposable input snapshot
 before the executable half. The original `recovery182.snap` pathname is also
-absent. Executable hello/alternate pass; the remaining executable/platform
-gates are not promoted to acceptance by these partial results.
+absent.
+
+## Completed executable non-Octane half, 29 December 12:13--12:32 UTC
+
+With the source snapshot absent, hello/alternate, core (15 programs / 376
+assertions), tokenizer, language/objects, GC workload, JSON and all eleven
+bounded demo/server outcomes pass. Core costs 160.91 s / 362260 KiB peak RSS.
+
+Full Test262 passes **3292 / 3292**, zero fail / timeout / unrun, harness
+324010.342 ms, process wall 324.57 s, peak RSS 214968 KiB. Full ECMA is
+**1154 pass / 175 fail (18 timeouts) / four configured skips / zero unrun**,
+harness 467031.264 ms, wall 467.32 s, peak RSS 264500 KiB. Every filename status
+matches the snapshot half: one gained dictionary test, no lost contract-178
+passes, Node overlap 1121 common / 97 Node-only / 33 guest-only. Both fresh
+columns are in `ECMA_TEST_RESULTS.tsv`.
+
+The genuine executable source rebuild reproduces the common hash in 89.61 s /
+237324 KiB peak RSS. The selected queue finishes `accepted=true`, with no
+unexpected outcomes, and the executable hash remains unchanged. Receipts:
+`artifacts/cycle182/`. Remaining executable stock Octane and fresh platform/
+application gates are not implied by this selected queue's acceptance.
 
 ## Supervisor baseline and disposable-input handling
 

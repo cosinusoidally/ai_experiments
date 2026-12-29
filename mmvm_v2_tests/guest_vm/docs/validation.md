@@ -4,9 +4,11 @@ The current source contract is **182**, a focused working point in the
 [watchdog-workload cleanup](watchdog-workloads.md): Node core, standalone object
 integration, structural GC and optimized/O0 debug equivalence pass. Node,
 js_min and genuine self-hosted source builds produce identical snapshots.
-The recovered Linux executable passes all 3292 imported Test262 cases; that
-run retained the source snapshot and is not the source-absent packaging gate.
-Full-cycle/platform acceptance and a new ECMA passing set are not yet claimed.
+Both Linux launchers pass all 3292 imported Test262 cases and full ECMA at
+1154 pass / 175 fail / four configured skips, with one gain and zero lost
+contract-178 passes. The completed executable half keeps the source snapshot
+absent. The selected Linux queue is accepted; remaining full-cycle/platform
+gates are not yet claimed.
 The [contract-182 cycle report](full-cycle-182.md) tracks the remaining gates
 and the exact checked-in ECMA baseline used after temporary logs were cleared.
 The [property compatibility batch](property-compatibility-batch.md)

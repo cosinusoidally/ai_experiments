@@ -1,5 +1,18 @@
 # Test262 status
 
+2026-12-29 12:17--12:22, contract-182 Linux executable, source snapshot absent:
+
+- **3292 pass / 0 fail / 0 timed out / 0 unrun**, all imported files/variants.
+  Harness **324010.342 ms**, summed tests **300796.255 ms**, process wall
+  **324.57 s**, peak RSS **214968 KiB**, exit zero.
+- This is the completed source-absent executable gate, separate from the
+  earlier preliminary conformance run. The snapshot-launcher run below also
+  passes all cases. Kernel, harness, limits and image bytes are unchanged.
+- Receipts: `artifacts/cycle182/exe-test262.{log,time.json}`. The selected
+  Linux launcher queue finishes with `accepted=true`; fresh Windows and the
+  remaining full-cycle/platform gates are still pending. See
+  [contract 182](guest_vm/docs/full-cycle-182.md).
+
 2026-12-29 11:58--12:03, contract-182 Linux snapshot loader:
 
 - **3292 pass / 0 fail / 0 timed out / 0 unrun**, all imported files/variants.

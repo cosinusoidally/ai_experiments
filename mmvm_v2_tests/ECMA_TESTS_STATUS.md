@@ -1,5 +1,22 @@
 # Historical ECMA test bring-up
 
+## Contract 182 executable confirmation, 29 December 2026, 12:30 UTC
+
+Full executable ECMA: **1154 pass / 175 fail (18 timeouts) / four configured
+skips / zero unrun**. Harness 467031.264 ms, process wall 467.32 s, peak RSS
+264500 KiB. All 1333 filename statuses match the snapshot-loader run below:
+**one gained Node-passing test, zero lost contract-178 passes**. The source
+snapshot is absent throughout executable testing. Node overlap is 1121 common /
+97 Node-only / 33 guest-only. Matrix columns `snapshot182_2026_12_29` and
+`standalone182_2026_12_29` now preserve both complete receipts.
+
+The serial Linux launcher queue finishes with `accepted=true`, including both
+source-build identity checks. This does not claim completion of the separate
+executable Octane or Windows/cscript/application gates. The recorded queue's
+unchanged baseline is archived at `artifacts/cycle182-baseline.tsv`; use that
+file for reanalysis, not the subsequently extended matrix's different hash.
+See [contract 182](guest_vm/docs/full-cycle-182.md).
+
 ## Contract 182 snapshot-loader run, 29 December 2026, 12:11 UTC
 
 Full ECMA: **1154 pass / 175 fail (18 watchdog timeouts included) / four
