@@ -8,12 +8,12 @@ A self-hosted build uses that environment to run the VM's own build sources
 and construct another image. For unchanged sources and options, the result
 must match an independently built image byte for byte.
 
-The latest completed identity checkpoint uses native contract **171**, standalone
+The latest completed identity checkpoint uses native contract **182**, standalone
 format 2: independent Node/js_min/Linux-self/Windows-self/Microsoft cscript
-source builds produce identical **8,333,784-byte** snapshots, and Node/cscript
-PE packaging also matches. The [validation report](isfinite-full-validation.md)
+source builds produce identical **8,463,656-byte** snapshots, and Node/cscript
+PE packaging also matches. The [contract-182 report](full-cycle-182.md)
 identifies the exact images, source-build times, actual process memory and
-tests; this reference describes their implementation. Both full Linux
+remaining test gates; this reference describes their implementation. Both Linux
 launcher passes independently rebuild identical images from source. These
 are genuine construction runs, not seed-copy operations or proof of a speedup.
 

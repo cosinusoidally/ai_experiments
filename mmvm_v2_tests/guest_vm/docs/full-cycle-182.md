@@ -140,6 +140,37 @@ unexpected outcomes, and the executable hash remains unchanged. Receipts:
 `artifacts/cycle182/`. Remaining executable stock Octane and fresh platform/
 application gates are not implied by this selected queue's acceptance.
 
+## Completed five-host identity and packaging, 29 December 22:22--22:40 UTC
+
+All five build hosts produce the same **8463656-byte** normal snapshot with the
+hash above. Source builds, not seed copying, are exercised on the guest hosts.
+
+- Fresh Node: 7.13 s / 317432 KiB peak RSS.
+- Fresh existing js_min: 123.14 s / 294852 KiB, library path set, no rebuild of
+  the shell. Node/js_min snapshots compare byte for byte.
+- Linux snapshot/executable self-builds: 94.05 / 89.61 s, 236944 / 237324 KiB,
+  both byte-identical (receipts in `cycle182/`).
+- Windows-self under Wine: 95.98 s / 243112 KiB GNU-time peak, byte-identical.
+- Microsoft cscript 5.7: 690.292 s; actual source-process RSS-plus-swap peak
+  1116604 KiB, helper 20804 KiB, simultaneous aggregate 1137408 KiB. Target
+  swap is zero, guard failure null, sustained swap exchange zero, minimum
+  host available 714124 KiB. The explicit static-swap allowance is 4096 KiB;
+  no target swap is observed. Source peak is about 0.46% above the previous
+  completed cscript sample, not a significant memory regression.
+
+Node and cscript PE executables are bit-identical. Cscript packaging is
+53.113 s / 80144 KiB aggregate peak / zero target swap; all seventeen Node
+PE structural checks pass. Receipts: `artifacts/final182-{node,jsmin,wsh,winself}*`.
+The normal packaging input pathnames are moved aside before the remaining
+Windows executable tests; this does not mutate snapshot contents.
+
+These timings are retained, not described as universal performance parity.
+Fresh js_min is slower than the earlier 107.79 s observation; Node is also
+slower than its earlier 5.71 s sample. Different-session results do not isolate
+source changes from environment differences. Cscript time is above the earlier
+637.994 s, while its memory peak is effectively unchanged. Remaining platform
+tests and same-source performance controls are not replaced by build identity.
+
 ## Supervisor baseline and disposable-input handling
 
 The validation supervisor accepts the checked-in matrix directly when old

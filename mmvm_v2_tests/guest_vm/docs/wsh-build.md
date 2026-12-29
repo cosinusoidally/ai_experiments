@@ -1,6 +1,27 @@
 # Microsoft WSH source builds
 
-Current source-build validation, 2026-12-20 (native contract 171). Microsoft
+## Current source-build validation, 29 December 2026, contract 182
+
+Microsoft JScript/VBScript 5.7 constructs the common snapshot from source and
+packages a Windows executable bit-identical to Node's. Node, js_min and genuine
+Linux/Windows guest self-builds all produce the same 8463656-byte snapshot.
+See [contract 182](full-cycle-182.md) for the hash and complete scope; remaining
+platform/application acceptance is distinct from completed build identity.
+
+The cscript source build takes **690.292 s**. Actual source-process RSS-plus-swap
+peak is **1116604 KiB**, helper peak **20804 KiB**, simultaneous aggregate
+**1137408 KiB**. Target process/mapped swap is zero; minimum observed host
+available memory is 714124 KiB, with no sustained swap exchange. The guard
+allows up to 4096 KiB of static target swap, but observes none. Source memory
+is about 0.46% above the previous completed contract-178 measurement, not a
+significant increase. Time is higher than the historical 637.994 s and is not
+claimed as build-speed parity. PE packaging takes **53.113 s**, aggregate peak
+**80144 KiB**, zero target swap. Receipts: `final182-wsh-{build,package}.*` under
+`artifacts/`; generated binaries and measurements are not checked in.
+
+## Historical contract-171 validation
+
+Source-build validation, 2026-12-20 (native contract 171). Microsoft
 JScript/VBScript 5.7 can construct the VM from source and package a Windows
 executable using a thin adapter. It does not use Node, a seed snapshot, native
 FFI, a compiler/linker, addons, ADO, MSXML or an alternative VM implementation.
@@ -13,7 +34,7 @@ PE packaging is **48.840 s / 58608 KiB**, also zero swap. An earlier attempt
 was correctly guard-stopped after swapping and remains a failed/incomplete
 receipt, not the memory measurement of a completed build. No guard or system
 policy was relaxed for the successful retry. See
-[current full receipts](isfinite-full-validation.md) and
+[historical full receipts](isfinite-full-validation.md) and
 [validation.md](validation.md). Windows guest self-hosting is freshly repeated
 in this batch and produces the same bytes.
 The [earlier cross-platform report](../../HANDLER_PACKING_FINAL_VALIDATION_2026-12-04.md)
