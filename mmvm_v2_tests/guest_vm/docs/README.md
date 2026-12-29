@@ -36,7 +36,7 @@ An existing js_min needs its library path set, not a rebuild.
 
 ## Current implementation and acceptance
 
-Current native interpreter contract: **179**. Standalone file format: **2**.
+Current native interpreter contract: **180**. Standalone file format: **2**.
 These version numbers describe compatibility, not language compliance.
 The subsequent [watchdog-workload cleanup](watchdog-workloads.md) is under
 focused validation; the completed contract-178 report below applies to its

@@ -435,12 +435,12 @@
         while (functionIndex < graph.functions.length) {
             var caller = graph.functions[functionIndex++];
             var site = 0;
-            var rewrite = function (node, tailPosition, expansion) {
+            var rewrite = function (node, expansion) {
                 if (!node || typeof node !== "object") return node;
                 if (node instanceof Array) {
                     var array = null, arrayIndex = 0;
                     while (arrayIndex < node.length) {
-                        var element = rewrite(node[arrayIndex], false, expansion);
+                        var element = rewrite(node[arrayIndex], expansion);
                         if (element !== node[arrayIndex]) {
                             if (!array) array = node.slice(0);
                             array[arrayIndex] = element;
@@ -449,12 +449,13 @@
                     }
                     return array || node;
                 }
-                /* Only a real function return can reuse the native frame.
-                 * An inserted body's return targets its private inline label:
-                 * keeping a forwarding call there would incur an ordinary
-                 * call, not a tail jump. Expand it within the shared budget. */
-                var inlineCandidate = node.op === "call_kernel_i32" &&
-                    (!tailPosition || expansion) ?
+                /* Tail position does not make a small helper free: an ABI
+                 * tail jump still marshals arguments/restores a frame. Apply
+                 * the same bounded policy to both call positions. Inserted
+                 * returns target private inline labels, preserving the outer
+                 * return and any remaining caller work. Large/recursive edges
+                 * remain calls and can use the backend's tail-call lowering. */
+                var inlineCandidate = node.op === "call_kernel_i32" ?
                     candidates["$" + node.name] : null;
                 if (inlineCandidate && expansion &&
                         (inlineCandidate.nodes > expansion.remaining ||
@@ -497,7 +498,7 @@
                     context.remaining -= inlineCandidate.nodes;
                     context.active["$" + node.name] = true;
                     var body = rewrite(cloneInlineBody(inlineCandidate.fn.body,
-                        parameterMap, localMap), false, context);
+                        parameterMap, localMap), context);
                     delete context.active["$" + node.name];
                     return {op: "inline_call_i32", name: node.name,
                         arguments: node.arguments, type: "i32", bindings: bindings,
@@ -506,8 +507,7 @@
                 var result = null, key;
                 for (key in node) {
                     if (Object.prototype.hasOwnProperty.call(node, key)) {
-                        var child = rewrite(node[key],
-                            node.op === "return" && key === "value", expansion);
+                        var child = rewrite(node[key], expansion);
                         if (child !== node[key]) {
                             if (!result) {
                                 result = {};

@@ -1,6 +1,6 @@
 # Validation scope and current limitations
 
-The current source contract is **179**, a focused working point in the
+The current source contract is **180**, a focused working point in the
 [watchdog-workload cleanup](watchdog-workloads.md): Node core, standalone object
 integration and structural GC pass, but no new watchdog pass or full acceptance
 is claimed. The [property compatibility batch](property-compatibility-batch.md)

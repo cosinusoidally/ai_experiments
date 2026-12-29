@@ -139,3 +139,43 @@ can retain forwarding/helper ABI work even when a small leaf is eligible.
 This must preserve normal JS semantics, recursive expansion bounds, source
 and inline debugging metadata, and measured source-build cost. Do not raise
 the inline budget or introduce per-function/application lists without evidence.
+
+## Bounded tail-position inlining, candidate contract 180
+
+The existing 96-node expansion budget and recursive-edge guard now apply to
+eligible tail-position calls too. Large/recursive edges still use normal call
+or tail-call lowering. The unused tail-position bookkeeping was removed; the
+kernel dialect has no new source semantics or special function-name policy.
+
+Node core, standalone object integration, native-i386 kernel graph checks and
+structural GC pass. Optimized and O0 debug checks preserve the exact respective
+instruction streams, canonical source positions, local availability and DWARF
+generation. Receipts: `watchdog180-{node-core,object,kernel-jsmin,debug-node,gc}.log`.
+The normal-watchdog seven-file run remains zero pass / seven timeout / zero skip;
+no conformance gain is claimed.
+
+Dictionary partition 1 completes diagnostically in 12602.966 ms versus old
+13032.777 ms, roughly 3.3% lower in this pair (a modest single-run observation).
+Its 175704884 guest instructions are unchanged. Code grows from 836072 to
+872824 bytes; heap image slightly decreases from 7584208 to 7584032 bytes.
+Node snapshot generation costs 6.10 s / 332092 KiB peak RSS, not a paired build
+speedup claim. The replicated-dispatch diagnostic takes 13137.655 ms and
+does not warrant changing the balanced production default.
+
+## Next: separate execution writes from snapshot normalization
+
+The value-cell contract already says inactive payload words are unspecified,
+but native setter lowering still writes all four words, including zeros for
+inactive payload and reserved AUX. This makes ordinary execution repeatedly
+pay for snapshot reproducibility. Portable setters already update just the
+tag and active payload. Keeping the 16-byte tagged union (no NaN boxing), move
+normalization to the snapshot boundary and make kernel setters follow the
+same active-field policy.
+
+This must not merely remove zero stores: snapshot export must normalize all
+tagged cells using the authoritative record traversal, including holes/dead
+slots, and handle transient engine scratch separately. Preserve argument
+evaluation once, in source order, before any setter write. Keep GC tag-first
+interpretation, exact active double bits and file inspectability. Cross-host
+and genuine self-build byte identity are mandatory gates for this change.
+No new shape/negative cache or weak guest-heap references are planned for it.
