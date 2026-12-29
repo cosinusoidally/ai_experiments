@@ -237,3 +237,16 @@ zero skips / zero unrun, 92116.414 ms including setup. Receipt:
 6854 socket checks (`watchdog182-file.log`, `watchdog182-network.log`). The
 full imported Test262 run follows these checks serially; its outcome must be
 recorded separately when complete.
+
+### Recovery after the 29 December interruption
+
+The interrupted Test262 receipt ended mid-line without a summary or a process
+exit, so it is not a completed run and establishes no full-suite result.
+Recovery into the fresh checkout preserved the four cleanup commits through
+`cbe297c`, after a clean backup Git integrity check and an exact tracked-tree
+comparison. No uncommitted source changes were present in the backup.
+A new Node build from the recovered sources reproduced the contract-182
+snapshot hash above exactly; an ordinary js_min hello invocation also passed.
+Validation resumes with a freshly packaged executable and a new complete
+Test262 run (`artifacts/recovery182-test262.log`), not by treating the
+truncated old run as acceptance. The backup remains unchanged.
