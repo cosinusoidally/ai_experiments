@@ -186,6 +186,32 @@ a full Windows ECMA acceptance claim. Clean mishmashvm bootstraps and bounded
 SDL input tests follow; the remaining Linux executable stock Octane, broader
 packaging/debug and supplementary program gates are also still pending.
 
+## Completed clean application bootstraps and SDL, 29 December 22:47--22:58 UTC
+
+The original mishmashvm checkout is used on both platforms, without source or
+configuration edits. Its configured temporary directory is recreated after
+reboot. The supervisor moves only the eight known generated outputs aside,
+retains before/after copies, and runs the original bootstrap scripts.
+
+- Clean Linux bootstrap passes in **253.001 s**, default heap maximum. All
+  eight outputs match the established golden hashes. GNU-time process peak
+  is 200796 KiB; this is not an aggregate simultaneous-process measurement.
+- Clean Windows bootstrap passes in **261.425 s**, default heap maximum.
+  All eight outputs match their goldens and compare byte-for-byte with the
+  Linux results. `shellRestored=true`; the original Windows shell SHA-256 is
+  independently checked after both bootstrap and SDL tests. The Wine command
+  supervisor's GNU-time RSS is not treated as the detached compiler's peak.
+- Bounded Linux SDL `test(0)` / `test(16)` pass in **5.774 / 31.691 s**.
+  Bounded Wine `test(2)` / `test(16)` pass in **22.922 / 32.331 s**. Both
+  test(16) runs acknowledge the input sequence including **i**, continue
+  rendering afterward and exit zero on normal close. Wine shell restoration
+  passes again. These are bounded checks, not an indefinite stress claim.
+
+Receipts: `artifacts/final182-mish-{linux,wine}/result.json` and
+`artifacts/final182-sdl-{linux,wine}/result.json`, with their compile/input/
+render logs. The application worktree remains clean. No hash inconsistency
+or new application/VM crash occurs in these runs.
+
 ## Supervisor baseline and disposable-input handling
 
 The validation supervisor accepts the checked-in matrix directly when old
