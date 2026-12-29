@@ -41,6 +41,7 @@ These version numbers describe compatibility, not language compliance.
 The subsequent [watchdog-workload cleanup](watchdog-workloads.md) is under
 focused validation; the completed contract-178 report below applies to its
 recorded pre-cleanup image, not automatically to later source changes.
+The [contract-182 cycle](full-cycle-182.md) records fresh acceptance separately.
 
 Contracts 173--175 add [legacy accessor definitions, RegExp result state,
 in-place recompilation and conditional declarations](property-compatibility-batch.md).

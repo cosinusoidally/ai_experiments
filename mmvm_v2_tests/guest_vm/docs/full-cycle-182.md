@@ -1,0 +1,124 @@
+# Contract 182: watchdog cleanup validation
+
+Started 29 December 2026. This validates the cleanup commits through
+`cbe297c`; documentation and process-supervisor changes do not alter the VM
+image. The implementation and focused measurements are described in
+[watchdog workloads](watchdog-workloads.md). This is an **in-progress report**,
+not an inheritance of contract 178's completed platform acceptance.
+
+## Image and recovered working point
+
+- Snapshot SHA-256:
+  `9835485c0f6a57fa26592c895c8b9bfd431f368322a2924daae91fb367670dd8`.
+  The recovered checkout reproduces this hash from source under Node.
+  Earlier js_min and genuine self-hosted source builds match it exactly.
+- Focused Node core, native kernel argument-ordering checks, standalone
+  objects, structural GC, optimized/O0 debug equivalence, binary file I/O
+  and all 6854 native socket checks pass. Their receipts and limitations are
+  retained in the watchdog report; they are not substituted for this cycle.
+- A targeted seven-file ECMA run gains dictionary partition 6: one pass /
+  six watchdog failures, with no changed limits or skips. The complete ECMA
+  passing set has not yet been re-established for this image.
+
+## Completed fresh Test262 conformance run
+
+The recovered executable passes **3292 / 3292** imported cases, zero failures,
+timeouts or unrun. Harness 351047.766 ms, process wall 351.54 s, peak RSS
+215036 KiB, exit zero. Receipts: `recovery182-test262.{log,time}`.
+The snapshot remained present for this initial conformance run, so it is not
+the later source-absent packaging/launcher acceptance gate. The pre-crash
+truncated run is not counted. See [Test262 status](../../TEST262_STATUS.md).
+
+## Serial cycle in progress
+
+1. Complete all fifteen stock Octane groups using `octane_compare.js`, pairing
+   current and unchanged contract-178 snapshots. Control SHA-256:
+   `d4e5064956ec93a7513d53ca2ec415c366ecb698b7f5fd97d6422ac4937df773`.
+   Receipts: `artifacts/recovery182-octane/`. Do not claim complete Octane
+   acceptance or a suite-wide speedup from partially completed pairs.
+2. Run the remaining Linux launcher gates serially: core, tokenizer,
+   language/object/JSON, bounded demos and servers, Test262, complete ECMA
+   and genuine source rebuilding. Compare ECMA filenames, not just totals,
+   against `snapshot178_2026_12_27` in `ECMA_TEST_RESULTS.tsv`.
+3. Delete the disposable source snapshot before executable acceptance. Record
+   executable results separately and include all fifteen stock Octane groups.
+   Do not silently repeat an already completed same-launcher Octane run just
+   because the broader supervisor also has a default Octane selection.
+4. Complete current-source Node/js_min/Linux-self/Windows-self/Microsoft
+   cscript identity and packaging, measuring build wall time and memory.
+   Activate the existing Wine prefix; retain the memory guard and collect
+   source-process RSS plus swap, not just Wine launcher's RSS.
+5. Run Windows Test262 and shell/network gates, and clean original-tree
+   mishmashvm bootstraps on Linux and Wine. Compare all eight golden outputs;
+   restore the original Windows shell. Run bounded SDL test(16), including
+   the `i` input and continued rendering. Do not modify application sources.
+6. Update the filename matrix, chronological status and this report; check in
+   tested changes. Any lost pass, corrupt heap or crash blocks acceptance.
+
+Heavy jobs remain strictly serial. Record failures, RSS increases and lower
+scores rather than hiding them behind an aggregate or changing limits.
+
+## Completed paired snapshot Octane, 29 December 11:14--11:53 UTC
+
+All **30 stock runs pass**: fifteen groups on each image, no exclusions,
+unchanged benchmark sources/default work. Each control/current pair runs
+serially in its own process through the same `js_runner.exe`. Receipts:
+`artifacts/recovery182-octane/results.json` and per-group logs/time files.
+
+| Group | Contract 178 score | Contract 182 score | Old peak RSS KiB | New peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: |
+| Richards | 93.9 | 93.6 | 23424 | 23552 |
+| DeltaBlue | 90.4 | 97.7 | 58752 | 58496 |
+| Crypto | 175 | 181 | 37888 | 38016 |
+| RayTrace | 220 | 225 | 58752 | 58752 |
+| EarleyBoyer | 434 | 446 | 58752 | 58880 |
+| RegExp | 3.22 | 3.34 | 58752 | 59008 |
+| Splay | 601 | 627 | 294528 | 294656 |
+| NavierStokes | 264 | 270 | 27392 | 27392 |
+| PdfJS | 1043 | 1088 | 112484 | 105872 |
+| Mandreel | 338 | 351 | 376764 | 393232 |
+| Gameboy | 913 | 911 | 57216 | 57344 |
+| CodeLoad | 96.5 | 99.1 | 58624 | 59008 |
+| Box2D | 402 | 395 | 58752 | 58624 |
+| zlib | 555 | 571 | 60032 | 60160 |
+| Typescript | 1344 | 1351 | 278068 | 281160 |
+
+Twelve scores improve; Richards, Gameboy and Box2D are slightly lower. Box2D
+wall time is 14.38/14.51 s, despite the roughly 1.7% score difference. A single
+pair is not statistical parity or evidence that every workload is faster.
+The full stock zlib pair costs 275.64/268.15 s. Mandreel is 125.22/122.81 s,
+but its peak RSS increases about 4.4%, an outstanding memory concern rather
+than a hidden universal memory improvement. PdfJS falls from 19.36 to 17.54 s
+and uses less peak RSS. These results concern the snapshot launcher; executable
+stock-group correctness is an independent pending gate.
+
+## Supervisor baseline and disposable-input handling
+
+The validation supervisor accepts the checked-in matrix directly when old
+temporary logs have been removed:
+
+```sh
+node guest_vm/tools/validate_snapshot_exe_suites.js \
+  artifacts/cycle182.snap artifacts/recovery182.exe artifacts/cycle182 \
+  --ecma-baseline ECMA_TEST_RESULTS.tsv \
+  --ecma-baseline-column snapshot178_2026_12_27 \
+  --only hello,alternate,core,tokenizer,language,objects,gc,json,apps,test262,ecma,self-build
+```
+
+The input is an explicitly disposable snapshot, not a retained build artifact.
+Matrix loading rejects missing columns, duplicate filenames, invalid statuses
+and empty input. Its hash and chosen column are retained in the receipt.
+The ordinary run-log baseline mode is unchanged. This does not modify the
+ECMA harness, testcase semantics, timeout or skip policy.
+
+A real executable-only hello selection passes with `accepted=true`, loading
+exactly 1153 PASS / 176 FAIL / four SKIP baseline entries and checking that its
+disposable snapshot is absent. Receipt: `artifacts/supervisor182-probe/`.
+The main two-launcher queue is using the same matrix loader; no VM source or
+image bytes changed for this process-supervisor addition.
+
+An explicitly selected `--phase exe` already performs hash-checked
+disposable-input deletion during initialization, before any guest program
+starts; that behavior is unchanged. Resumed jobs must preserve the same
+baseline column and launcher/job selection. The source-absent condition and
+executable hash remain checked throughout acceptance.

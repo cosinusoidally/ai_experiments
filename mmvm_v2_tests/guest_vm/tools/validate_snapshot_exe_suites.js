@@ -1,7 +1,8 @@
 /* Serial, resumable acceptance of both standalone launchers. Node is only a
  * process supervisor; every tested program executes inside the guest VM.
  * Usage: node guest_vm/tools/validate_snapshot_exe_suites.js SNAP EXE OUTDIR
- * Optional: --ecma-baseline LOG. Reinvoke the same command to resume.
+ * Optional: --ecma-baseline LOG, or MATRIX with --ecma-baseline-column NAME.
+ * Reinvoke the same command to resume.
  * --phase snapshot|exe and --only NAME,NAME select explicitly partial gates;
  * omitted options retain both full passes. Each selection owns a disposable
  * snapshot copy, deleted after snapshot-only or before executable-only runs.
@@ -13,10 +14,15 @@
     var fs = require("fs"), path = require("path"), cp = require("child_process");
     var crypto = require("crypto");
     var args = process.argv.slice(2), snapshot = args[0], executable = args[1], output = args[2];
-    var baselinePath = null, recoverTest262 = false, confirmationPrefix = null;
+    var baselinePath = null, baselineColumn = null;
+    var recoverTest262 = false, confirmationPrefix = null;
     var selectedPhase = null, selectedNames = null;
     for (var option = 3; option < args.length; option++) {
         if (args[option] === "--ecma-baseline") baselinePath = args[++option];
+        else if (args[option] === "--ecma-baseline-column") {
+            baselineColumn = args[++option];
+            if (!baselineColumn) throw new Error("--ecma-baseline-column needs a column name");
+        }
         else if (args[option] === "--recover-test262-summary") recoverTest262 = true;
         else if (args[option] === "--test262-confirmation") confirmationPrefix = args[++option];
         else if (args[option] === "--phase") {
@@ -29,8 +35,9 @@
         else throw new Error("unknown validation option: " + args[option]);
     }
     if (!output) {
-        throw new Error("usage: validate_snapshot_exe_suites.js SNAP EXE OUTDIR [--phase snapshot|exe] [--only NAME,NAME] [--ecma-baseline LOG] [--recover-test262-summary] [--test262-confirmation PREFIX]");
+        throw new Error("usage: validate_snapshot_exe_suites.js SNAP EXE OUTDIR [--phase snapshot|exe] [--only NAME,NAME] [--ecma-baseline LOG|MATRIX] [--ecma-baseline-column NAME] [--recover-test262-summary] [--test262-confirmation PREFIX]");
     }
+    if (baselineColumn && !baselinePath) throw new Error("--ecma-baseline-column requires --ecma-baseline");
     if (path.resolve(output).indexOf(path.resolve("artifacts") + path.sep) !== 0) {
         throw new Error("results must be beneath artifacts/");
     }
@@ -61,6 +68,29 @@
         }
         return result;
     }
+    function baselineRecords() {
+        var text = fs.readFileSync(baselinePath, "utf8");
+        if (!baselineColumn) return records(text);
+        var lines = text.split("\n"), result = {}, column = -1, count = 0;
+        for (var index = 0; index < lines.length; index++) {
+            var line = lines[index].replace(/\r$/, "");
+            if (!line || line.charAt(0) === "#") continue;
+            var fields = line.split("\t");
+            if (column < 0) {
+                column = fields.indexOf(baselineColumn);
+                if (fields[0] !== "file" || column < 1) throw new Error("missing ECMA matrix column: " + baselineColumn);
+                continue;
+            }
+            var status = fields[column];
+            if (!fields[0] || result[fields[0]] ||
+                    status !== "PASS" && status !== "FAIL" && status !== "SKIP") {
+                throw new Error("invalid ECMA matrix row: " + (index + 1));
+            }
+            result[fields[0]] = status; count++;
+        }
+        if (!count) throw new Error("empty ECMA baseline matrix");
+        return result;
+    }
     if (fs.existsSync(stateFile)) {
         report = JSON.parse(fs.readFileSync(stateFile, "utf8"));
         if (report.snapshot !== snapshot || report.executable !== executable ||
@@ -68,6 +98,9 @@
         if ((report.selectedPhase || null) !== selectedPhase ||
                 JSON.stringify(report.selectedNames || null) !== JSON.stringify(selectedNames)) {
             throw new Error("resume selection changed");
+        }
+        if ((report.baseline && report.baseline.column || null) !== baselineColumn) {
+            throw new Error("resume baseline column changed");
         }
         if (report.phase === "snapshot" && report.snapshotSHA256 !== digest(snapshot)) {
             throw new Error("snapshot changed during validation");
@@ -80,7 +113,7 @@
             selectedPhase: selectedPhase, selectedNames: selectedNames,
             partialSelection: !!(selectedPhase || selectedNames)};
         if (selectedPhase === "exe") report.phase = "exe";
-        if (baselinePath) report.baseline = {sha256: digest(baselinePath), files: records(fs.readFileSync(baselinePath, "utf8"))};
+        if (baselinePath) report.baseline = {sha256: digest(baselinePath), column: baselineColumn, files: baselineRecords()};
         save();
     }
     var jobs = [];
@@ -161,7 +194,7 @@
     function analyze() {
         if (baselinePath && report.baseline) {
             if (digest(baselinePath) !== report.baseline.sha256) throw new Error("baseline log changed");
-            report.baseline.files = records(fs.readFileSync(baselinePath, "utf8"));
+            report.baseline.files = baselineRecords();
         }
         compare();
         var unexpected = [], seen = {}, baseline = report.baseline && report.baseline.files;
@@ -240,7 +273,7 @@
             }
             if (baselinePath && report.baseline) {
                 if (digest(baselinePath) !== report.baseline.sha256) throw new Error("baseline log changed");
-                report.baseline.files = records(fs.readFileSync(baselinePath, "utf8"));
+                report.baseline.files = baselineRecords();
             }
             analyze(); save(); line("completed report comparisons refreshed; accepted=" + report.accepted); return;
         }
