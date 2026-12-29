@@ -212,6 +212,38 @@ Receipts: `artifacts/final182-mish-{linux,wine}/result.json` and
 render logs. The application worktree remains clean. No hash inconsistency
 or new application/VM crash occurs in these runs.
 
+## Completed supplementary, packaging and debugger gates, 29 December 23:00 UTC
+
+The seven-program supplementary matrix passes on both Linux launchers:
+**14 outcomes, zero failures**, with the disposable snapshot deleted before
+the executable half. This includes structural GC, raw FFI, self-hosted
+frontend/net.js compilation, NativeCompiler dependencies, demo8 runner I/O
+and multiplexed contexts. Both structural runs check 30 audits / 169327 edges /
+425 property indexes / 57 binding indexes, with 86 embedding collections and
+maximum observed bump 515664 bytes under the unchanged 8 MiB cap. Receipt:
+`artifacts/programs182/`.
+
+All **61 ELF/launch checks** pass, including packaging through Node, js_min,
+snapshot-loaded and generated-executable hosts, unmodified input bytes,
+standalone startup, error locations, heap flags and no-clobber publication.
+Linux large binary I/O, all **6854 socket checks**, shell/ctypes and both
+**106-check HTTP** variants pass. Receipts: `final182-{elf-check,file,network,
+linux-shell,linux-web,linux-web-all}.log` and their owned artifact directories.
+
+Debug artifact build checks pass for optimized/O0 and debug/non-debug pairs,
+including unchanged instruction streams, renamed snapshot/sidecar/executable
+identity, damaged-sidecar rejection and execution with inputs absent. These
+are build/packaging checks, not four additional full-core reruns. The kernel
+debugger passes its real-kernel decoding, source/disassembly, variables,
+stack/frame-boundary and interrupt/continue acceptance. Real GDB consumer
+checks also pass; debugging does not mutate either executable. Receipts:
+`debug182-build-check.log`, `debug182-own-debugger.log`, `debug182-gdb.log`,
+and `artifacts/debug182/`.
+
+The remaining gates are the adjacent same-source old/new seed build control
+and the separately measured full stock executable Octane selection. The
+already completed paired snapshot Octane results are not rerun for this step.
+
 ## Supervisor baseline and disposable-input handling
 
 The validation supervisor accepts the checked-in matrix directly when old
