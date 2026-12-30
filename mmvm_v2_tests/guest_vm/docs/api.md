@@ -136,8 +136,11 @@ compiler allocation. There is no 16-MiB self-build guarantee. See
 - `installStandardLibrary(readSource)` -> no specified result. Idempotent
   once successfully installed. `readSource(relativeFilename)` must return
   source text synchronously. Loads the guest array/object/Math/JSON/number/
-  regexp/Buffer algorithms in a private registered bootstrap context and
-  updates shared built-ins. This does not install the Node-like I/O layer.
+  string/Date/regexp/Buffer algorithms in a private registered bootstrap context
+  and updates shared built-ins. This does not install the Node-like I/O layer.
+  In particular, the installed Date conversion/setter/formatting algorithms
+  are guest bytecode; a bare runtime retains a smaller primitive/adapter
+  inventory. Local time currently means UTC. See [Date](date-basic-bringup.md).
 - `internString(value)` -> primitive string representation backed by a live
   interned record. It does not return an address or permanently root the atom.
 - `retain(value)` -> integer root token; `retained(token)` -> value;

@@ -11,8 +11,9 @@ paths stay native; a small numeric setTime/TimeClip primitive updates the
 existing internal Date slot. Public setters perform brand checking and ordered
 argument conversion in guest frames, including conversion after NaN. ISO/UTC
 formatting and generic toJSON also run as guest bytecode, not host callbacks.
-Captured primitives protect the algorithms from public global/prototype
-replacement. Constructor fallbacks share the existing guest-constructor entry
+Captured numeric and Date value primitives protect arithmetic/internal-slot
+access from replacement of public Date/Math/Number methods. Constructor
+fallbacks share the existing guest-constructor entry
 protocol rather than inventing another callback path.
 
 Contract 183 retains the existing fixed-UTC local-time policy. Real timezone/
@@ -89,9 +90,37 @@ The rebuilt snapshot is **8,549,224 bytes**, SHA-256
 the 8,558,468-byte ELF hash is
 `8d8303c36e2fcb59ad591f427b2ff66257db88e19b096a51936ef312af7a7df2`.
 Fresh hello and the exact failing Test262 case pass, with the executable's
-input snapshot pathname absent. The full 3292-case confirmation is in progress.
+input snapshot pathname absent. The complete confirmation now passes **3292 /
+3292**, zero failures/timeouts/unrun: harness 344004 ms, process wall 344.52 s,
+peak RSS 215912 KiB, zero swap, exit zero.
 Receipts: `artifacts/date183-recovered-{build,typeof}.log`; the initial failed
 run is retained as `date183-test262.{log,stderr}` rather than concealed.
+The complete receipt is `date183-recovered-test262.{log,stderr}`.
+
+The corrected executable also passes the bounded structural GC test: 30 audits,
+169327 checked edges, 425 property-index audits, 57 binding-index audits and
+86 collections, with maximum observed bump 515664 bytes under an 8-MiB cap.
+Source runtime construction takes 19910 ms; workload plus checking takes
+24670 ms. Receipt: `artifacts/date183-recovered-gc.{log,stderr}`.
+
+The existing i386 js_min core suite passes all 15 guest programs / 376
+assertions plus embedding, heap, kernel, predecoded and structured-compiler
+checks, including unchanged net.js/node_web.js compilation. It takes 296.53 s,
+peak RSS 257196 KiB, zero swap. The subsequent fresh js_min source build is
+byte-identical to the rebuilt Node image: **115.14 s / 389084 KiB**, zero swap.
+Earlier contract-182 js_min source-build wall time was 123.14 s, so this
+unpaired observation shows no wall-time regression, but its peak RSS was
+294852 KiB: the new sample is about **32% higher**, requiring investigation
+before claiming memory neutrality. Receipts:
+`artifacts/date183-recovered-jsmin-{core,build}.{log,stderr}`.
+
+Genuine rebuilding from source through the corrected standalone executable
+also matches the Node/js_min snapshot byte-for-byte: **94.95 s / 236224 KiB**,
+zero swap. This is a real `guest_runner.js --vm-native --snapshot` run, not
+copying the seed. The previous cycle recorded 94.05 s / 236944 KiB under the
+snapshot launcher and 89.61 s / 237324 KiB under the executable; the unpaired
+new measurement is near that time/memory range, not proof of a speedup.
+Receipt: `artifacts/date183-recovered-self-build.{log,stderr}`.
 
 ## Ownership and execution paths
 
@@ -156,4 +185,6 @@ New standalone operations do not exit to those callbacks.
 
 Receipts are ignored `artifacts/date182-focused.log`, `date183-focused.log`
 and `date183b-dates.log`. These are intermediate images, not full acceptance
-of the final source. Full ECMA and regression testing remain to be completed.
+of the final source. The complete ECMA result and corrected-image regression
+checks above supersede this intermediate selection; broader platform/stock
+benchmark checks remain separate.

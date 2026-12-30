@@ -1,5 +1,26 @@
 # Test262 status
 
+## Contract 183 Date bring-up, 30 December 2026
+
+- Corrected standalone executable: **3292 pass / 0 fail / 0 timeout /
+  0 unrun**, all imported files/variants, unchanged limits and strict policy.
+- Harness **344004 ms**, summed test execution **316840 ms**, process wall
+  **344.52 s**, peak RSS **215912 KiB**, zero swap, exit zero. The executable's
+  original snapshot input pathname is absent throughout this run.
+- Snapshot SHA-256:
+  `999bd3ec4a109d3def44906c12a99f53647bc320b590e5678a021a1550d8b7f2`.
+  Receipt: `artifacts/date183-recovered-test262.{log,stderr}`.
+- The first Date candidate had **3291 pass / one fail**, not a full pass.
+  `S11.4.3_A3.5.js` caught Call-form `Date()` entering construction in a bare
+  embedding runtime. The correction preserves that configuration's existing
+  adapter path; installed Date algorithms still enter ordinary guest frames.
+  The exact case and the complete suite pass after the correction.
+- Structural GC also passes: 30 audits / 169327 checked edges / 86 embedding
+  collections under an 8-MiB guest cap. Full ECMA before the narrow bare-call
+  correction gains 72 passes and loses none. Broader build/platform/Octane
+  validation is still pending; earlier contract-182 receipts are not relabeled.
+  See [Date design and validation](guest_vm/docs/date-basic-bringup.md).
+
 ## Completed contract-182 cycle, 29 December 2026
 
 - Latest imported-suite result on **each** Linux snapshot, Linux executable
