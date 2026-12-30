@@ -67,10 +67,43 @@ earlier candidate's 1226/103 outcome. Node overlap is 1191 common / 27 Node-only
 34 guest-only. Adjacent default-watchdog old/new controls are pending after
 the serial benchmark queue. Strict zero-lost-pass acceptance is not met yet.
 
-All fifteen stock Octane groups and genuine source rebuilding are
-queued in the same serial supervisor. They remain **pending** until their
-individual completed receipts are recorded. `results.json` / `progress.log`
-under `artifacts/date183-exe-cycle` are the resumable raw record.
+All fifteen stock Octane groups pass with the input snapshot absent. Genuine
+source rebuilding is still running in the same serial supervisor.
+`results.json` / `progress.log` under `artifacts/date183-exe-cycle` are the
+resumable raw record. A completed stock benchmark does not override the ECMA
+baseline watchdog loss, so overall acceptance is still outstanding.
+
+### Stock Octane executable measurements
+
+Unchanged upstream default work, separate serial processes and diagnostics
+enabled. Previous scores are from the contract-182 executable report, not
+adjacent matched controls. No current Node comparison is inferred.
+
+| Group | Previous score | Current score | Current wall s | Current peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: |
+| Richards | 99.0 | 100 | 3.38 | 24192 |
+| DeltaBlue | 103 | 103 | 3.41 | 54528 |
+| Crypto | 188 | 191 | 23.40 | 37632 |
+| RayTrace | 232 | 236 | 11.70 | 59136 |
+| EarleyBoyer | 459 | 467 | 25.60 | 59264 |
+| RegExp | 3.24 | 3.32 | 493.87 | 59264 |
+| Splay | 578 | 610 | 4.58 | 295296 |
+| NavierStokes | 257 | 264 | 10.44 | 27776 |
+| PdfJS | 1027 | 1047 | 18.96 | 105784 |
+| Mandreel | 347 | 357 | 120.03 | 377148 |
+| Gameboy | 898 | 910 | 15.16 | 57600 |
+| CodeLoad | 101 | 102 | 29.23 | 59136 |
+| Box2D | 407 | 426 | 13.54 | 59008 |
+| zlib | 582 | 575 | 266.23 | 60416 |
+| Typescript | 1181 | 1335 | 106.40 | 290732 |
+
+Fourteen scores are equal or higher; zlib is 1.2% lower (1.3% longer wall
+time). This single unpaired comparison does not establish a material CPU
+regression or a general speedup. Typescript's peak RSS rises from 270920 to
+290732 KiB, about 7.3%; Mandreel falls from 393552 to 377148 KiB, about 4.2%.
+These memory differences remain visible rather than being hidden by passing
+scores. Raw receipts are `exe-octane-NAME.log` and `.time.json` in the run
+directory.
 
 ## Other completed checks and limits of their scope
 
@@ -100,7 +133,7 @@ without changing aligned mmap accounting or VM execution.
 - Initial complete contract-183 ECMA gained **72 passes, zero lost passes**:
   1226 pass / 103 fail (18 timeouts) / four existing skips. Node overlap was
   1192 common / 26 Node-only / 34 guest-only. The current image's full run is
-  now has the separate 1225/104 result above; do not replace its watchdog loss
+  has the separate 1225/104 result above; do not replace its watchdog loss
   with the earlier image's passing result.
 - Date remains fixed-UTC. Real timezone/DST and remaining Unicode work are
   not brought up here. The first Date candidate's bare `Date()` regression
@@ -114,8 +147,8 @@ without changing aligned mmap accounting or VM execution.
   Standalone rebuild RSS stays near 232 MiB (about 237000 KiB). No forced host
   collection, guest GC-policy change, madvise or allocation-padding workaround
   is used to disguise the difference.
-- Stock-score/performance comparisons will be recorded after the queued
-  groups complete. Passing conformance does not imply performance parity.
+- The stock-score/performance comparison above is not a matched control.
+  Passing conformance does not imply performance parity.
 - Final source-build identity, platform checks and clean Linux/Windows
   mishmashvm bootstraps/SDL input validation remain pending for this image.
 

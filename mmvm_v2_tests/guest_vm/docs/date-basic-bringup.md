@@ -23,7 +23,13 @@ existing corpus; no per-feature micro-test collection is added. Focused gains,
 core/GC/source-build checks and subsequent broad acceptance are recorded as
 they complete, rather than inherited from the contract-182 image.
 
-## Current complete ECMA result
+## Initial complete ECMA result
+
+This section records the first candidate, not the final private-Date image.
+The latter's first full run is **1225 pass / 104 fail (19 timeouts) / four
+configured skips**, with 72 gains and one lost baseline watchdog pass.
+See [contract 183 validation](full-cycle-183.md) for the current image,
+filename-level comparison and outstanding acceptance checks.
 
 The initial complete-ECMA candidate snapshot is **8,548,568 bytes**, SHA-256
 `f99c9ea0b5df7d61aabeb48ff24864de6a1c8d44993113e3d8b21c09ace53be5`.
