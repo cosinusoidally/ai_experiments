@@ -1,5 +1,27 @@
 # Historical ECMA test bring-up
 
+## Basic Date bring-up, 30 December 2026, contract 183
+
+- Complete executable ECMA conformance run: **1226 pass / 103 fail (18
+  watchdog timeouts) / four configured skips / zero unrun**, all 1333 files.
+- **72 gained passes, zero lost contract-182 passes**, checked by filename.
+  Of these, 71 close Node-parity gaps; one is an additional guest-only pass.
+- Node comparison: **1192 common / 26 Node-only / 34 guest-only passes**,
+  down from 97 Node-only failures. The ten remaining Date-related Node gaps
+  are one slash/AM-PM parser case, eight offset-cache watchdog partitions and
+  `timeclip.js`, whose arithmetic assertion fails before Date is called.
+  Other outstanding Node gaps are unchanged.
+- Harness 483128 ms; process wall 483.49 s; peak RSS 264884 KiB, zero swap.
+  The previous complete executable run was 467.32 s / 264500 KiB. This is
+  a 3.5% wall-time increase and 0.15% RSS increase, not a speedup claim;
+  the new Date algorithms execute additional formerly unsupported work.
+- Matrix column: `standalone183_2026_12_30`. Source snapshot was present in
+  this initial full conformance run, so it is not source-absent packaging
+  acceptance. Broader current-image regression/build validation is pending;
+  contract-182 platform/Octane receipts are not relabeled as contract 183.
+- Design, intermediate checks and follow-up validation:
+  [basic Date bring-up](guest_vm/docs/date-basic-bringup.md).
+
 ## Completed contract-182 cycle, 29 December 2026
 
 - Both full Linux deployment paths: **1154 pass / 175 fail (18 timeouts) /

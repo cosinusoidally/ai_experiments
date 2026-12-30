@@ -1,0 +1,159 @@
+# Basic Date bring-up, 30 December 2026
+
+Baseline is contract 182: 81 Date-related Node-parity failures, including
+portable-only setters/formatters and UTC methods with no standalone intrinsic.
+The first unchanged eleven-file selection has three passes and eight failures
+(`artifacts/date182-focused.log`). External tests and limits are unchanged.
+
+The implementation reuses `date.js` calendar arithmetic as guest bytecode in
+the private standard-library context. Numeric getTime/clock/construction fast
+paths stay native; a small numeric setTime/TimeClip primitive updates the
+existing internal Date slot. Public setters perform brand checking and ordered
+argument conversion in guest frames, including conversion after NaN. ISO/UTC
+formatting and generic toJSON also run as guest bytecode, not host callbacks.
+Captured primitives protect the algorithms from public global/prototype
+replacement. Constructor fallbacks share the existing guest-constructor entry
+protocol rather than inventing another callback path.
+
+Contract 183 retains the existing fixed-UTC local-time policy. Real timezone/
+DST discovery, permissive historical Date parsing, Unicode and unrelated
+extensions are not part of this initial batch. Tests are selected from the
+existing corpus; no per-feature micro-test collection is added. Focused gains,
+core/GC/source-build checks and subsequent broad acceptance are recorded as
+they complete, rather than inherited from the contract-182 image.
+
+## Current complete ECMA result
+
+The initial complete-ECMA candidate snapshot is **8,548,568 bytes**, SHA-256
+`f99c9ea0b5df7d61aabeb48ff24864de6a1c8d44993113e3d8b21c09ace53be5`.
+It adds 84,912 bytes (about 83 KiB) to the previous normal image. The ELF is
+8,557,812 bytes, SHA-256
+`2423eecfed91b198724e1c67aeaeb785562905df60f16032fa272926a5054749`.
+
+On 30 December, the complete executable ECMA run finishes with **1226 pass /
+103 fail (18 watchdog timeouts) / four configured skips / zero unrun**.
+Exact comparison with contract 182 gives **72 gains and zero lost passes**.
+Node overlap is **1192 common / 26 Node-only / 34 guest-only**; 71 gains close
+Node gaps. All 1333 filename statuses are in matrix column
+`standalone183_2026_12_30`, not inferred from totals.
+
+Process wall time is 483.49 s, harness 483128 ms, peak RSS 264884 KiB,
+zero swap. Prior full executable ECMA is 467.32 s / 264500 KiB: this run is
+3.5% longer and uses 0.15% more peak RSS while executing additional formerly
+unsupported Date work. That is a qualified comparison, not a broad neutrality
+or improvement claim. Node-hosted portable core also passes all 15 guest
+programs / 376 assertions and its embedding/heap/compiler checks.
+
+Remaining Date-related **Node-passing** failures are exactly:
+
+- `ecma/Date/15.9.4.2-1.js`: slash-separated dates with AM/PM.
+- `ecma/Date/dst-offset-caching-1-of-8.js` through `8-of-8.js`: ten-second
+  watchdog exhaustion. The first partition passed in the intermediate focused
+  run but not this full run; the full run is authoritative here.
+- `ecma_5/Date/timeclip.js`: pre-existing arithmetic boundary assertion,
+  before invoking Date. No Date semantic workaround is applied.
+
+The other 16 Node-only gaps are unchanged. Some additional Date corpus cases
+also fail Node and are not parity requirements, including a time-only parsing
+extension. Real timezone/DST discovery is still not implemented.
+
+Receipts: `artifacts/date183-full-ecma.{log,stderr}` and
+`artifacts/date183-node-core.log`. The source snapshot was present during this
+initial complete ECMA conformance run; it is **not** a source-absent packaging
+check. It has since been renamed away from the executable's input pathname
+before Test262 and subsequent executable gates. Full-suite/platform acceptance
+of contract 182 is not inherited by this candidate.
+
+## Crash recovery and bare-runtime correction
+
+After the machine interruption, all fourteen uncommitted source/document
+files were recovered byte-for-byte from the backup into the clean checkout at
+the same `750a8ca` base. The new checkout passes `git fsck`. Retained baseline
+and initial ECMA snapshot hashes match their recorded values. Two late fixed
+build outputs were empty after the crash and are not treated as evidence;
+the corrected image is rebuilt from source with fresh output names.
+
+The first complete Test262 run exposed **one regression**: 3291 pass / one
+fail, `ch11/11.4/11.4.3/S11.4.3_A3.5.js`. Its no-argument `typeof Date()`
+assertion observed an object in the *bare* inner test runtime, which does not
+install the optional guest standard library. Call incorrectly fell through to
+numeric construction when the Date callable had no guest implementation.
+`executeIntrinsicCallKernel` now retains the existing semantic-adapter path
+for this bare configuration; a library-installed Date Call enters the shared
+guest-constructor protocol. No test/harness workaround or new host callback
+is added. The standalone Test262 embedding and its adapters themselves run
+as outer guest bytecode, not in an external JavaScript engine.
+
+The rebuilt snapshot is **8,549,224 bytes**, SHA-256
+`999bd3ec4a109d3def44906c12a99f53647bc320b590e5678a021a1550d8b7f2`;
+the 8,558,468-byte ELF hash is
+`8d8303c36e2fcb59ad591f427b2ff66257db88e19b096a51936ef312af7a7df2`.
+Fresh hello and the exact failing Test262 case pass, with the executable's
+input snapshot pathname absent. The full 3292-case confirmation is in progress.
+Receipts: `artifacts/date183-recovered-{build,typeof}.log`; the initial failed
+run is retained as `date183-test262.{log,stderr}` rather than concealed.
+
+## Ownership and execution paths
+
+`runtime.js` constructs the branded Date prototype and numeric primitives.
+`vm.js::installStandardLibrary` captures private copies of numeric construction,
+`getTime` and `setTime`, then executes `date.js` and `date_runtime.js` as
+ordinary guest bytecode in the private library context. Temporary installation
+globals are removed. Reachable guest closures keep the arithmetic/primitives
+alive through normal GC edges; no new host-owned object registry is needed.
+
+- A Date is an ordinary guest object with `ObjectClassFlags.DATE` and its
+  existing hidden numeric `DateValue` property. No layout change or host Date
+  object is introduced. The native brand/value accessor is
+  `dateReceiverValueCellKernel`; borrowed methods reject non-Date receivers.
+- Native numeric construction and getters retain their existing fast paths.
+  Unsupported constructor operands enter the existing guest-constructor
+  protocol, shared with RegExp. The guest implementation receives the internal
+  Call/Construct marker, performs the prescribed conversions, and delegates
+  the resulting number to the private numeric constructor.
+- `dateTimeClipKernel` clips all numeric construction paths and the new
+  `DATE_SET_TIME` primitive. Public setters validate `this`, capture the old
+  time, convert supplied operands in order, compute the calendar result and
+  update the slot. Optional operands beyond the method's prescribed count
+  are not converted. A NaN operand does not skip later required conversions.
+- `Date.UTC`, string parsing, ISO/human-readable formatting, legacy year
+  methods and generic `toJSON` execute in guest frames. `toJSON` intentionally
+  does not brand-check: it applies number-hint primitive conversion, handles
+  nonfinite numbers, then reads and calls the receiver's `toISOString`.
+- `Date.now` reads the existing platform clock service and returns integer
+  milliseconds. Local getters/setters use the same calendar as UTC getters/
+  setters under the retained fixed-UTC policy. Neither Intl nor a host date
+  parser/timezone service is added.
+
+The ISO parser supports reduced date components, signed six-digit years,
+numeric offsets and range checking. A separate small path round-trips our
+human UTC/local/date-only strings. Compact `+HHMM` offsets are a deliberate
+compatibility extension; arbitrary historical date strings are not generally
+accepted. The portable adapter retains its bootstrap callbacks, while the
+installed public library runs the shared guest algorithms on both backends.
+New standalone operations do not exit to those callbacks.
+
+## Focused evidence (30 December)
+
+- Contract-182 unchanged eleven-file control: 3 pass / 8 fail, 23.355 s.
+- First candidate: 9 pass / 2 fail on the same selection, 24.657 s.
+  Constructor object conversion, ordered setter conversion, ISO/JSON and
+  the two borrowed-receiver cases gain passes. No old pass is lost.
+- After expanded-year ISO parsing, own-string round trips and clipping every
+  construction path, the 181-file Date-related selection completes with
+  **167 pass / 14 fail (7 watchdog timeouts) / zero skip or unrun**, 128.626 s.
+  Comparison by exact filename with `standalone182_2026_12_29` finds **69
+  gained passes and zero lost passes** (98 retained passes). One gain is the
+  first offset-cache partition completing within the unchanged watchdog;
+  this is not evidence of timezone/DST discovery.
+- Remaining focused failures at that point: slash-format legacy parsing;
+  date-only human strings; compact numeric offsets; the seven watchdog
+  partitions; time-only ISO extension; and `timeclip.js`. The last test
+  fails its `8.64e15 + 0.5000000000000001` arithmetic assertion *before*
+  reaching Date. It already fails on contract 182 and is not a reason to
+  alter TimeClip semantics. Human date-only and compact-offset parsing are
+  being added next; the time-only extension is not an ES5.1 requirement.
+
+Receipts are ignored `artifacts/date182-focused.log`, `date183-focused.log`
+and `date183b-dates.log`. These are intermediate images, not full acceptance
+of the final source. Full ECMA and regression testing remain to be completed.

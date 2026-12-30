@@ -443,6 +443,8 @@
             VALUE_TAG_DOUBLE: ValueCells.Tags.DOUBLE,
             IEEE754_SIGN_BIT: 1 << (Binary64.KernelConstants.IEEE754_WORD_BITS - 1),
             MINIMUM_INT32: 1 << (Binary64.KernelConstants.IEEE754_WORD_BITS - 1),
+            DATE_MILLISECONDS_PER_DAY: 86400000,
+            DATE_MAXIMUM_DAYS: 100000000,
             INVALID_PROGRAM_INTEGER: 1 << (Binary64.KernelConstants.IEEE754_WORD_BITS - 1),
             INVALID_PROGRAM_BOOLEAN: -1,
             MAX_SIGNED_INT32: ~(1 << (Binary64.KernelConstants.IEEE754_WORD_BITS - 1)),
@@ -6766,13 +6768,6 @@
                     heapBase, state, CALL_REJECT_INTRINSIC_CALL_FORM);
             }
         }
-        if (callOperation === CALL_OPERATION_CALL) {
-            if (intrinsicId === NativeIntrinsics.DATE_CONSTRUCTOR) {
-                intrinsicCallValid = 0;
-                setEngineCallRejectReason(
-                    heapBase, state, CALL_REJECT_INTRINSIC_CALL_FORM);
-            }
-        }
         var intrinsicArgumentsArray = load32(
             callArgumentsCell + RecordLayout.VALUE_CELL_LOW);
         var intrinsicArgumentsVector = 0;
@@ -6908,11 +6903,6 @@
         if (intrinsicId >= NativeIntrinsics.FIRST_ERROR_CONSTRUCTOR &&
             intrinsicId <= NativeIntrinsics.LAST_ERROR_CONSTRUCTOR) {
             isErrorConstructor = 1;
-        }
-        if (callOperation === CALL_OPERATION_CALL && intrinsicId === NativeIntrinsics.DATE_CONSTRUCTOR) {
-            intrinsicCallValid = 0;
-            setEngineCallRejectReason(
-                heapBase, state, CALL_REJECT_INTRINSIC_CALL_FORM);
         }
         var intrinsicCallMetadata = 0;
         if (intrinsicCallValid === 1) {
@@ -7195,8 +7185,8 @@
             storeF64(intrinsicTarget + RecordLayout.VALUE_CELL_LOW, addF64(
                 multiplyF64(loadI32F64(nowTimeval),
                     loadI32F64(intrinsicTarget + RecordLayout.VALUE_CELL_LOW)),
-                divideF64(loadI32F64(nowTimeval + 4),
-                    loadI32F64(intrinsicTarget + RecordLayout.VALUE_CELL_LOW))));
+                truncateF64(divideF64(loadI32F64(nowTimeval + 4),
+                    loadI32F64(intrinsicTarget + RecordLayout.VALUE_CELL_LOW)))));
             intrinsicHandled = 1;
         }
         if (intrinsicId === NativeIntrinsics.ENCODE_URI_COMPONENT) {
@@ -7446,6 +7436,7 @@
             }
         }
         var isDateIntrinsic = 0;
+        if (intrinsicId === NativeIntrinsics.DATE_SET_TIME) isDateIntrinsic = 1;
         if (intrinsicId >= NativeIntrinsics.NUMBER_CONSTRUCTOR) {
         if (intrinsicId <= NativeIntrinsics.DATE_GET_TIME) {
             isDateIntrinsic = 1;
@@ -7458,6 +7449,25 @@
         }
         if (intrinsicId === NativeIntrinsics.DATE_GET_TIMEZONE_OFFSET) isDateIntrinsic = 1;
         if (isDateIntrinsic === 1) {
+            if (intrinsicId === NativeIntrinsics.DATE_CONSTRUCTOR &&
+                    callOperation === CALL_OPERATION_CALL) {
+                /* A bare embedding runtime has not installed the guest Date
+                 * library. Preserve its existing semantic-adapter path:
+                 * treating Call as numeric Construct would return an object.
+                 * Normal standalone images install the guest implementation
+                 * and enter it below, without a semantic exit. */
+                if (functionClosure(heapBase, intrinsicFunction) === 0) {
+                    setEngineCallRejectReason(heapBase, state,
+                        CALL_REJECT_INTRINSIC_CALL_FORM);
+                    return unsupportedDiagnosticExitKernel(
+                        heapBase, state, frame, pc, opcode, instructions);
+                }
+                if (enterGuestConstructorKernel(heapBase, state, frame, intrinsicFunction,
+                        callTargetIndex, currentContext, stringSupport, arrayPrototype,
+                        bytecodeAddress, registerAddress, pc, callOperation,
+                        intrinsicArgumentsVector) === 1) return INTRINSIC_RESULT_FRAME_ENTERED;
+                return unsupportedDiagnosticExitKernel(heapBase, state, frame, pc, opcode, instructions);
+            }
             receiverIndex = -1;
             if (intrinsicId !== NativeIntrinsics.NUMBER_CONSTRUCTOR) {
             if (intrinsicId !== NativeIntrinsics.DATE_CONSTRUCTOR) {
@@ -7474,6 +7484,14 @@
                 intrinsicHandled = 0;
             }
             if (intrinsicHandled === 0) {
+                if (intrinsicId === NativeIntrinsics.DATE_CONSTRUCTOR &&
+                        functionClosure(heapBase, intrinsicFunction) !== 0) {
+                    if (enterGuestConstructorKernel(heapBase, state, frame, intrinsicFunction,
+                            callTargetIndex, currentContext, stringSupport, arrayPrototype,
+                            bytecodeAddress, registerAddress, pc, callOperation,
+                            intrinsicArgumentsVector) === 1) return INTRINSIC_RESULT_FRAME_ENTERED;
+                    return unsupportedDiagnosticExitKernel(heapBase, state, frame, pc, opcode, instructions);
+                }
                 if (intrinsicId !== NativeIntrinsics.NUMBER_CONSTRUCTOR &&
                         intrinsicId !== NativeIntrinsics.DATE_CONSTRUCTOR) {
                     var dateReceiverError = typeErrorAtInstructionKernel(heapBase, state, frame, pc, opcode,
@@ -18062,6 +18080,41 @@
         return cell;
     }
 
+    /* Numeric internal-slot primitive. Conversion and observable method
+     * ordering belong to the guest Date algorithms, never a host callback. */
+    function dateTimeClipKernel(heapBase, state, targetCell, sourceCell) {
+        var tag = valueCellTag(0, sourceCell);
+        if (tag === VALUE_TAG_INT32) {
+            copyValueCell(targetCell, sourceCell);
+            return 1;
+        }
+        if (tag !== VALUE_TAG_DOUBLE) return 0;
+        var scale = engineScratchLeftAddress(heapBase, state);
+        var factor = engineScratchRightAddress(heapBase, state);
+        store32(scale, DATE_MILLISECONDS_PER_DAY);
+        store32(factor, DATE_MAXIMUM_DAYS);
+        var invalid = 0;
+        if (equalF64(loadNumberF64(sourceCell + RecordLayout.VALUE_CELL_LOW, tag),
+                     loadNumberF64(sourceCell + RecordLayout.VALUE_CELL_LOW, tag)) === 0) invalid = 1;
+        else if (greaterF64(absF64(loadNumberF64(sourceCell + RecordLayout.VALUE_CELL_LOW, tag)),
+                            multiplyF64(loadI32F64(scale), loadI32F64(factor))) === 1) invalid = 1;
+        store32(factor, 0);
+        if (invalid === 1) {
+            storeF64(targetCell + RecordLayout.VALUE_CELL_LOW,
+                     divideF64(loadI32F64(factor), loadI32F64(factor)));
+            setValueCellTag(0, targetCell, VALUE_TAG_DOUBLE);
+        } else if (equalF64(loadNumberF64(sourceCell + RecordLayout.VALUE_CELL_LOW, tag),
+                            loadI32F64(factor)) === 1) {
+            setValueCellInt32(targetCell, 0);
+        } else {
+            storeF64(targetCell + RecordLayout.VALUE_CELL_LOW,
+                     addF64(truncateF64(loadNumberF64(sourceCell + RecordLayout.VALUE_CELL_LOW, tag)),
+                            loadI32F64(factor)));
+            setValueCellTag(0, targetCell, VALUE_TAG_DOUBLE);
+        }
+        return 1;
+    }
+
     function dateIntrinsicKernel(heapBase, state, targetCell, registerAddress,
                                  receiverIndex, intrinsicId, stringSupport,
                                  argumentsVector, platformServices) {
@@ -18137,34 +18190,7 @@
                 if (dateSingleTag !== VALUE_TAG_INT32) {
                     if (dateSingleTag !== VALUE_TAG_DOUBLE) return 0;
                 }
-                var clipScaleCell = engineScratchLeftAddress(heapBase, state);
-                var clipFactorCell = engineScratchRightAddress(heapBase, state);
-                store32(clipScaleCell, 86400000);
-                store32(clipFactorCell, 100000000);
-                var invalidClip = 0;
-                if (equalF64(
-                        loadNumberF64(dateSingleCell + RecordLayout.VALUE_CELL_LOW,
-                                      dateSingleTag),
-                        loadNumberF64(dateSingleCell + RecordLayout.VALUE_CELL_LOW,
-                                      dateSingleTag)) === 0) {
-                    invalidClip = 1;
-                } else if (greaterF64(absF64(loadNumberF64(
-                               dateSingleCell + RecordLayout.VALUE_CELL_LOW,
-                               dateSingleTag)),
-                               multiplyF64(loadI32F64(clipScaleCell),
-                                           loadI32F64(clipFactorCell))) === 1) {
-                    invalidClip = 1;
-                }
-                if (invalidClip === 1) {
-                    store32(clipScaleCell, 0);
-                    storeF64(dateValueCell + RecordLayout.VALUE_CELL_LOW,
-                        divideF64(loadI32F64(clipScaleCell),
-                                  loadI32F64(clipScaleCell)));
-                } else {
-                    storeF64(dateValueCell + RecordLayout.VALUE_CELL_LOW,
-                        truncateF64(loadNumberF64(
-                            dateSingleCell + RecordLayout.VALUE_CELL_LOW, dateSingleTag)));
-                }
+                copyValueCell(dateValueCell, dateSingleCell);
             } else {
                 var dateYear = dateArgumentIntegerKernel(
                     heapBase, registerAddress, argumentsVector, 0, 0);
@@ -18215,6 +18241,9 @@
                 dateAddResult = dateAddIntegerComponentKernel(heapBase, state,
                     dateValueCell + RecordLayout.VALUE_CELL_LOW, dateMilliseconds, 1);
             }
+            /* Every construction path, including the wall clock and the
+             * integer-component fast path, stores a clipped millisecond. */
+            if (dateTimeClipKernel(heapBase, state, dateValueCell, dateValueCell) === 0) return 0;
             setValueCellReference(targetCell, dateObject);
             setEngineHeapBump(heapBase, state, dateAllocationEnd);
             return 1;
@@ -18223,6 +18252,15 @@
         var storedDateCell = dateReceiverValueCellKernel(heapBase, state,
             valueCellAddress(0, registerAddress, receiverIndex), stringSupport);
         if (storedDateCell === 0) return 0;
+        if (intrinsicId === NativeIntrinsics.DATE_SET_TIME) {
+            if (vectorLength(heapBase, argumentsVector) === 0) return 0;
+            var timeArgument = vectorCellAddress(heapBase, argumentsVector, 0);
+            if (valueCellTag(0, timeArgument) !== VALUE_TAG_INT32) return 0;
+            var timeSource = valueCellAddress(0, registerAddress, valueCellInt32(0, timeArgument));
+            if (dateTimeClipKernel(heapBase, state, storedDateCell, timeSource) === 0) return 0;
+            copyValueCell(targetCell, storedDateCell);
+            return 1;
+        }
         if (intrinsicId === NativeIntrinsics.DATE_GET_TIME) {
             copyValueCell(targetCell, storedDateCell);
             return 1;
@@ -19771,6 +19809,7 @@
             dateDayFromYearKernel: dateDayFromYearKernel,
             dateDaysBeforeMonthKernel: dateDaysBeforeMonthKernel,
             dateIntrinsicKernel: dateIntrinsicKernel,
+            dateTimeClipKernel: dateTimeClipKernel,
             dateReceiverValueCellKernel: dateReceiverValueCellKernel,
             dateLeapYearKernel: dateLeapYearKernel,
             dateMonthFromDayKernel: dateMonthFromDayKernel,

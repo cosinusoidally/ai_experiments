@@ -685,11 +685,15 @@ public prototype happens to be installed. Primitive numbers in cells are not
 heap-allocated `NUMBER` records per arithmetic result. Descriptor/coercion
 rules must distinguish primitive values, wrappers and class identity.
 
-Date is not a complete independent calendar implementation on every execution
-path. The primitive arithmetic module currently treats local time as UTC;
-runtime adapters and kernel intrinsics have different coverage. Methods in
-the public inventory do not by themselves establish standalone support or
-correct formatting/coercion. Remaining Date work is parked. Unicode identifier
+Date stores a branded internal numeric millisecond value. Contract 183 adds
+guest-bytecode constructor conversions, UTC/calendar setters, ISO/human-readable
+formatters and generic `toJSON`. They share `date.js` arithmetic; the native
+kernel supplies clock access, numeric construction/getters and the numeric
+setTime/TimeClip primitive. The private library captures those primitives before
+application mutation. Local time still means UTC: real timezone/DST discovery
+and permissive historical date parsing are not implemented by this batch.
+See [Date design and validation](date-basic-bringup.md) for exact coverage and
+remaining failures. Unicode identifier
 classification is implemented separately from the still-incomplete case and
 string compatibility work; that remaining work is parked too. Neither implies
 Intl support, which is outside this ES5.1 target.

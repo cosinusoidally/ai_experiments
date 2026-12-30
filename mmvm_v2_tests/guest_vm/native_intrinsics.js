@@ -108,8 +108,9 @@
                       BOOLEAN_TO_STRING: 141,
                       OBJECT_PROTO_GET: 142,
                       OBJECT_PROTO_SET: 143,
-                      REGEXP_REPLACE_CONTENTS: 144};
-    Intrinsics.LAST_ID = Intrinsics.REGEXP_REPLACE_CONTENTS;
+                      REGEXP_REPLACE_CONTENTS: 144,
+                      DATE_SET_TIME: 145};
+    Intrinsics.LAST_ID = Intrinsics.DATE_SET_TIME;
     /* Date construction consumes year through millisecond; later arguments
      * are ignored without conversion. Shared by runtime and kernel dispatch. */
     Intrinsics.DATE_COMPONENT_COUNT = 7;
@@ -177,7 +178,8 @@
         "Date.getMinutes": 0, "Date.getUTCMinutes": 0,
         "Date.getSeconds": 0, "Date.getUTCSeconds": 0,
         "Date.getMilliseconds": 0, "Date.getUTCMilliseconds": 0,
-        "Date.getTimezoneOffset": 0, "Date.setTime": 1,
+        "Date.getTimezoneOffset": 0, "Date.getYear": 0,
+        "Date.setYear": 1, "Date.setTime": 1,
         "Date.setMilliseconds": 1, "Date.setUTCMilliseconds": 1,
         "Date.setSeconds": 2, "Date.setUTCSeconds": 2,
         "Date.setMinutes": 3, "Date.setUTCMinutes": 3,
@@ -221,7 +223,7 @@
             Intrinsics.GC_STRESS_CONTROL, Intrinsics.OPCODE_COUNTER_WORD,
             Intrinsics.ARRAY_POP, Intrinsics.ARRAY_CONSTRUCTOR, Intrinsics.ARRAY_SHIFT,
             Intrinsics.ARRAY_SLICE, Intrinsics.ARRAY_CONCAT, Intrinsics.NUMBER_CONSTRUCTOR,
-            Intrinsics.DATE_CONSTRUCTOR, Intrinsics.DATE_GET_TIME,
+            Intrinsics.DATE_CONSTRUCTOR, Intrinsics.DATE_GET_TIME, Intrinsics.DATE_SET_TIME,
             Intrinsics.DATE_GET_TIMEZONE_OFFSET, Intrinsics.FUNCTION_CONSTRUCTOR,
             Intrinsics.REGEXP_CONSTRUCTOR, Intrinsics.STRING_CONSTRUCTOR,
             Intrinsics.BUFFER_SLICE, Intrinsics.TYPED_ARRAY_SUBARRAY,

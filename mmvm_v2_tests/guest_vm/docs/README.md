@@ -6,8 +6,9 @@ or i386 machine code. Applications normally run as interpreted guest bytecode;
 a standalone snapshot or executable needs no outer JavaScript engine.
 
 The VM is **not fully ES5.1 compliant**. Passing the imported Test262 subset
-does not establish complete language or built-in coverage. Date and Unicode
-work remain **parked**; this documentation review does not resume them.
+does not establish complete language or built-in coverage. Basic Date support
+is now being expanded in [the Date bring-up](date-basic-bringup.md); real
+timezone/DST support and remaining Unicode work are still outside that batch.
 
 ## Start here
 
@@ -36,7 +37,9 @@ An existing js_min needs its library path set, not a rebuild.
 
 ## Current implementation and acceptance
 
-Current native interpreter contract: **182**. Standalone file format: **2**.
+Current source native interpreter contract: **183**. Standalone file format: **2**.
+Contract 183's [Date validation](date-basic-bringup.md) is in progress; the
+completed broad acceptance below belongs to contract 182, not the new image.
 These version numbers describe compatibility, not language compliance.
 The [watchdog-workload cleanup](watchdog-workloads.md) has completed its
 [contract-182 validation cycle](full-cycle-182.md): both Linux launchers,

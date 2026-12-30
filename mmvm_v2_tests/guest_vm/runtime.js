@@ -4333,6 +4333,10 @@
         this.linearHeap.setFlags(this.datePrototype.heapAddress, HeapRecords.ObjectClassFlags.DATE);
         this.defineInternalValue(this.datePrototype, dateValueKey, NaN);
         function dateValue(receiver) {
+            if (!receiver || !receiver.heapAddress ||
+                    !(runtime.linearHeap.flags(receiver.heapAddress) & HeapRecords.ObjectClassFlags.DATE)) {
+                throw new TypeError("Date method receiver is not a Date");
+            }
             return Number(runtime.getProperty(receiver, dateValueKey));
         }
         function method(name, field, intrinsicId) {
@@ -4355,14 +4359,16 @@
         method("getDay", "Day", NativeIntrinsics.DATE_GET_DAY);
         method("getTime", null, NativeIntrinsics.DATE_GET_TIME);
         method("valueOf", null, NativeIntrinsics.DATE_GET_TIME);
-        method("getUTCDate", "Date");
-        method("getUTCMonth", "Month");
-        method("getUTCFullYear", "FullYear");
-        method("getUTCHours", "Hours");
-        method("getUTCMinutes", "Minutes");
-        method("getUTCSeconds", "Seconds");
-        method("getUTCMilliseconds", "Milliseconds");
-        method("getUTCDay", "Day");
+        /* Local time is currently UTC; share the numeric primitives rather
+         * than leaving the UTC variants as portable-only callbacks. */
+        method("getUTCDate", "Date", NativeIntrinsics.DATE_GET_DATE);
+        method("getUTCMonth", "Month", NativeIntrinsics.DATE_GET_MONTH);
+        method("getUTCFullYear", "FullYear", NativeIntrinsics.DATE_GET_FULL_YEAR);
+        method("getUTCHours", "Hours", NativeIntrinsics.DATE_GET_HOURS);
+        method("getUTCMinutes", "Minutes", NativeIntrinsics.DATE_GET_MINUTES);
+        method("getUTCSeconds", "Seconds", NativeIntrinsics.DATE_GET_SECONDS);
+        method("getUTCMilliseconds", "Milliseconds", NativeIntrinsics.DATE_GET_MILLISECONDS);
+        method("getUTCDay", "Day", NativeIntrinsics.DATE_GET_DAY);
         function dateStringMethod(name) {
             runtime.defineBuiltinProperty(runtime.datePrototype, name,
                 runtime.makeNativeFunction("Date." + name,

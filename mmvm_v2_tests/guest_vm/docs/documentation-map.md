@@ -38,7 +38,9 @@ Method families live in `array_runtime.js`, `function_runtime.js`,
 `vm.js` installs those guest implementations. `regexp_parser.js` shares regex
 grammar between source parsing and runtime construction. Buffer/typed-array
 representation is in `buffer.js` and `typed_array.js`; JSON support is in
-`json.js`; Date and Error support is in `date.js` and `error.js`.
+`json.js`; Date arithmetic is in `date.js`, with public guest algorithms in
+`date_runtime.js` and numeric kernel primitives in `aot/native_interpreter.js`.
+Error support is in `error.js`.
 
 ### Application compiler
 
@@ -164,7 +166,8 @@ local-looking change can require a wider ownership or execution refactor.
    retain slice backings, so a tiny result can keep a large parent alive; the
    independent character-descriptor path does not solve that general policy.
    RegExp is a guest matcher, not a host-engine proxy, but full stock RegExp
-   is slow. Remaining Date and Unicode work is **parked**, not underway.
+   is slow. Basic Date bring-up is [underway](date-basic-bringup.md); real
+   timezone/DST support and remaining Unicode work are still parked.
    General giant-string native overflow handling and some radix
    formatting still need audits. Intl is outside the requested language.
 10. **Debugging is kernel-only and conservative.** DWARF describes compiled

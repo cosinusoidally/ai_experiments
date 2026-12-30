@@ -356,6 +356,56 @@
          * pretty-printing differs between Node and old SpiderMonkey. */
         loadLibrary("guest_vm/indexed_view_policy.js");
         loadLibrary("guest_vm/object_runtime.js");
+        /* Date conversion/formatting executes in the guest. Only internal
+         * brand/value operations and the clock remain numeric primitives. */
+        var dateConstructor = runtime.getGlobal(context, "Date");
+        var datePrimitives = runtime.makeObject();
+        var numericDate = runtime.makeNativeFunction("Date", dateConstructor.callback,
+            "intrinsic", NativeIntrinsics.DATE_CONSTRUCTOR);
+        numericDate.constructCallback = dateConstructor.constructCallback;
+        runtime.defineBuiltinProperty(datePrimitives, "construct", numericDate);
+        var dateGetTime = runtime.getProperty(runtime.datePrototype, "getTime");
+        runtime.defineBuiltinProperty(datePrimitives, "getTime",
+            runtime.makeNativeFunction("Date.getTime", dateGetTime.callback,
+                "intrinsic", NativeIntrinsics.DATE_GET_TIME));
+        var dateSetTime = runtime.getProperty(runtime.datePrototype, "setTime");
+        runtime.defineBuiltinProperty(datePrimitives, "setTime",
+            runtime.makeNativeFunction("Date.setTime", dateSetTime.callback,
+                "intrinsic", NativeIntrinsics.DATE_SET_TIME));
+        context.installGlobal("__guestDatePrimitives", datePrimitives);
+        loadLibrary("guest_vm/date.js");
+        loadLibrary("guest_vm/date_runtime.js");
+        runtime.setGuestConstructorImplementation(dateConstructor,
+            runtime.getGlobal(context, "__guestDateConstructor"));
+        runtime.deleteProperty(context.globalObject, "__guestDateConstructor", false);
+        installBuiltin(dateConstructor, "UTC", "__guestDateUTC", "Date.UTC");
+        installBuiltin(dateConstructor, "parse", "__guestDateParse", "Date.parse");
+        installBuiltin(runtime.datePrototype, "setTime", "__guestDateSetTime", "Date.setTime");
+        var dateFields = ["Milliseconds", "Seconds", "Minutes", "Hours", "Date", "Month", "FullYear"];
+        for (var dateIndex = 0; dateIndex < dateFields.length; dateIndex++) {
+            var dateField = dateFields[dateIndex];
+            var dateImplementation = runtime.getGlobal(context, "__guestDateSet" + dateField);
+            runtime.defineBuiltinProperty(runtime.datePrototype, "set" + dateField,
+                runtime.makeGuestBuiltin("Date.set" + dateField, dateImplementation));
+            runtime.defineBuiltinProperty(runtime.datePrototype, "setUTC" + dateField,
+                runtime.makeGuestBuiltin("Date.setUTC" + dateField, dateImplementation));
+            runtime.deleteProperty(context.globalObject, "__guestDateSet" + dateField, false);
+        }
+        installBuiltin(runtime.datePrototype, "getYear", "__guestDateGetYear", "Date.getYear");
+        installBuiltin(runtime.datePrototype, "setYear", "__guestDateSetYear", "Date.setYear");
+        installBuiltin(runtime.datePrototype, "toISOString", "__guestDateISOString", "Date.toISOString");
+        installBuiltin(runtime.datePrototype, "toUTCString", "__guestDateUTCString", "Date.toUTCString");
+        runtime.defineBuiltinProperty(runtime.datePrototype, "toGMTString",
+            runtime.getProperty(runtime.datePrototype, "toUTCString"));
+        installBuiltin(runtime.datePrototype, "toString", "__guestDateString", "Date.toString");
+        installBuiltin(runtime.datePrototype, "toDateString", "__guestDateDateString", "Date.toDateString");
+        installBuiltin(runtime.datePrototype, "toTimeString", "__guestDateTimeString", "Date.toTimeString");
+        runtime.defineBuiltinProperty(runtime.datePrototype, "toLocaleString", runtime.getProperty(runtime.datePrototype, "toString"));
+        runtime.defineBuiltinProperty(runtime.datePrototype, "toLocaleDateString", runtime.getProperty(runtime.datePrototype, "toDateString"));
+        runtime.defineBuiltinProperty(runtime.datePrototype, "toLocaleTimeString", runtime.getProperty(runtime.datePrototype, "toTimeString"));
+        installBuiltin(runtime.datePrototype, "toJSON", "__guestDateJSON", "Date.toJSON");
+        runtime.deleteProperty(context.globalObject, "GuestVMDateSupport", false);
+        runtime.deleteProperty(context.globalObject, "__guestDatePrimitives", false);
         var stringPrimitives = runtime.makeObject();
         runtime.defineDataProperty(stringPrimitives, "maximumLength",
             HeapRecords.KernelConstants.MAX_STRING_CODE_UNITS, 0);
