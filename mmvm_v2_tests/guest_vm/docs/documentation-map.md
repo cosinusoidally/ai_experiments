@@ -39,7 +39,8 @@ Method families live in `array_runtime.js`, `function_runtime.js`,
 grammar between source parsing and runtime construction. Buffer/typed-array
 representation is in `buffer.js` and `typed_array.js`; JSON support is in
 `json.js`; Date arithmetic is in `date.js`, with public guest algorithms in
-`date_runtime.js` and numeric kernel primitives in `aot/native_interpreter.js`.
+`date_runtime.js`, numeric kernel primitives in `date_kernel.js`, and
+dispatch/clock integration in `aot/native_interpreter.js`.
 Error support is in `error.js`.
 
 ### Application compiler

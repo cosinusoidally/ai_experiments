@@ -182,18 +182,22 @@
              * pages are deliberately not attributed twice. No payload reads. */
             var pageBytes = heapMap.pageBytes;
             if (!pageBytes) throw new Error("mapping has no kernel page size");
+            /* Standalone mmap bases are page aligned; bootstrap calloc bases
+             * need not be. Pagemap positions index whole virtual pages. */
+            var heapPageOffset = heapBase % pageBytes;
             var pageMap = null;
             if (!stackOnly) {
-                pageMap = Buffer.alloc(Math.ceil(heapCapacity / pageBytes) * 8);
+                pageMap = Buffer.alloc(Math.ceil((heapCapacity + heapPageOffset) / pageBytes) * 8);
                 var pageDescriptor = fs.openSync("/proc/" + child.pid + "/pagemap", "r");
                 try {
                     var got = fs.readSync(pageDescriptor, pageMap, 0, pageMap.length,
-                        heapBase / pageBytes * 8);
+                        Math.floor(heapBase / pageBytes) * 8);
                     if (got !== pageMap.length) throw new Error("short pagemap read");
                 } finally { fs.closeSync(pageDescriptor); }
             }
             function residentInterior(start, end) {
-                var first = Math.ceil(start / pageBytes), last = Math.floor(end / pageBytes);
+                var first = Math.ceil((start + heapPageOffset) / pageBytes);
+                var last = Math.floor((end + heapPageOffset) / pageBytes);
                 var present = 0;
                 while (first < last) {
                     if (pageMap[first * 8 + 7] & 128) present += pageBytes;

@@ -7,6 +7,7 @@
         Compiler = require("./kernel_compiler.js");
     }
     var SOURCE_FILES = [
+        "guest_vm/date_kernel.js",
         "guest_vm/aot/native_interpreter.js", "guest_vm/aot/heap_sweeper.js",
         "guest_vm/aot/free_index_kernel.js", "guest_vm/native_free_index_kernel.js",
         "guest_vm/property_storage_kernel.js", "guest_vm/property_semantics_kernel.js",

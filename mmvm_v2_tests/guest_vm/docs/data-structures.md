@@ -689,7 +689,9 @@ Date stores a branded internal numeric millisecond value. Contract 183 adds
 guest-bytecode constructor conversions, UTC/calendar setters, ISO/human-readable
 formatters and generic `toJSON`. They share `date.js` arithmetic; the native
 kernel supplies clock access, numeric construction/getters and the numeric
-setTime/TimeClip primitive. The private library captures those primitives before
+setTime/TimeClip primitive. The numeric/calendar routines live in
+`date_kernel.js`, with dispatch/clock integration in `aot/native_interpreter.js`.
+The private library captures those primitives before
 application mutation. Local time still means UTC: real timezone/DST discovery
 and permissive historical date parsing are not implemented by this batch.
 See [Date design and validation](date-basic-bringup.md) for exact coverage and

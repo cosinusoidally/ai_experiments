@@ -122,9 +122,57 @@ snapshot launcher and 89.61 s / 237324 KiB under the executable; the unpaired
 new measurement is near that time/memory range, not proof of a speedup.
 Receipt: `artifacts/date183-recovered-self-build.{log,stderr}`.
 
+## Numeric kernel ownership and build-host RSS investigation
+
+The thirteen numeric/calendar routines are now in `date_kernel.js`, following
+the existing number-formatting and memory-operation kernel modules. The shared
+compiler binds their named constants/accessors; `aot/native_interpreter.js`
+keeps clock access and dispatch integration. Shell and CommonJS loaders import
+the same functions. The debug source registry includes the new canonical file.
+No algorithm, handwritten machine-code sequence or compiler policy changes.
+
+The extraction preserves **all 864488 x86 bytes exactly**, compared with the
+corrected pre-extraction image. Node core passes 15 programs / 376 assertions;
+the first extracted Node/js_min snapshots match. Its js_min build takes
+110.12 s / 384732 KiB: slightly faster, but **not a fix** for the elevated
+host-memory peak. Constants are subsequently moved to that module's single
+catalog; generated kernel instructions still match exactly.
+
+The final module snapshot SHA-256 is
+`477e115c56350f7dc09b0e70705d08e5bdbf0b8e7ec2f4cace7b2509445301c5`;
+its ELF hash is
+`9c610027bacab400277927b59cdad3a3f87906f2c00c1bfac3f2961803a7eb65`.
+Fresh Node core passes; genuine executable source rebuilding matches the
+snapshot byte-for-byte in **93.28 s / 237052 KiB**, zero swap. Fresh js_min also
+matches, **111.92 s / 383596 KiB**, zero swap. The snapshot is 8561216 bytes;
+its ELF is 8570460 bytes. These are current-module checks, not a relabeling
+of the earlier full ECMA/Test262 images. Receipts: `artifacts/date183-module-final-*`.
+
+The same-boot, clean `750a8ca` source control takes **108.74 s / 294880 KiB**
+under js_min and reproduces the old `9835485c...` snapshot exactly. The Date
+candidate repeat is **112.79 s / 389168 KiB**, also reproducing its own image.
+Thus the old recorded peak was not merely a reboot/machine-state difference:
+the roughly 32% js_min build-RSS increase remains an explicit qualification.
+No swap occurs; this is separate from the stable standalone-rebuild RSS.
+
+The existing read-only process profiler now handles calloc heap bases which
+are not page-aligned: pagemap seeks use whole pages and residency accounting
+includes the base's page offset. Mmap-aligned targets retain the same arithmetic.
+Both old/new js_min builds produce valid profiles and identical output bytes.
+The old profile has 15 complete heap samples and the Date profile has 16.
+Near the latter's peak, roughly 7.5 MiB is resident in the guest heap versus
+roughly 356 MiB outside it. The increase occurs during host-side source
+compilation, not retained Date objects or a large guest linear-memory payload.
+The additional host allocations/collection cadence still need deeper
+attribution; no forced host GC, guest GC threshold change or memory-release
+system-call hack is introduced. Profiles perturb timing and are not scores.
+Receipts: `artifacts/date{182,183}-jsmin-memory-aligned.{jsonl,log}` and
+`date182-current-control.time` / `date183-recovered-jsmin-repeat.time`.
+
 ## Ownership and execution paths
 
 `runtime.js` constructs the branded Date prototype and numeric primitives.
+`date_kernel.js` implements the numeric slots, clipping and calendar kernels.
 `vm.js::installStandardLibrary` captures private copies of numeric construction,
 `getTime` and `setTime`, then executes `date.js` and `date_runtime.js` as
 ordinary guest bytecode in the private library context. Temporary installation
@@ -188,3 +236,9 @@ and `date183b-dates.log`. These are intermediate images, not full acceptance
 of the final source. The complete ECMA result and corrected-image regression
 checks above supersede this intermediate selection; broader platform/stock
 benchmark checks remain separate.
+
+The module source-provenance/debug check also passes on both optimization
+policies: 394 canonical functions, unchanged 864488 default / 558292 O0 code
+bytes, 32464 / 25536 statement positions and 2895 / 3299 locals with safe
+availability ranges. The new Date source owner is resolved through the normal
+registry, not a debugger exception. Receipt: `artifacts/date183-module-debug.log`.
