@@ -64,14 +64,18 @@ comparison finds **72 gains and one lost baseline pass**: dictionary-redefinitio
 partition 6 exceeds the unchanged watchdog. This result is preserved in
 matrix column `standalone183_private_2026_12_30`; it is not changed into the
 earlier candidate's 1226/103 outcome. Node overlap is 1191 common / 27 Node-only /
-34 guest-only. Adjacent default-watchdog old/new controls are pending after
-the serial benchmark queue. Strict zero-lost-pass acceptance is not met yet.
+34 guest-only. Adjacent controls below reproduce the watchdog loss.
+Strict zero-lost-pass acceptance is not met yet.
 
 All fifteen stock Octane groups pass with the input snapshot absent. Genuine
-source rebuilding is still running in the same serial supervisor.
+source rebuilding also passes: **95.06 s / 238556 KiB**, producing snapshot
+SHA-256 `38b077fb2c2dc9cc7607374d37f3bb6b4661d85d25b04643670585edf88271a4`,
+bit identical to the Node-built reference. It loads and executes the builder
+sources; it does not copy the input image.
 `results.json` / `progress.log` under `artifacts/date183-exe-cycle` are the
 resumable raw record. A completed stock benchmark does not override the ECMA
-baseline watchdog loss, so overall acceptance is still outstanding.
+baseline watchdog loss. The completed supervisor reports **accepted=false**
+with exactly that one unexpected result; overall acceptance is outstanding.
 
 ### Stock Octane executable measurements
 
@@ -105,6 +109,36 @@ These memory differences remain visible rather than being hidden by passing
 scores. Raw receipts are `exe-octane-NAME.log` and `.time.json` in the run
 directory.
 
+## Dictionary watchdog investigation
+
+After the stock queue finished, the ordinary unchanged ten-second runner was
+run serially on the old and current executable, selecting the exact lost file:
+
+- Contract 182: **PASS, 9712.911 ms**, process 32.63 s / 179756 KiB.
+- Contract 183: **TIMEOUT, 10026 ms**, process 33.82 s / 198588 KiB.
+
+Receipts are `date183-dictionary-{old,new}-serial.{log,time}` in `artifacts/`.
+This reproduces the loss; it is not dismissed as noise or changed to a pass.
+Two earlier accidentally overlapping control starts were terminated and are
+not timing evidence; only the explicitly serial receipts above are used.
+
+The existing counted, in-process diagnostic completes the same unchanged
+workload on both images: **154844078 measured instructions**, 154844079 in
+the final test result. Old/current native execution totals are 8868.026/8917
+ms (about 0.6% apart); total diagnostic calls are 13304.833/12853 ms. Current
+has 19 collections versus 23, but grows its embedded heap to 128 MiB rather
+than 64 MiB. These instrumented, non-fork measurements cannot replace the
+default-worker timeout, and do not establish the cause of its difference.
+Receipts: `date183-dictionary-profile-{old,new}.{log,time}`.
+
+A small successful-intrinsic early-return experiment was also built and
+measured, but still timed out; a diagnostic worker with the existing longer
+diagnostic watchdog completed in 10659 ms. It did not demonstrate a useful
+gain and was not retained in source. Its temporary contract-184 image is not
+a release or an accepted validation image. The Date implementation remains
+contract 183 with the hashes recorded above. Further allocation/worker-path
+profiling is required; no threshold, test or timeout workaround is applied.
+
 ## Other completed checks and limits of their scope
 
 Fresh Node core passes all 15 programs / 376 recorded assertions. Fresh
@@ -115,13 +149,36 @@ Function.call, Date.getTime/now and Math.floor/abs temporarily replaced.
 The workload restores mutations in finally. It checks Date.toJSON during the
 mutation and ordinary JSON.stringify afterwards, not unrelated JSON hardening.
 
+The final image's additional program matrix also passes **7/7 through the
+snapshot loader and 7/7 through the executable**, 54.932/54.524 s respectively.
+The supervisor deletes its disposable snapshot before the executable half.
+Each structural GC run finishes 30 audits / 169327 checked edges / 425
+property-index audits / 57 binding-index audits / 86 embedding collections,
+with maximum observed bump 515664 bytes under an 8388608-byte cap. Other
+programs cover raw FFI file access, self-hosted frontend and net.js compilation,
+native dependency compilation, demo8 runner I/O and multiplexed contexts.
+Receipts: `artifacts/date183-private-programs/` and its supervisor log.
+
 The earlier module image, before the final private-character/locale fixes,
 passes Node/js_min/Linux-self/Microsoft-cscript snapshot identity and
 Node/cscript Win32 executable identity. Its cscript source peak RSS-plus-swap
 is **1127716 KiB + 0**, about 1% above the previous sample; packaging is
 **59060 KiB + 0**. Those are useful checkpoint results, **not** final-source
-Windows/cscript acceptance. Current-image fresh js_min, cscript, Win32 self
-and application bootstrap checks still need to complete.
+Windows/cscript acceptance. Current-image fresh js_min now also produces the
+exact snapshot above: **112.11 s / 383368 KiB**, with the existing binary and
+its normal library path. This confirms Node/js_min/Linux-self identity for
+the final image, not cscript identity. Fresh cscript, Win32 self and application
+bootstrap checks still need to complete.
+
+A separate, unretained builder experiment released completed members' parsed
+kernel syntax during lowering, through an opt-in consuming transaction. It
+preserved all 864488 x86 bytes and produced identical Node/js_min candidate
+snapshots, but its js_min result was **107.60 s / 390896 KiB**, versus the
+retained source's 112.11 s / 383368 KiB. The faster single sample did not solve
+the RSS regression; the additional option and consuming behavior were removed.
+Receipts: `date183-owned-syntax{,-jsmin}*`. These candidate hashes are not the
+retained image's validation identity. No speculative ownership mode remains
+in the compiler API.
 
 The module extraction's source/debug check passes both optimization policies:
 394 canonical functions and unchanged default/O0 kernel instructions. A

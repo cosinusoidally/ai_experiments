@@ -12,8 +12,9 @@
   Ten Date-related Node gaps remain; the extra gap relative to the earlier
   Date result is the dictionary watchdog, not a lost Date feature.
 - Harness **483256 ms**; process metrics and adjacent controls are tracked in
-  [contract 183](guest_vm/docs/full-cycle-183.md). Controls remain pending;
-  this first run does not satisfy strict zero-lost-pass acceptance.
+  [contract 183](guest_vm/docs/full-cycle-183.md). Subsequent serial controls
+  reproduce the loss: old passes in 9712.911 ms, current times out at
+  10026 ms. This run does not satisfy strict zero-lost-pass acceptance.
 - Matrix: `standalone183_private_2026_12_30`, all 1333 statuses. Corpus,
   instruction limits, watchdogs and the four default skips are unchanged.
 
