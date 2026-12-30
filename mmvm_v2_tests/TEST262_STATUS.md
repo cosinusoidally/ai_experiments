@@ -1,5 +1,17 @@
 # Test262 status
 
+## Final Date-library image, 30 December 2026
+
+- Source through `dde0e86`, snapshot `38b077fb...8271a4`, executable acceptance
+  with its disposable snapshot input absent from before the first gate.
+- **3292 pass / 0 fail / 0 timed out / 0 unrun**, all imported variants.
+  Harness **356277 ms**, summed tests **327942 ms**, process wall **356.85 s**,
+  peak RSS **215532 KiB**, exit zero. No corpus/limit/strict-policy changes.
+- Core and all eleven bounded executable demo/server outcomes also pass.
+  ECMA/Octane/platform/build checks are still in progress, not inherited from
+  the earlier image. See [contract 183](guest_vm/docs/full-cycle-183.md).
+- Receipt: `artifacts/date183-exe-cycle/exe-test262.{log,time.json}`.
+
 ## Contract 183 Date bring-up, 30 December 2026
 
 - Corrected standalone executable: **3292 pass / 0 fail / 0 timeout /

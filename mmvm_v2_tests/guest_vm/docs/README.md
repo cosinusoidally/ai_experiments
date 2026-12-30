@@ -38,8 +38,10 @@ An existing js_min needs its library path set, not a rebuild.
 ## Current implementation and acceptance
 
 Current source native interpreter contract: **183**. Standalone file format: **2**.
-Contract 183's [Date validation](date-basic-bringup.md) is in progress; the
-completed broad acceptance below belongs to contract 182, not the new image.
+Contract 183's [Date design](date-basic-bringup.md) and
+[current validation cycle](full-cycle-183.md) distinguish completed gates from
+pending work and the open js_min build-RSS regression. The completed broad
+acceptance below belongs to contract 182, not the new image.
 These version numbers describe compatibility, not language compliance.
 The [watchdog-workload cleanup](watchdog-workloads.md) has completed its
 [contract-182 validation cycle](full-cycle-182.md): both Linux launchers,

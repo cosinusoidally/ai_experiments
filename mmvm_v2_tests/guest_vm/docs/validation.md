@@ -1,7 +1,11 @@
 # Validation scope and current limitations
 
-The current source contract is **183**. Its [basic Date validation](date-basic-bringup.md)
-is in progress; no previous full-cycle result is inherited by that image.
+The current source contract is **183**. Its [Date design](date-basic-bringup.md)
+and [current validation cycle](full-cycle-183.md) record 3292/3292 final-image
+Test262 and eleven passing bounded executable application/server outcomes.
+ECMA, stock benchmarks and final platform/build checks are still in progress;
+the js_min source-build RSS increase remains open. No previous full-cycle
+result is inherited by this image.
 The last completed broad acceptance is contract **182**. Its
 [complete fresh validation cycle](full-cycle-182.md) covers both Linux
 launchers, all fifteen stock Octane groups on both deployment paths, all 3292
