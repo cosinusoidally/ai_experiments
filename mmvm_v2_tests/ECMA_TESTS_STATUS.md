@@ -1,5 +1,22 @@
 # Historical ECMA test bring-up
 
+## Final private-Date image, first full run, 30 December 2026
+
+- Complete executable run with snapshot input absent: **1225 pass / 104
+  fail (19 watchdog timeouts) / four configured skips / zero unrun**.
+- **72 gains and one lost baseline pass**, checked by filename, not totals.
+  The loss is `ecma_5/Object/15.2.3.6-dictionary-redefinition-6-of-8.js`,
+  which exhausts the unchanged ten-second watchdog. No new semantic failure
+  is identified. The earlier Date candidate's 1226/103 result is not relabeled.
+- Node comparison: **1191 common / 27 Node-only / 34 guest-only passes**.
+  Ten Date-related Node gaps remain; the extra gap relative to the earlier
+  Date result is the dictionary watchdog, not a lost Date feature.
+- Harness **483256 ms**; process metrics and adjacent controls are tracked in
+  [contract 183](guest_vm/docs/full-cycle-183.md). Controls remain pending;
+  this first run does not satisfy strict zero-lost-pass acceptance.
+- Matrix: `standalone183_private_2026_12_30`, all 1333 statuses. Corpus,
+  instruction limits, watchdogs and the four default skips are unchanged.
+
 ## Basic Date bring-up, 30 December 2026, contract 183
 
 - Complete executable ECMA conformance run: **1226 pass / 103 fail (18

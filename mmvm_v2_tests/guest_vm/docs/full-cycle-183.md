@@ -58,7 +58,16 @@ Completed gates so far:
   Harness 356277 ms, summed tests 327942 ms, process **356.85 s / 215532 KiB**.
   No instruction-limit or strict/sloppy-policy changes.
 
-Full ECMA, all fifteen stock Octane groups and genuine source rebuilding are
+Full ECMA completes with **1225 pass / 104 fail (19 watchdog timeouts) /
+four existing skips / zero unrun**, harness 483256 ms. Exact filename
+comparison finds **72 gains and one lost baseline pass**: dictionary-redefinition
+partition 6 exceeds the unchanged watchdog. This result is preserved in
+matrix column `standalone183_private_2026_12_30`; it is not changed into the
+earlier candidate's 1226/103 outcome. Node overlap is 1191 common / 27 Node-only /
+34 guest-only. Adjacent default-watchdog old/new controls are pending after
+the serial benchmark queue. Strict zero-lost-pass acceptance is not met yet.
+
+All fifteen stock Octane groups and genuine source rebuilding are
 queued in the same serial supervisor. They remain **pending** until their
 individual completed receipts are recorded. `results.json` / `progress.log`
 under `artifacts/date183-exe-cycle` are the resumable raw record.
@@ -91,7 +100,8 @@ without changing aligned mmap accounting or VM execution.
 - Initial complete contract-183 ECMA gained **72 passes, zero lost passes**:
   1226 pass / 103 fail (18 timeouts) / four existing skips. Node overlap was
   1192 common / 26 Node-only / 34 guest-only. The current image's full run is
-  still pending; do not infer its exact passing set from that earlier image.
+  now has the separate 1225/104 result above; do not replace its watchdog loss
+  with the earlier image's passing result.
 - Date remains fixed-UTC. Real timezone/DST and remaining Unicode work are
   not brought up here. The first Date candidate's bare `Date()` regression
   was fixed before the final image; current imported Test262 is fully green.
