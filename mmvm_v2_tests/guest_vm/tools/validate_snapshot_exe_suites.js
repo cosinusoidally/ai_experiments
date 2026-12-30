@@ -112,7 +112,13 @@
             nextJob: 0, sourceDeleted: null, results: [], baseline: null,
             selectedPhase: selectedPhase, selectedNames: selectedNames,
             partialSelection: !!(selectedPhase || selectedNames)};
-        if (selectedPhase === "exe") report.phase = "exe";
+        if (selectedPhase === "exe") {
+            /* Executable-only acceptance still records the input image's
+             * identity, then removes that disposable input before any gate. */
+            fs.unlinkSync(snapshot);
+            report.sourceDeleted = new Date().toISOString();
+            report.phase = "exe";
+        }
         if (baselinePath) report.baseline = {sha256: digest(baselinePath), column: baselineColumn, files: baselineRecords()};
         save();
     }

@@ -128,6 +128,23 @@ language micro-test suite. Node checks shared IR/JS and macro output; js_min
 also executes the generated i386 code. It is not a claim that unrelated full
 corpora or graphical paths were rerun.
 
+The serial launcher acceptance supervisor accepts an explicitly disposable
+snapshot input. In executable-only mode it records that image's identity and
+deletes the input **before the first gate**; resuming the same command uses
+its saved report and does not require recreating the input. For example:
+
+```sh
+cp artifacts/snap artifacts/acceptance-input.snap
+node guest_vm/tools/validate_snapshot_exe_suites.js \
+  artifacts/acceptance-input.snap artifacts/guest_vm.exe artifacts/acceptance \
+  --phase exe
+```
+
+Keep the original image elsewhere if needed. This deletion is a deliberate
+property of the test supervisor, not the snapshot converter or executable.
+The converter never mutates its input. `--only NAME,NAME` selects explicitly
+partial gates; reports retain that scope. Heavy jobs run serially.
+
 Bounded GC audits check graph integrity without a long graphical run:
 
 ```sh
