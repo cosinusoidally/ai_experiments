@@ -5,6 +5,15 @@
      * module also executes as guest bytecode in the private library context. */
     var floor = Math.floor, absolute = Math.abs;
     var numberValue = Number, stringValue = String;
+    var charAtMethod = String.prototype.charAt;
+    var charCodeAtMethod = String.prototype.charCodeAt;
+    var objectPrimitives = root.__guestObjectPrimitives;
+    var call = objectPrimitives ? objectPrimitives.call : function (method, receiver, index) {
+        return method.call(receiver, index);
+    };
+
+    function characterAt(source, index) { return call(charAtMethod, source, index); }
+    function characterCodeAt(source, index) { return call(charCodeAtMethod, source, index); }
     var MS_SECOND = 1000;
     var MS_MINUTE = 60000;
     var MS_HOUR = 3600000;
@@ -185,7 +194,7 @@
         var value = 0;
         var index = 0;
         while (index < count) {
-            var digit = decimalDigit(source.charCodeAt(start + index));
+            var digit = decimalDigit(characterCodeAt(source, start + index));
             if (start + index >= source.length || digit < 0) return -1;
             value = value * 10 + digit;
             index++;
@@ -198,7 +207,7 @@
     function parseOwnString(source) {
         var parts = [], word = "", index;
         for (index = 0; index <= source.length; index++) {
-            var character = source.charAt(index);
+            var character = characterAt(source, index);
             if (character === " " || index === source.length) {
                 if (word !== "") { parts[parts.length] = word; word = ""; }
             } else word += character;
@@ -213,12 +222,12 @@
             if (monthText === months[index]) month = index;
         }
         var dayText = parts[utc ? 1 : 2], yearText = parts[3];
-        var yearStart = yearText.charAt(0) === "-" ? 1 : 0;
+        var yearStart = characterAt(yearText, 0) === "-" ? 1 : 0;
         var year = decimalAt(yearText, yearStart, yearText.length - yearStart);
         var day = decimalAt(dayText, 0, dayText.length);
         var clock = dateOnly ? "00:00:00" : parts[4];
         if (month < 0 || day < 1 || day > 31 || year < 0 ||
-            clock.length !== 8 || clock.charAt(2) !== ":" || clock.charAt(5) !== ":") return NaN;
+            clock.length !== 8 || characterAt(clock, 2) !== ":" || characterAt(clock, 5) !== ":") return NaN;
         if (yearStart) year = -year;
         var hour = decimalAt(clock, 0, 2), minute = decimalAt(clock, 3, 2);
         var second = decimalAt(clock, 6, 2);
@@ -234,13 +243,13 @@
         source = stringValue(source);
         var length = source.length;
         if (length < 4) return NaN;
-        if (decimalDigit(source.charCodeAt(0)) < 0 &&
-            source.charAt(0) !== "+" && source.charAt(0) !== "-") return parseOwnString(source);
+        if (decimalDigit(characterCodeAt(source, 0)) < 0 &&
+            characterAt(source, 0) !== "+" && characterAt(source, 0) !== "-") return parseOwnString(source);
         var position = 0;
         var yearDigits = 4;
         var yearSign = 1;
-        if (source.charAt(0) === "+" || source.charAt(0) === "-") {
-            yearSign = source.charAt(0) === "-" ? -1 : 1;
+        if (characterAt(source, 0) === "+" || characterAt(source, 0) === "-") {
+            yearSign = characterAt(source, 0) === "-" ? -1 : 1;
             position = 1;
             yearDigits = 6;
         }
@@ -251,11 +260,11 @@
         position += yearDigits;
         var month = 1;
         var date = 1;
-        if (source.charAt(position) === "-") {
+        if (characterAt(source, position) === "-") {
             month = decimalAt(source, position + 1, 2);
             if (month < 1 || month > 12) return NaN;
             position += 3;
-            if (source.charAt(position) === "-") {
+            if (characterAt(source, position) === "-") {
                 date = decimalAt(source, position + 1, 2);
                 if (date < 1 || date > 31) return NaN;
                 position += 3;
@@ -267,19 +276,19 @@
         if (position === length) {
             return timeClip(makeTime(year, month - 1, date, 0, 0, 0, 0));
         }
-        if (source.charAt(position) !== "T" ||
-            source.charAt(position + 3) !== ":") return NaN;
+        if (characterAt(source, position) !== "T" ||
+            characterAt(source, position + 3) !== ":") return NaN;
         var hours = decimalAt(source, position + 1, 2);
         var minutes = decimalAt(source, position + 4, 2);
         if (hours < 0 || hours > 24 || minutes < 0 || minutes > 59) return NaN;
         position += 6;
         var seconds = 0;
         var milliseconds = 0;
-        if (source.charAt(position) === ":") {
+        if (characterAt(source, position) === ":") {
             seconds = decimalAt(source, position + 1, 2);
             if (seconds < 0 || seconds > 59) return NaN;
             position += 3;
-            if (source.charAt(position) === ".") {
+            if (characterAt(source, position) === ".") {
                 if (position + 4 > length) return NaN;
                 milliseconds = decimalAt(source, position + 1, 3);
                 if (milliseconds < 0) return NaN;
@@ -287,15 +296,15 @@
             }
         }
         var offsetMinutes = 0;
-        if (source.charAt(position) === "Z") position++;
-        else if (source.charAt(position) === "+" ||
-                 source.charAt(position) === "-") {
-            var sign = source.charAt(position++) === "+" ? 1 : -1;
+        if (characterAt(source, position) === "Z") position++;
+        else if (characterAt(source, position) === "+" ||
+                 characterAt(source, position) === "-") {
+            var sign = characterAt(source, position++) === "+" ? 1 : -1;
             var offsetHours = decimalAt(source, position, 2);
             position += 2;
             /* Widely used compact numeric offsets are accepted as a
              * deliberate extension to ES5.1's colon-separated offset. */
-            if (source.charAt(position) === ":") position++;
+            if (characterAt(source, position) === ":") position++;
             var offsetPartMinutes = decimalAt(source, position, 2);
             if (offsetHours < 0 || offsetHours > 23 ||
                 offsetPartMinutes < 0 || offsetPartMinutes > 59) return NaN;

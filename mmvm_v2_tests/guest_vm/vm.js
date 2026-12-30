@@ -397,12 +397,19 @@
         installBuiltin(runtime.datePrototype, "toUTCString", "__guestDateUTCString", "Date.toUTCString");
         runtime.defineBuiltinProperty(runtime.datePrototype, "toGMTString",
             runtime.getProperty(runtime.datePrototype, "toUTCString"));
-        installBuiltin(runtime.datePrototype, "toString", "__guestDateString", "Date.toString");
-        installBuiltin(runtime.datePrototype, "toDateString", "__guestDateDateString", "Date.toDateString");
-        installBuiltin(runtime.datePrototype, "toTimeString", "__guestDateTimeString", "Date.toTimeString");
-        runtime.defineBuiltinProperty(runtime.datePrototype, "toLocaleString", runtime.getProperty(runtime.datePrototype, "toString"));
-        runtime.defineBuiltinProperty(runtime.datePrototype, "toLocaleDateString", runtime.getProperty(runtime.datePrototype, "toDateString"));
-        runtime.defineBuiltinProperty(runtime.datePrototype, "toLocaleTimeString", runtime.getProperty(runtime.datePrototype, "toTimeString"));
+        function installDateFormatter(name, localeName, globalName) {
+            var implementation = runtime.getGlobal(context, globalName);
+            /* Shared UTC formatting policy does not make these the same
+             * function object. Only the specified GMT/UTC pair is an alias. */
+            runtime.defineBuiltinProperty(runtime.datePrototype, name,
+                runtime.makeGuestBuiltin("Date." + name, implementation));
+            runtime.defineBuiltinProperty(runtime.datePrototype, localeName,
+                runtime.makeGuestBuiltin("Date." + localeName, implementation));
+            runtime.deleteProperty(context.globalObject, globalName, false);
+        }
+        installDateFormatter("toString", "toLocaleString", "__guestDateString");
+        installDateFormatter("toDateString", "toLocaleDateString", "__guestDateDateString");
+        installDateFormatter("toTimeString", "toLocaleTimeString", "__guestDateTimeString");
         installBuiltin(runtime.datePrototype, "toJSON", "__guestDateJSON", "Date.toJSON");
         runtime.deleteProperty(context.globalObject, "GuestVMDateSupport", false);
         runtime.deleteProperty(context.globalObject, "__guestDatePrimitives", false);

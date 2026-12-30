@@ -169,7 +169,58 @@ system-call hack is introduced. Profiles perturb timing and are not scores.
 Receipts: `artifacts/date{182,183}-jsmin-memory-aligned.{jsonl,log}` and
 `date182-current-control.time` / `date183-recovered-jsmin-repeat.time`.
 
-## Ownership and execution paths
+## Private primitives and distinct locale built-ins
+
+Review before final acceptance found two public-library integration errors:
+the three locale formatters had been installed as aliases of the corresponding
+non-locale functions, and date parsing looked up public String character
+methods. Both are corrected. The locale functions are distinct native-shaped
+guest wrappers sharing the UTC implementation, while the specified GMT/UTC
+alias remains the same function object. The arithmetic/parser module captures
+character methods and the private bound-call primitive before application
+mutation. Its portable host-module fallback uses the host's original methods.
+No host language callback is added to the installed guest Date algorithms.
+
+The existing `object_operations_integration.js` now covers Date primitive
+isolation together with its property/descriptor scenarios. It fails on the
+pre-fix standalone image and passes after correction. It temporarily replaces
+String/Number globals, String character methods, Function.call, Date.getTime/
+now and Math.floor/abs; Date parsing, construction, ISO/toJSON formatting and
+Call still work. A finally block restores everything. Ordinary JSON.stringify
+is checked after restoration; this does not claim unrelated JSON prototype
+hardening. No new per-feature test file or external-corpus edit is introduced.
+
+Fresh Node core passes all 15 programs / 376 recorded assertions, including
+this workload in portable, native-JS and predecoded configurations. The rebuilt
+standalone image also passes it, with its original snapshot input path absent.
+Receipts: `artifacts/date183-date-isolation-before.log`,
+`date183-isolation-core2.log` and `date183-private-objects.log`.
+
+The new snapshot SHA-256 is
+`38b077fb2c2dc9cc7607374d37f3bb6b4661d85d25b04643670585edf88271a4`;
+the ELF hash is
+`32accc2d328885b26736c38e56d113949212ff17116a40863c0e1ecc2fa25b46`.
+These guest-library-only corrections do not change the numeric x86 algorithms.
+Final fresh cross-host and suite validation is pending. Earlier module-image
+results, including the cscript checkpoint below, are not relabeled.
+
+## Completed pre-isolation-fix Microsoft source-build checkpoint
+
+Microsoft WSH **5.7** in the supplied 32-bit Wine prefix builds the complete
+module image from source in **627.385 s**. It matches the Node/js_min/Linux-self
+snapshot byte-for-byte (`477e115c...5301c5`). Real source-process peak RSS plus
+swap is **1127716 KiB + 0**, versus the earlier 1116604 KiB cscript sample
+(about 1% higher). The monitor records 625 samples, zero target swap/thrashing
+and at least 832480 KiB host memory available. No memory guard triggers.
+
+Cscript Win32 packaging then takes **56.990 s**, peak RSS plus swap **59060
+KiB + 0**. Its PE is byte-identical to independent Node packaging, SHA-256
+`a0c14b838978167935d8413a6730fc97ae9d34bce3da93dff1726a3c7c6e8300`.
+Receipts: `artifacts/date183-module-wsh{,-package}.{log,result.json,memory.jsonl}`.
+These builds precede the private-character/locale-identity corrections above;
+they prove that checkpoint, not the final source revision.
+
+## Ownership details
 
 `runtime.js` constructs the branded Date prototype and numeric primitives.
 `date_kernel.js` implements the numeric slots, clipping and calendar kernels.

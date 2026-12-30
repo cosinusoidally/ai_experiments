@@ -608,6 +608,56 @@
     check(callbackReplacement === "replaced replaced" && callbackRegExp.source === "string" &&
           callbackRegExp.lastIndex === 23,
           "replacement callback may recompile its active RegExp without corrupting its plan");
+    /* Standard-library operations keep their implementation primitives even
+     * when application code replaces public globals and prototype methods. */
+    var datePrototype = Date.prototype, stringPrototype = String.prototype;
+    var functionPrototype = Function.prototype;
+    check(datePrototype.toString !== datePrototype.toLocaleString &&
+          datePrototype.toDateString !== datePrototype.toLocaleDateString &&
+          datePrototype.toTimeString !== datePrototype.toLocaleTimeString,
+          "locale Date methods are distinct built-in function objects");
+    check(datePrototype.toGMTString === datePrototype.toUTCString,
+          "legacy GMT method retains the specified UTC alias");
+    var originalString = String, originalNumber = Number;
+    var originalCharAt = stringPrototype.charAt, originalCharCodeAt = stringPrototype.charCodeAt;
+    var originalGetTime = datePrototype.getTime, originalNow = Date.now;
+    var originalCall = functionPrototype.call;
+    var dateCall = originalCall.bind(originalCall);
+    var originalFloor = Math.floor, originalAbs = Math.abs;
+    var dateISO = "2000-02-29T13:14:15.016Z";
+    var dateTime = Date.UTC(2000, 1, 29, 13, 14, 15, 16);
+    function poisonedDatePrimitive() { throw new Error("Date read a replaced public primitive"); }
+    try {
+        stringPrototype.charAt = poisonedDatePrimitive;
+        stringPrototype.charCodeAt = poisonedDatePrimitive;
+        datePrototype.getTime = poisonedDatePrimitive;
+        functionPrototype.call = poisonedDatePrimitive;
+        Date.now = poisonedDatePrimitive;
+        Math.floor = poisonedDatePrimitive;
+        Math.abs = poisonedDatePrimitive;
+        String = poisonedDatePrimitive;
+        Number = poisonedDatePrimitive;
+        check(Date.parse(dateISO) === dateTime,
+              "Date parsing uses captured character and numeric primitives");
+        var protectedDate = new Date(dateISO);
+        check(dateCall(originalGetTime, protectedDate) === dateTime &&
+              protectedDate.toISOString() === dateISO &&
+              protectedDate.toJSON() === dateISO,
+              "Date construction and ISO/toJSON formatting survive public replacement");
+        check(typeof Date() === "string", "Date Call uses its internal clock");
+    } finally {
+        String = originalString;
+        Number = originalNumber;
+        Math.floor = originalFloor;
+        Math.abs = originalAbs;
+        Date.now = originalNow;
+        functionPrototype.call = originalCall;
+        datePrototype.getTime = originalGetTime;
+        stringPrototype.charAt = originalCharAt;
+        stringPrototype.charCodeAt = originalCharCodeAt;
+    }
+    check(JSON.stringify(protectedDate) === '"' + dateISO + '"',
+          "normal JSON serialization observes the Date JSON method");
     var message = "object operations integration passed";
     if (typeof print === "function") print(message);
     else console.log(message);
