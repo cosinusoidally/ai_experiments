@@ -564,6 +564,19 @@ of machine-code bytes. Native calls are i386 ABI operations, not calls to an
 outer JavaScript function. Floating-point memory values are binary64 even
 when control/address calculations use 32-bit integers.
 
+Public native entries select binary64 x87 significand precision for their
+execution and restore the caller's complete control word at the common exit.
+Internal graph helpers inherit that scope; they do not switch modes on every
+call. Graph roots cannot tail-jump past the restore. Flat and structured entry
+paths use the same boundary helpers, composed from named assembler operations.
+The normal round-to-nearest environment remains an embedding precondition;
+the scope preserves the caller's rounding and exception settings. This fixes
+extended-significand double rounding of ordinary binary64 additions, not every
+possible subnormal/transcendental accuracy issue. It requires no SSE2 or libc
+floating-environment service. The existing backend integration checks exercise
+all three entry forms under single/double/extended incoming precision and
+verify both results and caller-state restoration.
+
 On js_min the executable result can own mapped native code and a callable
 entry. Node can cross-build the i386 bytes and snapshot without executing
 them. Deferred symbol bindings during a Node image build are placeholders

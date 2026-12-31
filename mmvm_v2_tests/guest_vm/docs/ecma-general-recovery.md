@@ -88,3 +88,57 @@ Both unchanged corpus files pass through the executable's ECMA runner:
 ABI integration and default/O0 debug checks pass. Full-suite passing-set,
 memory/CPU, stock benchmarks and cross-host build identity are still pending.
 Receipts: `artifacts/parity186-{focused,kernel-boundaries,node-core-final,debug}.log`.
+
+## Full executable checkpoint, 20:35--21:13 UTC
+
+Frozen VM source: `bd0ff4e`. Snapshot SHA-256
+`047b3a867b148439bca175b0a153e0b323e30fb910efda5d3d07dfc212c1e114`;
+executable SHA-256
+`a48182377f921701e24299f4da8f78e4fca9d37470f3a915cd840e3859443794`.
+Normal optimization/default heap maximum, standalone format 2. The disposable
+validation input is removed before the executable queue. The archived seed is
+separate; no application or external corpus code is changed.
+
+- Complete ECMA: **1228 pass / 20 fail (14 timeouts) / 85 skip / zero unrun**,
+  **429.45 s / 260028 KiB**. Exact baseline comparison finds the two intended
+  gains above and no lost passes. Matrix column `standalone186_2026_12_31`.
+- Imported Test262: **3292/3292**, zero failures/timeouts/unrun,
+  **336.28 s / 212192 KiB**. This is slower than the earlier unpaired
+  contract-184 executable sample of 323.17 s, not a general speedup claim.
+- Core: 15 programs / 376 guest assertions plus integration checks, pass;
+  **161.69 s / 374552 KiB**. The prior 184 sample was 155.81 s / 372908 KiB:
+  memory is effectively flat, time modestly higher in these unpaired samples.
+  The older Date-image 332708 KiB observation is still lower; no core-RSS
+  reduction is claimed or attributed without a matched control.
+- Tokenizer, language/objects, native GC workload and all 12 JSON cases pass.
+  Bounded apps pass **11/11**, including all eight demos and three servers.
+- Genuine executable source rebuild: **98.55 s**, bit-identical snapshot.
+  The older 184 executable observation was 89.91 s; adjacent controls/build
+  identity and js_min peak measurement remain necessary, not assumed neutral.
+- All fifteen full-stock Octane groups pass. Raw receipts below are retained
+  even where scores are lower than earlier observations.
+
+| Group | Score | Wall s | Peak RSS KiB |
+| --- | ---: | ---: | ---: |
+| Richards | 101 | 3.28 | 24192 |
+| DeltaBlue | 101 | 3.46 | 54656 |
+| Crypto | 192 | 23.33 | 37760 |
+| RayTrace | 235 | 11.53 | 59008 |
+| EarleyBoyer | 466 | 25.67 | 59136 |
+| RegExp | 3.22 | 507.09 | 59264 |
+| Splay | 568 | 5.33 | 295296 |
+| NavierStokes | 253 | 10.85 | 27904 |
+| PdfJS | 988 | 20.53 | 105688 |
+| Mandreel | 341 | 128.21 | 377284 |
+| Gameboy | 845 | 16.27 | 57984 |
+| CodeLoad | 93.5 | 32.33 | 59392 |
+| Box2D | 375 | 15.33 | 59136 |
+| zlib | 573 | 267.32 | 60544 |
+| Typescript | 1239 | 114.91 | 274076 |
+
+`artifacts/parity186-exe-cycle/results.json` reports **accepted=true**, with no
+unexpected outcomes against the immutable 184 ECMA baseline. That is complete
+executable acceptance, not completion of snapshot/Windows/cscript/application
+build gates. The snapshot queue starts separately after the system restart;
+existing 32-bit execution is confirmed. Only the unchanged js_runner.c is
+compiled to recreate its missing artifact; js_min is not rebuilt.

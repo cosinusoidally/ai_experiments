@@ -1,6 +1,15 @@
 # Validation scope and current limitations
 
-The current source contract is **184**. Its
+The current source contract is **186**. Its
+[general VM/parity batch](ecma-general-recovery.md) is in progress. Full Linux
+executable ECMA has 1228 passes, 20 known failures, 85 configured exclusions
+and no unrun: two gains and no lost contract-184 passes. The executable queue
+accepts all stated gates, including all stock Octane groups and Test262.
+Snapshot/platform acceptance is still pending, not inherited from below.
+
+## Most recent completed cross-platform cycle, contract 184
+
+Its
 [completed recovery cycle](full-cycle-184.md) records both Linux launchers,
 all fifteen stock Octane groups, imported Test262 **3292/3292** on Linux/Wine,
 core/GC, bounded demos/servers, supplementary programs, debug consumers,

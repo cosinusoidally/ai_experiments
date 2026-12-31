@@ -1,5 +1,30 @@
 # Historical ECMA test bring-up
 
+## General VM batch, 31 December 2026, contract 186
+
+Complete Linux executable ECMA result: **1228 pass / 20 fail (14 watchdog
+timeouts) / 85 configured skips / zero unrun**, **429.45 s / 260028 KiB**.
+Exact comparison with the completed contract-184 confirmation finds **two
+gains and zero lost passes**:
+
+- `ecma_5/Date/timeclip.js`: binary64 addition double-rounding corrected at
+  native kernel entries; no Date-specific output exception.
+- `ecma_3/extensions/regress-430740.js`: URI functions convert guest values
+  through Runtime.toString rather than stringifying an embedding facade.
+
+Matrix column: `standalone186_2026_12_31`. Direct Node's recorded control is
+unchanged: 1214 pass / 34 fail / 85 skip. Current exact overlap is
+**1194 common / 20 Node-only / 34 guest-only passes**. The 20 outstanding
+Node-parity files comprise the same 14 timeouts plus three casing tests,
+one Unicode identifier test, one legacy Date parser case and one constructor
+diagnostic wording case. No exclusion or watchdog changes.
+
+The full executable validation queue also completes all fifteen stock Octane
+groups, core/GC/JSON/demos/servers, Test262 3292/3292 and a genuine byte-identical
+self-build. Its exact-baseline verdict is `accepted=true`. Snapshot/platform
+and additional build checks are still in progress; this is not their acceptance.
+See [the batch design and receipts](guest_vm/docs/ecma-general-recovery.md).
+
 ## Performance recovery, 31 December 2026, contract 184
 
 Latest complete confirmed Linux result: **1226 pass / 22 fail (14 watchdog
