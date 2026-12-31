@@ -30,6 +30,16 @@ results for this image.
 
 ## Completed focused checks
 
+- Node and existing i386 js_min source builds produce the same snapshot,
+  SHA-256 `c0441720e062fd1934b7bd3408d1d41a973e5e80b722049067c108bd156a2ca9`.
+  Final js_min build: **107.73 s / 280520 KiB peak RSS**, versus retained
+  monolithic Date build 112.11 s / 383368 KiB. Memory falls 26.8%, below the
+  pre-Date 294880 KiB observation. Receipt: `perf184-boolean-jsmin.{log,time}`.
+- Default/O0 debug generation preserves instruction bytes relative to each
+  corresponding non-debug build. Both discover 394 canonical functions;
+  default emits 865624 kernel bytes and O0 559677. Statement/local availability
+  checks pass. The default kernel grows by 1136 bytes, 0.13%, over contract 183;
+  this is not the removed compiler heuristic's larger expansion.
 - Direct Node core: 15 guest programs / 376 assertions, existing embedding,
   heap, kernel and sliced-control-flow checks pass. Process 17.14 s /
   447112 KiB peak RSS. This is the portable build-host path, not standalone
@@ -38,7 +48,81 @@ results for this image.
   198896 KiB. The 319 ms margin is modest; no claim is made for the remaining
   heavy timeout files.
 
+## Both full Linux queues completed, 12:54--14:08 UTC
+
+Source is `d4b59fb`; subsequent edits so far only record results. Executable
+SHA-256 is `4de876e08490a476c73ee282570012d173eeb0b959fc018edf5cb3a2699cd3cc`.
+The immutable raw record is `artifacts/recovery184-cycle/results.json`.
+The supervisor deletes `recovery184-accept.snap` before the executable half
+and checks the executable hash after each program. Both genuine source
+rebuilds reproduce the common snapshot hash; they do not copy a seed.
+
+- Both core runs pass: 15 guest programs / 376 assertions plus existing
+  integration/embedding checks. Snapshot/executable costs are
+  **160.52 / 155.81 s**, peak RSS **372744 / 372908 KiB**. The last Date
+  executable observation was 170.67 s / 332708 KiB: this run is faster but
+  the core process peak is 12.1% higher, not a universal memory improvement.
+  The earlier pre-Date executable core was 362260 KiB. These historical
+  observations are not adjacent same-source controls.
+- Tokenizer, language, object integration, 24-round GC workload and all
+  12 JSON tests pass on both launchers.
+- Bounded apps: **11/11 each**, demos 1--8 and three HTTP servers;
+  **77.810 / 77.919 s** overall. No long demo8 run is substituted for GC
+  coverage or described as sustained frame-rate measurement.
+- Imported Test262: **3292/3292 on each**, no failures, timeouts or unrun.
+  Snapshot/executable **315.88 / 323.17 s**, **201784 / 202100 KiB**;
+  prior Date executable was 356.85 s / 215532 KiB.
+- All fifteen stock Octane groups complete correctly on both launchers.
+  Per-group measurements are below; passing is not a CPU-neutrality claim.
+- Genuine source self-build: snapshot/executable **89.73 / 89.91 s**,
+  **238984 / 239316 KiB**, bit identical. Prior Date executable was
+  95.06 s / 238556 KiB: time is lower and measured RSS effectively flat.
+
+### ECMA acceptance is not yet clean
+
+The full snapshot run gives **1226 pass / 22 fail (14 timeouts) / 85 skip /
+zero unrun**, **417.66 s / 248688 KiB**. Exact baseline comparison shows one
+gain (dictionary partition 6), no lost passes. The executable run gives
+**1224 pass / 24 fail (16 timeouts) / 85 skip / zero unrun**,
+**446.25 s / 248548 KiB**. It times out on the formerly passing
+`ecma/FunctionObjects/15.3.1.1-3.js` and dictionary partition 6. Both passed in
+the earlier snapshot run (FunctionObjects 8337 ms). The full supervisor
+therefore correctly reports **accepted=false**. Its report is preserved;
+the focused pass is not used to overwrite a full-run timeout.
+
+The FunctionObjects test builds two 2000-parameter functions and repeatedly
+evaluates argument names. Its timeout, and the differing stock timings below,
+need confirmation before attributing this entirely to a semantic or native
+code regression. A fresh complete executable ECMA run is in progress with
+the same image, unchanged ten-second watchdog and verbose per-file output.
+
+### Stock Octane, normal upstream work
+
+Scores/RSS are measured in separate serial processes. The earlier reference
+is the final contract-183 executable, not a new adjacent control. The two
+current launchers use identical native kernel bytes but ran at different
+times; the slower executable observations must remain visible.
+
+| Group | Prior 183 score | Snapshot score | Executable score | Snapshot/exe wall s | Snapshot/exe RSS KiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Richards | 100 | 105 | 85.7 | 3.38 / 3.36 | 23936 / 24064 |
+| DeltaBlue | 103 | 104 | 84.9 | 3.45 / 4.49 | 55680 / 57728 |
+| Crypto | 191 | 199 | 159 | 22.58 / 27.51 | 37632 / 38016 |
+| RayTrace | 236 | 243 | 204 | 11.37 / 13.51 | 58880 / 59264 |
+| EarleyBoyer | 467 | 488 | 410 | 24.77 / 30.31 | 58880 / 59136 |
+| RegExp | 3.32 | 3.52 | 3.46 | 466.63 / 483.01 | 59136 / 59264 |
+| Splay | 610 | 628 | 548 | 4.83 / 5.30 | 295040 / 295168 |
+| NavierStokes | 264 | 278 | 274 | 9.89 / 10.11 | 27776 / 27904 |
+| PdfJS | 1047 | 1117 | 1091 | 17.20 / 18.60 | 105736 / 105868 |
+| Mandreel | 357 | 372 | 336 | 115.70 / 127.83 | 377252 / 377396 |
+| Gameboy | 910 | 960 | 871 | 14.48 / 15.86 | 57600 / 57856 |
+| CodeLoad | 102 | 108 | 97.4 | 28.01 / 31.08 | 59008 / 59264 |
+| Box2D | 426 | 446 | 390 | 12.92 / 14.65 | 59008 / 59136 |
+| zlib | 575 | 632 | 573 | 242.09 / 267.23 | 60288 / 60416 |
+| Typescript | 1335 | 1375 | 1320 | 102.97 / 107.67 | 273668 / 274196 |
+
 ## Outstanding
 
-Full queue and platform gates are pending. Do not interpret this file as
+Confirm the ECMA discrepancy and qualify the execution timing differences.
+Fresh platform/application gates are pending. Do not interpret this file as
 completed regression acceptance or replace the historical matrix results.
