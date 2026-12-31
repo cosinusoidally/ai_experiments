@@ -3337,7 +3337,9 @@
         function installURIFunction(name, encode, component) {
             var callable = runtime.makeNativeFunction(name,
                 function (receiver, args) {
-                    var value = args.length ? args[0] : undefined;
+                    /* Convert guest objects in their own execution model,
+                     * not through the embedding wrapper's host ToString. */
+                    var value = runtime.toString(args.length ? args[0] : undefined);
                     return encode ? encodeURIValue(value, component) :
                                     decodeURIValue(value, component);
                 }, "intrinsic", name === "encodeURIComponent" ?

@@ -53,3 +53,38 @@ program. The failure is double rounding, not the Date TimeClip implementation.
 Any fix must preserve caller state, use macro assembly rather than byte blobs,
 and avoid per-helper control-word transitions. Numeric/core/Octane and debug
 entry/exit checks must cover the resulting ABI boundary changes.
+
+## Contract 186: binary64 boundaries and guest URI conversion
+
+The i386 backend saves the incoming x87 control word and selects binary64
+significand precision at each public entry (flat, structured or graph root).
+It restores that complete word at the common return. Internal graph functions
+inherit the scope with no transition. Root tail-call elimination is disabled:
+restoring before jumping would run the callee under the wrong precision, and
+jumping without restoring would leak state to the caller. Other tail calls
+are unchanged. Rounding/exception settings are preserved; this is not a new
+transcendental-accuracy or full subnormal-rounding guarantee. No SSE2 or new
+libc dependency is introduced. One tracked stack word holds the two 16-bit
+control words, with a displacement-width correction for frameless arguments.
+
+The existing broad kernel/backend integration fixture now calls actual
+generated arithmetic under single, double and extended incoming precision.
+A macro-assembled caller verifies both the computed result and restoration,
+then restores its own caller before returning to JS. Flat, structured and
+graph entries pass. This checks an observable ABI contract, not opcode shape.
+Default/O0 debug generation retains matching debug/non-debug instructions,
+canonical source locations and safe variable ranges (395 kernel functions).
+
+URI fallback functions now call Runtime.toString before URI encoding/decoding.
+The embedding facade for a guest array is not itself its ES5.1 primitive value;
+outer String(facade) could incorrectly become `[object Object]`. The existing
+guest conversion machinery observes the object's methods, receiver and errors
+instead. This does not claim to implement the still-missing standalone native
+encodeURI intrinsic or remove every portable execution transition.
+
+Both unchanged corpus files pass through the executable's ECMA runner:
+`ecma_5/Date/timeclip.js` (66 ms) and
+`ecma_3/extensions/regress-430740.js` (79 ms). Direct Node core, native kernel
+ABI integration and default/O0 debug checks pass. Full-suite passing-set,
+memory/CPU, stock benchmarks and cross-host build identity are still pending.
+Receipts: `artifacts/parity186-{focused,kernel-boundaries,node-core-final,debug}.log`.

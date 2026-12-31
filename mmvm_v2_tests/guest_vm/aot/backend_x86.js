@@ -2,6 +2,10 @@
  * optionally installs the result in executable memory on an MMVM host. */
 (function (root) {
     var WORD_BYTES = 4;
+    var X87_PRECISION_MASK = 0x0300;
+    var X87_BINARY64_PRECISION = 0x0200;
+    var X87_SAVED_CONTROL_OFFSET = 0;
+    var X87_MODIFIED_CONTROL_OFFSET = 2;
     /* Both native mmap pages and the snapshot code base are 16-byte aligned. */
     var KERNEL_FUNCTION_ALIGNMENT_BYTES = 16;
     var SIMPLE_BINARY_OPERATIONS = {sub_i32: "subtract", and_i32: "and",
@@ -97,6 +101,27 @@
      * (including IR/assembler storage) on classic scope-chain engines. */
     function noExecutableToDestroy() {}
 
+    /* A public kernel entry owns its arithmetic precision until return.
+     * Extended x87 significands followed by a binary64 store can double-round
+     * an addition. Internal kernel calls inherit this scope: never pay a
+     * control-word transition in every helper or scan iteration. Preserve
+     * the caller's rounding/exception configuration and restore its complete
+     * control word on exit. Both 16-bit words fit in one tracked stack word. */
+    function enterBinary64Precision(assembler) {
+        assembler.pushEax();
+        assembler.storeX87ControlWordAtStack(X87_SAVED_CONTROL_OFFSET);
+        assembler.loadStackWordToEax(X87_SAVED_CONTROL_OFFSET);
+        assembler.andEaxImmediate(~X87_PRECISION_MASK);
+        assembler.orEaxImmediate(X87_BINARY64_PRECISION);
+        assembler.storeAxAtStack(X87_MODIFIED_CONTROL_OFFSET);
+        assembler.loadX87ControlWordFromStack(X87_MODIFIED_CONTROL_OFFSET);
+    }
+
+    function leaveBinary64Precision(assembler) {
+        assembler.loadX87ControlWordFromStack(X87_SAVED_CONTROL_OFFSET);
+        assembler.discardStackWords(1);
+    }
+
     X86Backend.prototype.createAssembler = function () {
         var assembler = new Assembler(this.captureAssembly);
         if (this.ffi.isMMVM && !this.captureBytes) {
@@ -110,6 +135,7 @@
         if (ir.kernelGraph) return compileGraph(this, ir);
         if (ir.controlFlow) return compileControlFlow(this, ir);
         var assembler = this.createAssembler();
+        enterBinary64Precision(assembler);
         var instructionIndex = 0;
         while (instructionIndex < ir.instructions.length) {
             var instruction = ir.instructions[instructionIndex++];
@@ -131,6 +157,7 @@
             }
         }
         emitExpression(assembler, ir.expression);
+        leaveBinary64Precision(assembler);
         assembler.ret();
         assembler.resolveLabels();
         var result = {fn: null, pointer: 0, length: assembler.length,
@@ -151,7 +178,7 @@
     }
 
     function emitControlFlowFunction(assembler, ir, functionIndex, dispatchStrategy,
-                                     registerCount) {
+                                     registerCount, floatingPointBoundary) {
         var prefix = "kernel_function_" + ir.name;
         var state = {nextLabel: (functionIndex + 1) * 1000000,
                      returnLabel: prefix + "_return",
@@ -160,7 +187,8 @@
                      optimization: ir.optimization,
                      registerMap: allocateKernelRegisters(ir, registerCount),
                      preserveEdx: registerCount === 4,
-                     dispatchStrategy: dispatchStrategy};
+                     dispatchStrategy: dispatchStrategy,
+                     floatingPointBoundary: floatingPointBoundary};
         if (ir.optimization !== "none") assembler.alignCode(KERNEL_FUNCTION_ALIGNMENT_BYTES);
         assembler.label(prefix);
         var debug = ir.debugLocation ? {name: ir.name,
@@ -193,6 +221,7 @@
             }
         }
         saveKernelRegisters(assembler, state.preserveEdx, debug);
+        if (state.floatingPointBoundary) enterBinary64Precision(assembler);
         initializeKernelArgumentRegisters(assembler, state.registerMap);
         if (debug) debug.bodyStart = assembler.length;
         emitStatements(assembler, ir.body, state);
@@ -200,6 +229,7 @@
         assembler.label(state.returnLabel);
         if (debug) debug.bodyEnd = assembler.length;
         if (debug && debug.tracksLocals) DebugLocations.finish(debug);
+        if (state.floatingPointBoundary) leaveBinary64Precision(assembler);
         restoreKernelRegisters(assembler, state.preserveEdx, debug);
         assembler.leave();
         if (debug) debug.leftFrame = assembler.length;
@@ -235,7 +265,7 @@
         while (index < ordered.length) {
             var ir = ordered[index];
             var registerMap = emitControlFlowFunction(assembler, ir, index,
-                backend.dispatchStrategy, backend.registerCount);
+                backend.dispatchStrategy, backend.registerCount, ir.name === graph.entry);
             registerAllocations[ir.name] = describeRegisterAllocation(
                 ir, registerMap);
             if (ir.nativeDebug) debugFunctions.push(ir.nativeDebug);
@@ -337,17 +367,20 @@
                      optimization: ir.optimization,
                      registerMap: allocateKernelRegisters(ir, backend.registerCount),
                      preserveEdx: backend.registerCount === 4,
-                     dispatchStrategy: backend.dispatchStrategy};
+                     dispatchStrategy: backend.dispatchStrategy,
+                     floatingPointBoundary: true};
         if (timings) timings.analysis = new Date().getTime() - started;
         var emitStarted = timings ? new Date().getTime() : 0;
         assembler.pushEbp();
         assembler.movEbpEsp();
         reserveKernelLocals(assembler, ir, state);
         saveKernelRegisters(assembler, state.preserveEdx);
+        enterBinary64Precision(assembler);
         initializeKernelArgumentRegisters(assembler, state.registerMap);
         emitStatements(assembler, ir.body, state);
         assembler.movEaxImmediate(0);
         assembler.label(state.returnLabel);
+        leaveBinary64Precision(assembler);
         restoreKernelRegisters(assembler, state.preserveEdx);
         assembler.leave();
         assembler.ret();
@@ -1720,7 +1753,8 @@
             return;
         }
         if (node.op === "return") {
-            if (state.optimization !== "none" && node.value.op === "call_kernel_i32" &&
+            if (!state.floatingPointBoundary && state.optimization !== "none" &&
+                node.value.op === "call_kernel_i32" &&
                 state.returnLabel === state.functionReturnLabel &&
                 node.value.arguments.length <= state.parameterCount) {
                 /* Reuse only argument space already owned by this cdecl

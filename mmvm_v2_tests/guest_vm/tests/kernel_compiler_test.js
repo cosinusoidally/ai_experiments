@@ -399,26 +399,100 @@
             var f64JS = new JSBackend().compile(f64IR);
             var f64X86 = new X86Backend().compile(f64IR);
             var f64Heap = new Heap({heapBytes: 4096});
+            var f64Fixture = {left: 64, right: 72, referenceOutput: 80, nativeOutput: 88};
             try {
                 var f64Inputs = [[7.25, 2.5], [-11.75, 0.125],
-                                 [1.0e100, -3.0e99]];
+                                 [1.0e100, -3.0e99],
+                                 [8.64e15, 0.5000000000000001]];
                 var f64Index = 0;
                 while (f64Index < f64Inputs.length) {
                     var f64Left = f64Inputs[f64Index][0];
                     var f64Right = f64Inputs[f64Index][1];
                     var f64Expected = ((f64Left + f64Right) *
                                       (f64Left - f64Right)) / f64Right;
-                    f64Heap.memory.writeF64(64, f64Left);
-                    f64Heap.memory.writeF64(72, f64Right);
-                    f64JS.fn(f64Heap.memory, 0, 64, 72, 80);
-                    assertF64(f64Heap.memory.readF64(80), f64Expected,
+                    f64Heap.memory.writeF64(f64Fixture.left, f64Left);
+                    f64Heap.memory.writeF64(f64Fixture.right, f64Right);
+                    f64JS.fn(f64Heap.memory, 0, f64Fixture.left, f64Fixture.right, f64Fixture.referenceOutput);
+                    assertF64(f64Heap.memory.readF64(f64Fixture.referenceOutput), f64Expected,
                               "JavaScript binary64 kernel");
                     if (f64X86.fn) {
-                        f64X86.fn(f64Heap.memory.nativeAddress(0), 64, 72, 88);
-                        assertF64(f64Heap.memory.readF64(88), f64Expected,
+                        f64X86.fn(f64Heap.memory.nativeAddress(0), f64Fixture.left,
+                            f64Fixture.right, f64Fixture.nativeOutput);
+                        assertF64(f64Heap.memory.readF64(f64Fixture.nativeOutput), f64Expected,
                                   "i386 binary64 kernel");
                     }
                     f64Index++;
+                }
+                if (f64X86.fn) {
+                    /* Exercise the real ABI boundary, not just the default
+                     * environment chosen by the outer JS engine. The raw
+                     * macro-assembled caller sets each x87 precision, calls
+                     * the same compiled arithmetic kernel, observes its
+                     * restored control word, then restores its own caller.
+                     * It never leaves a changed environment in test JS. */
+                    var probeBackend = new X86Backend();
+                    var probe = probeBackend.createAssembler();
+                    var SAVED_CONTROL = 0, REQUESTED_CONTROL = 2;
+                    var RETURNED_CONTROL = 4, CONTROL_STORAGE_BYTES = 8;
+                    probe.pushEbp(); probe.movEbpEsp();
+                    probe.reserveStackBytes(CONTROL_STORAGE_BYTES);
+                    probe.storeX87ControlWordAtStack(SAVED_CONTROL);
+                    probe.movEaxEbpArgument(2);
+                    probe.storeAxAtStack(REQUESTED_CONTROL);
+                    probe.loadX87ControlWordFromStack(REQUESTED_CONTROL);
+                    probe.movEaxImmediate(f64Fixture.nativeOutput); probe.pushEax();
+                    probe.movEaxImmediate(f64Fixture.right); probe.pushEax();
+                    probe.movEaxImmediate(f64Fixture.left); probe.pushEax();
+                    probe.movEaxEbpArgument(1); probe.pushEax();
+                    probe.movEaxEbpArgument(0); probe.callEax();
+                    probe.discardStackWords(4);
+                    probe.storeX87ControlWordAtStack(RETURNED_CONTROL);
+                    probe.loadStackWordToEax(RETURNED_CONTROL);
+                    probe.loadX87ControlWordFromStack(SAVED_CONTROL);
+                    probe.leave(); probe.ret();
+                    var probePageBytes = 4096;
+                    var probeProtectionRWX = 7, probeAnonymousPrivate = 0x22;
+                    var probePointer = probeBackend.ffi.call(probeBackend.mmap,
+                        [0, probePageBytes, probeProtectionRWX, probeAnonymousPrivate, -1, 0]);
+                    if (!probePointer || probePointer === -1) throw new Error("FP ABI probe allocation failed");
+                    var structuredF64Probe = null, graphF64Probe = null;
+                    try {
+                        for (var probeByte = 0; probeByte < probe.bytes.length; probeByte++) {
+                            probeBackend.ffi.poke8(probePointer + probeByte, probe.bytes[probeByte]);
+                        }
+                        structuredF64Probe = new X86Backend().compile(
+                            compiler.compile(binary64Kernel, {constantBindings: {}}));
+                        graphF64Probe = new X86Backend().compile(
+                            compiler.compileGraph(binary64Kernel, {}));
+                        var entryVariants = [f64X86, structuredF64Probe, graphF64Probe];
+                        var maskedNearest = 0x007f;
+                        var singlePrecision = 0x0000, doublePrecision = 0x0200, extendedPrecision = 0x0300;
+                        var precisionModes = [singlePrecision, doublePrecision, extendedPrecision];
+                        for (var variant = 0; variant < entryVariants.length; variant++) {
+                            for (var mode = 0; mode < precisionModes.length; mode++) {
+                                var requestedControl = maskedNearest | precisionModes[mode];
+                                for (f64Index = 0; f64Index < f64Inputs.length; f64Index++) {
+                                    f64Left = f64Inputs[f64Index][0];
+                                    f64Right = f64Inputs[f64Index][1];
+                                    f64Expected = ((f64Left + f64Right) * (f64Left - f64Right)) / f64Right;
+                                    f64Heap.memory.writeF64(f64Fixture.left, f64Left);
+                                    f64Heap.memory.writeF64(f64Fixture.right, f64Right);
+                                    var returnedControl = probeBackend.ffi.call(probePointer,
+                                        [entryVariants[variant].pointer,
+                                         f64Heap.memory.nativeAddress(0), requestedControl]);
+                                    if (returnedControl !== requestedControl) {
+                                        throw new Error("kernel changed caller x87 control word");
+                                    }
+                                    assertF64(f64Heap.memory.readF64(f64Fixture.nativeOutput),
+                                        f64Expected, "kernel arithmetic depends on caller x87 precision");
+                                }
+                            }
+                        }
+                    } finally {
+                        if (structuredF64Probe) structuredF64Probe.destroy();
+                        if (graphF64Probe) graphF64Probe.destroy();
+                        probeBackend.ffi.call(probeBackend.munmap, [probePointer, probePageBytes]);
+                    }
                 }
                 if (f64X86.assembly.indexOf("fld_f64_ptr_eax()") < 0 ||
                     f64X86.assembly.indexOf("fstp_f64_ptr_ecx()") < 0) {

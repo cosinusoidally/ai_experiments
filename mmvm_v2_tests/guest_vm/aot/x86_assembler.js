@@ -270,8 +270,13 @@
     Assembler.prototype.movEaxArgument = function (index) {
         var displacement = 4 + index * 4 + this.stackWords * 4;
         if (this.macros) this.macros.push("mov_eax_arg(" + index + ")");
-        this.emitBytes3(0x8b, 0x44, 0x24);
-        this.emitByte(displacement);
+        if (displacement <= MAX_SIGNED_BYTE_IMMEDIATE) {
+            this.emitBytes3(0x8b, 0x44, 0x24);
+            this.emitByte(displacement);
+        } else {
+            this.emitBytes3(0x8b, 0x84, 0x24);
+            this.word32(displacement);
+        }
     };
 
     Assembler.prototype.movEaxEbpArgument = function (index) {
