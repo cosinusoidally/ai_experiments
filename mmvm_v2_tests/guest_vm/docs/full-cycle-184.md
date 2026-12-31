@@ -177,13 +177,6 @@ rolling 18.6/18.3 FPS, garage 14.4/14.3, free-drive autopilot 18.9/18.8. These
 are bounded five-second reporting windows including mode changes, not a
 dedicated sustained benchmark or a claim that garage holds 20 FPS.
 
-## Outstanding
-
-The ECMA discrepancy is covered by the full confirmation above; execution
-timing differences remain qualified. Fresh platform/application gates are
-pending. Do not interpret this file as
-completed regression acceptance or replace the historical matrix results.
-
 ## Application and direct-host completion, 17:49--18:07 UTC
 
 - Clean original-tree Linux mishmashvm bootstrap: **244.041 s** supervisor
@@ -210,5 +203,27 @@ completed regression acceptance or replace the historical matrix results.
   **308.58 s / 310344 KiB**, 15 guest programs / 376 assertions plus existing
   integration checks, passed. Library path set; no shell rebuild or rpath.
 
-Packaging/debug consumer checks, bounded JS-Interpreter integration and the
-guarded cscript retry remain pending at this checkpoint.
+## Packaging/debug and bounded interpreter completion, 18:07--18:09 UTC
+
+- ELF/launch acceptance: **61 checks**, including Node/js_min/guest packaging,
+  source preservation, no-clobber publication, current argument/environment
+  handling and the normal loader. Receipt: `recovery184-elf-check.log`.
+- Optimized/O0 debug artifact checks pass: -g preserves corresponding code,
+  renamed snapshots/sidecars/executables are bit identical, damaged sidecars
+  are rejected, and executables run with snapshot/sidecar inputs removed.
+  Real GDB and the kernel debugger pass. The latter runs through both existing
+  js_min and the guest executable, including interrupted/resumed native GC.
+  Receipts: `recovery184-debug/`, `recovery184-{gdb,kdbg-jsmin,kdbg-guest}.log`.
+- All four default bounded JS-Interpreter cases pass for upstream and the
+  local optimized interpreter on direct Node and the guest executable:
+  **16 outcomes**, no failures/unrun. The optional long nested/self-parsing
+  experiments are not repeated or counted as part of this small suite.
+
+## Outstanding
+
+Only the guarded cscript source-build retry and its PE identity/publication
+checks remain. The retry uses an explicit 16384 KiB static-swap ceiling,
+not a larger VM heap, and retains the low-memory/sustained-swap aborts.
+Matching `guest_vm/tools/wsh_` includes both JScript and the binary-conversion
+VBScript helper in the actual process-memory sample. The first aborted run
+and its stricter 8192 KiB setting remain recorded above. No test limit changes.

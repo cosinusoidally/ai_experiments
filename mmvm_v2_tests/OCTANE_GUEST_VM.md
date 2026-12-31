@@ -5,6 +5,17 @@ then-blocking failures remain history, not a competing current status table.
 Use [validation](guest_vm/docs/validation.md) for exact cross-suite/platform
 scope; a stock score is not a total-process speed ratio.
 
+2026-12-31, performance recovery, native contract 184:
+**15/15 full-stock groups pass on both Linux launchers**, in serial processes
+with the normal heap maximum. The executable half removes its disposable
+input snapshot. [The current recovery report](guest_vm/docs/full-cycle-184.md)
+records every score, process time/RSS, the prior contract-183 comparison and
+adjacent controls. Do not infer a uniform speedup: the first full executable
+samples are slower than the snapshot samples, while adjacent old/current
+Richards, DeltaBlue and Box2D controls are effectively neutral. The same report
+retains core/build RSS tradeoffs and the cscript guard outcome separately;
+passing Octane is not full cross-suite/platform acceptance.
+
 2026-12-20, phased program reservation, native contract 171:
 **15/15 full-stock groups pass through both Linux launchers**, each in fresh
 serial processes at the default maximum; the executable phase deletes the
