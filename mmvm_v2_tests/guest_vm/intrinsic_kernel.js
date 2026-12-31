@@ -2485,19 +2485,8 @@
                 return unsupportedDiagnosticExitKernel(
                     heapBase, state, frame, pc, opcode, instructions);
             }
-            var indexOfResult = -1;
-            while (indexOfStart < indexOfLength) {
-                var indexOfElementCell = heapBase + indexOfVector +
-                    RecordLayout.VECTOR_CELLS + indexOfStart * RecordLayout.VALUE_CELL_BYTES;
-                if (valueCellTag(0, indexOfElementCell) !== 0) {
-                    if (strictValueCellsEqualKernel(
-                            heapBase, indexOfElementCell,
-                            indexOfSoughtCell) === 1) {
-                        indexOfResult = indexOfStart;
-                        indexOfStart = indexOfLength;
-                    } else indexOfStart = indexOfStart + 1;
-                } else indexOfStart = indexOfStart + 1;
-            }
+            var indexOfResult = findStrictValueInVectorKernel(heapBase,
+                indexOfVector, indexOfStart, indexOfLength, indexOfSoughtCell);
             setValueCellInt32(intrinsicTarget, indexOfResult);
             intrinsicHandled = 1;
         }
@@ -2823,6 +2812,33 @@
             intrinsicHandled = 1;
         }
         return intrinsicHandled;
+    }
+
+    /* No allocation or guest calls occur while scanning this guarded vector.
+     * Non-string references compare only by identity: classify the immutable
+     * search value once, rather than dispatch generic strict equality for
+     * every element. Strings still require content equality, and numbers
+     * retain the shared NaN/signed-zero/mixed-representation semantics. */
+    function findStrictValueInVectorKernel(heapBase, vector, start, length, sought) {
+        if (valueCellTag(0, sought) === RecordLayout.VALUE_TAG_REFERENCE) {
+            var reference = valueCellReference(0, sought);
+            if (recordType(heapBase, reference) !== RecordLayout.HEAP_TYPE_STRING) {
+                while (start < length) {
+                    var referenceCell = vectorCellAddress(heapBase, vector, start);
+                    if (valueCellTag(0, referenceCell) === RecordLayout.VALUE_TAG_REFERENCE &&
+                            valueCellReference(0, referenceCell) === reference) return start;
+                    start = start + 1;
+                }
+                return -1;
+            }
+        }
+        while (start < length) {
+            var cell = vectorCellAddress(heapBase, vector, start);
+            if (valueCellTag(0, cell) !== 0 &&
+                    strictValueCellsEqualKernel(heapBase, cell, sought) === 1) return start;
+            start = start + 1;
+        }
+        return -1;
     }
 
     function relativeIndexKernel(heapBase, state, cell, length, defaultValue,
@@ -5158,6 +5174,7 @@
         setArrayLengthKernel: setArrayLengthKernel,
         typedArraySetKernel: typedArraySetKernel,
         arrayIntrinsicKernel: arrayIntrinsicKernel,
+        findStrictValueInVectorKernel: findStrictValueInVectorKernel,
         relativeIndexKernel: relativeIndexKernel,
         typedArrayElementBytesKernel: typedArrayElementBytesKernel,
         bufferBackingRecordBytesKernel: bufferBackingRecordBytesKernel,

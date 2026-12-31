@@ -79,6 +79,7 @@
     var setArrayLengthKernel = IntrinsicKernels.functions.setArrayLengthKernel;
     var typedArraySetKernel = IntrinsicKernels.functions.typedArraySetKernel;
     var arrayIntrinsicKernel = IntrinsicKernels.functions.arrayIntrinsicKernel;
+    var findStrictValueInVectorKernel = IntrinsicKernels.functions.findStrictValueInVectorKernel;
     var relativeIndexKernel = IntrinsicKernels.functions.relativeIndexKernel;
     var typedArrayElementBytesKernel = IntrinsicKernels.functions.typedArrayElementBytesKernel;
     var bufferBackingRecordBytesKernel = IntrinsicKernels.functions.bufferBackingRecordBytesKernel;
@@ -10703,6 +10704,7 @@
             arrayConcatKernel: arrayConcatKernel,
             arrayConstructorKernel: arrayConstructorKernel,
             arrayIntrinsicKernel: arrayIntrinsicKernel,
+            findStrictValueInVectorKernel: findStrictValueInVectorKernel,
             arraySliceKernel: arraySliceKernel,
             arrayJoinKernel: arrayJoinKernel,
             joinPrimitiveVectorKernel: joinPrimitiveVectorKernel,
