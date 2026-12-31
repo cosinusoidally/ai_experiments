@@ -77,13 +77,20 @@ Use `--include-post-es5` to run these, including when selecting one explicitly.
 This is a four-file policy, not a blanket exclusion of extension directories.
 The catch-binding file mixes standard ES5.1 assertions with later syntax;
 excluding it does not remove the requirement to support ordinary strict catch
-bindings. No exact-error-message or historical Date-parser test is excluded.
-The external files remain unchanged.
+bindings. This post-ES5.1 group does not exclude any error-message or
+historical Date-parser file. The external files remain unchanged.
 
-Default full runs therefore execute 1325 of the 1333 selected files and
-report eight skips. `--include-post-es5` alone retains the four slow skips;
-`--include-slow` alone retains the four post-ES5.1 skips. Supply both flags
-to include all 1333 files. Skips are separate from failures and from files not run
+On 31 December 2026, the user also approved excluding the explicit list of
+**77 files that failed in both recorded engines**. This frozen list is in
+`ecma_tests_exclusions.js`, shared by both runners. It is not recomputed from
+new results, and it does not claim that every excluded assertion is nonstandard.
+Use `--include-common-failures` to restore precisely those 77 files.
+
+Default full runs therefore execute **1248 of 1333 selected files**, reporting
+**85 skips**: four slow regressions, four post-ES5.1 files and 77 approved
+baseline common failures. Each group has its own independent override.
+Supply `--include-slow --include-post-es5 --include-common-failures` to include
+all 1333 files. Skips are separate from failures and from files not run
 because of `--fail-fast`. `--list` lists runnable files and reports the
 selected/skipped totals. A selection containing only skipped files needs no
 test runtime or worker.
@@ -154,9 +161,10 @@ files dynamically: no generated manifest is checked in. The infrastructure
 files `shell.js`, `browser.js`, `jsref.js`, `template.js`, and
 `ecma_5/Object/defineProperty-setup.js` (explicitly marked "not a test")
 are not standalone tests. Discovery selects 1333 files, including extensions
-and tests Mozilla's driver marks skipped. Only the eight explicit default
+and tests Mozilla's driver marks skipped. Only the 85 explicit default
 exclusions listed above are skipped by this runner, with their respective
-`--include-slow` / `--include-post-es5` overrides. Browser harnesses are not loaded.
+`--include-slow` / `--include-post-es5` / `--include-common-failures` overrides.
+Browser harnesses are not loaded.
 
 Execution preserves separate script boundaries, filenames, and authored
 sloppy/strict directives:
@@ -212,6 +220,26 @@ fatal Node worker; the guest worker disables its own core dumps. These resource
 guards are not a security sandbox for executing an untrusted corpus.
 
 ## Interpreting results
+
+To verify a complete verbose log's filename coverage, keep both discovery
+lists and audit the run:
+
+```sh
+node ecma_tests_runner_node.js --list --include-slow --include-post-es5 \
+  --include-common-failures > artifacts/ecma-all.list
+node ecma_tests_runner_node.js --list > artifacts/ecma-default.list
+TZ=UTC ./artifacts/js_runner.exe artifacts/snap ecma_tests_runner.js \
+  --verbose > artifacts/ecma.log 2>&1
+node guest_vm/tools/audit_ecma_run.js artifacts/ecma-all.list \
+  artifacts/ecma-default.list artifacts/ecma.log
+```
+
+The auditor requires one RUN and one PASS/FAIL per expected runnable file,
+one SKIP per excluded file, the expected order, and consistent complete totals
+with zero unrun. Unexpected, duplicate or missing filenames fail the audit.
+Its exit zero confirms coverage/accounting, not that all executed tests pass.
+The same audit works on the direct Node runner's verbose log. Use identical
+selectors/include flags when capturing lists for a non-default selection.
 
 Raw corpus pass rate is not a pure ES5.1 compliance score. These historical
 directories include unfinished tests, old Unicode tables, implementation-

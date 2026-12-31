@@ -98,6 +98,7 @@
         EcmaTestsBackend: backend,
         EcmaTestsClock: function () { var time = process.hrtime(); return time[0] * 1000 + time[1] / 1000000; },
         require: function (name) {
+            if (name === "./ecma_tests_exclusions.js") return require(name);
             if (name !== "fs") throw new Error("unexpected runner dependency: " + name);
             return {
                 readFileSync: function (file, encoding) { return fs.readFileSync(path.resolve(__dirname, file), encoding); },

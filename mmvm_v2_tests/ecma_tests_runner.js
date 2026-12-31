@@ -1,7 +1,8 @@
 /* External historical ES1--ES5.1 corpus. Run unchanged tests, including
  * extensions and historical expectations. Four pathological slow regressions
  * require --include-slow; four post-ES5.1 Proxy/destructuring files require
- * --include-post-es5. Both policies are shared with the direct Node control.
+ * --include-post-es5. Approved shared baseline failures require
+ * --include-common-failures. Policies are shared with the direct Node control.
  * js_runner.exe IMAGE ecma_tests_runner.js [options] [ecma/path ...]
  * node ecma_tests_runner_node.js [options] [ecma/path ...] */
 (function (args) {
@@ -9,29 +10,16 @@
     var roots = ["ecma", "ecma_2", "ecma_3", "ecma_5"];
     var selectors = [], tests = [], quiet = false, summaryOnly = false;
     var failFast = false, list = false, verbose = false, limit = Infinity, timeoutMs = 10000;
-    var includeSlow = false, includePostES5 = false;
+    var includeSlow = false, includePostES5 = false, includeCommonFailures = false;
     var sampleFunctions = false;
     var preloadHarnesses = true;
-    var slowTests = [
-        "ecma_3/Array/regress-322135-03.js",
-        "ecma_3/Array/regress-322135-04.js",
-        "ecma_3/RegExp/regress-307456.js",
-        "ecma_3/RegExp/regress-330684.js"
-    ];
-    /* Explicit file policy, not an extensions-directory exclusion: some of
-     * these files mix ordinary ES5.1 checks with ES2015-only syntax/APIs. */
-    var postES5Tests = [
-        "ecma_5/extensions/array-pop-proxy.js",
-        "ecma_5/extensions/proxy-enumeration.js",
-        "ecma_5/strict/12.14.1.js",
-        "ecma_5/strict/regress-532254.js"
-    ];
+    var exclusions = require("./ecma_tests_exclusions.js");
     var clock = typeof EcmaTestsClock === "function" ? EcmaTestsClock :
         function () { return new Date().getTime(); };
     function usage(message) {
         if (message) console.error(message);
         console.log("usage: ecma_tests_runner.js / ecma_tests_runner_node.js [--fail-fast] [--verbose] [--quiet] " +
-            "[--summary-only] [--list] [--include-slow] [--include-post-es5] [--sample-functions] [--no-harness-preload] [--instruction-limit COUNT] [--timeout-ms COUNT] [all|ecma/path ...]");
+            "[--summary-only] [--list] [--include-slow] [--include-post-es5] [--include-common-failures] [--sample-functions] [--no-harness-preload] [--instruction-limit COUNT] [--timeout-ms COUNT] [all|ecma/path ...]");
         if (message) process.exit(2);
     }
     for (var index = 0; index < args.length; index++) {
@@ -44,6 +32,7 @@
         else if (argument === "--list") list = true;
         else if (argument === "--include-slow") includeSlow = true;
         else if (argument === "--include-post-es5") includePostES5 = true;
+        else if (argument === "--include-common-failures") includeCommonFailures = true;
         else if (argument === "--no-harness-preload") preloadHarnesses = false;
         else if (argument === "--sample-functions") sampleFunctions = true;
         else if (argument === "--instruction-limit") {
@@ -95,10 +84,12 @@
         var selectedRoot = selected[index].split("/")[0];
         if (!suites[selectedRoot]) suites[selectedRoot] = {passed: 0, failed: 0, timedOut: 0, skipped: 0};
         var skipReason = null;
-        if (!includeSlow && slowTests.indexOf(selected[index]) >= 0) {
+        if (!includeSlow && exclusions.slowTests.indexOf(selected[index]) >= 0) {
             skipReason = "known slow regression (use --include-slow)";
-        } else if (!includePostES5 && postES5Tests.indexOf(selected[index]) >= 0) {
+        } else if (!includePostES5 && exclusions.postES5Tests.indexOf(selected[index]) >= 0) {
             skipReason = "post-ES5.1 Proxy/destructuring coverage (use --include-post-es5)";
+        } else if (!includeCommonFailures && exclusions.commonFailures.indexOf(selected[index]) >= 0) {
+            skipReason = "approved baseline failure in both engines (use --include-common-failures)";
         }
         if (skipReason) {
             skipped.push({filename: selected[index], reason: skipReason});

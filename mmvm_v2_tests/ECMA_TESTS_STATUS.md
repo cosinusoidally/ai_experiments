@@ -1,5 +1,18 @@
 # Historical ECMA test bring-up
 
+## Common-failure scope update, 31 December 2026
+
+The user approved excluding exactly the 77 files marked FAIL in both recorded
+Node and guest columns. These are frozen in `ecma_tests_exclusions.js`, not
+inferred dynamically; `--include-common-failures` restores them. The existing
+four slow and four post-ES5.1 exclusions remain independent. Default discovery
+now gives **1248 runnable / 85 skipped / 1333 selected**. Node and guest lists
+match exactly, and the new list matches the approved 77 matrix filenames.
+
+Fresh serial guest/Node runs and exact log audits are in progress. This is a
+scope change, not a VM fix or a claim of fresh pass/fail totals. Earlier matrix
+columns and full-run results below retain their original scope.
+
 ## Default scope update, 31 December 2026
 
 At the user's request, the four Node-passing post-ES5.1 Proxy/destructuring
