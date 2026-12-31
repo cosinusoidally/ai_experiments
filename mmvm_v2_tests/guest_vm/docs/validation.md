@@ -4,7 +4,8 @@ The current source contract is **183**. Its [Date design](date-basic-bringup.md)
 and [current validation cycle](full-cycle-183.md) record 3292/3292 final-image
 Test262 and eleven passing bounded executable application/server outcomes.
 ECMA, stock benchmarks and final platform/build checks are still in progress;
-the js_min source-build RSS increase remains open. No previous full-cycle
+the [performance recovery](performance-regression-recovery.md) records a
+measured build-RSS correction with CPU/full-cycle work still pending. No previous full-cycle
 result is inherited by this image.
 The last completed broad acceptance is contract **182**. Its
 [complete fresh validation cycle](full-cycle-182.md) covers both Linux

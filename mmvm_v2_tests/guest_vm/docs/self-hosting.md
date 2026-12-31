@@ -51,6 +51,13 @@ Read [`guest_runner.js`](../../guest_runner.js),
 [`node_environment.js`](../node_environment.js),
 [`aot/native_interpreter.js`](../aot/native_interpreter.js) and
 [`aot/backend_x86.js`](../aot/backend_x86.js) in that order.
+The engine's unchanged kernel function bodies are split between
+[`interpreter_dispatch_kernel.js`](../interpreter_dispatch_kernel.js),
+[`intrinsic_kernel.js`](../intrinsic_kernel.js) and the engine driver. Both
+bootstrap loading and CommonJS import this same graph. Smaller source units
+bound the simultaneous parser/compiler scratch retained while preparing the
+guest-owned implementation; they do not add another dispatch layer or host
+semantic callback to execution.
 
 The runner constructs `VM` with native interpretation, snapshot output and
 deferred writing. Its temporary environment has fixed arguments and suppresses

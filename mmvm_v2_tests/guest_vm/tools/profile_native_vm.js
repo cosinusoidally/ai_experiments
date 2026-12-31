@@ -6,6 +6,8 @@
  * --direct-entry --symbols FILE runs a profiling-aware guest entry directly.
  * --guest-frames SNAPSHOT reads the outer VM's published guest stack at each
  * sampling stop. Use an in-process entry, not a worker/fork supervisor.
+ * --follow-worker reads the explicitly published direct child's profiling
+ * buffer. It verifies parentage before signaling or inspecting that worker.
  * It emits NATIVE_PROFILE_SYMBOLS JSON for the actual measured kernel; the
  * parent writes FILE, then consumes the usual profiling-buffer marker.
  * The optional warmup is excluded by subtracting two counter reads. */
@@ -14,6 +16,7 @@ var spawn = require("child_process").spawn;
 var Bytecode = require("../bytecode.js");
 var args = process.argv.slice(2), afterSeconds = 0;
 var executable = false, directEntry = false, symbolsFile = null, guestFramesSnapshot = null;
+var followWorker = false;
 while (args.length && args[0].substring(0, 2) === "--") {
     var option = args.shift();
     if (option === "--after-seconds") {
@@ -22,6 +25,7 @@ while (args.length && args[0].substring(0, 2) === "--") {
             throw new Error("--after-seconds must be 0..120");
         }
     } else if (option === "--executable") executable = true;
+    else if (option === "--follow-worker") followWorker = true;
     else if (option === "--direct-entry") directEntry = true;
     else if (option === "--guest-frames") guestFramesSnapshot = args.shift();
     else if (option === "--symbols") symbolsFile = args.shift();
@@ -40,11 +44,27 @@ var child = spawn(executable ? image : "./artifacts/js_runner.exe",
     {stdio: ["ignore", "pipe", "inherit"]});
 var pending = "", started = false, baseline = null, completed = false;
 var sampleTimer = null;
+var targetPid = child.pid;
+function signalTarget(signal) {
+    try { process.kill(targetPid, signal); }
+    catch (error) { if (error.code !== "ESRCH") throw error; }
+}
 child.stdout.on("data", function (data) {
     process.stdout.write(data);
     pending += String(data);
     var match = /NATIVE_PROFILE (\d+) (\d+) (\d+)/.exec(pending);
     if (!match || started) return;
+    if (followWorker) {
+        var worker = /NATIVE_PROFILE_PID (\d+)/.exec(pending);
+        if (!worker) return;
+        var workerPid = Number(worker[1]);
+        var workerStatus = fs.readFileSync("/proc/" + workerPid + "/status", "utf8");
+        var parent = /^PPid:\s+(\d+)/m.exec(workerStatus);
+        if (!parent || Number(parent[1]) !== child.pid) {
+            child.kill(); throw new Error("profiling worker is not the launched process's direct child");
+        }
+        targetPid = workerPid;
+    }
     if (!metadata) {
         var symbolLine = /NATIVE_PROFILE_SYMBOLS ([^\n]+)\n/.exec(pending);
         if (!symbolLine) return;
@@ -60,25 +80,25 @@ child.stdout.on("data", function (data) {
         child.kill(); throw new Error("symbol sidecar does not match image");
     }
     sampleTimer = setTimeout(function () {
-        child.kill("SIGSTOP");
+        signalTarget("SIGSTOP");
         readStopped(Number(match[1]), Number(match[2]), 0, afterSeconds > 0);
     }, (afterSeconds || seconds) * 1000);
 });
 function readStopped(address, length, attempt, warmup) {
     if (child.exitCode !== null) return;
-    var status = fs.readFileSync("/proc/" + child.pid + "/status", "utf8");
+    var status = fs.readFileSync("/proc/" + targetPid + "/status", "utf8");
     if (!/State:\s+T/.test(status)) {
         if (attempt > 100) { child.kill("SIGKILL"); return; }
         setTimeout(function () { readStopped(address, length, attempt + 1, warmup); }, 10);
         return;
     }
     try {
-        var memory = fs.openSync("/proc/" + child.pid + "/mem", "r");
+        var memory = fs.openSync("/proc/" + targetPid + "/mem", "r");
         var counters = Buffer.alloc(length);
         try {
             fs.readSync(memory, counters, 0, length, address);
             if (guestFramesSnapshot) {
-                var frames = require("./remote_guest_frames.js").read(memory, child.pid, guestFramesSnapshot);
+                var frames = require("./remote_guest_frames.js").read(memory, targetPid, guestFramesSnapshot);
                 console.log("Stopped guest frames (heap-published call sites, not live CPU PCs):");
                 frames.forEach(function (frame) { console.log(JSON.stringify(frame)); });
             }
@@ -102,12 +122,12 @@ function readStopped(address, length, attempt, warmup) {
         child.kill("SIGTERM");
         throw error;
     } finally {
-        child.kill("SIGCONT");
+        signalTarget("SIGCONT");
         if (!warmup) child.kill("SIGTERM");
     }
     if (warmup) {
         sampleTimer = setTimeout(function () {
-            child.kill("SIGSTOP");
+            signalTarget("SIGSTOP");
             readStopped(address, length, 0, false);
         }, seconds * 1000);
     }

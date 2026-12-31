@@ -51,6 +51,8 @@
         load("guest_vm/aot/heap_sweeper.js");
         load("guest_vm/aot/bytecode_numeric_backend.js");
         load("guest_vm/date_kernel.js");
+        load("guest_vm/interpreter_dispatch_kernel.js");
+        load("guest_vm/intrinsic_kernel.js");
         load("guest_vm/aot/native_interpreter.js");
         load("guest_vm/threaded_compiler.js");
         load("guest_vm/buffer.js");

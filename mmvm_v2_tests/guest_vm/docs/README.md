@@ -40,7 +40,9 @@ An existing js_min needs its library path set, not a rebuild.
 Current source native interpreter contract: **183**. Standalone file format: **2**.
 Contract 183's [Date design](date-basic-bringup.md) and
 [current validation cycle](full-cycle-183.md) distinguish completed gates from
-pending work and the open js_min build-RSS regression. The completed broad
+pending work. The [regression-recovery work](performance-regression-recovery.md)
+restores js_min build RSS in a measured working checkpoint; the dictionary
+CPU regression and full acceptance remain open. The completed broad
 acceptance below belongs to contract 182, not the new image.
 These version numbers describe compatibility, not language compliance.
 The [watchdog-workload cleanup](watchdog-workloads.md) has completed its

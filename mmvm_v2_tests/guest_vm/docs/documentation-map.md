@@ -60,7 +60,11 @@ that bounded policy. Native-context compilation uses distinct definitions.
 `aot/kernel_compiler.js` lowers kernel source into shared IR.
 `aot/kernel_slots.js` analyzes stack homes; `aot/backend_js.js` emits JS;
 `aot/backend_x86.js` emits native code through `aot/x86_assembler.js`.
-`aot/native_interpreter.js` contains dispatch and the engine driver.
+`interpreter_dispatch_kernel.js` contains the bytecode dispatch loop;
+`intrinsic_kernel.js` owns built-in call/indexed-storage/numeric handlers.
+`aot/native_interpreter.js` assembles their shared dependency graph and owns
+frame transitions, the engine driver and the embedding adapter. These are
+kernel compilation units, not separate interpreter implementations.
 Named helper modules such as `lexical_environment_kernel.js`,
 `memory_transfer_kernel.js` and `number_format_kernel.js` compile as graph
 dependencies. [Kernel compilation](compilation.md#kernel-javascript-to-shared-ir).

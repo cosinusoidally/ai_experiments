@@ -10,7 +10,9 @@
  * The entry can also execute under js_min via guest_runner.js --vm-native.
  * Sampling terminates the process; no PASS is inferred from an incomplete test.
  * --run skips sampling/progress instrumentation. --fork uses the runner's
- * worker backend with a 20-second diagnostic watchdog. --suite-list FILE
+ * worker backend with a 20-second diagnostic watchdog. Sampling --fork needs
+ * profile_native_vm.js --follow-worker; profiling starts inside the worker.
+ * --suite-list FILE
  * preloads the same support set as a complete run (FILE is runner --list
  * output), without executing all preceding tests. Diagnostic timings never
  * replace ordinary default-watchdog acceptance results.
@@ -33,7 +35,7 @@
         } else throw new Error("unknown ECMA profile option: " + option);
     }
     if (runOnly && (countsOnly || sourceLines)) throw new Error("--run cannot sample/count");
-    if (forkWorker && !runOnly) throw new Error("--fork requires --run");
+    if (forkWorker && countsOnly) throw new Error("--fork does not support --counts");
     var selected = args[0];
     if (!selected || args.length !== 1) {
         throw new Error("expected one corpus-relative filename");
@@ -145,11 +147,23 @@
         }
         console.log("NATIVE_PROFILE_SYMBOLS " + JSON.stringify({sourceHash: 0,
             codeLength: target.length, symbols: symbols, lines: lines}));
-        if (ffi.call(profil, [buffer, bytes, target.pointer, 65536]) !== 0) {
-            throw new Error("profil failed");
+        function sampledRun(filename, text, files, isNegative, limit) {
+            /* Fork does not inherit an active profiling timer. Enable it in
+             * the worker and publish its PID before the buffer handshake. */
+            if (ffi.call(profil, [buffer, bytes, target.pointer, 65536]) !== 0) {
+                throw new Error("profil failed");
+            }
+            console.log("NATIVE_PROFILE_PID " + ffi.call(ffi.resolve("getpid"), []));
+            console.log("NATIVE_PROFILE " + (buffer >>> 0) + " " + bytes + " 0");
+            try { return backend.runTest(filename, text, files, isNegative, limit); }
+            finally { ffi.call(profil, [0, 0, 0, 0]); }
         }
-        console.log("NATIVE_PROFILE " + (buffer >>> 0) + " " + bytes + " 0");
-        var result = backend.runTest(path, source, harnesses, negative, Infinity);
+        var sampledBackend = {runTest: sampledRun, destroy: function () {}};
+        var sampledRunner = forkWorker ?
+            require("../../ecma_tests_process.js").create(sampledBackend, 20000) : sampledBackend;
+        var result;
+        try { result = sampledRunner.runTest(path, source, harnesses, negative, Infinity); }
+        finally { sampledRunner.destroy(); }
         console.log("ECMA_PROFILE_RESULT " + JSON.stringify(result));
     } finally {
         if (buffer) {
