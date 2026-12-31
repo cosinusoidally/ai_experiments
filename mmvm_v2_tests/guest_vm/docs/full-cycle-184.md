@@ -183,3 +183,32 @@ The ECMA discrepancy is covered by the full confirmation above; execution
 timing differences remain qualified. Fresh platform/application gates are
 pending. Do not interpret this file as
 completed regression acceptance or replace the historical matrix results.
+
+## Application and direct-host completion, 17:49--18:07 UTC
+
+- Clean original-tree Linux mishmashvm bootstrap: **244.041 s** supervisor
+  duration (GNU time 244.15 s / 207380 KiB). Clean Windows bootstrap:
+  **253.640 s**, with `shellRestored=true`. The Wine wrapper's 72168 KiB
+  GNU-time figure is not the detached compiler's actual peak and is not
+  presented as such. All eight outputs on each platform match the established
+  goldens and compare byte-for-byte across platforms. Default VM heap maximum,
+  no mishmashvm source edits. Receipts: `recovery184-mish-{linux,wine}/`.
+- Bounded SDL: Linux `test(0)` / `test(16)` **5.610 / 31.257 s**; Wine
+  `test(2)` / `test(16)` **22.597 / 31.827 s**. Input including **i** is
+  acknowledged; rendering continues and normal close succeeds. Windows shell
+  restoration passes, and the mishmashvm worktree remains clean.
+- Supplementary matrix: **14/14 outcomes**, seven programs on each launcher:
+  structural GC, raw FFI, frontend, net.js compilation, native dependencies,
+  demo8 I/O and three-context scheduling. Disposable source image deleted
+  before the executable half. Structural GC has 30 audits, 169327 edges,
+  425 property-index / 57 binding-index audits and 86 embedding collections;
+  maximum observed bump 515664 bytes with an 8 MiB guest cap. This complements
+  the separately passing native-counter GC workload, not replaces it.
+- Fresh final Node source build: **6.23 s / 329012 KiB**, same snapshot hash.
+  The older pre-Date Node observation was 7.13 s / 317432 KiB; this is faster
+  but not a Node RSS-reduction claim. Direct existing i386 js_min core:
+  **308.58 s / 310344 KiB**, 15 guest programs / 376 assertions plus existing
+  integration checks, passed. Library path set; no shell rebuild or rpath.
+
+Packaging/debug consumer checks, bounded JS-Interpreter integration and the
+guarded cscript retry remain pending at this checkpoint.
