@@ -2429,6 +2429,29 @@
                     }
                     setValueCellTag(0, comparisonTarget, comparisonValue + VALUE_TAG_FALSE);
                     pc = pc + FOUR_WORD_INSTRUCTION;
+                    /* Inequality is represented by an equality followed by
+                     * NOT. Consume that boolean-only producer with the same
+                     * boundary rules as a directly following branch. Both
+                     * result registers remain materialized, including when
+                     * the slice ends between the NOT and the branch. */
+                    if (budget > 1 && gcStressInterval === 0 &&
+                            pc + THREE_WORD_INSTRUCTION <= bytecodeWordCount &&
+                            bytecodePayloadWord(0, bytecodeAddress, pc) === Bytecode.NOT &&
+                            bytecodePayloadWord(0, bytecodeAddress, pc + SECOND_OPERAND) ===
+                                comparisonTargetOperand) {
+                        comparisonTargetOperand = bytecodePayloadWord(
+                            0, bytecodeAddress, pc + FIRST_OPERAND);
+                        comparisonValue = comparisonValue ^ 1;
+                        setValueCellTag(0, bytecodeRegisterCellAddress(
+                            0, registerAddress, comparisonTargetOperand),
+                            comparisonValue + VALUE_TAG_FALSE);
+                        pc = pc + THREE_WORD_INSTRUCTION;
+                        budget = budget - 1;
+                        if (PROFILE_OPCODES !== 0) {
+                            setOpcodeExecutionCount(heapBase, state, Bytecode.NOT,
+                                opcodeExecutionCount(heapBase, state, Bytecode.NOT) + 1);
+                        }
+                    }
                     if (budget > 1 && gcStressInterval === 0 &&
                             booleanBranchMatchesKernel(bytecodeAddress, bytecodeWordCount,
                                 pc, comparisonTargetOperand)) {
@@ -2488,6 +2511,21 @@
                 }
                 setValueCellTag(0, notTarget, VALUE_TAG_FALSE + notValue);
                 pc = pc + THREE_WORD_INSTRUCTION;
+                /* Use the same two-instruction budget/GC contract as the
+                 * comparison branch above. Keep the boolean register written:
+                 * another path may still read it after the branch. */
+                if (budget > 1 && gcStressInterval === 0 &&
+                        booleanBranchMatchesKernel(bytecodeAddress, bytecodeWordCount,
+                            pc, notTargetOperand)) {
+                    if (notValue === 0) {
+                        pc = bytecodePayloadWord(0, bytecodeAddress, pc + SECOND_OPERAND);
+                    } else pc = pc + THREE_WORD_INSTRUCTION;
+                    budget = budget - 1;
+                    if (PROFILE_OPCODES !== 0) {
+                        setOpcodeExecutionCount(heapBase, state, Bytecode.JUMP_IF_FALSE,
+                            opcodeExecutionCount(heapBase, state, Bytecode.JUMP_IF_FALSE) + 1);
+                    }
+                }
             } else if (opcode === Bytecode.NEGATE) {
                 var negateTargetOperand = load32(
                     bytecodeAddress +

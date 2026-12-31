@@ -51,13 +51,30 @@ debug consumer check passes default and O0, with 394 canonical functions,
 unchanged debug/non-debug instructions, statement mappings and local-variable
 availability. Full-suite/platform acceptance is still pending.
 
-## CPU regression remains open
+## CPU recovery, contract 184 candidate
 
-The modular executable still times out on dictionary partition 6: 10028 ms,
-process 35.17 s / 212624 KiB. Do not claim the memory reduction fixes execution
-performance. Restore the formerly passing case and obtain useful headroom,
-then run the complete acceptance cycle rather than repeating broad suites
-for each unproven candidate.
+The unmodified modular executable still times out on dictionary partition 6:
+10028 ms, process 35.17 s / 212624 KiB. The memory reduction alone does not fix
+execution performance. A contract-184 candidate extends the existing boolean
+branch fusion to comparison/NOT and NOT/branch sequences. Both intermediate
+registers stay materialized; each logical instruction consumes its own budget
+and profiling count. Aggressive GC disables the combination, preserving every
+original collection boundary. No bytecode format or compiler heuristic changes.
+
+The final candidate passes the unchanged normal watchdog: **9681 ms**, process
+**32.57 s / 198896 KiB**, receipt `perf184-boolean-dict6.{log,time}`. This restores
+the historical pre-Date 9712.911 ms pass, but its 319 ms margin is small; it is
+not a claim that the remaining heavy tests now pass. Full-cycle validation is
+pending. A private-tail inlining experiment was removed: it enlarged the kernel
+without restoring the pass. NOT/branch fusion alone also timed out; it is the
+combined producer sequence that is retained for validation.
+
+Matched diagnostic workers also show session variability: the current modular
+183 image completes in 10239 ms and the intermediate NOT/branch candidate in
+9919 ms; earlier pre-Date/current candidates took 11263/11115 ms. These use a
+20-second diagnostic watchdog, not the acceptance limit. Do not attribute the
+entire historical timing difference to Date or claim a precise percentage
+speedup from these unpaired samples.
 
 The existing native profiler gains an explicit worker mode. The ECMA entry
 starts `profil` inside the forked worker (profiling timers are not inherited),
@@ -78,7 +95,6 @@ node guest_vm/tools/profile_native_vm.js --follow-worker --direct-entry \
   --fork ecma_5/Object/15.2.3.6-dictionary-redefinition-6-of-8.js
 ```
 
-Next: compare actual worker CPU/GC/allocation costs on matched images, fix
-shared VM costs, check the default-watchdog passing set, and then run the
-full ECMA/Test262/Octane/demo/GC/build identity and platform/application cycle.
+Next: validate the recovered passing set, and run the full serial
+ECMA/Test262/Octane/demo/GC/build identity and platform/application cycle.
 Do not alter external tests, C code, demos, limits or the approved skip lists.

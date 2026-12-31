@@ -37,12 +37,15 @@ An existing js_min needs its library path set, not a rebuild.
 
 ## Current implementation and acceptance
 
-Current source native interpreter contract: **183**. Standalone file format: **2**.
+Current source native interpreter contract: **184**. Standalone file format: **2**.
+The [contract-184 cycle](full-cycle-184.md) tracks current recovery validation;
+its full acceptance is still pending. The previously lost dictionary-6 pass
+is restored in a focused default-watchdog run.
 Contract 183's [Date design](date-basic-bringup.md) and
 [current validation cycle](full-cycle-183.md) distinguish completed gates from
 pending work. The [regression-recovery work](performance-regression-recovery.md)
-restores js_min build RSS in a measured working checkpoint; the dictionary
-CPU regression and full acceptance remain open. The completed broad
+restores js_min build RSS in a measured working checkpoint; broader CPU and
+full acceptance remain open. The completed broad
 acceptance below belongs to contract 182, not the new image.
 These version numbers describe compatibility, not language compliance.
 The [watchdog-workload cleanup](watchdog-workloads.md) has completed its

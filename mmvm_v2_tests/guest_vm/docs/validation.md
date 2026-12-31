@@ -1,6 +1,9 @@
 # Validation scope and current limitations
 
-The current source contract is **183**. Its [Date design](date-basic-bringup.md)
+The current source contract is **184**, with its
+[recovery validation](full-cycle-184.md) in progress. The focused lost
+dictionary-6 pass is restored, but this is not complete acceptance.
+Contract 183's [Date design](date-basic-bringup.md)
 and [current validation cycle](full-cycle-183.md) record 3292/3292 final-image
 Test262 and eleven passing bounded executable application/server outcomes.
 ECMA, stock benchmarks and final platform/build checks are still in progress;

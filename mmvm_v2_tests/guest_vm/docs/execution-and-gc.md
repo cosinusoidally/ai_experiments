@@ -64,10 +64,14 @@ forwarding, which can resolve to a bytecode target. This does not bypass
 receiver normalization, argument ownership, construction or exception handling.
 
 After completing a comparison, the kernel may consume an immediately
-following JUMP_IF_FALSE that reads its result. `booleanBranchMatchesKernel`
-checks the complete lookahead instruction's bounds and encoded source operand.
-The producer's result remains in its register. Both instructions consume budget
-and opcode-profile counts; a one-instruction slice never consumes the branch.
+following NOT that reads its result, and a following JUMP_IF_FALSE that reads
+the latest boolean result. A standalone NOT can also consume its branch.
+`booleanBranchMatchesKernel` checks the complete branch's bounds and encoded
+source operand; the comparison/NOT lookahead makes the equivalent checks.
+Each producer's result remains in its register. Every consumed instruction
+charges budget and opcode-profile counts separately; a one-instruction slice
+never consumes a second instruction, and a two-instruction slice cannot
+consume an entire comparison/NOT/branch sequence.
 The combination is disabled in aggressive-GC mode so each original safepoint
 is observed. The portable interpreter remains an independent-instruction
 reference, and the existing native integration fixture exercises the same
