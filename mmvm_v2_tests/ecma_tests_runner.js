@@ -1,6 +1,7 @@
 /* External historical ES1--ES5.1 corpus. Run unchanged tests, including
  * extensions and historical expectations. Four pathological slow regressions
- * are skipped by default and can be enabled with --include-slow.
+ * require --include-slow; four post-ES5.1 Proxy/destructuring files require
+ * --include-post-es5. Both policies are shared with the direct Node control.
  * js_runner.exe IMAGE ecma_tests_runner.js [options] [ecma/path ...]
  * node ecma_tests_runner_node.js [options] [ecma/path ...] */
 (function (args) {
@@ -8,7 +9,7 @@
     var roots = ["ecma", "ecma_2", "ecma_3", "ecma_5"];
     var selectors = [], tests = [], quiet = false, summaryOnly = false;
     var failFast = false, list = false, verbose = false, limit = Infinity, timeoutMs = 10000;
-    var includeSlow = false;
+    var includeSlow = false, includePostES5 = false;
     var sampleFunctions = false;
     var preloadHarnesses = true;
     var slowTests = [
@@ -17,12 +18,20 @@
         "ecma_3/RegExp/regress-307456.js",
         "ecma_3/RegExp/regress-330684.js"
     ];
+    /* Explicit file policy, not an extensions-directory exclusion: some of
+     * these files mix ordinary ES5.1 checks with ES2015-only syntax/APIs. */
+    var postES5Tests = [
+        "ecma_5/extensions/array-pop-proxy.js",
+        "ecma_5/extensions/proxy-enumeration.js",
+        "ecma_5/strict/12.14.1.js",
+        "ecma_5/strict/regress-532254.js"
+    ];
     var clock = typeof EcmaTestsClock === "function" ? EcmaTestsClock :
         function () { return new Date().getTime(); };
     function usage(message) {
         if (message) console.error(message);
         console.log("usage: ecma_tests_runner.js / ecma_tests_runner_node.js [--fail-fast] [--verbose] [--quiet] " +
-            "[--summary-only] [--list] [--include-slow] [--sample-functions] [--no-harness-preload] [--instruction-limit COUNT] [--timeout-ms COUNT] [all|ecma/path ...]");
+            "[--summary-only] [--list] [--include-slow] [--include-post-es5] [--sample-functions] [--no-harness-preload] [--instruction-limit COUNT] [--timeout-ms COUNT] [all|ecma/path ...]");
         if (message) process.exit(2);
     }
     for (var index = 0; index < args.length; index++) {
@@ -34,6 +43,7 @@
         else if (argument === "--summary-only") { quiet = true; summaryOnly = true; }
         else if (argument === "--list") list = true;
         else if (argument === "--include-slow") includeSlow = true;
+        else if (argument === "--include-post-es5") includePostES5 = true;
         else if (argument === "--no-harness-preload") preloadHarnesses = false;
         else if (argument === "--sample-functions") sampleFunctions = true;
         else if (argument === "--instruction-limit") {
@@ -84,8 +94,14 @@
     for (index = 0; index < selected.length; index++) {
         var selectedRoot = selected[index].split("/")[0];
         if (!suites[selectedRoot]) suites[selectedRoot] = {passed: 0, failed: 0, timedOut: 0, skipped: 0};
+        var skipReason = null;
         if (!includeSlow && slowTests.indexOf(selected[index]) >= 0) {
-            skipped.push(selected[index]);
+            skipReason = "known slow regression (use --include-slow)";
+        } else if (!includePostES5 && postES5Tests.indexOf(selected[index]) >= 0) {
+            skipReason = "post-ES5.1 Proxy/destructuring coverage (use --include-post-es5)";
+        }
+        if (skipReason) {
+            skipped.push({filename: selected[index], reason: skipReason});
             suites[selectedRoot].skipped++;
         } else tests.push(selected[index]);
     }
@@ -97,7 +113,7 @@
     }
     if (!summaryOnly) {
         for (index = 0; index < skipped.length; index++) {
-            console.log("SKIP " + skipped[index] + ": known slow regression (use --include-slow)");
+            console.log("SKIP " + skipped[index].filename + ": " + skipped[index].reason);
         }
     }
     var started = clock();

@@ -65,8 +65,25 @@ Four known pathological cases are skipped by default on both engines:
 Use `--include-slow` to run them, including when selecting one explicitly.
 With Node's uncapped default, doing so can hang indefinitely; use an explicit
 `--timeout-ms` if you want a bounded diagnostic of those cases.
-Default full runs therefore execute 1329 of the 1333 selected files and
-report four skips. Skips are separate from failures and from files not run
+
+Four post-ES5.1 files are also excluded by default on both engines:
+
+- `ecma_5/extensions/array-pop-proxy.js`: modern `Proxy` construction.
+- `ecma_5/extensions/proxy-enumeration.js`: presence of the global `Proxy` API.
+- `ecma_5/strict/12.14.1.js`: includes destructuring catch bindings.
+- `ecma_5/strict/regress-532254.js`: destructuring function parameters.
+
+Use `--include-post-es5` to run these, including when selecting one explicitly.
+This is a four-file policy, not a blanket exclusion of extension directories.
+The catch-binding file mixes standard ES5.1 assertions with later syntax;
+excluding it does not remove the requirement to support ordinary strict catch
+bindings. No exact-error-message or historical Date-parser test is excluded.
+The external files remain unchanged.
+
+Default full runs therefore execute 1325 of the 1333 selected files and
+report eight skips. `--include-post-es5` alone retains the four slow skips;
+`--include-slow` alone retains the four post-ES5.1 skips. Supply both flags
+to include all 1333 files. Skips are separate from failures and from files not run
 because of `--fail-fast`. `--list` lists runnable files and reports the
 selected/skipped totals. A selection containing only skipped files needs no
 test runtime or worker.
@@ -75,6 +92,7 @@ test runtime or worker.
 ./artifacts/js_runner.exe artifacts/snap ecma_tests_runner.js ecma/Array
 node ecma_tests_runner_node.js ecma_5/JSON
 node ecma_tests_runner_node.js --list
+node ecma_tests_runner_node.js --include-post-es5 ecma_5/extensions/array-pop-proxy.js
 ./artifacts/js_runner.exe artifacts/snap ecma_tests_runner.js --fail-fast ecma_3
 ```
 
@@ -136,9 +154,9 @@ files dynamically: no generated manifest is checked in. The infrastructure
 files `shell.js`, `browser.js`, `jsref.js`, `template.js`, and
 `ecma_5/Object/defineProperty-setup.js` (explicitly marked "not a test")
 are not standalone tests. Discovery selects 1333 files, including extensions
-and tests Mozilla's driver marks skipped. Only the four explicit default
-exclusions listed above are skipped by this runner, unless `--include-slow`
-is supplied. Browser harnesses are not loaded.
+and tests Mozilla's driver marks skipped. Only the eight explicit default
+exclusions listed above are skipped by this runner, with their respective
+`--include-slow` / `--include-post-es5` overrides. Browser harnesses are not loaded.
 
 Execution preserves separate script boundaries, filenames, and authored
 sloppy/strict directives:

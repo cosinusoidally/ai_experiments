@@ -1,5 +1,30 @@
 # Historical ECMA test bring-up
 
+## Default scope update, 31 December 2026
+
+At the user's request, the four Node-passing post-ES5.1 Proxy/destructuring
+files listed in [the runner guide](ECMA_TESTS.md) are excluded by default.
+Both runners use the same explicit file list. `--include-post-es5` restores
+them independently of `--include-slow`. There are now eight default skips:
+four resource-heavy regressions and these four post-ES5.1 files.
+
+This is a harness-scope change, not four VM fixes. Filtering the last complete
+recorded results gives guest **1225 pass / 100 fail / eight skips**, and Node
+**1214 pass / 111 fail / eight skips**. The corresponding Node-only gap is
+**23**, with 1191 common and 34 guest-only passes. These are derived counts,
+not a new full execution; historical logs and matrix columns are unchanged.
+The dictionary watchdog regression and js_min build-RSS regression remain open.
+
+Focused policy validation passes: Node and the existing Linux guest executable
+produce identical runnable lists for all four combinations of the two include
+flags (1325/1329/1329/1333 runnable files). The default-list difference is
+exactly the four approved filenames. Both report four skips when selecting
+only those files; Node passes all four with `--include-post-es5`. A mixed
+guest selection passes standard strict test `10.4.2.js` while skipping
+`12.14.1.js`, with zero unrun. Help includes the new option on both paths.
+Receipts: `artifacts/ecma-policy-*.log`. No VM, corpus or Test262 code changes;
+no full-suite rerun is claimed for this harness-only policy change.
+
 ## Final private-Date image, first full run, 30 December 2026
 
 - Complete executable run with snapshot input absent: **1225 pass / 104
