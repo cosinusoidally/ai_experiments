@@ -142,3 +142,15 @@ executable acceptance, not completion of snapshot/Windows/cscript/application
 build gates. The snapshot queue starts separately after the system restart;
 existing 32-bit execution is confirmed. Only the unchanged js_runner.c is
 compiled to recreate its missing artifact; js_min is not rebuilt.
+
+## Follow-on cycle authorization
+
+The user requested one additional fixes-and-validation cycle after this batch,
+without the usual pause between cycles. Finish the frozen contract-186 gates
+and record their results before changing VM source again. For the follow-on
+batch, prioritize measured general costs in the remaining dictionary-property
+and generated-switch workloads; do not change their watchdogs, exclusions or
+external sources. Profiling determines the implementation, not a promise that
+all timeout cases have a common cause. Keep Date/Unicode work parked unless
+needed for another accepted feature. Check in stable progress and pause after
+the additional cycle; this is not continuing authorization to start more cycles.
