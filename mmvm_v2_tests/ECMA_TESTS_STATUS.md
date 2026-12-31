@@ -9,9 +9,83 @@ four slow and four post-ES5.1 exclusions remain independent. Default discovery
 now gives **1248 runnable / 85 skipped / 1333 selected**. Node and guest lists
 match exactly, and the new list matches the approved 77 matrix filenames.
 
-Fresh serial guest/Node runs and exact log audits are in progress. This is a
-scope change, not a VM fix or a claim of fresh pass/fail totals. Earlier matrix
-columns and full-run results below retain their original scope.
+### Fresh complete runs and log review
+
+Both runs completed serially on 31 December, with `TZ=UTC` and `--verbose`:
+
+- **Guest executable, 11:57--12:04 UTC:** 1225 pass / **23 fail**, including
+  **15 watchdog timeouts** / 85 skips / zero unrun. Harness 429373 ms;
+  process **429.74 s / 265232 KiB peak RSS**, exit 1 for the recorded failures.
+  Image is the existing contract-183 executable, SHA-256
+  `32accc2d328885b26736c38e56d113949212ff17116a40863c0e1ecc2fa25b46`.
+- **Direct Node v24.14.1, 12:05--12:07 UTC:** 1214 pass / **34 fail** /
+  zero timeouts / 85 skips / zero unrun. Harness 119266.966 ms;
+  process **119.37 s / 182540 KiB peak RSS**, exit 1 for recorded failures.
+  Node retains its uncapped per-test default; the guest keeps its ten-second
+  watchdog and finite execution slices with no total-instruction cap.
+
+Commands from `mmvm_v2_tests` (process time/RSS measured separately):
+
+```sh
+TZ=UTC artifacts/date183-private.exe ecma_tests_runner.js --verbose
+TZ=UTC node ecma_tests_runner_node.js --verbose
+```
+
+The shared discovery lists are identical. The read-only log audit verifies
+**1248 RUN records in expected order, 1248 unique PASS/FAIL records, and exactly
+85 expected SKIPs** for each engine, covering all 1333 selected filenames.
+There are zero missing, unexpected or duplicate results. The three exclusion
+groups are disjoint; the new 77 entries match the approved baseline list
+exactly. Restoring only that group lists 1325 runnable / eight skipped;
+restoring all three groups lists all 1333 with no skips. A negative audit
+control correctly rejects a skip where execution was expected.
+
+Exact retained filename statuses match the previous recorded guest and Node
+baselines: **zero gained or lost passes on either engine**. This is a harness
+scope change, not 77 VM fixes or a VM throughput improvement. Fresh overlap
+is **1191 common passes / 23 Node-only passes / 34 guest-only passes**; there
+are no remaining FAIL/FAIL files within the default selection. The 34 Node
+failures all pass in the guest and are not additional Node-parity gaps.
+
+Fresh matrix columns are `node_scope77_2026_12_31` and
+`standalone183_scope77_2026_12_31`. Earlier columns retain their original scope.
+Receipts are `artifacts/ecma-scope77-{guest,node}.{log,time}`, their
+`-audit.json` files, `ecma-scope77-comparison.json`, and the discovery `.list`
+files. See [the runner guide](ECMA_TESTS.md) for repeatable audit commands.
+
+### Outstanding guest failures: 23, all passing in the fresh Node control
+
+- **15 watchdog failures:**
+  - `ecma/Date/dst-offset-caching-1-of-8.js` through `8-of-8.js` (eight).
+  - `ecma_5/Object/15.2.3.6-dictionary-redefinition-1-of-8.js` through
+    `6-of-8.js` (six). Parts 7 and 8 pass at 6869/8705 ms in this run.
+  - `ecma_3/Statements/regress-444979.js` (large generated switch).
+- **Three non-ASCII casing files:** `ecma/String/15.5.4.11-3.js`,
+  `15.5.4.11-4.js`, `15.5.4.11-6.js`. Each currently reports native worker
+  exit 70, not a successful test or a timeout. Diagnose that unsupported path
+  before attributing the entire failure to a particular mapping table.
+- **Unicode identifier:** `ecma_5/misc/unicode-identifier-1d17.js`, which
+  catches rejection of the escaped U+1D17 identifier.
+- **String/URI conversion regression:**
+  `ecma_3/extensions/regress-430740.js`. The U+FFFE fixture expects an encoded
+  array string but receives `%5Bobject%20Object%5D`. This is not established
+  as merely missing Unicode case/identifier data; inspect eval result,
+  Array-to-string and URI conversion separately.
+- **Numeric boundary:** `ecma_5/Date/timeclip.js` fails its arithmetic assertion
+  before invoking Date. Fix numeric semantics, not Date-specific output.
+- **Historical Date parser:** `ecma/Date/15.9.4.2-1.js` rejects slash-separated
+  AM/PM input. Both AM and PM fixtures are reported as Invalid Date.
+- **Diagnostic wording:** `ecma_3/Exceptions/15.11.5.js`. The guest throws
+  TypeError, but its message differs from the expected constructor diagnostic.
+
+Next priorities are general VM allocation/execution profiling to restore the
+dictionary-6 watchdog pass and reduce the other performance failures, plus
+targeted diagnosis of the numeric and string/URI correctness gaps. Keep
+Unicode-table work separate from that conversion bug. Historical parsing and
+general constructor diagnostics are the remaining compatibility work.
+The prior js_min snapshot-build RSS regression remains open; this run neither
+rebuilds the VM nor claims to fix it. No VM, demo, Test262 or corpus source is
+modified, and no broad VM/platform test cycle is relabeled as this ECMA run.
 
 ## Default scope update, 31 December 2026
 
