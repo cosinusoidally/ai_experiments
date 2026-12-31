@@ -1,5 +1,41 @@
 # Historical ECMA test bring-up
 
+## Performance recovery, 31 December 2026, contract 184
+
+Latest complete confirmed Linux result: **1226 pass / 22 fail (14 watchdog
+timeouts) / 85 configured skips / zero unrun**. Direct Node's unchanged
+31 December control is **1214 pass / 34 fail / 85 skip / zero unrun**.
+Exact overlap is **1192 common passes / 22 Node-only / 34 guest-only**.
+No default-scope test fails in both. This is one restored timing-sensitive
+pass, not an additional language feature or a skip-policy change.
+
+Both launchers completed full ECMA runs. The initial snapshot run is
+1226/22, 417.66 s / 248688 KiB. The initial executable run is 1224/24,
+446.25 s / 248548 KiB: FunctionObjects `15.3.1.1-3.js` and dictionary
+partition 6 exceeded the watchdog, so that original broad supervisor correctly
+reports `accepted=false`. Those outcomes remain recorded, not overwritten.
+
+A fresh **complete executable** confirmation gives 1226/22, **435.57 s /
+259304 KiB**. Its exact statuses equal the snapshot run, with zero lost
+baseline passes. The two disputed tests pass at 9913/9865 ms respectively;
+the ten-second watchdog is unchanged and their margins remain small.
+The verbose log audit confirms all 1248 expected files execute exactly once,
+the 85 exclusions are exact, and there are no missing or unexpected records.
+
+Three new matrix columns preserve the whole sequence:
+
+- `snapshot184_recovery_2026_12_31`.
+- `standalone184_recovery_2026_12_31` (including both initial timeouts).
+- `standalone184_confirmation_2026_12_31` (latest complete confirmation).
+
+The remaining Node-only list below still applies except that dictionary
+partition 6 now passes. Thus the timeout group is eight DST tests, dictionary
+partitions 1--5 and the large generated switch: 14, not 15. The eight
+non-timeout cases are unchanged. See the [full recovery report](
+guest_vm/docs/full-cycle-184.md) for CPU/RSS qualifications and other suites.
+Receipt: `artifacts/recovery184-exe-ecma-confirm.{log,time}`, its audit JSON,
+and `artifacts/recovery184-cycle/`.
+
 ## Common-failure scope update, 31 December 2026
 
 The user approved excluding exactly the 77 files marked FAIL in both recorded

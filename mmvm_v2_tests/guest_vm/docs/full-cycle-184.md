@@ -96,6 +96,18 @@ need confirmation before attributing this entirely to a semantic or native
 code regression. A fresh complete executable ECMA run is in progress with
 the same image, unchanged ten-second watchdog and verbose per-file output.
 
+**Complete confirmation, 17:20--17:27 UTC:** 1226 pass / 22 fail (14 timeouts) /
+85 skip / zero unrun, process **435.57 s / 259304 KiB**. Exact filename
+statuses equal the snapshot run: zero lost baseline passes and one restored
+pass. FunctionObjects completes at 9913 ms and dictionary partition 6 at
+9865 ms. The read-only audit verifies all 1248 RUN records in order, 1248
+unique results and the exact 85 skips, with zero missing/unexpected/duplicate
+records. The initial supervisor's `accepted=false` is retained; this separate
+full confirmation supplies the clean passing-set comparison rather than
+rewriting its timeouts. Both original and confirmation matrix columns are
+recorded in `ECMA_TEST_RESULTS.tsv`. Margins remain small; this is not a
+promise of watchdog stability under arbitrary host load.
+
 ### Stock Octane, normal upstream work
 
 Scores/RSS are measured in separate serial processes. The earlier reference
@@ -123,6 +135,7 @@ times; the slower executable observations must remain visible.
 
 ## Outstanding
 
-Confirm the ECMA discrepancy and qualify the execution timing differences.
-Fresh platform/application gates are pending. Do not interpret this file as
+The ECMA discrepancy is covered by the full confirmation above; execution
+timing differences remain qualified. Fresh platform/application gates are
+pending. Do not interpret this file as
 completed regression acceptance or replace the historical matrix results.
