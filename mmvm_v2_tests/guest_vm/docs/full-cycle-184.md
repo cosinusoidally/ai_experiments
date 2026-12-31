@@ -153,6 +153,30 @@ peak**, compared with the older unpaired 95.98 s / 243112 KiB observation.
 This is not an aggregate Wine memory measurement or a build-time neutrality
 claim. Wine Test262 and the remaining application/platform gates are pending.
 
+Wine Test262 subsequently completes **3292/3292**, zero failures, timeouts or
+unrun: **373.50 s / 220732 KiB GNU-time peak**, harness 372870 ms. Shell/ctypes
+integration and both loopback/default-all-interface HTTP modes pass, 106
+checks each. No X11 demo is run on Windows.
+
+### Adjacent CPU controls, 17:48--17:49 UTC
+
+Three unchanged stock groups run serially, old Date-183 then current-184 for
+each group, using the same executable launcher and current corpus/runner.
+These are targeted controls, not a second full Octane run. They do not show a
+material interpreter regression, nor establish a large general speedup:
+
+| Group | Old/current score | Old/current wall s | Old/current RSS KiB |
+| --- | ---: | ---: | ---: |
+| Richards | 99.1 / 101 | 3.63 / 3.29 | 24064 / 24064 |
+| DeltaBlue | 102 / 102 | 3.42 / 3.43 | 54528 / 53504 |
+| Box2D | 426 / 425 | 13.55 / 13.47 | 59136 / 59264 |
+
+Receipts: `artifacts/recovery184-control{183,184}-NAME.{log,time}`.
+The full-cycle demo8 debug windows are also essentially unchanged: old/current
+rolling 18.6/18.3 FPS, garage 14.4/14.3, free-drive autopilot 18.9/18.8. These
+are bounded five-second reporting windows including mode changes, not a
+dedicated sustained benchmark or a claim that garage holds 20 FPS.
+
 ## Outstanding
 
 The ECMA discrepancy is covered by the full confirmation above; execution
