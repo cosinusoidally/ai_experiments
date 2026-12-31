@@ -133,6 +133,26 @@ times; the slower executable observations must remain visible.
 | zlib | 575 | 632 | 573 | 242.09 / 267.23 | 60288 / 60416 |
 | Typescript | 1335 | 1375 | 1320 | 102.97 / 107.67 | 273668 / 274196 |
 
+## Windows/build gates in progress, 17:28 onward
+
+Microsoft cscript 5.7 is verified in the existing 32-bit Wine prefix. Its first
+monitored source-build attempt is stopped by the guard at **646.860 s**:
+target swap bursts to **12648 KiB**, exceeding the explicit 8192 KiB allowance.
+It does not produce a completed snapshot or prove identity. Actual maximum
+source RSS-plus-swap is **1131728 KiB**, 1.35% above the previous completed
+1116604 KiB sample. Minimum host available memory is 812792 KiB, no sustained
+swap-exchange interval is recorded, and the guard reports the failure rather
+than hiding it. Host-wide page-outs also occur; zero target swap is not
+claimed for this attempt. Receipt: `artifacts/recovery184-wsh.*`. Other heavy
+checks remain serial; a guarded retry is pending.
+
+Node PE packaging passes all 17 structural checks. Its input pathname is
+renamed away before Windows executable checks. Genuine Windows self-build
+under Wine produces the same snapshot hash: **110.71 s / 242324 KiB GNU-time
+peak**, compared with the older unpaired 95.98 s / 243112 KiB observation.
+This is not an aggregate Wine memory measurement or a build-time neutrality
+claim. Wine Test262 and the remaining application/platform gates are pending.
+
 ## Outstanding
 
 The ECMA discrepancy is covered by the full confirmation above; execution
