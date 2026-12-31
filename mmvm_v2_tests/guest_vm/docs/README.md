@@ -38,17 +38,23 @@ An existing js_min needs its library path set, not a rebuild.
 ## Current implementation and acceptance
 
 Current source native interpreter contract: **184**. Standalone file format: **2**.
-The [contract-184 cycle](full-cycle-184.md) tracks current recovery validation;
-its full acceptance is still pending. The previously lost dictionary-6 pass
-is restored in a focused default-watchdog run.
+The [completed contract-184 cycle](full-cycle-184.md) covers both Linux
+launchers, all fifteen stock Octane groups, imported Test262 on Linux/Wine,
+GC, bounded demos/servers, debugger consumers, clean application bootstraps
+and five-host source-build identity including Microsoft cscript. Node/cscript
+PE executables also match. Confirmed full ECMA is **1226 pass / 22 fail /
+85 configured skips**, one restored historical pass and no lost baseline
+passes. The initial full-run timeouts and its `accepted=false` verdict remain
+recorded alongside a separate complete confirmation; they are not erased.
+
+The [recovery](performance-regression-recovery.md) lowers js_min build RSS
+26.8%; adjacent CPU controls are neutral. Higher historical core RSS, small
+watchdog margins, unpaired timing differences and the cscript sampling scope
+are explicit qualifications, not a universal improvement claim.
 Contract 183's [Date design](date-basic-bringup.md) and
-[current validation cycle](full-cycle-183.md) distinguish completed gates from
-pending work. The [regression-recovery work](performance-regression-recovery.md)
-restores js_min build RSS in a measured working checkpoint; broader CPU and
-full acceptance remain open. The completed broad
-acceptance below belongs to contract 182, not the new image.
+[historical validation](full-cycle-183.md) retain that earlier image's results.
 These version numbers describe compatibility, not language compliance.
-The [watchdog-workload cleanup](watchdog-workloads.md) has completed its
+The earlier [watchdog-workload cleanup](watchdog-workloads.md) completed its
 [contract-182 validation cycle](full-cycle-182.md): both Linux launchers,
 Linux/Wine Test262 3292/3292, all fifteen stock Octane groups, structural GC,
 five-host source-build identity, packaging/debugger consumers and clean

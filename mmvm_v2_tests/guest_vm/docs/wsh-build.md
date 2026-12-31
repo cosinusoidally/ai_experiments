@@ -1,6 +1,33 @@
 # Microsoft WSH source builds
 
-## Current source-build validation, 29 December 2026, contract 182
+## Current validation, 31 December 2026, contract 184
+
+Microsoft JScript/VBScript 5.7 produces the **8601672-byte** normal snapshot
+bit-identically to Node, existing js_min and genuine Linux/Windows self-hosted
+source builds. Its Windows executable also matches Node's byte for byte;
+PE/CRT publication and executable hello with the input pathname absent pass.
+See [the complete recovery cycle](full-cycle-184.md) for hashes, functional
+gates and all sampling qualifications.
+
+The completed cscript build takes **638.989 s**, main source-process high-water
+RSS **1131700 KiB**, zero target swap. This is 7.4% less time and 1.35% more
+source RSS than the previous completed sample: approximately flat memory,
+not a reduction. An earlier attempt stops at the explicit 8192 KiB swap guard;
+the completed retry has a 16384 KiB static allowance but consumes none.
+Low-memory and sustained-swap aborts remain active. Host-wide background
+paging occurs; the machine is not claimed to be entirely swap-free.
+
+The source run's path-fragment matcher misses the Windows-qualified helper
+command, so **1131700 KiB is source-only, not a simultaneous group peak**.
+Optional Linux/Wine supervision should match `cscript.exe` plus basename
+fragment `wsh_`, not `guest_vm/tools/wsh_`: the helper's absolute Windows path
+uses backslashes. Corrected packaging sampling observes the parent and both
+conversion helpers: **47.989 s / 79540 KiB aggregate RSS-plus-swap**, zero
+target swap. Component high-water marks and the distinction between source
+and packaging overlap are retained in the linked report. Node is only this
+optional measurement supervisor, not a WSH build dependency.
+
+## Historical validation, 29 December 2026, contract 182
 
 Microsoft JScript/VBScript 5.7 constructs the common snapshot from source and
 packages a Windows executable bit-identical to Node's. Node, js_min and genuine

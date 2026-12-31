@@ -4,6 +4,11 @@ Started 31 December 2026, native contract 183. This work fixes forward from
 the Date implementation; it does not undo its ECMA gains or change watchdogs.
 Current default ECMA scope is documented separately in `ECMA_TESTS.md`.
 
+Work and the stated validation cycle are complete; see
+[the full contract-184 report](full-cycle-184.md) for every gate, raw-receipt
+names and qualifications. The milestones below preserve the investigation
+sequence rather than relabeling initial failed attempts as clean passes.
+
 ## Baselines and measurement
 
 The two open regressions were a js_min snapshot-build RSS increase from
@@ -49,9 +54,9 @@ Hello, existing object integration and the 24-round native GC workload pass
 through the new executable with its input snapshot path renamed away. The
 debug consumer check passes default and O0, with 394 canonical functions,
 unchanged debug/non-debug instructions, statement mappings and local-variable
-availability. Full-suite/platform acceptance is still pending.
+availability. Full-suite/platform acceptance was pending at that checkpoint.
 
-## CPU recovery, contract 184 candidate
+## CPU recovery, contract 184
 
 The unmodified modular executable still times out on dictionary partition 6:
 10028 ms, process 35.17 s / 212624 KiB. The memory reduction alone does not fix
@@ -64,8 +69,9 @@ original collection boundary. No bytecode format or compiler heuristic changes.
 The final candidate passes the unchanged normal watchdog: **9681 ms**, process
 **32.57 s / 198896 KiB**, receipt `perf184-boolean-dict6.{log,time}`. This restores
 the historical pre-Date 9712.911 ms pass, but its 319 ms margin is small; it is
-not a claim that the remaining heavy tests now pass. Full-cycle validation is
-pending. A private-tail inlining experiment was removed: it enlarged the kernel
+not a claim that the remaining heavy tests now pass. The completed full-cycle
+report records the later passing-set confirmation. A private-tail inlining
+experiment was removed: it enlarged the kernel
 without restoring the pass. NOT/branch fusion alone also timed out; it is the
 combined producer sequence that is retained for validation.
 
@@ -95,6 +101,10 @@ node guest_vm/tools/profile_native_vm.js --follow-worker --direct-entry \
   --fork ecma_5/Object/15.2.3.6-dictionary-redefinition-6-of-8.js
 ```
 
-Next: validate the recovered passing set, and run the full serial
-ECMA/Test262/Octane/demo/GC/build identity and platform/application cycle.
-Do not alter external tests, C code, demos, limits or the approved skip lists.
+The full serial ECMA/Test262/Octane/demo/GC/build identity and platform/
+application cycle subsequently completes. Confirmed ECMA has the restored
+dictionary-6 pass and no lost baseline passes; original timeouts remain in
+the matrix/report. Actual source cscript RSS is approximately flat (+1.35%),
+not reduced; its snapshot and PE are byte-identical to Node's. No external
+tests, C code, demos, limits or approved skip lists are changed. See the
+linked report for the core-RSS and timing/sampling qualifications.

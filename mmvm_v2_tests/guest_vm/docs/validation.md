@@ -1,16 +1,32 @@
 # Validation scope and current limitations
 
-The current source contract is **184**, with its
-[recovery validation](full-cycle-184.md) in progress. The focused lost
-dictionary-6 pass is restored, but this is not complete acceptance.
-Contract 183's [Date design](date-basic-bringup.md)
-and [current validation cycle](full-cycle-183.md) record 3292/3292 final-image
-Test262 and eleven passing bounded executable application/server outcomes.
-ECMA, stock benchmarks and final platform/build checks are still in progress;
-the [performance recovery](performance-regression-recovery.md) records a
-measured build-RSS correction with CPU/full-cycle work still pending. No previous full-cycle
-result is inherited by this image.
-The last completed broad acceptance is contract **182**. Its
+The current source contract is **184**. Its
+[completed recovery cycle](full-cycle-184.md) records both Linux launchers,
+all fifteen stock Octane groups, imported Test262 **3292/3292** on Linux/Wine,
+core/GC, bounded demos/servers, supplementary programs, debug consumers,
+five-host source-build identity and clean Linux/Windows mishmashvm bootstraps
+and SDL inputs. Node/cscript PE outputs match. No previous image's acceptance
+is inherited.
+
+Confirmed full ECMA is **1226 pass / 22 fail (14 timeouts) / 85 configured
+skips / zero unrun**, one restored historical pass and no lost baseline
+passes. An initial executable run has two extra timeouts; it remains recorded
+with the original supervisor's `accepted=false`, followed by a separate
+complete confirmation. The recovered watchdog margins remain small.
+
+The [performance correction](performance-regression-recovery.md) reduces
+js_min build RSS 26.8%. Adjacent CPU controls are neutral; higher historical
+core RSS and slower unpaired Windows/build/stock samples are not hidden.
+Cscript's measured source peak is 1131700 KiB with zero target swap, not a
+simultaneous helper aggregate. The report documents the initial guard stop,
+corrected packaging-group measurement and system-wide background paging.
+This is neither full ES5.1 compliance nor a universal CPU/RSS improvement.
+The [Date design](date-basic-bringup.md) describes the UTC implementation and
+its remaining timezone/parser limitations.
+
+## Earlier completed cycle, contract 182 (historical)
+
+Its
 [complete fresh validation cycle](full-cycle-182.md) covers both Linux
 launchers, all fifteen stock Octane groups on both deployment paths, all 3292
 imported Test262 cases on Linux/Wine, and exact ECMA passing-set comparison.
@@ -47,7 +63,7 @@ identity, cscript packaging, GC, applications, clean Linux/Windows mishmashvm
 bootstraps and bounded SDL input. Adjacent CPU controls and historical debugger
 checks are distinguished explicitly; there is no suite-wide parity claim.
 
-This page identifies contract 182 first, then retains older acceptance history.
+The preceding section retains contract 182; current contract 184 is above.
 The earlier broad checkpoint (including debugger consumers) on
 **27 December 2026** uses native
 contract **172**, standalone file format **2**. The completed

@@ -1,6 +1,8 @@
 # Contract 184: performance recovery validation
 
-Started 31 December 2026. **In progress**, not completed full acceptance.
+Completed 31 December 2026, with the watchdog and measurement qualifications
+below. The original broad supervisor's failed verdict is preserved; a separate
+complete ECMA confirmation establishes the recovered passing set.
 This report belongs to the smaller compilation units and boolean-sequence
 fusion described in [performance recovery](performance-regression-recovery.md).
 No corpus, demo, C code, watchdog, instruction limit or skip policy changes.
@@ -93,8 +95,8 @@ the focused pass is not used to overwrite a full-run timeout.
 The FunctionObjects test builds two 2000-parameter functions and repeatedly
 evaluates argument names. Its timeout, and the differing stock timings below,
 need confirmation before attributing this entirely to a semantic or native
-code regression. A fresh complete executable ECMA run is in progress with
-the same image, unchanged ten-second watchdog and verbose per-file output.
+code regression. A fresh complete executable ECMA run then used the same
+image, unchanged ten-second watchdog and verbose per-file output.
 
 **Complete confirmation, 17:20--17:27 UTC:** 1226 pass / 22 fail (14 timeouts) /
 85 skip / zero unrun, process **435.57 s / 259304 KiB**. Exact filename
@@ -133,7 +135,7 @@ times; the slower executable observations must remain visible.
 | zlib | 575 | 632 | 573 | 242.09 / 267.23 | 60288 / 60416 |
 | Typescript | 1335 | 1375 | 1320 | 102.97 / 107.67 | 273668 / 274196 |
 
-## Windows/build gates in progress, 17:28 onward
+## Windows/build gates, 17:28 onward
 
 Microsoft cscript 5.7 is verified in the existing 32-bit Wine prefix. Its first
 monitored source-build attempt is stopped by the guard at **646.860 s**:
@@ -151,7 +153,7 @@ renamed away before Windows executable checks. Genuine Windows self-build
 under Wine produces the same snapshot hash: **110.71 s / 242324 KiB GNU-time
 peak**, compared with the older unpaired 95.98 s / 243112 KiB observation.
 This is not an aggregate Wine memory measurement or a build-time neutrality
-claim. Wine Test262 and the remaining application/platform gates are pending.
+claim. Wine Test262 and application/platform gates were pending at that point.
 
 Wine Test262 subsequently completes **3292/3292**, zero failures, timeouts or
 unrun: **373.50 s / 220732 KiB GNU-time peak**, harness 372870 ms. Shell/ctypes
@@ -219,11 +221,64 @@ dedicated sustained benchmark or a claim that garage holds 20 FPS.
   **16 outcomes**, no failures/unrun. The optional long nested/self-parsing
   experiments are not repeated or counted as part of this small suite.
 
-## Outstanding
+## Cscript completion and final publication, 18:10--18:23 UTC
 
-Only the guarded cscript source-build retry and its PE identity/publication
-checks remain. The retry uses an explicit 16384 KiB static-swap ceiling,
-not a larger VM heap, and retains the low-memory/sustained-swap aborts.
-Matching `guest_vm/tools/wsh_` includes both JScript and the binary-conversion
-VBScript helper in the actual process-memory sample. The first aborted run
-and its stricter 8192 KiB setting remain recorded above. No test limit changes.
+The retry completes in **638.989 s** and produces the common snapshot hash.
+Node, existing js_min, Linux snapshot/executable self-hosts, Windows self-host
+and Microsoft cscript all generate the same **8601672-byte** snapshot from
+source. No input-image copying or larger VM heap is used.
+
+Actual JScript source-process peak RSS is **1131700 KiB**, with **zero target
+swap**, no guard failure and minimum host available **1103560 KiB**. Compared
+with the previous completed source-process measurement (690.292 s /
+1116604 KiB), time is 7.4% lower and RSS is 1.35% higher: approximately flat
+memory, not a memory reduction. The explicit static-swap allowance is 16384
+KiB; it is not consumed. Low-memory and sustained-swap aborts stay enabled.
+The aborted 8192 KiB attempt above remains part of the record.
+
+**Sampling qualification:** that source-build match uses a forward-slash path
+fragment. The conversion helper receives an absolute Windows backslash path,
+so only the main source process is selected. Its high-water measurement is
+valid, but this is **not** a measured simultaneous source-build-plus-helper
+peak. The corrected packaging match is simply `wsh_`, independent of path
+separators. The monitor observes the parent and both conversion helpers in
+that run. Do not silently call the source-only number an aggregate.
+
+Cscript PE packaging completes in **47.989 s**, **79540 KiB maximum aggregate
+RSS-plus-swap**, zero target swap, no guard failure. Component RAM high-water
+marks are parent 59096 KiB, binary-to-hex helper 36220 KiB and hex-to-binary
+helper 20912 KiB. The helpers run serially. This separately measures the
+bounded transport, not the exact source-build overlap. The previous aggregate
+packaging observation was 53.113 s / 80144 KiB.
+
+The cscript PE compares byte-for-byte with Node's and passes all 17 structural
+checks. Its packaging input is renamed away before executable hello. Raw
+MSVCRT packaging/publication acceptance passes, including no-clobber behavior;
+its PE is also byte-identical. Common Windows executable SHA-256:
+`a81c85665587d572a3db7283f0dcb2ac94b2cc99952a01b57808d6e6109e6d47`.
+Receipts: `recovery184-wsh-final.*`, `recovery184-wsh-pe.*`,
+`recovery184-wsh-hello.log` and `recovery184-crt.log` in `artifacts/`.
+
+Zero target swap is **not** zero system-wide paging: the completed source
+monitor records 12 page-ins and 95790 page-outs system-wide. Packaging records
+7 page-ins and no page-outs. The source run's overwhelmingly one-way idle-page
+reclamation is preserved rather than described as a completely swap-free host.
+No swap settings, madvise policy, VM heap maximum or test limits are changed.
+
+## Final disposition
+
+All stated functional gates above complete. Confirmed full ECMA has one
+restored historical pass and no lost baseline passes; 22 existing failures
+and 85 explicitly configured exclusions remain. Both original full-run
+timeouts and the later complete confirmation are recorded, not replaced by
+selected reruns. The original supervisor still truthfully says
+`accepted=false`; this report does not relabel it as an automatically clean
+first attempt. Watchdog margins remain small.
+
+The principal js_min build-RSS regression is corrected, with its final peak
+26.8% below the retained Date image. Adjacent CPU controls are neutral, not a
+large general speedup. Higher core RSS, slower unpaired Windows build timing
+and slower initial executable stock samples remain explicit qualifications.
+No claim of universal CPU/RSS improvement or full ES5.1 compliance is made.
+VM source stays frozen at `d4b59fb`; subsequent commits record validation and
+matrix history. No generated binaries/logs, corpus or demo edits are checked in.
