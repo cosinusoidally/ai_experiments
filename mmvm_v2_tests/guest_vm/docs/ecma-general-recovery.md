@@ -504,3 +504,34 @@ Genuine self-building completes with **byte-identical output**, **87.30 s /
 snapshot-launcher, Windows, cscript or mishmashvm acceptance is claimed for
 192; first diagnose/fix the executable regressions, then validate the stable
 source batch rather than repeating every platform run on known-failing code.
+
+## Candidate 193: bounded classification and compound exception entry
+
+The [argument ownership report](argument-register-ownership.md#measured-follow-up-bound-the-classification-workspace)
+records the measured Mandreel classification bottleneck and its two-pass,
+candidate-only workspace correction. Full stock Mandreel finishes again at
+354 / 148.66 s / 395992 KiB; startup resources remain above 186's observation.
+
+The [exception-entry reference](exception-entry-transactions.md) documents
+the second diagnosis and shared transaction. Error-object construction and
+lexical catch binding reserve one budget, then commit without another arena
+selection. Handler search/publication is shared with explicit throws;
+ordinary Error constructors still construct rather than throw. All internally
+raised TypeErrors, ReferenceErrors and malformed-URI errors use the shared
+entry. No timeout, heap maximum, GC mode or test source is changed.
+
+Portable Node core completes 15 programs / 376 guest assertions and its
+integration checks. A counter-free, full-harness diagnostic recovers the
+regressed descriptor case in **5306 ms**, versus 186's 5483 ms and 192's
+diagnostic 20-second timeout. The final source's normal-watchdog five-file
+selection passes FunctionObjects (8730 ms), huge JSON (7304 ms), dictionary
+partition 8 (8023 ms), and redefinition partition 2 (5910 ms); dictionary
+partition 6 times out at 10025 ms. This remains a recorded failure, not
+acceptance. Accepted 186 full-run partition-6 times were 9882/9465 ms on
+executable/snapshot; layout/selection sensitivity does not justify removing
+the failed result.
+
+Final candidate seed: **8600688 bytes / 865720 kernel bytes**, SHA-256
+`aceff702511f1ac68bb32d47d8d6c5c5b3c51344c30942ab2e5241139800b39b`.
+The next full executable queue uses this frozen source against the exact
+1228-pass accepted baseline. All pending gates remain pending until measured.

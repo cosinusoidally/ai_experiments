@@ -3071,8 +3071,7 @@
             if ((programFlags(heapBase, frameProgram(heapBase, frame)) & PROGRAM_FLAG_STRICT) !== 0 &&
                     namedPropertyOwnerKernel(heapBase, state, object, name) === 0) {
                 var errorCell = engineScratchLeftAddress(heapBase, state);
-                if (allocateReferenceErrorKernel(heapBase, state, errorCell, name, stringSupport) === 0 ||
-                        unwindExceptionKernel(heapBase, state, frame, errorCell) === 0) return unsupportedExitKernel(
+                if (raiseReferenceErrorKernel(heapBase, state, frame, errorCell, name, stringSupport) === 0) return unsupportedExitKernel(
                     heapBase, state, frame, pc, opcode, instructions);
                 setEngineInstructions(heapBase, state, instructions + 1);
                 setEngineExitReason(heapBase, state, NATIVE_INTERNAL_RESUME);
@@ -3229,16 +3228,16 @@
         return allocated;
     }
 
-    function allocateReferenceErrorKernel(
-            heapBase, state, targetCell, missingName, stringSupport) {
+    function raiseReferenceErrorKernel(
+            heapBase, state, frame, targetCell, missingName, stringSupport) {
         var suffixCell = vectorCellAddress(
             heapBase, stringSupport, RuntimeSupportLayout.NOT_DEFINED_SUFFIX);
         var message = concatenateStringsKernel(
             heapBase, state, missingName,
             valueCellReference(0, suffixCell));
         if (message === 0) return 0;
-        return allocateErrorKernel(
-            heapBase, state, targetCell, message,
+        return raiseErrorKernel(
+            heapBase, state, frame, targetCell, message,
             RuntimeSupportLayout.REFERENCE_ERROR_PROTOTYPE, stringSupport);
     }
 
@@ -3270,10 +3269,24 @@
             heapBase, state, targetCell, message, prototypeIndex, stringSupport) {
         /* Names live on Error prototypes. Zero is the absent-message
          * sentinel, distinct from a reference to the empty string. */
-        var errorBytes = OBJECT_RECORD_BYTES;
-        if (message !== 0) errorBytes = errorBytes + RecordLayout.PROPERTY_STORAGE_SINGLE_BYTES;
+        var errorBytes = errorRecordBytesKernel(message);
         if (reserveNativeAllocationKernel(
                 heapBase, state, errorBytes) === 0) return 0;
+        return initializeErrorKernel(heapBase, state, targetCell, message,
+            prototypeIndex, stringSupport);
+    }
+
+    function errorRecordBytesKernel(message) {
+        var bytes = OBJECT_RECORD_BYTES;
+        if (message !== 0) bytes = bytes + RecordLayout.PROPERTY_STORAGE_SINGLE_BYTES;
+        return bytes;
+    }
+
+    /* No reservation, collection or callback: the caller owns the entire
+     * record budget before either a constructor or raised-error commit. */
+    function initializeErrorKernel(
+            heapBase, state, targetCell, message, prototypeIndex, stringSupport) {
+        var errorBytes = errorRecordBytesKernel(message);
         var errorObject = engineHeapBump(heapBase, state);
         var errorStorage = errorObject + OBJECT_RECORD_BYTES;
         var errorEnd = errorObject + errorBytes;
@@ -3301,12 +3314,45 @@
         return 1;
     }
 
-    function allocateTypeErrorKernel(
-            heapBase, state, targetCell, stringSupport) {
-        return allocateErrorKernel(
-            heapBase, state, targetCell,
-            valueCellReference(0, vectorCellAddress(
-                heapBase, stringSupport,
+    /* Error construction and lexical handler entry are one allocation
+     * transaction. Reserving them independently can consume a fitting small
+     * arena with a new error, then fail its catch binding on every retry.
+     * Prepare the handler's immutable constants first, reserve both records,
+     * and commit without another arena-selection opportunity. */
+    function raiseErrorKernel(heapBase, state, frame, targetCell, message,
+            prototypeIndex, stringSupport) {
+        var catchFrame = findNativeCatchFrameKernel(heapBase, frame);
+        var catchHandler = 0, catchName = 0, catchBytes = 0;
+        if (catchFrame !== 0) {
+            catchHandler = frameHandler(heapBase, catchFrame);
+            if ((recordFlags(heapBase, catchHandler) & RecordLayout.HANDLER_LEXICAL_BINDING_FLAG) !== 0) {
+                var constants = executionProgramConstantsKernel(
+                    heapBase, state, frameProgram(heapBase, catchFrame));
+                if (constants === 0) return 0;
+                var nameCell = vectorCellAddress(heapBase, constants,
+                    handlerBindingSlot(heapBase, catchHandler));
+                if (valueCellTag(0, nameCell) !== RecordLayout.VALUE_TAG_REFERENCE) return 0;
+                catchName = valueCellReference(0, nameCell);
+                catchBytes = ENVIRONMENT_FIXED_BYTES + RecordLayout.VALUE_CELL_BYTES;
+            }
+        }
+        var bytes = errorRecordBytesKernel(message) + catchBytes;
+        if (reserveNativeAllocationKernel(heapBase, state, bytes) === 0) return 0;
+        if (initializeErrorKernel(heapBase, state, targetCell, message,
+                prototypeIndex, stringSupport) === 0) return 0;
+        if (catchFrame === 0) return 0;
+        var preparedEnvironment = 0;
+        if (catchBytes !== 0) {
+            preparedEnvironment = initializeCatchEnvironmentKernel(heapBase, state,
+                handlerEnvironment(heapBase, catchHandler), catchName, targetCell);
+        }
+        return enterExceptionHandlerKernel(heapBase, state, frame, catchFrame,
+            targetCell, preparedEnvironment);
+    }
+
+    function raiseTypeErrorKernel(heapBase, state, frame, targetCell, stringSupport) {
+        return raiseErrorKernel(heapBase, state, frame, targetCell,
+            valueCellReference(0, vectorCellAddress(heapBase, stringSupport,
                 RuntimeSupportLayout.NOT_CALLABLE_MESSAGE)),
             RuntimeSupportLayout.TYPE_ERROR_PROTOTYPE, stringSupport);
     }
@@ -3342,13 +3388,10 @@
         /* A private tagged scratch cell leaves the original operands intact
          * if error/catch-environment allocation needs a collection and retry. */
         var errorCell = engineScratchLeftAddress(heapBase, state);
-        if (allocateErrorKernel(heapBase, state, errorCell,
+        if (raiseErrorKernel(heapBase, state, frame, errorCell,
                 valueCellReference(0, vectorCellAddress(heapBase, stringSupport,
                     messageIndex)),
                 RuntimeSupportLayout.TYPE_ERROR_PROTOTYPE, stringSupport) === 0) {
-            return unsupportedExitKernel(heapBase, state, frame, pc, opcode, instructions);
-        }
-        if (unwindExceptionKernel(heapBase, state, frame, errorCell) === 0) {
             return unsupportedExitKernel(heapBase, state, frame, pc, opcode, instructions);
         }
         setEngineInstructions(heapBase, state, instructions + 1);
@@ -6323,8 +6366,7 @@
         }
         if (tag !== VALUE_TAG_TRUE && tag !== VALUE_TAG_FALSE) {
             var error = engineScratchRightAddress(heapBase, state);
-            if (allocateTypeErrorKernel(heapBase, state, error, stringSupport) === 1 &&
-                    unwindExceptionKernel(heapBase, state, frame, error) === 1) {
+            if (raiseTypeErrorKernel(heapBase, state, frame, error, stringSupport) === 1) {
                 return INTRINSIC_RESULT_EXCEPTION_HANDLED;
             }
             return 0;
@@ -6719,7 +6761,7 @@
         return 1;
     }
 
-    function unwindExceptionKernel(heapBase, state, frame, throwSource) {
+    function findNativeCatchFrameKernel(heapBase, frame) {
         var catchFrame = frame;
         var catchHandler = frameHandler(heapBase, catchFrame);
         var nativeUnwindValid = 1;
@@ -6744,20 +6786,36 @@
             }
         }
         if (nativeUnwindValid === 0) return 0;
+        return catchFrame;
+    }
+
+    function unwindExceptionKernel(heapBase, state, frame, throwSource) {
+        var catchFrame = findNativeCatchFrameKernel(heapBase, frame);
+        if (catchFrame === 0) return 0;
+        return enterExceptionHandlerKernel(heapBase, state, frame, catchFrame, throwSource, 0);
+    }
+
+    function enterExceptionHandlerKernel(heapBase, state, frame, catchFrame,
+            throwSource, preparedEnvironment) {
+        var catchHandler = frameHandler(heapBase, catchFrame);
         var catchEnvironment = handlerEnvironment(
             heapBase, catchHandler);
         var catchBindingSlot = handlerBindingSlot(
             heapBase, catchHandler) | 0;
         var catchDestination = 0;
         if ((recordFlags(heapBase, catchHandler) & RecordLayout.HANDLER_LEXICAL_BINDING_FLAG) !== 0) {
-            var scopedProgram = frameProgram(heapBase, catchFrame);
-            var scopedConstants = executionProgramConstantsKernel(heapBase, state, scopedProgram);
-            var scopedNameCell = vectorCellAddress(heapBase, scopedConstants, catchBindingSlot);
-            if (valueCellTag(0, scopedNameCell) !== RecordLayout.VALUE_TAG_REFERENCE) return 0;
-            var scopedName = valueCellReference(0, scopedNameCell);
-            catchEnvironment = allocateCatchEnvironmentKernel(
-                heapBase, state, catchEnvironment, scopedName, throwSource);
-            if (catchEnvironment === 0) return 0;
+            if (preparedEnvironment !== 0) catchEnvironment = preparedEnvironment;
+            else {
+                var scopedProgram = frameProgram(heapBase, catchFrame);
+                var scopedConstants = executionProgramConstantsKernel(heapBase, state, scopedProgram);
+                if (scopedConstants === 0) return 0;
+                var scopedNameCell = vectorCellAddress(heapBase, scopedConstants, catchBindingSlot);
+                if (valueCellTag(0, scopedNameCell) !== RecordLayout.VALUE_TAG_REFERENCE) return 0;
+                var scopedName = valueCellReference(0, scopedNameCell);
+                catchEnvironment = allocateCatchEnvironmentKernel(
+                    heapBase, state, catchEnvironment, scopedName, throwSource);
+                if (catchEnvironment === 0) return 0;
+            }
             catchDestination = environmentCellAddress(heapBase, catchEnvironment, 0);
         } else if (catchBindingSlot >= 0) {
             if (catchEnvironment === 0) return 0;
@@ -6769,6 +6827,7 @@
             var catchProgram = frameProgram(heapBase, catchFrame);
             var catchConstants = executionProgramConstantsKernel(
                 heapBase, state, catchProgram);
+            if (catchConstants === 0) return 0;
             var catchNameCell = vectorCellAddress(
                 heapBase, catchConstants, -catchBindingSlot - 1);
             if (valueCellTag(0, catchNameCell) !==
@@ -10587,12 +10646,15 @@
             unsignedWordCellKernel: unsignedWordCellKernel,
             unsignedWordLessKernel: unsignedWordLessKernel,
             allocateErrorKernel: allocateErrorKernel,
+            errorRecordBytesKernel: errorRecordBytesKernel,
+            initializeErrorKernel: initializeErrorKernel,
+            raiseErrorKernel: raiseErrorKernel,
+            raiseTypeErrorKernel: raiseTypeErrorKernel,
             errorConstructorKernel: errorConstructorKernel,
             allocateObjectKernel: allocateObjectKernel,
             allocateObjectWithPrototypeKernel:
                 allocateObjectWithPrototypeKernel,
-            allocateReferenceErrorKernel: allocateReferenceErrorKernel,
-            allocateTypeErrorKernel: allocateTypeErrorKernel,
+            raiseReferenceErrorKernel: raiseReferenceErrorKernel,
             propertyAccessTypeErrorKernel: propertyAccessTypeErrorKernel,
             propertyKeyNeedsConversionKernel: propertyKeyNeedsConversionKernel,
             enterPropertyOperationKernel: enterPropertyOperationKernel,
@@ -10834,6 +10896,8 @@
             typedArrayLengthArgumentKernel: typedArrayLengthArgumentKernel,
             typedArraySetKernel: typedArraySetKernel,
             unwindExceptionKernel: unwindExceptionKernel,
+            findNativeCatchFrameKernel: findNativeCatchFrameKernel,
+            enterExceptionHandlerKernel: enterExceptionHandlerKernel,
             uriStringIntrinsicKernel: uriStringIntrinsicKernel,
             uriHexValueKernel: uriHexValueKernel,
             hexadecimalStringNumberKernel: hexadecimalStringNumberKernel,

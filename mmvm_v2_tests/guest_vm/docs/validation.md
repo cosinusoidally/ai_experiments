@@ -1,22 +1,27 @@
 # Validation scope and current limitations
 
-The current source contract is **192**, the metadata-ownership correction
-following the focused-tested active-limit placement working point (189).
-The complete 191 queue is rejected for four lost ECMA watchdog passes and
-resource regressions. The fresh 192 full ECMA run recovers those four files,
-but loses one other descriptor test to the watchdog: **1227 pass / 21 fail /
-85 skips**, zero unrun. Test262 passes **3292/3292**. Its remaining executable
-queue and diagnosis continue against the exact contract-186 passing set;
-full acceptance is pending. Contract **186**'s
-[general VM/parity batch](ecma-general-recovery.md) is in progress. Full Linux
-snapshot and executable ECMA each have 1228 passes, 20 known failures,
-85 configured exclusions
-and no unrun: two gains and no lost contract-184 passes. Both Linux queues
-accept all stated gates, including all stock Octane groups and Test262.
-Remaining cross-platform/application acceptance is pending, not inherited
-from below.
+The current source contract is **193**, combining the metadata-ownership
+cleanup with bounded classification workspace and
+[compound raised-error/catch allocation](exception-entry-transactions.md).
+Portable core and initial descriptor diagnostics pass; its full cycle is
+pending. The preceding 191 queue is rejected for four lost ECMA watchdog
+passes and resource regressions. The complete 192 ECMA run recovers those
+four files but loses another descriptor test: **1227 pass / 21 fail / 85
+skips**, zero unrun. Its Test262 passes **3292/3292** and fourteen stock
+Octane groups finish, but Mandreel loading is interrupted after 324 seconds.
+These failed results remain recorded; no focused pass overrides them.
 
-## Most recent completed cross-platform cycle, contract 184
+The last completed accepted batch is contract **186**. Its
+[general VM/parity report](ecma-general-recovery.md) records full Linux
+snapshot and executable ECMA runs, each with 1228 passes, 20 known failures,
+85 configured exclusions and no unrun: two gains and no lost contract-184
+passes. Both Linux queues
+accept all stated gates, including all stock Octane groups and Test262.
+Five-host source-build identity, Microsoft cscript packaging, Wine Test262,
+debug consumers and clean Linux/Windows application bootstraps also complete
+for 186. Those results are not inherited by current-source candidates.
+
+## Earlier completed cross-platform cycle, contract 184
 
 Its
 [completed recovery cycle](full-cycle-184.md) records both Linux launchers,

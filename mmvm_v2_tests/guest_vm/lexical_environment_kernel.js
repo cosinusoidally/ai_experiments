@@ -204,6 +204,14 @@
     function allocateCatchEnvironmentKernel(heapBase, state, parent, name, initialValue) {
         var bytes = ENVIRONMENT_FIXED_BYTES + VALUE_CELL_BYTES;
         if (reserveNativeAllocationKernel(heapBase, state, bytes) === 0) return 0;
+        return initializeCatchEnvironmentKernel(heapBase, state, parent, name, initialValue);
+    }
+
+    /* Commit into already reserved space. Raised errors reserve their object
+     * and lexical catch binding together; neither initializer may switch the
+     * arena after that compound reservation. No collection or callback here. */
+    function initializeCatchEnvironmentKernel(heapBase, state, parent, name, initialValue) {
+        var bytes = ENVIRONMENT_FIXED_BYTES + VALUE_CELL_BYTES;
         var environment = engineHeapBump(heapBase, state);
         setRecordType(heapBase, environment, HEAP_TYPE_ENVIRONMENT);
         setRecordSize(heapBase, environment, bytes);
@@ -270,7 +278,8 @@
         detachArgumentMappingKernel: detachArgumentMappingKernel,
         environmentBindingNameKernel: environmentBindingNameKernel,
         environmentObjectKernel: environmentObjectKernel,
-        allocateCatchEnvironmentKernel: allocateCatchEnvironmentKernel
+        allocateCatchEnvironmentKernel: allocateCatchEnvironmentKernel,
+        initializeCatchEnvironmentKernel: initializeCatchEnvironmentKernel
     }};
     root.GuestVMLexicalEnvironmentKernel = exports;
     if (typeof module !== "undefined" && module.exports) module.exports = exports;

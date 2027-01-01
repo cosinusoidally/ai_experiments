@@ -193,10 +193,8 @@
                 intrinsicArgumentsVector, intrinsicArgumentCount, registerAddress,
                 stringSupport);
             if (bindResult !== 2) return bindResult;
-            if (allocateTypeErrorKernel(heapBase, state, bindResultCell, stringSupport) === 1) {
-                if (unwindExceptionKernel(heapBase, state, frame, bindResultCell) === 1) {
-                    return INTRINSIC_RESULT_EXCEPTION_HANDLED;
-                }
+            if (raiseTypeErrorKernel(heapBase, state, frame, bindResultCell, stringSupport) === 1) {
+                return INTRINSIC_RESULT_EXCEPTION_HANDLED;
             }
             return unsupportedDiagnosticExitKernel(
                 heapBase, state, frame, pc, opcode, instructions);
@@ -284,8 +282,7 @@
                 protoReceiver, protoArgument, stringSupport, intrinsicId);
             if (intrinsicHandled === 0) {
                 var protoError = engineScratchRightAddress(heapBase, state);
-                if (allocateTypeErrorKernel(heapBase, state, protoError, stringSupport) === 1 &&
-                        unwindExceptionKernel(heapBase, state, frame, protoError) === 1) {
+                if (raiseTypeErrorKernel(heapBase, state, frame, protoError, stringSupport) === 1) {
                     return INTRINSIC_RESULT_EXCEPTION_HANDLED;
                 }
                 return unsupportedDiagnosticExitKernel(heapBase, state, frame, pc, opcode, instructions);
@@ -403,16 +400,12 @@
             intrinsicHandled = 1;
         }
         if (intrinsicId === NativeIntrinsics.THROW_TYPE_ERROR) {
-            var restrictedError = allocateErrorKernel(
-                heapBase, state, intrinsicTarget,
+            var restrictedError = raiseErrorKernel(
+                heapBase, state, frame, intrinsicTarget,
                 valueCellReference(0, vectorCellAddress(heapBase, stringSupport,
                     RuntimeSupportLayout.RESTRICTED_PROPERTY_MESSAGE)),
                 RuntimeSupportLayout.TYPE_ERROR_PROTOTYPE, stringSupport);
-            if (restrictedError === 1) {
-                if (unwindExceptionKernel(heapBase, state, frame, intrinsicTarget) === 1) {
-                    return INTRINSIC_RESULT_EXCEPTION_HANDLED;
-                }
-            }
+            if (restrictedError === 1) return INTRINSIC_RESULT_EXCEPTION_HANDLED;
             return unsupportedDiagnosticExitKernel(
                 heapBase, state, frame, pc, opcode, instructions);
         }
@@ -454,8 +447,8 @@
             intrinsicHandled = objectExtensibilityKernel(heapBase, intrinsicTarget, extensibilityArgument, preventExtensions);
             if (intrinsicHandled === 0) {
                 var extensibilityError = engineScratchRightAddress(heapBase, state);
-                if (allocateTypeErrorKernel(heapBase, state, extensibilityError, stringSupport) === 1) {
-                    if (unwindExceptionKernel(heapBase, state, frame, extensibilityError) === 1) return INTRINSIC_RESULT_EXCEPTION_HANDLED;
+                if (raiseTypeErrorKernel(heapBase, state, frame, extensibilityError, stringSupport) === 1) {
+                    return INTRINSIC_RESULT_EXCEPTION_HANDLED;
                 }
                 return unsupportedDiagnosticExitKernel(heapBase, state, frame, pc, opcode, instructions);
             }
@@ -521,17 +514,12 @@
                 intrinsicArgumentsVector, intrinsicArgumentCount,
                 uriDecodeComponent);
             if (intrinsicHandled === URI_DECODE_MALFORMED) {
-                var uriErrorAllocated = allocateErrorKernel(heapBase, state,
+                var uriErrorAllocated = raiseErrorKernel(heapBase, state, frame,
                     intrinsicTarget, valueCellReference(0, vectorCellAddress(
                         heapBase, stringSupport,
                         RuntimeSupportLayout.MALFORMED_URI_MESSAGE)),
                     RuntimeSupportLayout.URI_ERROR_PROTOTYPE, stringSupport);
-                if (uriErrorAllocated === 1) {
-                    if (unwindExceptionKernel(
-                            heapBase, state, frame, intrinsicTarget) === 1) {
-                        return INTRINSIC_RESULT_EXCEPTION_HANDLED;
-                    }
-                }
+                if (uriErrorAllocated === 1) return INTRINSIC_RESULT_EXCEPTION_HANDLED;
             }
             if (intrinsicHandled !== 1) {
                 return unsupportedDiagnosticExitKernel(
@@ -890,10 +878,8 @@
             if (definePropertyResult === 1) intrinsicHandled = 1;
             else if (definePropertyResult === DEFINE_PROPERTY_REJECTED) {
                 var descriptorError = engineScratchRightAddress(heapBase, state);
-                if (allocateTypeErrorKernel(heapBase, state, descriptorError, stringSupport) === 1) {
-                    if (unwindExceptionKernel(heapBase, state, frame, descriptorError) === 1) {
-                        return INTRINSIC_RESULT_EXCEPTION_HANDLED;
-                    }
+                if (raiseTypeErrorKernel(heapBase, state, frame, descriptorError, stringSupport) === 1) {
+                    return INTRINSIC_RESULT_EXCEPTION_HANDLED;
                 }
                 return unsupportedDiagnosticExitKernel(
                     heapBase, state, frame, pc, opcode, instructions);

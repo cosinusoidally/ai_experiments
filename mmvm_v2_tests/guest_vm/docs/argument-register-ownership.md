@@ -1,6 +1,6 @@
 # Call argument ownership cleanup
 
-Implementation checkpoint, 1 January 2027, candidate native contract 192.
+Implementation checkpoint, 1 January 2027, candidate native contract 193.
 Focused validation is in progress; this is not broad acceptance or a new
 public embedding API.
 
@@ -97,7 +97,7 @@ adoption, independent of compact-storage policy. `Bytecode.argumentOnlyConstants
 owns the existing classification: CALL/CALL_EVAL/CONSTRUCT list constants
 qualify unless also read by CONST. Runtime registration delegates to it;
 the compiler exposes the same function to self-hosted adoption. There is one
-classification implementation and one pass over each program's own code,
+classification implementation (the initial 192 version scans each program once),
 not a code scan for each constant or invocation.
 
 The private builder ABI adds

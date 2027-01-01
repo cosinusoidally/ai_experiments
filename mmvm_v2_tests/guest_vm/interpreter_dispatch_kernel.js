@@ -277,17 +277,11 @@
                     } else {
                     var missingGlobalDestination = registerAddress +
                         globalTargetIndex * RecordLayout.VALUE_CELL_BYTES;
-                    var referenceErrorAllocated =
-                        allocateReferenceErrorKernel(
-                            heapBase, state, missingGlobalDestination,
+                    var referenceErrorRaised =
+                        raiseReferenceErrorKernel(
+                            heapBase, state, frame, missingGlobalDestination,
                             globalKey, stringSupport);
-                    if (referenceErrorAllocated === 0) {
-                        return unsupportedExitKernel(
-                            heapBase, state, frame, pc, opcode, (initialBudget - budget));
-                    }
-                    var missingGlobalUnwound = unwindExceptionKernel(
-                        heapBase, state, frame, missingGlobalDestination);
-                    if (missingGlobalUnwound === 0) {
+                    if (referenceErrorRaised === 0) {
                         return unsupportedExitKernel(
                             heapBase, state, frame, pc, opcode, (initialBudget - budget));
                     }
@@ -2706,16 +2700,9 @@
                 if (callableValueValid === 0) {
                     var invalidCallTarget = registerAddress +
                         callTargetIndex * RecordLayout.VALUE_CELL_BYTES;
-                    var typeErrorAllocated = allocateTypeErrorKernel(
-                        heapBase, state, invalidCallTarget, stringSupport);
-                    if (typeErrorAllocated === 0) {
-                        return unsupportedDiagnosticExitKernel(
-                            heapBase, state, frame, pc, opcode,
-                            (initialBudget - budget));
-                    }
-                    var invalidCallUnwound = unwindExceptionKernel(
-                        heapBase, state, frame, invalidCallTarget);
-                    if (invalidCallUnwound === 0) {
+                    var invalidCallRaised = raiseTypeErrorKernel(
+                        heapBase, state, frame, invalidCallTarget, stringSupport);
+                    if (invalidCallRaised === 0) {
                         return unsupportedDiagnosticExitKernel(
                             heapBase, state, frame, pc, opcode,
                             (initialBudget - budget));
