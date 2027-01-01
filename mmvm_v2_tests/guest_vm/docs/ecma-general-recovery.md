@@ -606,3 +606,12 @@ not smaller than that old baseline. The native machine-code payload is
 byte-identical to 193, 865720 bytes. Full current-source snapshot/executable,
 platform/build and application acceptance is still pending; 193's complete
 executable results are not silently relabeled as 194.
+
+The frozen 8601280-byte seed has SHA-256
+`001f4dc95028a67c42e42791325e23344a5457d615620f40d3c0e15b490b899e`.
+The complete two-launcher queue begins at 15:38 UTC. Snapshot core passes
+15 programs / 376 assertions in **155.78 s / 270808 KiB**; tokenizer,
+language/objects/GC/JSON and all eleven bounded demos/servers pass.
+Snapshot Test262 completes **3292/3292**, zero failures/timeouts/unrun,
+**321.41 s / 217740 KiB**. The full ECMA run follows. No new full-cycle
+acceptance is claimed while either launcher or platform gates are pending.
