@@ -48,12 +48,21 @@ JIT of each arbitrary guest function. Application NativeCompiler use in
 Demo8 is a separate facility, not a special VM rasterizer operation.
 
 Native exit reasons include budget, return, unsupported semantics and
-allocation. In embedding mode `NativeInterpreter.run` publishes allocator
-state and `Execution` reconciles frames, selectively reloads operands and can
-execute the declined operation through portable semantics. It then resumes
+allocation. In embedding mode the private `NativeInterpreter.runFrame`
+publishes allocator/result state. Budget exits retain the heap-frame
+continuation without adopting programs/environments or republishing mirrored
+contexts. Semantic exits materialize the required frame view, selectively
+reload operands and can execute the declined operation through portable
+semantics. They then resume
 native execution. This is what the code's “semantic exit” means: not an
 unimplemented CALL opcode in general, but a particular operation/value case
 not completed by that kernel path.
+
+The low-level `run(frame, program, budget, context)` remains a compatibility
+wrapper returning a new result snapshot. The scheduler avoids that object
+until it needs a semantic result. Inspection/abort/snapshot boundaries request
+frame materialization explicitly. See [native budget continuations](native-budget-continuations.md)
+for lease, mirror-reuse and rooting invariants and current measurements.
 
 ### Callable routing and boolean successors
 
@@ -173,7 +182,12 @@ for retain tokens and active embedding stacks, and visitExecutionRoots for
 frames/constructor receivers/pending callables, receivers and arguments.
 Collector-specific visitors decide how to mark those roots, not which frame
 values count as live. Host/heap register authority is still guarded by
-nativeHeapCurrent. Weak code/atom caches are not promoted to permanent roots.
+nativeHeapCurrent. A native budget continuation roots its actual heap frame
+and callers/environments/registers through that graph, plus embedding-only
+constructor receivers. Retired frame/environment mirrors are not roots just
+because a budget yielded. The native-running lease reads the engine's current
+frame; the input frame is published before entry-side allocation. Weak code/atom
+caches are not promoted to permanent roots.
 
 Ordinary descriptor decisions and assignment actions are defined in
 property_semantics_kernel.js and used by Runtime and the compiled kernel.
