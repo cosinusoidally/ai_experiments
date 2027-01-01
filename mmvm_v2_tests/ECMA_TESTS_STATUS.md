@@ -1,5 +1,27 @@
 # Historical ECMA test bring-up
 
+## Follow-on candidate 191, 1 January 2027 — not accepted
+
+Complete executable run: **1224 pass / 24 fail (18 watchdog timeouts) /
+85 configured skips / zero unrun**, **497.78 s / 265020 KiB**. Matrix column
+`standalone191_2027_01_01` preserves every filename result. Compared with the
+accepted contract-186 result below, there are **zero gains and four lost
+passes**, all watchdog timeouts:
+
+- `ecma/FunctionObjects/15.3.1.1-3.js`.
+- `ecma_5/JSON/parse-mega-huge-array.js`.
+- `ecma_5/Object/15.2.3.6-dictionary-redefinition-6-of-8.js`.
+- `ecma_5/Object/15.2.3.6-dictionary-redefinition-8-of-8.js`.
+
+The full supervisor correctly reports **accepted=false**. Test262 3292/3292
+and all fifteen stock Octane groups pass, but this does not excuse the ECMA
+or resource regressions. The last accepted passing set remains **1228/20/85**,
+with 20 Node-only files; the failed candidate has 24 Node-only files. No
+watchdog, scope or exclusion changes. A forward metadata-ownership fix is in
+progress; focused retests are not substituted for full acceptance. See
+[the batch report](guest_vm/docs/ecma-general-recovery.md) and
+[argument ownership](guest_vm/docs/argument-register-ownership.md).
+
 ## General VM batch, 31 December 2026, contract 186
 
 Complete Linux executable ECMA result: **1228 pass / 20 fail (14 watchdog

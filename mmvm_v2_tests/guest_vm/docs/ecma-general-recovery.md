@@ -385,3 +385,48 @@ Core is **175.52 s / 269328 KiB**, versus the earlier unpaired 186 executable
 proved by that unpaired comparison. The full benchmark/build comparisons
 remain necessary. This is a working-point commit while the same frozen
 queue continues; pending suites are not relabeled as passed.
+
+## Complete 191 executable queue: rejected, 02:38--03:19 UTC
+
+The queue completes before the later machine restart. Raw receipt
+`artifacts/parity191-exe-cycle/results.json` reports **accepted=false**.
+ECMA has **1224 pass / 24 fail (18 timeouts) / 85 skip / zero unrun**,
+**497.78 s / 265020 KiB**: zero gains, four lost baseline passes. Exact files
+are FunctionObjects `15.3.1.1-3.js`, JSON `parse-mega-huge-array.js`, and
+dictionary partitions 6 and 8. Matrix column `standalone191_2027_01_01`
+retains this result instead of replacing it with focused passes.
+
+Test262 completes **3292/3292**, zero failures/timeouts/unrun,
+**373.08 s / 229012 KiB**. All fifteen full-stock Octane groups pass, but
+several scores and RSS observations worsen. Genuine self-building remains
+byte-identical, **106.10 s / 297292 KiB**; identity alone is insufficient
+resource acceptance. Full stock scores/wall seconds/RSS KiB:
+
+| Group | Score | Wall s | RSS KiB |
+| --- | ---: | ---: | ---: |
+| Richards | 91.1 | 3.29 | 59136 |
+| DeltaBlue | 91.5 | 4.39 | 59264 |
+| Crypto | 174 | 26.59 | 59392 |
+| RayTrace | 212 | 13.05 | 59136 |
+| EarleyBoyer | 383 | 32.52 | 59264 |
+| RegExp | 3.11 | 529.03 | 59136 |
+| Splay | 432 | 6.14 | 295296 |
+| NavierStokes | 246 | 11.25 | 28160 |
+| PdfJS | 889 | 20.31 | 112920 |
+| Mandreel | 326 | 127.77 | 380996 |
+| Gameboy | 833 | 16.60 | 60544 |
+| CodeLoad | 97.6 | 30.75 | 59392 |
+| Box2D | 375 | 15.15 | 59264 |
+| zlib | 573 | 267.23 | 60544 |
+| Typescript | 1102 | 126.90 | 335276 |
+
+No snapshot/Windows/cscript cycle is claimed for 191. The forward fix must
+preserve the cleaner argument readers while repairing metadata ownership:
+noncompact registration retains argument arrays, and self-hosted adoption
+publishes them through the ordinary constant setter. Normalizing these on
+each CALL is the wrong boundary. Candidate 192 shares argument-only constant
+classification and packs those lists once during registration/adoption,
+independently of compact-storage policy. Mixed ordinary-value constants
+remain mutable. Its initial four-file retest restores FunctionObjects
+(8799 ms) and the huge JSON array (7365 ms), while dictionary 6/8 still time
+out. These are focused results, not a new full passing-set claim.
