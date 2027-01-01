@@ -1,5 +1,19 @@
 # Historical ECMA test bring-up
 
+## Candidate 200 executable, 1 January 2027 — accepted filename parity restored
+
+Full executable ECMA: **1228 pass / 20 known fail (14 watchdog timeouts) /
+85 configured skips / zero unrun**, **426.68 s / 264968 KiB**; harness elapsed
+426342 ms. User/system CPU is 401.43/22.50 s. All 1333 verdicts in
+`standalone200_2027_01_01` exactly match accepted 186: zero lost passes and
+zero incidental gains. FunctionObjects passes in 8128 ms, dictionary
+partition 6 in 9734 ms and the large JSON array in 8176 ms. The actual
+packaging input snapshot is absent throughout this executable preflight.
+
+Node parity is again 1194 common / 20 Node-only / 34 guest-only passes. This
+is passing-set recovery, not completed full-suite/platform acceptance; the
+remaining serial cycle is in progress on source through `75a43a2`.
+
 ## Candidate 199 executable, 1 January 2027 — activation layout, one timeout remains
 
 Full executable ECMA: **1227 pass / 21 fail (15 watchdog timeouts) /

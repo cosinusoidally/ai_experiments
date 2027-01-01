@@ -1,6 +1,13 @@
 # Validation scope and current limitations
 
-The current source contract is **196**, combining the metadata-ownership
+The current source contract is **200**. Its full executable ECMA preflight is
+**1228 pass / 20 known fail (14 watchdog timeouts) / 85 configured skips /
+zero unrun**, with all 1333 verdicts exactly matching accepted 186. Process
+cost is **426.68 s / 264968 KiB**. Node core, real-i386 kernel integration and
+bounded structural GC pass. Full Linux/platform acceptance is in progress;
+no pending gate is implied to have passed.
+
+The changes retain the metadata-ownership
 cleanup with bounded classification workspace and
 [compound raised-error/catch allocation](exception-entry-transactions.md).
 The workspace now uses paged integer membership rather than a dictionary.
@@ -8,7 +15,13 @@ The complete 194 snapshot phase passes, but its executable dictionary
 partition 6 loses a pass to the watchdog. Candidates 195/196 defer native frame
 reflection at budget yields; portable core and fourteen supplementary outcomes
 including bounded structural GC pass. 196 also has a byte-identical genuine
-source rebuild; full/platform acceptance is pending.
+source rebuild. The failed 196 preflight loses two watchdog passes; 197's
+[native return ownership](native-return-continuations.md) recovers the Function
+case. 198/199 still lose dictionary partition 6. 200 combines
+[prepared activation layout](activation-layout.md) with
+[common call-entry commit and dependency-checked kernel tail transfer](call-entry-handoff.md)
+to restore the full executable passing set. All unsuccessful runs remain
+recorded separately; no watchdog or scope changes.
 The complete 193 executable queue restores all accepted-186 passes, including
 Test262 and all fifteen stock Octane groups, but still has a Mandreel loading
 cliff. The preceding 191 queue is rejected for four lost ECMA watchdog

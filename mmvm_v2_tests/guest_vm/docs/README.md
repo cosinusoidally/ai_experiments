@@ -37,55 +37,35 @@ An existing js_min needs its library path set, not a rebuild.
 
 ## Current implementation and acceptance
 
-Current source native interpreter contract: **196**. Standalone file format: **2**.
-The active-limit placement working point (189) has focused core, structural-GC
-and self-build checks. The full 191 cycle is rejected for four lost ECMA
-watchdog passes and resource regressions. The 192 ownership correction recovers
-those four files in a full executable run, but one different descriptor test
-now times out (1227 pass / 21 fail / 85 skips), and Mandreel loading stalls.
-Neither candidate is accepted. The 193 forward correction restores the complete
-executable passing set with [compound exception entry](exception-entry-transactions.md),
-but a classification lookup cliff remains. The 194 candidate uses existing
-paged integer membership rather than a property dictionary; its complete
-snapshot phase passes, including a 120.09-second Mandreel run, but executable
-dictionary partition 6 still hits the watchdog. The 195/196 candidates introduce
-[heap-owned budget continuations](native-budget-continuations.md); core,
-supplementary/structural GC and focused descriptor checks pass; genuine
-self-building is byte-identical. Full and
-platform validation remain pending. See
-the [batch report](ecma-general-recovery.md), including rejected allocator
-candidates and the [argument ownership cleanup](argument-register-ownership.md).
-The [general VM/parity batch](ecma-general-recovery.md) has completed both
-Linux launcher queues: ECMA **1228 pass / 20 fail / 85 skips**, two gains and
-no lost baseline passes, imported Test262 **3292/3292**, all fifteen stock
-Octane groups, core/GC and bounded demos/servers. Both genuine self-builds
-and the existing js_min source build reproduce the Node image. Remaining
-cross-platform/application gates are in progress; these partial results do
-not replace the completed contract-184 cross-platform cycle below.
-The [completed contract-184 cycle](full-cycle-184.md) covers both Linux
-launchers, all fifteen stock Octane groups, imported Test262 on Linux/Wine,
-GC, bounded demos/servers, debugger consumers, clean application bootstraps
-and five-host source-build identity including Microsoft cscript. Node/cscript
-PE executables also match. Confirmed full ECMA is **1226 pass / 22 fail /
-85 configured skips**, one restored historical pass and no lost baseline
-passes. The initial full-run timeouts and its `accepted=false` verdict remain
-recorded alongside a separate complete confirmation; they are not erased.
+Current source native interpreter contract: **200**. Standalone file format: **2**.
+These numbers describe executable compatibility, not language compliance.
 
-The [recovery](performance-regression-recovery.md) lowers js_min build RSS
-26.8%; adjacent CPU controls are neutral. Higher historical core RSS, small
-watchdog margins, unpaired timing differences and the cscript sampling scope
-are explicit qualifications, not a universal improvement claim.
-Contract 183's [Date design](date-basic-bringup.md) and
-[historical validation](full-cycle-183.md) retain that earlier image's results.
-These version numbers describe compatibility, not language compliance.
-The earlier [watchdog-workload cleanup](watchdog-workloads.md) completed its
-[contract-182 validation cycle](full-cycle-182.md): both Linux launchers,
-Linux/Wine Test262 3292/3292, all fifteen stock Octane groups, structural GC,
-five-host source-build identity, packaging/debugger consumers and clean
-Linux/Windows application bootstraps/SDL inputs. Full ECMA is 1154 pass /
-175 fail / four configured skips: one gain and no lost contract-178 passes.
-Performance/memory qualifications and six outstanding watchdog workloads are
-explicit in that report. The contract-178 history below is not relabeled.
+The current cleanup uses [heap-owned budget continuations](native-budget-continuations.md),
+[native return ownership](native-return-continuations.md),
+[prepared activation layouts](activation-layout.md), and a
+[common call-entry commit with safe kernel tail transfers](call-entry-handoff.md).
+The full executable ECMA preflight restores **1228 pass / 20 known fail /
+85 configured skips / zero unrun**, exactly matching every accepted-186
+filename status. Node core, real-i386 kernel integration and bounded structural
+GC also pass. The remaining Linux/platform acceptance cycle is in progress;
+these preflight results do not establish full acceptance.
+
+The last completed cross-platform accepted batch is **186**: both Linux
+launchers, imported Test262 3292/3292, all fifteen stock Octane groups, core/GC,
+bounded demos/servers, five-host build identity including Microsoft cscript,
+packaging/debugger checks and clean Linux/Windows mishmashvm bootstrap/SDL
+checks. See [the measured batch history](ecma-general-recovery.md) and
+[current validation scope](validation.md). Its results are not inherited by
+200. Failed intermediate runs remain in the ECMA filename matrix and status
+log rather than being replaced by focused passing observations.
+
+## Earlier implementation milestones
+
+The [completed contract-184 recovery](full-cycle-184.md),
+[Date bring-up](date-basic-bringup.md), and
+[contract-182 cycle](full-cycle-182.md) retain their original scope,
+measurements and limitations. They are historical records, not current
+coverage claims.
 
 Contracts 173--175 add [legacy accessor definitions, RegExp result state,
 in-place recompilation and conditional declarations](property-compatibility-batch.md).
