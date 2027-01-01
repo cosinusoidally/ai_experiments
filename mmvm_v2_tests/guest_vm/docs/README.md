@@ -37,7 +37,11 @@ An existing js_min needs its library path set, not a rebuild.
 
 ## Current implementation and acceptance
 
-Current source native interpreter contract: **186**. Standalone file format: **2**.
+Current source native interpreter contract: **189**. Standalone file format: **2**.
+The active-limit placement working point has focused core, structural-GC and
+self-build checks; full acceptance of this follow-on is still pending. See
+the [batch report](ecma-general-recovery.md), including rejected allocator
+candidates and the [argument ownership cleanup](argument-register-ownership.md).
 The [general VM/parity batch](ecma-general-recovery.md) has completed both
 Linux launcher queues: ECMA **1228 pass / 20 fail / 85 skips**, two gains and
 no lost baseline passes, imported Test262 **3292/3292**, all fifteen stock

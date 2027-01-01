@@ -130,9 +130,18 @@
     function nativeAllocationRegionLimitKernel(heapBase, state, bytes, limit, allowReserve) {
         if (bytes >= PREFERRED_NATIVE_REGION_BYTES) return limit;
         if (allowReserve !== 0) return limit;
-        var maximum = engineNativeMaximumLimit(heapBase, state);
-        if (maximum === 0) return limit;
-        var smallLimit = maximum - (maximum >> NATIVE_LARGE_SPAN_RESERVE_SHIFT);
+        /* Protect contiguous capacity in the current working heap, not only
+         * at the far end of its much larger address-space reservation. The
+         * free-bin domains remain tied to the stable maximum; eligibility
+         * observes the current limit without relabeling indexed regions. */
+        var allocationLimit = engineNativeTailLimit(heapBase, state);
+        if (allocationLimit === 0) return limit;
+        /* Live-based limits need not be MiB multiples. An arena boundary
+         * becomes a free-record header when split, so it must be aligned
+         * even when the fractional reserve itself is not. */
+        var smallLimit = (allocationLimit -
+            (allocationLimit >> NATIVE_LARGE_SPAN_RESERVE_SHIFT)) &
+            (0 - HEAP_RECORD_ALIGNMENT);
         if (limit > smallLimit) return smallLimit;
         return limit;
     }

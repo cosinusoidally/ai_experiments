@@ -7220,10 +7220,9 @@
             MICROSECONDS_PER_SECOND + engineClockMicroseconds(heapBase, state)) | 0;
     }
 
-    /* The caller supplies headroom appropriate to its reason for growth:
-     * proportional for a mostly-live graph, request-sized when a contiguous
-     * allocation still cannot fit immediately after collection. Sharing the
-     * minimum/clamping transaction does not conflate those two policies. */
+    /* A no-progress retry needs a contiguous span after collection. Retain
+     * amortized growth here; the placement policy, rather than a tiny growth
+     * increment, protects large spans from interleaved small allocations. */
     function growNativeHeapLimitKernel(heapBase, state, growthBytes) {
         var currentTailLimit = engineNativeTailLimit(heapBase, state);
         var maximumTailLimit = engineNativeMaximumLimit(heapBase, state);

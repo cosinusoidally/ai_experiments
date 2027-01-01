@@ -312,3 +312,44 @@ whole-workload RSS before accepting this policy: lower memory alone cannot
 justify collector thrashing. The already completed 186 correctness gates do
 not automatically validate this new kernel. Receipts:
 `artifacts/parity186-{control*,memory*-CodeLoad*,growth*-CodeLoad*}`.
+
+### Smaller growth floor rejected; active-limit placement candidate
+
+The 187 experiment passes CodeLoad (**30.58 s / 60416 KiB**), direct Node
+core (15 programs / 376 assertions), full stock Mandreel (**334 / 129.74 s /
+377280 KiB**) and a byte-identical genuine self-build. Its sampled CodeLoad
+run finishes with 23 collections, the same as the old control, but does not
+itself need retry growth. Do not confuse that layout-sensitive run with proof
+that the floor change caused every byte of its RSS improvement.
+
+The self-build exposes an unacceptable CPU trade-off: **109.10 s / 175248 KiB**
+versus an adjacent retained-186 interpreter building the exact same 187 sources
+in **94.90 s / 239548 KiB**, both producing identical 187 image bytes. Thus
+the smaller floor is rejected, not published as a successful optimization.
+
+Candidate 188 instead retains amortized growth and applies the existing
+large-span placement preference to the current admitted allocation limit,
+not only the far end of the maximum address reservation. Size-bin domains
+remain based on the stable maximum, so limit updates do not relabel indexed
+free records. This first implementation fails self-building at its first GC:
+the fractional live-based cutoff is not necessarily record-aligned. It is
+not accepted or erased from the record. Receipt: `parity188-self.log`.
+
+Candidate 189 explicitly rounds that arena cutoff down using the shared heap
+record alignment before it can become a split/free-record boundary. CodeLoad
+passes at **30.86 s / 59264 KiB**. A genuine self-build produces identical
+189 image bytes in **93.75 s / 224076 KiB**. That is encouraging against the
+retained interpreter's 94.90 s / 239548 KiB observation, but the latter builds
+the slightly different 187 sources; it is not a second exact-source control.
+Core and structural GC are being checked before a working-point commit.
+Final broad/platform gates must use the final frozen follow-on source, not
+inherit contract-186 acceptance. Receipts: `artifacts/parity187-*` through
+`parity189-*`. No external test, demo, watchdog, skip or C code changes.
+
+Candidate 189 then passes direct Node core (**15 programs / 376 assertions**,
+**18.51 s / 450388 KiB**) and standalone structural GC (**30 audits /
+169327 edges / 425 property-index and 57 binding-index audits / 86 embedding
+collections**, maximum bump **514456 bytes**, **8 MiB** cap). This is a
+working-point commit, not inherited full acceptance. The next cleanup is the
+[argument ownership boundary](argument-register-ownership.md); the additional
+cycle remains in progress and no broad suites are silently counted twice.
