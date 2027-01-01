@@ -1819,7 +1819,9 @@
         }
         var executionIndex = this.activeExecutions.length;
         while (executionIndex > 0) {
-            var frames = this.activeExecutions[--executionIndex].frames;
+            var execution = this.activeExecutions[--executionIndex];
+            execution.materializeNativeFrames();
+            var frames = execution.frames;
             var index = frames.length;
             while (index > 0) {
                 var context = frames[--index].context;
@@ -1874,7 +1876,9 @@
         }
         var index = this.activeExecutions.length;
         while (!selected && index > 0) {
-            var frames = this.activeExecutions[--index].frames;
+            var execution = this.activeExecutions[--index];
+            execution.materializeNativeFrames();
+            var frames = execution.frames;
             if (frames.length) selected = find(frames[frames.length - 1].heapAddress);
         }
         index = this.contexts.length;
@@ -5845,6 +5849,7 @@
         while (contextIndex < this.contexts.length) {
             var execution = this.contexts[contextIndex++].execution;
             if (!execution) continue;
+            execution.materializeNativeFrames();
             var frameIndex = 0;
             while (frameIndex < execution.frames.length) {
                 var frameAddress = execution.frames[frameIndex++].heapAddress;
@@ -6323,6 +6328,7 @@
     };
 
     Runtime.prototype.inspectExecution = function (execution) {
+        execution.materializeNativeFrames();
         var result = {status: execution.status,
                       totalInstructions: execution.totalInstructions,
                       frames: []};
@@ -6518,6 +6524,21 @@
     function visitExecutionRoots(runtime, execution, visitor) {
         if (execution.hasInjectedHostException) {
             visitor.value(execution.injectedHostException, "injected host exception");
+        }
+        var nativeFrame = execution.nativeFrameRoot();
+        if (nativeFrame) {
+            /* The heap frame traces the real callers, registers, environments
+             * and contexts. Old mirrors can name retired native activations;
+             * they must not become roots merely because a budget yielded.
+             * Constructor substitution is embedding-only metadata and stays
+             * explicitly owned until that boundary activation returns. */
+            visitor.record(nativeFrame);
+            var mirrorIndex = 0;
+            while (mirrorIndex < execution.frames.length) {
+                visitor.value(execution.frames[mirrorIndex++].constructReceiver,
+                    "constructor receiver");
+            }
+            return;
         }
         var frameIndex = 0;
         while (frameIndex < execution.frames.length) {

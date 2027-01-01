@@ -71,6 +71,10 @@
         this.hasInjectedHostException = false;
         this.totalInstructions = 0;
         this.compiledEntry = null;
+        /* Budget suspension owns a heap continuation, not a materialized
+         * program/environment view. Mirrors are rebuilt at semantic edges. */
+        this.nativeContinuationFrame = 0;
+        this.nativeRunning = false;
         this.allocationRetryFrame = 0;
         this.allocationRetryPC = -1;
         runtime.heapRecords.setContextActiveFrame(context.heapAddress,
@@ -108,20 +112,20 @@
     };
 
     Execution.prototype.result = function (status, used) {
-        this.spillFrames();
-        this.runtime.heapRecords.setContextActiveFrame(this.context.heapAddress,
-                                                        0);
-        /* Calls may cross JSContext boundaries through a function exported by
-         * a loaded script. Publish the youngest frame in each owning context;
-         * assigning the overall top frame to the entry context creates a
-         * dangling root as soon as that foreign callee returns. */
-        var frameIndex = 0;
-        while (frameIndex < this.frames.length) {
-            var publishedFrame = this.frames[frameIndex++];
-            if (publishedFrame.context) {
-                this.runtime.heapRecords.setContextActiveFrame(
-                    publishedFrame.context.heapAddress,
-                    publishedFrame.heapAddress);
+        if (!this.nativeFrameRoot()) {
+            this.spillFrames();
+            this.runtime.heapRecords.setContextActiveFrame(this.context.heapAddress, 0);
+            /* Portable/semantic frames publish their youngest owner in each
+             * context. Native budget continuations already publish these
+             * roots and must not overwrite them with stale mirror contexts. */
+            var frameIndex = 0;
+            while (frameIndex < this.frames.length) {
+                var publishedFrame = this.frames[frameIndex++];
+                if (publishedFrame.context) {
+                    this.runtime.heapRecords.setContextActiveFrame(
+                        publishedFrame.context.heapAddress,
+                        publishedFrame.heapAddress);
+                }
             }
         }
         var result = {status: status, instructions: used,
@@ -137,6 +141,7 @@
     };
 
     Execution.prototype.spillFrames = function () {
+        if (this.nativeFrameRoot()) return;
         var index = 0;
         while (index < this.frames.length) {
             var frame = this.frames[index++];
@@ -273,6 +278,7 @@
     };
 
     Execution.prototype.handleException = function (error) {
+        this.materializeNativeFrames();
         while (this.frames.length) {
             var frame = this.frames[this.frames.length - 1];
             var handler = this.runtime.heapRecords.popFrameHandler(
@@ -358,6 +364,30 @@
                                            "execution frame");
     };
 
+    Execution.prototype.nativeFrameRoot = function () {
+        if (this.nativeRunning) return this.runtime.heapRecords.engineCurrentFrame(
+            this.runtime.nativeInterpreter.stateAddress);
+        return this.nativeContinuationFrame;
+    };
+
+    Execution.prototype.materializeNativeFrames = function () {
+        var address = this.nativeFrameRoot();
+        if (!address) return this.frames[this.frames.length - 1];
+        var frame = this.synchronizeNativeFrames(address);
+        this.nativeContinuationFrame = 0;
+        return frame;
+    };
+
+    /* A native collection can reclaim an old mirror's program while its
+     * frame address is reused. Compare canonical metadata identity without
+     * validating/dereferencing the old program's former heap record. */
+    Execution.prototype.frameMirrorMatches = function (frame, address) {
+        if (frame.heapAddress !== address) return false;
+        var program = this.runtime.heapRecords.frameProgram(address);
+        return frame.program.heapAddress === program &&
+            this.runtime.programMetadata["$" + program] === frame.program;
+    };
+
     Execution.prototype.synchronizeNativeFrames = function (currentFrameAddress) {
         /* Native execution commonly yields from the same logical call chain as
          * the preceding fallback.  Rebuilding maps and arrays for that chain
@@ -366,11 +396,8 @@
          * the fields which native execution may have changed. */
         var matchingAddress = currentFrameAddress;
         var matchingIndex = this.frames.length - 1;
-        while (matchingIndex >= 0 && matchingAddress ===
-               this.frames[matchingIndex].heapAddress &&
-               this.runtime.programAddress(
-                   this.frames[matchingIndex].program) ===
-               this.runtime.heapRecords.frameProgram(matchingAddress)) {
+        while (matchingIndex >= 0 && matchingAddress &&
+               this.frameMirrorMatches(this.frames[matchingIndex], matchingAddress)) {
             matchingAddress = this.runtime.heapRecords.frameCaller(
                 matchingAddress);
             matchingIndex--;
@@ -401,8 +428,7 @@
             var frame = existing["$" + address];
             var authoritativeProgram =
                 this.runtime.heapRecords.frameProgram(address);
-            if (frame && this.runtime.programAddress(frame.program) !==
-                authoritativeProgram) {
+            if (frame && !this.frameMirrorMatches(frame, address)) {
                 frame = null;
             }
             if (!frame) {
@@ -529,24 +555,21 @@
                 }
                 if (this.runtime.nativeInterpreter) {
                     var nativeFrame = this.frames[this.frames.length - 1];
-                    if (!nativeFrame.nativeHeapCurrent) {
+                    if (!this.nativeContinuationFrame && !nativeFrame.nativeHeapCurrent) {
                         this.runtime.spillFrame(nativeFrame);
                         nativeFrame.nativeHeapCurrent = true;
                     }
                     var nativeBudget = budget === Infinity ? 2147483647 : budget;
-                    var nativeResult = this.runtime.nativeInterpreter.run(
-                        nativeFrame.heapAddress, nativeFrame.program, nativeBudget,
-                        nativeFrame.context);
-                    var synchronizationStarted =
-                        this.runtime.profileOpcodeCounts ?
-                        new Date().getTime() : 0;
-                    nativeFrame = this.synchronizeNativeFrames(nativeResult.frame);
-                    if (synchronizationStarted) {
-                        this.runtime.nativeInterpreter.synchronizationCount++;
-                        this.runtime.nativeInterpreter.synchronizationElapsedMs +=
-                            new Date().getTime() - synchronizationStarted;
+                    var nativeAddress = this.nativeContinuationFrame || nativeFrame.heapAddress;
+                    this.nativeRunning = true;
+                    var nativeResult;
+                    try {
+                        nativeResult = this.runtime.nativeInterpreter.run(nativeAddress, null, nativeBudget);
+                    } finally {
+                        this.nativeContinuationFrame = this.runtime.heapRecords.engineCurrentFrame(
+                            this.runtime.nativeInterpreter.stateAddress);
+                        this.nativeRunning = false;
                     }
-                    nativeFrame.pc = nativeResult.pc;
                     used += nativeResult.instructions;
                     this.totalInstructions += nativeResult.instructions;
                     if (budget !== Infinity) budget -= nativeResult.instructions;
@@ -554,6 +577,16 @@
                         this.status = "budget";
                         return this.result("budget", used);
                     }
+                    var synchronizationStarted =
+                        this.runtime.profileOpcodeCounts ?
+                        new Date().getTime() : 0;
+                    nativeFrame = this.materializeNativeFrames();
+                    if (synchronizationStarted) {
+                        this.runtime.nativeInterpreter.synchronizationCount++;
+                        this.runtime.nativeInterpreter.synchronizationElapsedMs +=
+                            new Date().getTime() - synchronizationStarted;
+                    }
+                    nativeFrame.pc = nativeResult.pc;
                     if (nativeResult.reason === NativeExit.RETURN) {
                         var nativeReturnValue = this.runtime.readHeapValue(
                             nativeResult.resultCell);
@@ -1176,6 +1209,10 @@
             }
             return this.finish("completed", undefined, used);
         } catch (error) {
+            if (this.nativeFrameRoot()) {
+                frame = this.materializeNativeFrames();
+                pc = frame ? frame.pc : 0;
+            }
             error = this.runtime.locateError(error, frame && frame.program, pc);
             this.runtime.reportExceptionState(error, frame);
             if (this.handleException(error)) {
@@ -1240,6 +1277,7 @@
 
     Execution.prototype.abort = function () {
         if (this.status === "completed" || this.status === "threw") return;
+        this.materializeNativeFrames();
         while (this.frames.length) {
             this.releaseFrame(this.frames.pop());
         }

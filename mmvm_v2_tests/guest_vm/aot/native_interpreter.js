@@ -12164,11 +12164,15 @@
         records.clearEnginePropertyCache(this.stateAddress);
     };
 
+    /* Retain the low-level caller signature; program/context are compatibility
+     * metadata only. Execution state comes from the supplied heap frame. */
     NativeInterpreter.prototype.run = function (frame, program, budget, context) {
         var runStarted = this.runtime.profileOpcodeCounts ?
             new Date().getTime() : 0;
         var records = this.runtime.heapRecords;
-        var contextAddress = context ? context.heapAddress : 0;
+        /* Publish before entry-side allocation or root inspection. During
+         * the native-running lease this is the authoritative continuation. */
+        records.setEngineCurrentFrame(this.stateAddress, frame);
         var arrayLengthKey = this.runtime.internStringAddress("length");
         var arrayPrototype = this.runtime.arrayPrototype ?
             this.runtime.arrayPrototype.heapAddress : 0;

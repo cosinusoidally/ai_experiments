@@ -1,6 +1,6 @@
 # Heap-owned continuations at native budget yields
 
-Implementation plan, 1 January 2027; not completed acceptance.
+Implemented candidate contract 195, 1 January 2027; not completed acceptance.
 
 The 194 snapshot phase passes all gates, but executable dictionary partition 6
 hits the unchanged watchdog. The full failed filename result is preserved.
@@ -46,3 +46,51 @@ passing-set checks. Compare the unchanged descriptor workload and build
 performance; remove no watchdog or instruction cap. All broader Linux,
 Windows/cscript, application and build-identity gates still need completion
 on the final source. This plan does not claim a measured speedup in advance.
+
+## Implemented boundaries
+
+`Execution.nativeContinuationFrame` holds the suspended heap frame;
+`nativeRunning` scopes native entry and its immediate bookkeeping.
+`nativeFrameRoot()` reads the engine frame during that lease and the saved
+continuation otherwise. NativeInterpreter publishes its input frame before
+any entry-side allocation. Its existing low-level run signature is retained;
+program/context metadata arguments are not needed to resume a heap frame.
+
+Budget exits update instruction accounting and return without constructing a
+frame view. `result`/`spillFrames` do not overwrite heap-owned contexts or
+registers. The shared root visitor traces the continuation frame, which owns
+its real callers, environments and values, plus embedding-only constructor
+receivers retained by boundary frames. It does not root retired native frame
+or environment mirrors. No heap schema or native opcode is added.
+
+`materializeNativeFrames()` is used by semantic exits, exception handling,
+abort, execution inspection and snapshot serialization. Legacy context/caller
+introspection and debug frame-mark verification also request it. Raw native
+stack sampling remains a read-only heap view without decoding whole programs.
+`frameMirrorMatches` checks the current canonical program identity instead of
+dereferencing an old mirror's potentially reclaimed program address. Reused
+mirrors still refresh all invocation-specific environment/context/PC fields.
+
+## Working-point evidence
+
+- Portable core: 15 programs / 376 guest assertions and integration checks.
+- Matched counter-free, full-harness descriptor partition 6: **9419 ms**, same
+  154844079 total instructions. This is a diagnostic completion under its
+  20-second bound, not the normal watchdog passing-set verdict.
+- Counter-enabled diagnostic: **11917 ms**, 154844078 measured bytecodes,
+  1582 measured runs; native 8401 ms. Frame synchronizations fall from
+  **1600 / 361 ms** to **53 / 13 ms** (including preparation). Total time
+  improves from 12282 ms, about 3%; do not claim the removed mirror work
+  accounted for the entire nonnative gap or a large overall speedup.
+- Supplementary snapshot/executable matrix: **14/14 outcomes**. Structural
+  GC on each launcher passes 30 audits, 168523 edges, 425 property-index and
+  57 binding-index audits, 86 embedding collections, 8-MiB cap, maximum bump
+  514664 bytes. These counts describe the checked graph, not a frozen schema
+  assertion. FFI, frontend/net compilation, native dependency/demo8 I/O and
+  the multiplexed three-context example also pass with input snapshot deleted
+  before the executable half.
+
+Receipts: `artifacts/parity195-{node-core,dict6-run,dict6-counts}.log` and
+`artifacts/parity195-programs/`. Full ECMA/Test262/Octane/demo, cross-platform
+and genuine source-build identity/performance remain pending. The failed 194
+executable pass set stays recorded; it is not replaced by these focused checks.

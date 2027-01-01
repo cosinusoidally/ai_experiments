@@ -37,7 +37,7 @@ An existing js_min needs its library path set, not a rebuild.
 
 ## Current implementation and acceptance
 
-Current source native interpreter contract: **194**. Standalone file format: **2**.
+Current source native interpreter contract: **195**. Standalone file format: **2**.
 The active-limit placement working point (189) has focused core, structural-GC
 and self-build checks. The full 191 cycle is rejected for four lost ECMA
 watchdog passes and resource regressions. The 192 ownership correction recovers
@@ -46,8 +46,12 @@ now times out (1227 pass / 21 fail / 85 skips), and Mandreel loading stalls.
 Neither candidate is accepted. The 193 forward correction restores the complete
 executable passing set with [compound exception entry](exception-entry-transactions.md),
 but a classification lookup cliff remains. The 194 candidate uses existing
-paged integer membership rather than a property dictionary; full Mandreel
-completes in 117.28 seconds. Its full/platform validation is pending. See
+paged integer membership rather than a property dictionary; its complete
+snapshot phase passes, including a 120.09-second Mandreel run, but executable
+dictionary partition 6 still hits the watchdog. Candidate 195 introduces
+[heap-owned budget continuations](native-budget-continuations.md); core,
+supplementary/structural GC and focused descriptor checks pass. Full and
+platform validation remain pending. See
 the [batch report](ecma-general-recovery.md), including rejected allocator
 candidates and the [argument ownership cleanup](argument-register-ownership.md).
 The [general VM/parity batch](ecma-general-recovery.md) has completed both

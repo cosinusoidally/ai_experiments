@@ -903,6 +903,9 @@
 
     X86Backend.prototype.writeStandaloneSnapshot = function (
             path, result, runtime, execution, expectedProgramPath, metadata, options) {
+        if (execution && typeof execution.materializeNativeFrames === "function") {
+            execution.materializeNativeFrames();
+        }
         if (!result || (!result.pointer && !result.bytes) || !metadata ||
             !execution || !execution.frames || execution.frames.length !== 1) {
             return false;
