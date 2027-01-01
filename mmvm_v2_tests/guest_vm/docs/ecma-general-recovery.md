@@ -543,3 +543,49 @@ Test262 completes **3292/3292**, zero failures/timeouts/unrun,
 run follows; no full passing-set verdict is claimed yet. The central
 [Test262 run log](../../TEST262_STATUS.md) records these new and intervening
 measurements separately from broad-cycle acceptance.
+
+### Complete 193 executable queue, 11:25--12:10 UTC
+
+The supervisor reports **accepted=true**, with no lost accepted-186
+filename pass. ECMA is **1228 pass / 20 fail (14 timeouts) / 85 skips /
+zero unrun**, **425.36 s / 220060 KiB**, versus 186's 429.45 s /
+260028 KiB. Matrix column `standalone193_2027_01_01` preserves all 1333
+statuses. The regressed redefinition partition 2 passes at 5333 ms;
+dictionary partitions 6/8 pass at 9752/7721 ms. The prior focused timeout
+remains a separate result, not discarded as a false failure.
+
+All fifteen stock Octane groups complete. Scores/wall seconds/RSS KiB:
+
+| Group | Score | Wall s | RSS KiB |
+| --- | ---: | ---: | ---: |
+| Richards | 93.7 | 3.32 | 24320 |
+| DeltaBlue | 94.8 | 4.50 | 59136 |
+| Crypto | 179 | 25.60 | 38784 |
+| RayTrace | 221 | 12.44 | 59264 |
+| EarleyBoyer | 454 | 26.62 | 59264 |
+| RegExp | 3.34 | 493.20 | 59264 |
+| Splay | 595 | 5.19 | 295296 |
+| NavierStokes | 263 | 10.45 | 28032 |
+| PdfJS | 1083 | 18.29 | 97724 |
+| Mandreel | 355 | 572.00 | 393992 |
+| Gameboy | 888 | 15.47 | 57472 |
+| CodeLoad | 97.3 | 29.93 | 75648 |
+| Box2D | 420 | 13.78 | 59264 |
+| zlib | 596 | 256.91 | 60544 |
+| Typescript | 1326 | 107.16 | 290236 |
+
+Genuine self-building remains byte-identical, **90.02 s / 209304 KiB**,
+against 186's executable 98.54 s / 239644 KiB. Splay's score recovers to
+595, above 186's 568, without any Splay-specific change. Short individual
+scores are sensitive to where collection falls; preserve both observations.
+
+This is not final resource acceptance. Mandreel's scored execution is normal
+but its total process time is still pathological, despite the earlier 148.66-s
+focused completion. The candidate dictionary remains an ordinary object,
+whose optional property index can be unavailable under allocation pressure.
+For VM metadata keyed solely by constant number, use the existing paged
+integer table rather than paying for string keys, hashing and a potentially
+linear object lookup. Preserve the same two-pass ownership algorithm and
+mutable mixed-constant behavior. The general VM's optional-index pressure
+behavior remains a separate architectural issue, not claimed solved by using
+the proper metadata data structure. Platform gates wait for that correction.

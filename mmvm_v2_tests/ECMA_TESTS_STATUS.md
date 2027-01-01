@@ -1,5 +1,24 @@
 # Historical ECMA test bring-up
 
+## Cleanup candidate 193, 1 January 2027 — complete executable passing set restored
+
+Full executable run: **1228 pass / 20 fail (14 watchdog timeouts) / 85
+configured skips / zero unrun**, **425.36 s / 220060 KiB**. Column
+`standalone193_2027_01_01` records every filename. There are **zero gains
+and zero lost passes against accepted 186**: the 192 descriptor regression
+is fixed, and all four earlier 191 losses remain recovered. Redefinition
+partition 2 passes in 5333 ms; dictionary partitions 6/8 pass in
+9752/7721 ms. The earlier five-file partition-6 timeout remains recorded
+as a separate focused run, not silently replaced.
+
+The full executable supervisor reports `accepted=true`: core/GC/JSON,
+all eleven bounded demo/server outcomes, Test262 3292/3292, all fifteen
+stock Octane groups and a genuine byte-identical self-build complete.
+Self-build is **90.02 s / 209304 KiB**. This is functional gate acceptance,
+not completed cross-platform/resource acceptance: Mandreel scores normally
+but its full process takes 572 seconds, revealing a remaining loading cliff.
+See [the full measurements](guest_vm/docs/ecma-general-recovery.md).
+
 ## Follow-on candidate 192, 1 January 2027 — regression still outstanding
 
 Complete executable ECMA run, 10:27--10:34 UTC: **1227 pass / 21 fail
