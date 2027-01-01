@@ -387,14 +387,17 @@
      * as an ordinary value. Share this classification across both adoption
      * routes; copying every array would break embedder-built programs. */
     op.argumentOnlyConstants = function (program) {
-        var argumentsOnly = {}, code = program.code || [];
+        /* Keys are constant numbers, not guest property names. Paged integer
+         * membership avoids transient string keys and remains indexed when
+         * an ordinary object's optional hash cannot be allocated. */
+        var argumentsOnly = new PagedTable(true), code = program.code || [];
         var pc = 0;
         while (pc < code.length) {
             var opcode = code[pc], width = op.WIDTHS[opcode];
-            if (!width) return {};
+            if (!width) return new PagedTable(true);
             /* Lists and CONST payloads are final operands in the schema. */
             if (opcode === op.CALL || opcode === op.CALL_EVAL || opcode === op.CONSTRUCT) {
-                argumentsOnly["$" + code[pc + width - 1]] = true;
+                argumentsOnly.set(code[pc + width - 1], 1);
             }
             pc += width;
         }
@@ -406,7 +409,10 @@
         while (pc < code.length) {
             opcode = code[pc];
             width = op.WIDTHS[opcode];
-            if (opcode === op.CONST) delete argumentsOnly["$" + code[pc + width - 1]];
+            if (opcode === op.CONST) {
+                var constant = code[pc + width - 1];
+                if (argumentsOnly.get(constant)) argumentsOnly.set(constant, 0);
+            }
             pc += width;
         }
         return argumentsOnly;

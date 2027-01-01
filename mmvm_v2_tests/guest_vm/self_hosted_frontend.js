@@ -107,7 +107,7 @@ function adoptProgramDescriptor(program, contextAnchor, consumeLocations) {
                     constant = adoptProgramDescriptor(
                         constant, contextAnchor, consumeLocations);
                 }
-                if (argumentConstants["$" + index]) {
+                if (argumentConstants.get(index)) {
                     __guestVMProgramSetArgumentList(callable, index, constant);
                 } else __guestVMProgramSetConstant(callable, index, constant);
                 index++;

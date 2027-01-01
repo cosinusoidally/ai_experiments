@@ -1,6 +1,6 @@
 # Call argument ownership cleanup
 
-Implementation checkpoint, 1 January 2027, candidate native contract 193.
+Implementation checkpoint, 1 January 2027, candidate native contract 194.
 Focused validation is in progress; this is not broad acceptance or a new
 public embedding API.
 
@@ -169,4 +169,34 @@ The extended existing opt-in allocation log shows repeated 96-byte and
 56-byte requests at one CALL PC/frame, matching a message-bearing error
 object and lexical catch environment. The separate allocate/error/unwind
 sequence must be treated as one exception-entry allocation transaction,
-not fixed by increasing the watchdog or heap. No such fix is claimed here.
+not fixed by increasing the watchdog or heap. The subsequent 193
+[exception-entry transaction](exception-entry-transactions.md) fixes that
+cliff and restores the complete accepted ECMA passing set.
+
+## Indexed membership, not a property dictionary
+
+The complete 193 run restores the accepted ECMA passing set and all stock
+Octane groups, but Mandreel still spends 572 seconds in total despite normal
+scored execution. Reducing the dictionary to candidates is not enough when
+its optional property hash cannot be allocated. This frontend workspace is
+keyed by nonnegative constant numbers, not arbitrary guest property names.
+
+194 uses the existing `PagedTable(true)` for zero/one membership. CALL-family
+operands set their constant index to one; a subsequent CONST scan clears a
+matching entry. Both consumers use `get(index)`. Pages remain bounded and
+sparse, with unboxed integer storage where the host supports it; ordinary
+constants do not allocate pages merely to record their absence. There are no
+transient decimal string keys, hash dependency, new heap record type,
+compiler provenance flag, extra verifier walk or special workload branch.
+Mixed mutable constants and unknown-width fallback keep their existing policy.
+
+Full stock Mandreel now completes in **117.28 s / 384004 KiB**, score **357**,
+versus the accepted 186 observation of 128.21 s / 377284 KiB. RSS remains
+about 6.6 MiB higher, not a claimed reduction against that baseline. The
+193/194 native kernel payloads are byte-identical, 865720 bytes: this changes
+the data structure used by guest-executed frontend code, not machine-code
+instruction selection. Portable/core and complete gates follow separately.
+
+The VM's general optional-property-index behavior under pressure is still an
+architectural limitation. Using the right representation for private integer
+metadata does not claim to fix arbitrary large guest dictionaries.

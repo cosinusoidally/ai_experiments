@@ -589,3 +589,20 @@ linear object lookup. Preserve the same two-pass ownership algorithm and
 mutable mixed-constant behavior. The general VM's optional-index pressure
 behavior remains a separate architectural issue, not claimed solved by using
 the proper metadata data structure. Platform gates wait for that correction.
+
+## Candidate 194: paged constant-role membership
+
+`argumentOnlyConstants` keeps the same two-pass algorithm but uses the
+existing paged integer table for candidate membership. Both consumers use
+`get(index)`; ordinary constants clear only existing candidate entries. No
+new heap schema, provenance flag, verifier pass or workload-specific behavior.
+The [ownership reference](argument-register-ownership.md#indexed-membership-not-a-property-dictionary)
+documents the data structure and remaining general property-index limitation.
+
+Portable core passes 15 guest programs / 376 assertions and its integration
+checks. Full stock Mandreel completes at score **357**, **117.28 s /
+384004 KiB**, versus accepted 186's 128.21 s / 377284 KiB. It is faster but
+not smaller than that old baseline. The native machine-code payload is
+byte-identical to 193, 865720 bytes. Full current-source snapshot/executable,
+platform/build and application acceptance is still pending; 193's complete
+executable results are not silently relabeled as 194.

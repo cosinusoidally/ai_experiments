@@ -1,10 +1,13 @@
 # Validation scope and current limitations
 
-The current source contract is **193**, combining the metadata-ownership
+The current source contract is **194**, combining the metadata-ownership
 cleanup with bounded classification workspace and
 [compound raised-error/catch allocation](exception-entry-transactions.md).
-Portable core and initial descriptor diagnostics pass; its full cycle is
-pending. The preceding 191 queue is rejected for four lost ECMA watchdog
+The workspace now uses paged integer membership rather than a dictionary.
+Portable core and full Mandreel pass; its full/platform cycle is pending.
+The complete 193 executable queue restores all accepted-186 passes, including
+Test262 and all fifteen stock Octane groups, but still has a Mandreel loading
+cliff. The preceding 191 queue is rejected for four lost ECMA watchdog
 passes and resource regressions. The complete 192 ECMA run recovers those
 four files but loses another descriptor test: **1227 pass / 21 fail / 85
 skips**, zero unrun. Its Test262 passes **3292/3292** and fourteen stock

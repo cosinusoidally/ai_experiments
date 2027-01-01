@@ -452,7 +452,7 @@
     /* Executable compatibility changes independently of the heap layout.
      * Bump when native kernel/backend semantics change: loaders deliberately
      * do not fingerprint current sources at startup. */
-    Records.NativeInterpreterContractVersion = 193;
+    Records.NativeInterpreterContractVersion = 194;
     Records.ProgramFlags = {USES_ARGUMENTS: 1, STRICT: 2, EVAL_CODE: 4};
     Records.HeapSizePolicy = Heap.SizePolicy;
     Records.ProgramDebugLayout = ProgramDebugLayout;

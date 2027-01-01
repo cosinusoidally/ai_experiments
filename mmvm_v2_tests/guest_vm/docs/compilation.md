@@ -675,7 +675,11 @@ mutable embedding lists are not silently treated as interchangeable objects.
 The 192 ownership correction packs compiler-owned lists at registration and
 adoption, independent of compact storage, rather than repeatedly converting
 them at call entry. `Bytecode.argumentOnlyConstants` is shared by both routes;
-the private builder uses `__guestVMProgramSetArgumentList` for metadata and
+its 194 workspace is an existing paged integer table, keyed by constant
+index. Two scans mark call candidates and clear those also read by CONST;
+ordinary constants do not populate a separate dictionary. Consumers use
+`get(index)`, without string-key construction or optional property hashing.
+The private builder uses `__guestVMProgramSetArgumentList` for metadata and
 retains `__guestVMProgramSetConstant` for ordinary values. Constants read as
 both values and call descriptors keep their mutable value semantics. The
 [ownership reference](argument-register-ownership.md) specifies publication,

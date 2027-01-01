@@ -2446,7 +2446,7 @@
                     sourceAddress || enclosingSourceAddress, this.compactProgramStorage));
             } else if (value && typeof value === "object" &&
                        typeof value.length === "number") {
-                if (argumentConstants["$" + index]) {
+                if (argumentConstants.get(index)) {
                     this.valueCells.writeReferenceAt(cell,
                         this.internProgramArgumentList(value));
                 } else this.writeHeapValue(cell, this.arrayFrom(value));
