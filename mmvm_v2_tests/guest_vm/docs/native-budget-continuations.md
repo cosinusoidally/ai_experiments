@@ -1,6 +1,6 @@
 # Heap-owned continuations at native budget yields
 
-Implemented candidate contract 195, 1 January 2027; not completed acceptance.
+Implemented candidate contract 196, 1 January 2027; not completed acceptance.
 
 The 194 snapshot phase passes all gates, but executable dictionary partition 6
 hits the unchanged watchdog. The full failed filename result is preserved.
@@ -94,3 +94,23 @@ Receipts: `artifacts/parity195-{node-core,dict6-run,dict6-counts}.log` and
 `artifacts/parity195-programs/`. Full ECMA/Test262/Octane/demo, cross-platform
 and genuine source-build identity/performance remain pending. The failed 194
 executable pass set stays recorded; it is not replaced by these focused checks.
+
+## Scalar scheduler handoff
+
+The private `NativeInterpreter.runFrame(frame, budget)` returns the exit kind
+and leaves all result fields in the engine record. Execution reads instruction
+accounting there and resumes a budget continuation directly. Only a semantic
+exit needs `describeRunResult(reason)` and a materialized frame view. The
+existing low-level `run(frame, program, budget, context)` delegates to those
+operations and still returns a new result object whose fields callers may
+retain. No result object is silently reused or exposed as a mutable cache.
+The pointed-to guest cells retain their existing lifetime rules.
+
+196 portable core passes 15 programs / 376 assertions. Counter-free full-harness
+partition 6 completes in 9699 ms; the counter-enabled observation is 11995 ms
+with unchanged measured bytecodes/runs and 53 synchronizations / 12 ms. This
+does not establish an extra speedup over 195's 11917 ms. Structural GC passes
+the same bounded audits, edges and collection counts. Genuine source rebuilding
+is byte-identical, **90.15 s / 200368 KiB**; 195 also rebuilt identically at
+90.66 s / 215264 KiB. Neither is full-suite/platform acceptance. Receipts use
+the `artifacts/parity196-` prefix. Full default-watchdog ECMA is the next gate.

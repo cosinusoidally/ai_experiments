@@ -562,21 +562,24 @@
                     var nativeBudget = budget === Infinity ? 2147483647 : budget;
                     var nativeAddress = this.nativeContinuationFrame || nativeFrame.heapAddress;
                     this.nativeRunning = true;
-                    var nativeResult;
+                    var nativeReason;
                     try {
-                        nativeResult = this.runtime.nativeInterpreter.run(nativeAddress, null, nativeBudget);
+                        nativeReason = this.runtime.nativeInterpreter.runFrame(nativeAddress, nativeBudget);
                     } finally {
                         this.nativeContinuationFrame = this.runtime.heapRecords.engineCurrentFrame(
                             this.runtime.nativeInterpreter.stateAddress);
                         this.nativeRunning = false;
                     }
-                    used += nativeResult.instructions;
-                    this.totalInstructions += nativeResult.instructions;
-                    if (budget !== Infinity) budget -= nativeResult.instructions;
-                    if (nativeResult.reason === NativeExit.BUDGET) {
+                    var nativeInstructions = this.runtime.heapRecords.engineInstructionCount(
+                        this.runtime.nativeInterpreter.stateAddress);
+                    used += nativeInstructions;
+                    this.totalInstructions += nativeInstructions;
+                    if (budget !== Infinity) budget -= nativeInstructions;
+                    if (nativeReason === NativeExit.BUDGET) {
                         this.status = "budget";
                         return this.result("budget", used);
                     }
+                    var nativeResult = this.runtime.nativeInterpreter.describeRunResult(nativeReason);
                     var synchronizationStarted =
                         this.runtime.profileOpcodeCounts ?
                         new Date().getTime() : 0;

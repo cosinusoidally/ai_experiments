@@ -1,13 +1,14 @@
 # Validation scope and current limitations
 
-The current source contract is **195**, combining the metadata-ownership
+The current source contract is **196**, combining the metadata-ownership
 cleanup with bounded classification workspace and
 [compound raised-error/catch allocation](exception-entry-transactions.md).
 The workspace now uses paged integer membership rather than a dictionary.
 The complete 194 snapshot phase passes, but its executable dictionary
-partition 6 loses a pass to the watchdog. Candidate 195 defers native frame
+partition 6 loses a pass to the watchdog. Candidates 195/196 defer native frame
 reflection at budget yields; portable core and fourteen supplementary outcomes
-including bounded structural GC pass. Full/platform acceptance is pending.
+including bounded structural GC pass. 196 also has a byte-identical genuine
+source rebuild; full/platform acceptance is pending.
 The complete 193 executable queue restores all accepted-186 passes, including
 Test262 and all fifteen stock Octane groups, but still has a Mandreel loading
 cliff. The preceding 191 queue is rejected for four lost ECMA watchdog

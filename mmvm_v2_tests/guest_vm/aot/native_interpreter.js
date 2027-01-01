@@ -12165,8 +12165,15 @@
     };
 
     /* Retain the low-level caller signature; program/context are compatibility
-     * metadata only. Execution state comes from the supplied heap frame. */
+     * metadata only. Public results are snapshots which callers may retain. */
     NativeInterpreter.prototype.run = function (frame, program, budget, context) {
+        return this.describeRunResult(this.runFrame(frame, budget));
+    };
+
+    /* Scheduler entry leaves its result in the authoritative engine record.
+     * A budget continuation needs its scalar exit/count/frame, not another
+     * object mirroring fields which the next entry will immediately replace. */
+    NativeInterpreter.prototype.runFrame = function (frame, budget) {
         var runStarted = this.runtime.profileOpcodeCounts ?
             new Date().getTime() : 0;
         var records = this.runtime.heapRecords;
@@ -12305,16 +12312,20 @@
                 this.reportProfile();
             }
         }
-        var returnedCurrentFrame = records.engineCurrentFrame(this.stateAddress);
         if (runStarted) this.runElapsedMs += new Date().getTime() - runStarted;
+        return reason;
+    };
+
+    NativeInterpreter.prototype.describeRunResult = function (reason) {
+        var records = this.runtime.heapRecords;
         return {reason: reason,
-                frame: returnedCurrentFrame,
+                frame: records.engineCurrentFrame(this.stateAddress),
                 pc: records.enginePC(this.stateAddress),
                 resultCell: records.engineResultCell(this.stateAddress),
                 opcode: reason === Exit.UNSUPPORTED ||
                         reason === Exit.ALLOCATION ?
                     records.engineResultCell(this.stateAddress) : 0,
-                instructions: instructionCount,
+                instructions: records.engineInstructionCount(this.stateAddress),
                 backend: this.nativeResult.fn ? "i386" : "js"};
     };
 

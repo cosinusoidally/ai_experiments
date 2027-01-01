@@ -301,6 +301,10 @@ blocking native call or guarantee a strict bound on every intrinsic's work.
 `VM.Execution.fromFunction(...)` exists as an internal static constructor;
 prefer `context.startFunction` so active-execution ownership is registered.
 Do not construct `Execution` or modify `.frames` directly in an embedder.
+Native budget yields keep a heap continuation; `.frames` is an internal,
+potentially deferred view, not a current-stack API. Use `inspectExecution`
+for a materialized execution view or the native heap inspection API for
+read-only sampling. These inspection choices do not change resume semantics.
 `serviceHostCall` is synchronous and does not await a Promise. For an async
 embedder operation, keep the execution suspended and call `completeHostCall`
 or `failHostCall` when the operation finishes, retaining any guest values
