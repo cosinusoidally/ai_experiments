@@ -615,3 +615,12 @@ language/objects/GC/JSON and all eleven bounded demos/servers pass.
 Snapshot Test262 completes **3292/3292**, zero failures/timeouts/unrun,
 **321.41 s / 217740 KiB**. The full ECMA run follows. No new full-cycle
 acceptance is claimed while either launcher or platform gates are pending.
+
+Snapshot ECMA completes at 15:55 UTC: **1228 pass / 20 fail (14 watchdog
+timeouts) / 85 configured skips / zero unrun**, **421.23 s / 220876 KiB**.
+Exact filename comparison finds zero gains and zero lost accepted-186
+passes. Dictionary partitions 6/8 pass at 9719/8109 ms and redefinition
+partition 2 at 5189 ms. Column `snapshot194_2027_01_01` records all 1333
+statuses; the earlier focused failures remain separate. Node parity is
+unchanged at 1194 common, 20 Node-only and 34 guest-only passes. The stock
+snapshot Octane queue follows; executable/platform acceptance is still pending.

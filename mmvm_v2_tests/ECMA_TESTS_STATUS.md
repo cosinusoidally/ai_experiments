@@ -1,5 +1,18 @@
 # Historical ECMA test bring-up
 
+## Paged-metadata candidate 194, 1 January 2027 — complete snapshot pass set
+
+Snapshot-loaded full ECMA: **1228 pass / 20 fail (14 watchdog timeouts) /
+85 configured skips / zero unrun**, **421.23 s / 220876 KiB**. Column
+`snapshot194_2027_01_01` records all 1333 filename results. There are **zero
+gains and zero lost passes against accepted 186**. Dictionary partitions
+6/8 pass in 9719/8109 ms; redefinition partition 2 passes in 5189 ms.
+Node parity remains **1194 common / 20 Node-only / 34 guest-only passes**.
+
+Snapshot core, all eleven bounded demo/server outcomes and Test262 3292/3292
+also pass. The full snapshot Octane/self-build and executable/platform gates
+are still running or pending; this is not their completed acceptance.
+
 ## Cleanup candidate 193, 1 January 2027 — complete executable passing set restored
 
 Full executable run: **1228 pass / 20 fail (14 watchdog timeouts) / 85
