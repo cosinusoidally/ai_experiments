@@ -461,3 +461,46 @@ also close to the limit at 9948 ms. Matrix column
 Test262 passes **3292/3292**, **339.10 s / 216448 KiB**, versus 191's
 373.08 s / 229012 KiB. The stock Octane queue continues serially before
 the next diagnostic measurement; no concurrent heavy test is introduced.
+
+### Complete 192 executable queue, 10:17--10:58 UTC — not accepted
+
+The supervisor reports exactly two unexpected outcomes: the ECMA descriptor
+timeout above and an interrupted Mandreel load. Mandreel is deliberately
+terminated after **324.29 s / 367084 KiB**, before the stock harness's first
+`running` line; its previous full 191 run was 127.77 s. This is a failed,
+incomplete attempt, not a score, normal watchdog expiry or correctness pass.
+Do not spend the 30-minute emergency limit repeatedly reproducing this delay.
+The subsequent focused profiler measures its loading phase.
+
+All fourteen other stock groups complete. Scores/wall seconds/peak RSS KiB:
+
+| Group | Score | Wall s | RSS KiB |
+| --- | ---: | ---: | ---: |
+| Richards | 99.4 | 3.36 | 24064 |
+| DeltaBlue | 100 | 4.39 | 59136 |
+| Crypto | 190 | 23.51 | 37888 |
+| RayTrace | 246 | 11.23 | 59136 |
+| EarleyBoyer | 467 | 25.75 | 59136 |
+| RegExp | 3.23 | 506.40 | 59264 |
+| Splay | 451 | 4.90 | 295296 |
+| NavierStokes | 248 | 11.15 | 27904 |
+| PdfJS | 977 | 19.89 | 97768 |
+| Mandreel | incomplete | 324.29 | 367084 |
+| Gameboy | 864 | 16.11 | 57344 |
+| CodeLoad | 97.1 | 30.76 | 59264 |
+| Box2D | 399 | 14.43 | 59264 |
+| zlib | 581 | 263.62 | 60544 |
+| Typescript | 1379 | 103.92 | 290416 |
+
+Splay's combined score is lower than 186's 568 (throughput 248 versus 398;
+latency score 820 versus 809). Total process time is lower and peak RSS
+unchanged, so matched repetitions are needed to separate the scored phase
+from startup/GC timing. This observation is not discarded. Typescript is
+faster than 186's 114.91 s, but RSS is higher than its 274076 KiB.
+
+Genuine self-building completes with **byte-identical output**, **87.30 s /
+198488 KiB**, versus 191's 106.10 s / 297292 KiB and 186's executable
+98.55 s. These gains do not override the failed passing-set gate. No new
+snapshot-launcher, Windows, cscript or mishmashvm acceptance is claimed for
+192; first diagnose/fix the executable regressions, then validate the stable
+source batch rather than repeating every platform run on known-failing code.
