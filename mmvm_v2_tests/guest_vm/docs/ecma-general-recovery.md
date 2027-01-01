@@ -209,3 +209,19 @@ no guard failure. Its PE compares byte-for-byte with Node's; the packaging
 input pathname is renamed away before runtime validation. This is similar
 to the previous 47.989 s / 79540 KiB packaging observation, not evidence of
 a substantial memory regression. Receipts: `artifacts/parity186-wsh-pe.*`.
+
+The Windows executable genuinely rebuilds from source in **91.09 s /
+243572 KiB** (GNU-time process peak), producing the same snapshot. The older
+unpaired Windows observation was 110.71 s / 242324 KiB. Thus Node, existing
+js_min, both Linux self-hosts, Windows self-host and Microsoft cscript agree
+on image bytes. This is not a claim that Wine's whole process tree fits in
+the GNU-time number.
+
+Wine imported Test262 completes **3292/3292**, no failures, **338.46 s /
+237156 KiB**. Shell/ctypes integration passes. HTTP passes **106 checks each**
+for explicit loopback and default all-interface binding. Raw MSVCRT packaging
+passes including no-clobber publication and produces the same PE bytes as
+Node/cscript. Receipts: `artifacts/parity186-winself.*`,
+`parity186-wine-{test262,shell,web,web-all}.*` and `parity186-crt.log`.
+Original-tree Linux/Windows application bootstraps, bounded SDL, supplementary
+GC/program and real debugger consumers remain to complete this cycle.
