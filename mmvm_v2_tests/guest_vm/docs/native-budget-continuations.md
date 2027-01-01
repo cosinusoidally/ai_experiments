@@ -113,4 +113,13 @@ does not establish an extra speedup over 195's 11917 ms. Structural GC passes
 the same bounded audits, edges and collection counts. Genuine source rebuilding
 is byte-identical, **90.15 s / 200368 KiB**; 195 also rebuilt identically at
 90.66 s / 215264 KiB. Neither is full-suite/platform acceptance. Receipts use
-the `artifacts/parity196-` prefix. Full default-watchdog ECMA is the next gate.
+the `artifacts/parity196-` prefix.
+
+The subsequent full default-watchdog executable ECMA preflight fails its
+passing-set gate: 1226 pass / 22 fail, including 16 timeouts, 85 configured
+skips and zero unrun, in 445983 ms. Function-constructor case
+`ecma/FunctionObjects/15.3.1.1-3.js` and dictionary redefinition partition 6
+lose accepted-186 passes to the unchanged watchdog. The complete filename
+matrix is retained in `standalone196_2027_01_01`; focused diagnostic passes
+above do not supersede this result. Further broad acceptance is pending a
+forward correction, not a timeout increase.

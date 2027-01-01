@@ -41,10 +41,19 @@ var metadata = directEntry ? null : JSON.parse(fs.readFileSync(symbolsFile || im
 var child = spawn(executable ? image : "./artifacts/js_runner.exe",
     (executable ? [] : [image]).concat(directEntry ? [] : [
     "guest_vm/tools/native_profile_entry.js"]).concat(args),
-    {stdio: ["ignore", "pipe", "inherit"]});
+    {stdio: ["ignore", "pipe", "inherit"], detached: true});
 var pending = "", started = false, baseline = null, completed = false;
 var sampleTimer = null;
 var targetPid = child.pid;
+/* A forked profiling worker belongs to this dedicated process group too.
+ * Killing just the driver leaves that worker running after a sampled stop. */
+function stopProfile(signal) {
+    if (!(child.pid > 0)) return;
+    try {
+        process.kill(-child.pid, "SIGCONT");
+        process.kill(-child.pid, signal);
+    } catch (error) { if (error.code !== "ESRCH") throw error; }
+}
 function signalTarget(signal) {
     try { process.kill(targetPid, signal); }
     catch (error) { if (error.code !== "ESRCH") throw error; }
@@ -61,7 +70,7 @@ child.stdout.on("data", function (data) {
         var workerStatus = fs.readFileSync("/proc/" + workerPid + "/status", "utf8");
         var parent = /^PPid:\s+(\d+)/m.exec(workerStatus);
         if (!parent || Number(parent[1]) !== child.pid) {
-            child.kill(); throw new Error("profiling worker is not the launched process's direct child");
+            stopProfile("SIGTERM"); throw new Error("profiling worker is not the launched process's direct child");
         }
         targetPid = workerPid;
     }
@@ -72,12 +81,12 @@ child.stdout.on("data", function (data) {
             metadata = JSON.parse(symbolLine[1]);
             fs.writeFileSync(symbolsFile, JSON.stringify(metadata), {flag: "wx"});
         }
-        catch (error) { child.kill(); throw error; }
+        catch (error) { stopProfile("SIGTERM"); throw error; }
     }
     started = true;
     if (Number(match[3]) !== metadata.sourceHash ||
             Number(match[2]) !== metadata.codeLength + 2) {
-        child.kill(); throw new Error("symbol sidecar does not match image");
+        stopProfile("SIGTERM"); throw new Error("symbol sidecar does not match image");
     }
     sampleTimer = setTimeout(function () {
         signalTarget("SIGSTOP");
@@ -88,7 +97,7 @@ function readStopped(address, length, attempt, warmup) {
     if (child.exitCode !== null) return;
     var status = fs.readFileSync("/proc/" + targetPid + "/status", "utf8");
     if (!/State:\s+T/.test(status)) {
-        if (attempt > 100) { child.kill("SIGKILL"); return; }
+        if (attempt > 100) { stopProfile("SIGKILL"); return; }
         setTimeout(function () { readStopped(address, length, attempt + 1, warmup); }, 10);
         return;
     }
@@ -119,11 +128,11 @@ function readStopped(address, length, attempt, warmup) {
         }
     } catch (error) {
         /* Never orphan the measured process if a warmup read fails. */
-        child.kill("SIGTERM");
+        stopProfile("SIGTERM");
         throw error;
     } finally {
         signalTarget("SIGCONT");
-        if (!warmup) child.kill("SIGTERM");
+        if (!warmup) stopProfile("SIGTERM");
     }
     if (warmup) {
         sampleTimer = setTimeout(function () {
@@ -187,9 +196,10 @@ function report(counters) {
     }
 }
 /* Also bound failure to reach the profiling entry (e.g. a loader regression). */
-var deadline = setTimeout(function () { child.kill("SIGKILL"); },
+var deadline = setTimeout(function () { stopProfile("SIGKILL"); },
     (afterSeconds + seconds + 90) * 1000);
 child.on("exit", function () {
+    stopProfile("SIGTERM");
     clearTimeout(deadline);
     clearTimeout(sampleTimer);
     if (!completed) {

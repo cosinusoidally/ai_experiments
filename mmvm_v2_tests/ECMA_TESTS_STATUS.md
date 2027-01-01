@@ -1,5 +1,20 @@
 # Historical ECMA test bring-up
 
+## Candidate 196 executable, 1 January 2027 — two watchdog losses, not accepted
+
+Full executable ECMA: **1226 pass / 22 fail (16 watchdog timeouts) /
+85 configured skips / zero unrun**, harness elapsed **445983 ms**. Column
+`standalone196_2027_01_01` retains all 1333 filename results. Compared with
+accepted 186 there are zero gains and two lost passes:
+`ecma/FunctionObjects/15.3.1.1-3.js` (10023 ms) and
+`ecma_5/Object/15.2.3.6-dictionary-redefinition-6-of-8.js` (10025 ms).
+Partition 8 passes in 7986 ms. No peak RSS was measured for this direct run.
+
+The heap-owned continuation cleanup and scalar budget handoff pass focused
+core/GC/self-build checks, but have not restored the full passing set. This
+preflight stops further broad acceptance runs until the timeout regressions
+are addressed. Corpus scope and watchdog limits are unchanged.
+
 ## Candidate 194 executable, 1 January 2027 — one watchdog loss, not accepted
 
 Full executable ECMA: **1227 pass / 21 fail (15 watchdog timeouts) /
