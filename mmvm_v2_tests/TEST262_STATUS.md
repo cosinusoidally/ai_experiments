@@ -1,16 +1,19 @@
 # Test262 status
 
-## Paged-metadata candidate 194, 1 January 2027, snapshot launcher
+## Paged-metadata candidate 194, 1 January 2027, both Linux launchers
 
 - Source through `70d6be1`, snapshot SHA-256
   `001f4dc95028a67c42e42791325e23344a5457d615620f40d3c0e15b490b899e`.
-- **3292 pass / 0 fail / 0 timeout / 0 unrun**, exit zero. Harness
+- Snapshot: **3292 pass / 0 fail / 0 timeout / 0 unrun**, exit zero. Harness
   **320819 ms**, summed tests **294635 ms**, process wall **321.41 s**,
   peak RSS **217740 KiB**. No corpus or limit changes.
-- Snapshot core and all eleven bounded demo/server outcomes pass. The
-  full two-launcher queue is still running; executable/platform acceptance
-  is not inherited from 193. Receipt:
-  `artifacts/parity194-linux-cycle/snapshot-test262.{log,time.json}`.
+- Executable, input snapshot absent: **3292 pass / 0 fail / 0 timeout /
+  0 unrun**, exit zero. Harness **327688 ms**, summed tests **304216 ms**,
+  process wall **328.22 s**, peak RSS **218352 KiB**.
+- Both core and all eleven bounded demo/server outcomes pass. The full
+  two-launcher queue is still running; remaining executable/platform gates
+  are not inherited from 193. Receipts:
+  `artifacts/parity194-linux-cycle/{snapshot,exe}-test262.{log,time.json}`.
 
 ## Cleanup candidate 193, 1 January 2027, 11:29--11:35 UTC
 

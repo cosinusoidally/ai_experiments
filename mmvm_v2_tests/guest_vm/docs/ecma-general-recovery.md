@@ -667,3 +667,10 @@ the executable half starts. The archived seed remains available for byte
 comparison; the deleted input is not recreated during executable tests.
 Receipt: `artifacts/parity194-linux-cycle/`. Full executable and platform
 gates continue serially on the same source, through `70d6be1`.
+
+At 16:25 UTC executable core passes 15 programs / 376 assertions in
+**159.87 s / 270932 KiB**, followed by tokenizer/language/objects/GC/JSON
+and all eleven bounded demos/servers. Executable Test262 completes
+**3292/3292**, zero failures/timeouts/unrun, **328.22 s / 218352 KiB**,
+with the input snapshot absent throughout. Its full ECMA/Octane/self-build
+gates follow; these partial successes do not establish the final verdict.
