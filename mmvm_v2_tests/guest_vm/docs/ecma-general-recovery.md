@@ -700,3 +700,57 @@ without adopting program/environment mirrors until an actual semantic,
 inspection or teardown boundary. Root traversal, constructor metadata,
 cross-context publication and native frame reuse must be audited before this
 change; it must not trade a short timeout for a GC/lifetime regression.
+
+### 196 preflight and CPU attribution, 1 January 2027
+
+The full executable ECMA preflight is **1226 pass / 22 fail (16 watchdog
+timeouts) / 85 skips / zero unrun**, harness elapsed **445983 ms**. It has
+zero gains and two lost accepted-186 passes: FunctionObjects/15.3.1.1-3
+(10023 ms) and dictionary redefinition partition 6 (10025 ms). Partition 8
+passes at 7986 ms. All filenames are retained in
+`standalone196_2027_01_01`. No process peak RSS was measured in this direct
+run. The candidate is not accepted; broader gates have not been repeated.
+
+Bounded CPU sampling separates the nested test kernel from the enclosing
+standalone interpreter. The Function-constructor test's inner kernel has
+only four sampled ticks over five seconds, insufficient for a useful hot
+function ranking. A separate counter-enabled diagnostic completes in
+9445 ms: 8000 CALL_EVAL exits, 16040 native entries, 115 ms measured native
+execution and 16038 frame synchronizations / 1016 ms. Counter mode changes
+collection behavior; these are attribution data, not watchdog acceptance.
+
+The missing distinction is frontend installation. The standalone preparation
+sequence installs `self_hosted_frontend.installEvalCompiler`; the bare
+embedded VM plus `installStandardLibrary` does not. Its direct eval therefore
+uses the shared portable parser/compiler through `JSContext.compileEval`,
+then makes an execution frame. This is guest VM implementation code executing
+under the outer interpreter, not Node supplying eval semantics. Nevertheless
+it leaves a substantial repeated transition/materialization cost. Installing
+the standard library alone must not be described as installing the complete
+standalone frontend.
+
+An outer-kernel sample, after 27 seconds of setup and over five seconds,
+captures 489 ticks: 35.8% interpreter dispatch, 6.5% bytecode-frame entry,
+and roughly a quarter distributed across property lookup/access helpers.
+Published guest stacks include portable frame construction and value-cell
+decoding. These stack stops are observations, not a time breakdown of those
+individual JS functions. A previous window ended before sampling completed
+and is not counted as a successful profile.
+
+Dictionary partition 6 is different: its five-second inner-kernel sample
+captures 436 ticks, including 36.2% interpreter dispatch, 13.3% bytecode-frame
+entry, 4.6% bytecode call setup and 4.6% return handling. Property helpers
+also consume a substantial distributed share. Thus neither workload supports
+claiming that budget-only frame synchronization was the entire bottleneck.
+
+An existing indexed-dispatch diagnostic image completes the unchanged
+full-harness partition-6 diagnostic in 9501 ms versus the earlier balanced
+9699 ms observation. This unpaired roughly 2% difference is not sufficient
+evidence to change production defaults or claim recovery. No kernel code,
+watchdog, instruction cap or corpus file changes in this investigation.
+
+The profiling tool now launches a dedicated process group and terminates
+both driver and forked worker after sampling, on errors and on its deadline.
+Both completed sampling jobs leave no worker behind. Diagnostic artifacts
+use the `artifacts/parity196-function-`, `parity196-dict6-` and
+`parity196-indexed-` prefixes and are not checked in.

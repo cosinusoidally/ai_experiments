@@ -138,6 +138,10 @@ compiler allocation. There is no 16-MiB self-build guarantee. See
   source text synchronously. Loads the guest array/object/Math/JSON/number/
   string/Date/regexp/Buffer algorithms in a private registered bootstrap context
   and updates shared built-ins. This does not install the Node-like I/O layer.
+  It also does not install the standalone self-hosted eval/Function frontend;
+  bare embedded contexts retain the shared portable compilation path unless
+  that frontend is explicitly installed by their embedding. The standalone
+  snapshot preparation sequence performs that separate installation.
   In particular, the installed Date conversion/setter/formatting algorithms
   are guest bytecode; a bare runtime retains a smaller primitive/adapter
   inventory. Local time currently means UTC. See [Date](date-basic-bringup.md).
