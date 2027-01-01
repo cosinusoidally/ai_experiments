@@ -452,7 +452,12 @@
     /* Executable compatibility changes independently of the heap layout.
      * Bump when native kernel/backend semantics change: loaders deliberately
      * do not fingerprint current sources at startup. */
-    Records.NativeInterpreterContractVersion = 196;
+    Records.NativeInterpreterContractVersion = 197;
+    /* Frame header flags select a return continuation, not a bit set. A
+     * portable-created callee can hand ordinary return ownership to native
+     * execution once its registers and caller continuation are initialized. */
+    Records.FrameReturnModes = {PORTABLE: 0, CALL: 1, CONSTRUCT: 2,
+        INDIRECT_EVAL_COMPILE: 3, FUNCTION_COMPILE: 4, DIRECT_EVAL_COMPILE: 5};
     Records.ProgramFlags = {USES_ARGUMENTS: 1, STRICT: 2, EVAL_CODE: 4};
     Records.HeapSizePolicy = Heap.SizePolicy;
     Records.ProgramDebugLayout = ProgramDebugLayout;
@@ -2425,6 +2430,10 @@
         var value = this.heap.readTrustedFieldU32(
             frame, FRAME_RETURN_SLOT, Heap.Types.FRAME);
         return value >= 2147483648 ? value - 4294967296 : value;
+    };
+
+    Records.prototype.setFrameReturnMode = function (frame, mode) {
+        this.heap.setFlags(frame, mode);
     };
 
     Records.prototype.setFramePC = function (frame, pc) {

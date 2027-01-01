@@ -8,7 +8,7 @@
     var NativeExit = NativeInterpreter.Exit;
 
     function makeFrame(program, runtime, context, receiver, args, closure, callable,
-                       returnRegister, caller, environmentOverride) {
+                       returnRegister, caller, environmentOverride, nativeReturn) {
         args = args || [];
         receiver = runtime.normalizeCallReceiver(
             context, receiver, !!program.strict);
@@ -54,6 +54,15 @@
                 initializedRegister++;
             }
         } else runtime.spillFrame(frame);
+        /* Portable compilation/call preparation need not imply a portable
+         * return. Native execution already knows how to copy the result,
+         * restore contexts and retire a normal callee. Publish that ownership
+         * only after initialization; root entries and constructors keep their
+         * existing embedding/receiver continuations. */
+        if (runtime.nativeInterpreter && nativeReturn && caller) {
+            runtime.heapRecords.setFrameReturnMode(frame.heapAddress,
+                runtime.heapRecords.constructor.FrameReturnModes.CALL);
+        }
         frame.nativeHeapCurrent = true;
         return frame;
     }
@@ -1010,7 +1019,7 @@
                                 frame.context, evalReceiver, [], frame.environment,
                                 null, destination, frame,
                                 evalProgram.evalCode ? undefined :
-                                    frame.environment);
+                                    frame.environment, true);
                             this.frames.push(evalFrame);
                         }
                     } else if (callableValue && callableValue.guestType === "bytecodeFunction") {
@@ -1039,7 +1048,7 @@
                             this.frames.push(makeFrame(callableValue.program, this.runtime,
                                 calleeContext, receiver, args,
                                 this.runtime.functionClosure(callableValue), callableValue,
-                                destination, frame));
+                                destination, frame, undefined, true));
                         }
                         if (!this.runtime.nativeInterpreter) {
                             this.runtime.gcSafePoint();
