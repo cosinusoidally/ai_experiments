@@ -1,5 +1,22 @@
 # Historical ECMA test bring-up
 
+## Candidate 194 executable, 1 January 2027 — one watchdog loss, not accepted
+
+Full executable ECMA: **1227 pass / 21 fail (15 watchdog timeouts) /
+85 configured skips / zero unrun**, **425.93 s / 220740 KiB**. Column
+`standalone194_2027_01_01` retains every filename. There are zero gains and
+one lost accepted-186 pass: dictionary redefinition partition 6, 10022 ms.
+It passes in the same candidate's snapshot-loaded full run at 9719 ms;
+partition 8 and the earlier redefinition-partition-2 regression pass on both.
+The watchdog and configured scope remain unchanged.
+
+Both complete Test262 runs pass 3292/3292. The snapshot phase completes
+all gates, including all fifteen stock Octane groups and a byte-identical
+genuine self-build. The remaining duplicate executable benchmark queue is
+stopped after this known ECMA regression (during RegExp); those unfinished
+groups are not claimed as executable passes. The next work targets redundant
+native frame-mirror work at budget boundaries, not the watchdog or corpus.
+
 ## Paged-metadata candidate 194, 1 January 2027 — complete snapshot pass set
 
 Snapshot-loaded full ECMA: **1228 pass / 20 fail (14 watchdog timeouts) /

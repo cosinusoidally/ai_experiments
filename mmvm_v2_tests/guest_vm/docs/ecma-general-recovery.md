@@ -674,3 +674,29 @@ and all eleven bounded demos/servers. Executable Test262 completes
 **3292/3292**, zero failures/timeouts/unrun, **328.22 s / 218352 KiB**,
 with the input snapshot absent throughout. Its full ECMA/Octane/self-build
 gates follow; these partial successes do not establish the final verdict.
+
+### 194 executable passing-set gate: one timeout, queue stopped
+
+The complete executable ECMA result is **1227 pass / 21 fail (15 watchdog
+timeouts) / 85 skips / zero unrun**, **425.93 s / 220740 KiB**. Dictionary
+partition 6 times out at 10022 ms, versus 9719 ms in the full snapshot phase.
+There are no gains and one lost accepted-186 pass. All 1333 filename results
+are retained in `standalone194_2027_01_01`; do not average the two launchers
+or replace this failure with the passing observation.
+
+The first five executable Octane groups subsequently pass, but the remaining
+duplicate queue is deliberately stopped during RegExp after the known
+passing-set regression. This avoids another long benchmark cycle before a
+forward VM correction. The supervisor has no completed acceptance verdict;
+unfinished executable groups/self-build/platform gates remain unrun, while
+the completed snapshot phase remains valid evidence. No source changes were
+made until the old processes were terminated; no input snapshot was recreated.
+
+The next investigation targets a real ownership/representation cost:
+`Execution.resume` materializes the full native call chain after every budget
+slice, then `result` republishes it. Native heap frames/context roots already
+own that continuation. A heap-frame continuation should survive a budget yield
+without adopting program/environment mirrors until an actual semantic,
+inspection or teardown boundary. Root traversal, constructor metadata,
+cross-context publication and native frame reuse must be audited before this
+change; it must not trade a short timeout for a GC/lifetime regression.
