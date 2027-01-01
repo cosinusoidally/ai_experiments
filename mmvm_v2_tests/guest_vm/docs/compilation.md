@@ -666,6 +666,12 @@ the table object, its two `PagedTable` objects and their two page-directory
 arrays. A zero-argument call still creates a real length-prefixed list and
 retains the existing canonical empty-list constant. Plain/public compilation
 continues to store register arrays directly in ordinary constant slots.
+Native adoption stores immutable lists as packed INTEGER_VECTOR records.
+The [argument ownership cleanup](argument-register-ownership.md), candidate
+contract 191, removes their second tagged execution copy and routes argument
+consumers through the named integer-vector accessor. Mutable descriptor
+lists are normalized once at entry. Compiler metadata and
+mutable embedding lists are not silently treated as interchangeable objects.
 Do not infer the compiler policy from the presence of `argumentLists`: null
 also represents a paged program that needs no argument metadata. Logical
 constant access continues through the same accessors below.

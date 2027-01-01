@@ -1,7 +1,9 @@
 # Validation scope and current limitations
 
-The current source contract is **189**, a focused-tested active-limit placement
-working point. Full acceptance of this follow-on is pending. Contract **186**'s
+The current source contract is **191**, the argument-boundary cleanup following
+the focused-tested active-limit placement working point (189). Its full
+executable queue is running against the exact contract-186 ECMA passing set;
+full acceptance of this follow-on is pending. Contract **186**'s
 [general VM/parity batch](ecma-general-recovery.md) is in progress. Full Linux
 snapshot and executable ECMA each have 1228 passes, 20 known failures,
 85 configured exclusions

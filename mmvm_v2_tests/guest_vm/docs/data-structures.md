@@ -605,6 +605,11 @@ Bytecode is logically an integer-word stream with a width defined per opcode;
 the storage record may pack words into 8- or 16-bit units with escape/wide
 entries. An execution cache provides decoded words when required. Integer
 metadata vectors use `INTEGER_VECTOR`, not 16-byte tagged cells per integer.
+From candidate contract 191, native argument consumers read those immutable
+register lists directly through the shared program-storage reader. They no
+longer retain an additional tagged execution vector. Mutable embedding
+descriptor lists are validated/normalized at call entry; actual argument
+values are a separate protocol. See [argument ownership](argument-register-ownership.md).
 `CONSTANT_POOL` separates one-byte tags and four-byte low payloads; high
 words for double constants occupy an additional ordered side run. It may
 have a decoded execution cache. The collector traces live references in either

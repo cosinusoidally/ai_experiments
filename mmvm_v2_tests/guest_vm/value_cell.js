@@ -31,6 +31,7 @@
     ValueCells.KernelConstants = {
         VALUE_CELL_TAG: TAG_OFFSET,
         VALUE_CELL_LOW: LOW_OFFSET,
+        VALUE_CELL_INT32: LOW_OFFSET,
         VALUE_CELL_HIGH: HIGH_OFFSET,
         VALUE_CELL_AUX: AUX_OFFSET
     };

@@ -94,13 +94,9 @@
         if (index >= vectorLength(heapBase, argumentsVector)) {
             return defaultValue;
         }
-        var descriptor = vectorCellAddress(heapBase, argumentsVector, index);
-        if (valueCellTag(0, descriptor) !== VALUE_TAG_INT32) {
-            return MINIMUM_INT32;
-        }
-        var argumentRegister = valueCellInt32(0, descriptor);
-        var argumentCell = registerAddress +
-            argumentRegister * RecordLayout.VALUE_CELL_BYTES;
+        var argumentCell = programArgumentCellKernel(heapBase,
+            argumentsVector, registerAddress, index);
+        if (argumentCell === 0) return MINIMUM_INT32;
         var argumentTag = valueCellTag(0, argumentCell);
         if (argumentTag !== VALUE_TAG_INT32) {
             if (argumentTag !== VALUE_TAG_DOUBLE) return MINIMUM_INT32;
@@ -181,11 +177,9 @@
                 setValueCellInt32(targetCell, 0);
                 return 1;
             }
-            var descriptor = heapBase + argumentsVector + RecordLayout.VECTOR_CELLS;
-            if (valueCellTag(0, descriptor) !== VALUE_TAG_INT32) return 0;
-            var sourceRegister = load32(descriptor + RecordLayout.VALUE_CELL_LOW);
-            var source = registerAddress +
-                sourceRegister * RecordLayout.VALUE_CELL_BYTES;
+            var source = programArgumentCellKernel(heapBase,
+                argumentsVector, registerAddress, 0);
+            if (source === 0) return 0;
             return convertValueToNumberKernel(heapBase, targetCell, source,
                 platformServices, stringSupport);
         }
@@ -236,14 +230,9 @@
                     divideF64(loadI32F64(dateTimeval + 4),
                         loadI32F64(targetCell + RecordLayout.VALUE_CELL_LOW))));
             } else if (dateArgumentCount === 1) {
-                var dateSingleDescriptor = vectorCellAddress(
-                    heapBase, argumentsVector, 0);
-                if (valueCellTag(0, dateSingleDescriptor) !==
-                    VALUE_TAG_INT32) return 0;
-                var dateSingleRegister = valueCellInt32(
-                    0, dateSingleDescriptor);
-                var dateSingleCell = registerAddress +
-                    dateSingleRegister * RecordLayout.VALUE_CELL_BYTES;
+                var dateSingleCell = programArgumentCellKernel(heapBase,
+                    argumentsVector, registerAddress, 0);
+                if (dateSingleCell === 0) return 0;
                 var dateSingleTag = valueCellTag(0, dateSingleCell);
                 if (dateSingleTag !== VALUE_TAG_INT32) {
                     if (dateSingleTag !== VALUE_TAG_DOUBLE) return 0;
@@ -312,9 +301,9 @@
         if (storedDateCell === 0) return 0;
         if (intrinsicId === NativeIntrinsics.DATE_SET_TIME) {
             if (vectorLength(heapBase, argumentsVector) === 0) return 0;
-            var timeArgument = vectorCellAddress(heapBase, argumentsVector, 0);
-            if (valueCellTag(0, timeArgument) !== VALUE_TAG_INT32) return 0;
-            var timeSource = valueCellAddress(0, registerAddress, valueCellInt32(0, timeArgument));
+            var timeSource = programArgumentCellKernel(heapBase,
+                argumentsVector, registerAddress, 0);
+            if (timeSource === 0) return 0;
             if (dateTimeClipKernel(heapBase, state, storedDateCell, timeSource) === 0) return 0;
             copyValueCell(targetCell, storedDateCell);
             return 1;

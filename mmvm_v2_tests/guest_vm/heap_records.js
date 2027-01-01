@@ -452,7 +452,7 @@
     /* Executable compatibility changes independently of the heap layout.
      * Bump when native kernel/backend semantics change: loaders deliberately
      * do not fingerprint current sources at startup. */
-    Records.NativeInterpreterContractVersion = 189;
+    Records.NativeInterpreterContractVersion = 191;
     Records.ProgramFlags = {USES_ARGUMENTS: 1, STRICT: 2, EVAL_CODE: 4};
     Records.HeapSizePolicy = Heap.SizePolicy;
     Records.ProgramDebugLayout = ProgramDebugLayout;
@@ -662,6 +662,7 @@
         HEAP_TYPE_HANDLER: Heap.Types.HANDLER,
         HEAP_TYPE_ENGINE_STATE: Heap.Types.ENGINE_STATE,
         VALUE_TAG_REFERENCE: ValueCells.Tags.REFERENCE,
+        VALUE_TAG_INT32: ValueCells.Tags.INT32,
         VALUE_TAG_UNDEFINED: ValueCells.Tags.UNDEFINED,
         VALUE_CELL_REFERENCE: ValueCells.KernelConstants.VALUE_CELL_LOW,
         VALUE_CELL_BYTES: CELL_BYTES,
@@ -777,6 +778,7 @@
         OBJECT_PROPERTY_HEAD: Heap.HEADER_SIZE + OBJECT_PROPERTIES,
         VALUE_CELL_TAG: ValueCells.KernelConstants.VALUE_CELL_TAG,
         VALUE_CELL_LOW: ValueCells.KernelConstants.VALUE_CELL_LOW,
+        VALUE_CELL_INT32: ValueCells.KernelConstants.VALUE_CELL_INT32,
         VALUE_CELL_HIGH: ValueCells.KernelConstants.VALUE_CELL_HIGH,
         VALUE_CELL_AUX: ValueCells.KernelConstants.VALUE_CELL_AUX,
         ENGINE_SCRATCH_LEFT: ENGINE_SCRATCH_LEFT,
@@ -2455,8 +2457,8 @@
         }
         var descriptors = this.frameIncomingDescriptors(frame);
         if (descriptors) {
-            var register = this.cells.readPrimitiveAt(this.vectorCell(descriptors,
-                index + this.frameIncomingOffset(frame)));
+            var register = this.integerVectorValue(descriptors,
+                index + this.frameIncomingOffset(frame));
             return this.frameRegisterCell(this.frameCaller(frame), register);
         }
         return this.heap.trustedPayloadAddress(frame, FRAME_REGISTERS +

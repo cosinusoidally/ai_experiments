@@ -353,3 +353,35 @@ collections**, maximum bump **514456 bytes**, **8 MiB** cap). This is a
 working-point commit, not inherited full acceptance. The next cleanup is the
 [argument ownership boundary](argument-register-ownership.md); the additional
 cycle remains in progress and no broad suites are silently counted twice.
+
+## Follow-on argument boundary, frozen candidate 191
+
+The [ownership cleanup](argument-register-ownership.md) removes handwritten
+argument-list decoding throughout intrinsic consumers and stops expanding
+immutable compiler lists into cached tagged vectors. The intermediate 190
+version kept two representations behind a shared polymorphic reader; 191
+instead normalizes mutable compatibility lists once at entry and uses one
+packed representation downstream. Existing named integer-vector accessors
+are sufficient; no extra record-reader compilation service or dispatch cache
+is introduced. Temporary bound/apply/eval/property register lists are packed
+too, while actual value banks remain tagged. Both frame-argument access paths
+are adapted. No Date features are added by adapting date_kernel's consumers.
+
+Candidate 191 passes direct Node core (**15 programs / 376 assertions**),
+fresh snapshot construction and executable hello. At **02:38 UTC on 1 January**,
+its full executable queue starts with a disposable source snapshot removed,
+an immutable baseline matrix copy and exact comparison to
+`standalone186_2026_12_31` (1228 passes). No broad acceptance is assumed.
+Receipt: `artifacts/parity191-exe-cycle/`. The 190 targeted dictionary result
+(two pass/six timeouts) and diagnostic control times are retained in the
+ownership document; neither a timeout nor a no-watchdog diagnostic is counted
+as a new accepted ECMA pass.
+
+The frozen 191 executable then passes complete core (15 programs / 376 guest
+assertions plus integration), tokenizer, language/objects, native GC and JSON.
+Core is **175.52 s / 269328 KiB**, versus the earlier unpaired 186 executable
+**161.69 s / 374552 KiB**: measured RSS is 28.1% lower, while elapsed time is
+8.6% higher. Neither source-level memory attribution nor CPU neutrality is
+proved by that unpaired comparison. The full benchmark/build comparisons
+remain necessary. This is a working-point commit while the same frozen
+queue continues; pending suites are not relabeled as passed.

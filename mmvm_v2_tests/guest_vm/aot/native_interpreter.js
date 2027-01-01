@@ -497,7 +497,7 @@
             THREE_WORD_INSTRUCTION: 3,
             FOUR_WORD_INSTRUCTION: 4,
             FIVE_WORD_INSTRUCTION: 5,
-            VALUE_CELL_INT32: ValueCells.KernelConstants.VALUE_CELL_LOW,
+            VALUE_CELL_INT32: ValueCells.KernelConstants.VALUE_CELL_INT32,
             VALUE_TAG_UNDEFINED: ValueCells.Tags.UNDEFINED,
             VALUE_TAG_NULL: ValueCells.Tags.NULL,
             VALUE_TAG_FALSE: ValueCells.Tags.FALSE,
@@ -1178,22 +1178,13 @@
                     var applyThisRegister = 0;
                     var applyValuesRegister = 0;
                     if (applyForwardingValid === 1) {
-                        var applyThisRegisterCell = heapBase +
-                            applyArgumentRegisterVector + RecordLayout.VECTOR_CELLS;
-                        var applyValuesRegisterCell =
-                            applyThisRegisterCell + RecordLayout.VALUE_CELL_BYTES;
-                        if (load32(applyThisRegisterCell) !==
-                            VALUE_TAG_INT32) {
+                        applyThisRegister = integerVectorValue(
+                            heapBase, applyArgumentRegisterVector, 0);
+                        applyValuesRegister = integerVectorValue(
+                            heapBase, applyArgumentRegisterVector, 1);
+                        if (applyThisRegister < 0 || applyValuesRegister < 0) {
                             applyForwardingValid = 0;
                         }
-                        if (load32(applyValuesRegisterCell) !==
-                            VALUE_TAG_INT32) {
-                            applyForwardingValid = 0;
-                        }
-                        applyThisRegister = load32(
-                            applyThisRegisterCell + RecordLayout.VALUE_CELL_LOW);
-                        applyValuesRegister = load32(
-                            applyValuesRegisterCell + RecordLayout.VALUE_CELL_LOW);
                     }
                     var applyReceiverIndex = load32(
                         bytecodeAddress +
@@ -1284,15 +1275,11 @@
                         bytecodeArgumentCount = vectorLength(
                             heapBase, bytecodeArgumentVector);
                         if (bytecodeArgumentCount > 0) {
-                            var callThisRegisterCell = heapBase +
-                                bytecodeArgumentVector + RecordLayout.VECTOR_CELLS;
-                            if (valueCellTag(0,
-                                callThisRegisterCell) !==
-                                VALUE_TAG_INT32) {
+                            var callThisRegister = integerVectorValue(
+                                heapBase, bytecodeArgumentVector, 0);
+                            if (callThisRegister < 0) {
                                 callForwardingValid = 0;
                             } else {
-                                var callThisRegister = valueCellInt32(
-                                    0, callThisRegisterCell);
                                 bytecodeThisSource =
                                     registerAddress + callThisRegister *
                                     RecordLayout.VALUE_CELL_BYTES;
@@ -1927,10 +1914,9 @@
     function frameIncomingArgumentCellKernel(heapBase, frame, index) {
         var descriptors = frameIncomingDescriptors(heapBase, frame);
         if (descriptors !== 0) {
-            var descriptor = vectorCellAddress(heapBase, descriptors,
-                index + frameIncomingOffset(heapBase, frame));
             return frameRegisterCellAddress(heapBase, frameCaller(heapBase, frame),
-                valueCellInt32(0, descriptor));
+                integerVectorValue(heapBase, descriptors,
+                    index + frameIncomingOffset(heapBase, frame)));
         }
         return frameRegisterCellAddress(heapBase, frame,
             frameRegisterCount(heapBase, frame) + index);
@@ -2117,11 +2103,11 @@
         var boundCount = vectorLength(heapBase, closure) - BOUND_FUNCTION_ARGUMENT_BASE;
         var count = boundCount + argumentCount;
         var valueBytes = VECTOR_FIXED_BYTES + (count + NATIVE_APPLY_ARGUMENT_BASE) * RecordLayout.VALUE_CELL_BYTES;
-        var descriptorBytes = VECTOR_FIXED_BYTES + count * RecordLayout.VALUE_CELL_BYTES;
+        var descriptorBytes = integerVectorRecordBytesKernel(count);
         if (reserveNativeAllocationKernel(heapBase, state, valueBytes + descriptorBytes) === 0) return 0;
         var values = engineHeapBump(heapBase, state), descriptors = values + valueBytes;
         initializeProgramVectorKernel(heapBase, values, count + NATIVE_APPLY_ARGUMENT_BASE, 0);
-        initializeProgramVectorKernel(heapBase, descriptors, count, 0);
+        initializeIntegerVectorKernel(heapBase, descriptors, count, 0);
         var functionCell = vectorCellAddress(heapBase, values, NATIVE_APPLY_FUNCTION_REGISTER);
         var thisCell = vectorCellAddress(heapBase, values, NATIVE_APPLY_RECEIVER_REGISTER);
         copyValueCell(functionCell, vectorCellAddress(heapBase, closure, BOUND_FUNCTION_TARGET));
@@ -2134,7 +2120,7 @@
             else source = programArgumentCellKernel(heapBase, argumentsVector,
                 registers, index - boundCount);
             copyValueCell(vectorCellAddress(heapBase, values, index + NATIVE_APPLY_ARGUMENT_BASE), source);
-            setValueCellInt32(vectorCellAddress(heapBase, descriptors, index), index + NATIVE_APPLY_ARGUMENT_BASE);
+            setIntegerVectorValue(heapBase, descriptors, index, index + NATIVE_APPLY_ARGUMENT_BASE);
             index = index + 1;
         }
         setEngineHeapBump(heapBase, state, descriptors + descriptorBytes);
@@ -2177,12 +2163,12 @@
                 RecordLayout.HEAP_TYPE_BYTECODE_FUNCTION) return 0;
         var valueCount = count + NATIVE_APPLY_ARGUMENT_BASE;
         var valueBytes = VECTOR_FIXED_BYTES + valueCount * RecordLayout.VALUE_CELL_BYTES;
-        var descriptorBytes = VECTOR_FIXED_BYTES + count * RecordLayout.VALUE_CELL_BYTES;
+        var descriptorBytes = integerVectorRecordBytesKernel(count);
         if (reserveNativeAllocationKernel(heapBase, state, valueBytes + descriptorBytes) === 0) return 0;
         var values = engineHeapBump(heapBase, state);
         var descriptors = values + valueBytes;
         initializeProgramVectorKernel(heapBase, values, valueCount, 0);
-        initializeProgramVectorKernel(heapBase, descriptors, count, 0);
+        initializeIntegerVectorKernel(heapBase, descriptors, count, 0);
         var receiver = vectorCellAddress(heapBase, values, NATIVE_APPLY_RECEIVER_REGISTER);
         setValueCellUndefined(receiver);
         copyValueCell(vectorCellAddress(heapBase, values,
@@ -2200,7 +2186,7 @@
         }
         var index = 0;
         while (index < count) {
-            setValueCellInt32(vectorCellAddress(heapBase, descriptors, index),
+            setIntegerVectorValue(heapBase, descriptors, index,
                 NATIVE_APPLY_ARGUMENT_BASE + index);
             index++;
         }
@@ -2296,11 +2282,9 @@
             setValueCellUndefined(target);
             return 1;
         }
-        var argumentRegisterCell = vectorCellAddress(
-            heapBase, argumentsVector, 0);
-        if (valueCellTag(0, argumentRegisterCell) !== VALUE_TAG_INT32) return 0;
-        var sourceCell = registerAddress +
-            valueCellInt32(0, argumentRegisterCell) * RecordLayout.VALUE_CELL_BYTES;
+        var sourceCell = programArgumentCellKernel(heapBase,
+            argumentsVector, registerAddress, 0);
+        if (sourceCell === 0) return 0;
         var sourceTag = valueCellTag(0, sourceCell);
         if (sourceTag !== RecordLayout.VALUE_TAG_REFERENCE) {
             copyValueCell(target, sourceCell);
@@ -2383,8 +2367,8 @@
      * validated array list (including mapped arguments and sparse data slots). */
     function callArgumentSourceCellKernel(heapBase, state, source, mode, offset, registers, index) {
         if ((mode & CallArgumentMode.KIND_MASK) === CallArgumentMode.REGISTERS) {
-            var descriptor = vectorCellAddress(heapBase, source, index + offset);
-            return valueCellAddress(0, registers, valueCellInt32(0, descriptor));
+            return programArgumentCellKernel(heapBase, source, registers,
+                index + offset);
         }
         if (mode === CallArgumentMode.ARRAY) return simpleApplyElementCellKernel(heapBase, state, source, index);
         if (mode === CallArgumentMode.SINGLE_CELL) return source;
@@ -2463,13 +2447,13 @@
             return unsupportedDiagnosticExitKernel(heapBase, state, frame, pc, opcode, instructions);
         }
         var valueBytes = VECTOR_FIXED_BYTES + (count + NATIVE_APPLY_ARGUMENT_BASE) * RecordLayout.VALUE_CELL_BYTES;
-        var descriptorBytes = VECTOR_FIXED_BYTES + count * RecordLayout.VALUE_CELL_BYTES;
+        var descriptorBytes = integerVectorRecordBytesKernel(count);
         if (reserveNativeAllocationKernel(heapBase, state, valueBytes + descriptorBytes) === 0) {
             return unsupportedDiagnosticExitKernel(heapBase, state, frame, pc, opcode, instructions);
         }
         var values = engineHeapBump(heapBase, state), descriptors = values + valueBytes;
         initializeProgramVectorKernel(heapBase, values, count + NATIVE_APPLY_ARGUMENT_BASE, 0);
-        initializeProgramVectorKernel(heapBase, descriptors, count, 0);
+        initializeIntegerVectorKernel(heapBase, descriptors, count, 0);
         copyValueCell(vectorCellAddress(heapBase, values, NATIVE_APPLY_FUNCTION_REGISTER), functionCell);
         var thisTarget = vectorCellAddress(heapBase, values, NATIVE_APPLY_RECEIVER_REGISTER);
         if (thisCell !== 0) copyValueCell(thisTarget, thisCell);
@@ -2483,7 +2467,7 @@
                 var source = simpleApplyElementCellKernel(heapBase, state, list, index);
                 copyValueCell(destination, source);
             }
-            setValueCellInt32(vectorCellAddress(heapBase, descriptors, index), index + NATIVE_APPLY_ARGUMENT_BASE);
+            setIntegerVectorValue(heapBase, descriptors, index, index + NATIVE_APPLY_ARGUMENT_BASE);
             index++;
         }
         setEngineHeapBump(heapBase, state, descriptors + descriptorBytes);
@@ -3149,20 +3133,21 @@
         if (second !== 0) count = count + 1;
         if (third !== 0) count = count + 1;
         var bytes = VECTOR_FIXED_BYTES + count * RecordLayout.VALUE_CELL_BYTES;
-        if (reserveNativeAllocationKernel(heapBase, state, bytes * 2) === 0) return 0;
+        var descriptorBytes = integerVectorRecordBytesKernel(count);
+        if (reserveNativeAllocationKernel(heapBase, state, bytes + descriptorBytes) === 0) return 0;
         var values = engineHeapBump(heapBase, state);
         var descriptors = values + bytes;
         initializeProgramVectorKernel(heapBase, values, count, 0);
-        initializeProgramVectorKernel(heapBase, descriptors, count, 0);
+        initializeIntegerVectorKernel(heapBase, descriptors, count, 0);
         copyValueCell(vectorCellAddress(heapBase, values, 0), first);
         if (second !== 0) copyValueCell(vectorCellAddress(heapBase, values, 1), second);
         if (third !== 0) copyValueCell(vectorCellAddress(heapBase, values, 2), third);
         var index = 0;
         while (index < count) {
-            setValueCellInt32(vectorCellAddress(heapBase, descriptors, index), index);
+            setIntegerVectorValue(heapBase, descriptors, index, index);
             index = index + 1;
         }
-        setEngineHeapBump(heapBase, state, descriptors + bytes);
+        setEngineHeapBump(heapBase, state, descriptors + descriptorBytes);
         var receiver = engineScratchRightAddress(heapBase, state);
         setValueCellUndefined(receiver);
         var context = frameContext(heapBase, frame);
@@ -3651,12 +3636,9 @@
         var patternCell = emptyStringCell;
         var flagsCell = emptyStringCell;
         if (argumentCount > 0) {
-            var patternDescriptor = vectorCellAddress(
-                heapBase, argumentsVector, 0);
-            if (valueCellTag(0, patternDescriptor) !== VALUE_TAG_INT32) return 0;
-            var patternRegister = valueCellInt32(0, patternDescriptor);
-            var suppliedPatternCell = registerAddress +
-                patternRegister * RecordLayout.VALUE_CELL_BYTES;
+            var suppliedPatternCell = programArgumentCellKernel(heapBase,
+                argumentsVector, registerAddress, 0);
+            if (suppliedPatternCell === 0) return 0;
             if (valueCellTag(0, suppliedPatternCell) === RecordLayout.VALUE_TAG_REFERENCE) {
                 var suppliedPattern = valueCellReference(0, suppliedPatternCell);
                 var suppliedPatternType = recordType(heapBase, suppliedPattern);
@@ -3676,12 +3658,9 @@
                        VALUE_TAG_UNDEFINED) return 0;
         }
         if (argumentCount > 1) {
-            var flagsDescriptor = vectorCellAddress(
-                heapBase, argumentsVector, 1);
-            if (valueCellTag(0, flagsDescriptor) !== VALUE_TAG_INT32) return 0;
-            var flagsRegister = valueCellInt32(0, flagsDescriptor);
-            var suppliedFlagsCell = registerAddress +
-                flagsRegister * RecordLayout.VALUE_CELL_BYTES;
+            var suppliedFlagsCell = programArgumentCellKernel(heapBase,
+                argumentsVector, registerAddress, 1);
+            if (suppliedFlagsCell === 0) return 0;
             if (valueCellTag(0, suppliedFlagsCell) === RecordLayout.VALUE_TAG_REFERENCE) {
                 var suppliedFlags = valueCellReference(0, suppliedFlagsCell);
                 if (recordType(heapBase, suppliedFlags) !== RecordLayout.HEAP_TYPE_STRING) {
@@ -4159,15 +4138,9 @@
             if (recordType(heapBase, compactRegexpObject) !==
                 RecordLayout.HEAP_TYPE_REGEXP) compactRegexpValid = 0;
         }
-        var compactRegexpArgumentRegisterCell = heapBase +
-            intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS;
-        if (valueCellTag(0,
-            compactRegexpArgumentRegisterCell) !==
-            VALUE_TAG_INT32) compactRegexpValid = 0;
-        var compactRegexpArgumentRegister = load32(
-            compactRegexpArgumentRegisterCell + RecordLayout.VALUE_CELL_LOW);
-        var compactRegexpSourceCell = registerAddress +
-            compactRegexpArgumentRegister * RecordLayout.VALUE_CELL_BYTES;
+        var compactRegexpSourceCell = programArgumentCellKernel(heapBase,
+            intrinsicArgumentsVector, registerAddress, 0);
+        if (compactRegexpSourceCell === 0) return 0;
         if (valueCellTag(0, compactRegexpSourceCell) !==
             RecordLayout.VALUE_TAG_REFERENCE) compactRegexpValid = 0;
         var compactRegexpSource = valueCellReference(
@@ -4337,14 +4310,9 @@
                 if (recordType(heapBase, regexpTestObject) !==
                     RecordLayout.HEAP_TYPE_REGEXP) regexpTestValid = 0;
             }
-            var regexpTestArgumentRegisterCell = heapBase +
-                intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS;
-            if (load32(regexpTestArgumentRegisterCell) !==
-                VALUE_TAG_INT32) regexpTestValid = 0;
-            var regexpTestArgumentRegister = load32(
-                regexpTestArgumentRegisterCell + RecordLayout.VALUE_CELL_LOW);
-            var regexpTestArgumentCell = registerAddress +
-                regexpTestArgumentRegister * RecordLayout.VALUE_CELL_BYTES;
+            var regexpTestArgumentCell = programArgumentCellKernel(heapBase,
+                intrinsicArgumentsVector, registerAddress, 0);
+            if (regexpTestArgumentCell === 0) return 0;
             if (load32(regexpTestArgumentCell) !==
                 RecordLayout.VALUE_TAG_REFERENCE) regexpTestValid = 0;
             var regexpTestSource = load32(
@@ -4705,8 +4673,9 @@
         var index = 0;
         var outOfRange = 0;
         if (argumentCount > 0) {
-            var descriptor = vectorCellAddress(heapBase, argumentsVector, 0);
-            var argument = valueCellAddress(0, registers, valueCellInt32(0, descriptor));
+            var argument = programArgumentCellKernel(heapBase,
+                argumentsVector, registers, 0);
+            if (argument === 0) return 0;
             var tag = valueCellTag(0, argument);
             if (tag === VALUE_TAG_INT32) index = valueCellInt32(0, argument);
             else if (tag === VALUE_TAG_DOUBLE) {
@@ -4879,14 +4848,9 @@
             if (recordType(heapBase, indexOfSource) !==
                 RecordLayout.HEAP_TYPE_STRING) indexOfValid = 0;
         }
-        var indexOfSearchRegisterCell = heapBase +
-            intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS;
-        if (load32(indexOfSearchRegisterCell) !==
-            VALUE_TAG_INT32) indexOfValid = 0;
-        var indexOfSearchRegister = load32(
-            indexOfSearchRegisterCell + RecordLayout.VALUE_CELL_LOW);
-        var indexOfSearchCell = registerAddress +
-            indexOfSearchRegister * RecordLayout.VALUE_CELL_BYTES;
+        var indexOfSearchCell = programArgumentCellKernel(heapBase,
+            intrinsicArgumentsVector, registerAddress, 0);
+        if (indexOfSearchCell === 0) return 0;
         if (load32(indexOfSearchCell) !== RecordLayout.VALUE_TAG_REFERENCE) {
             indexOfValid = 0;
         }
@@ -4898,15 +4862,9 @@
         }
         var indexOfStart = 0;
         if (intrinsicArgumentCount > 1) {
-            var indexOfStartRegisterCell = heapBase +
-                intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS +
-                RecordLayout.VALUE_CELL_BYTES;
-            if (load32(indexOfStartRegisterCell) !==
-                VALUE_TAG_INT32) indexOfValid = 0;
-            var indexOfStartRegister = load32(
-                indexOfStartRegisterCell + RecordLayout.VALUE_CELL_LOW);
-            var indexOfStartCell = registerAddress +
-                indexOfStartRegister * RecordLayout.VALUE_CELL_BYTES;
+            var indexOfStartCell = programArgumentCellKernel(heapBase,
+                intrinsicArgumentsVector, registerAddress, 1);
+            if (indexOfStartCell === 0) return 0;
             var indexOfStartTag = load32(indexOfStartCell);
             if (indexOfStartTag !== VALUE_TAG_INT32) {
                 if (indexOfStartTag !== VALUE_TAG_DOUBLE) {
@@ -4977,14 +4935,9 @@
                 lastIndexValid = 0;
             }
         }
-        var lastIndexSearchDescriptor = heapBase +
-            intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS;
-        if (valueCellTag(0, lastIndexSearchDescriptor) !==
-                VALUE_TAG_INT32) lastIndexValid = 0;
-        var lastIndexSearchRegister = valueCellInt32(
-            0, lastIndexSearchDescriptor);
-        var lastIndexSearchCell = registerAddress +
-            lastIndexSearchRegister * RecordLayout.VALUE_CELL_BYTES;
+        var lastIndexSearchCell = programArgumentCellKernel(heapBase,
+            intrinsicArgumentsVector, registerAddress, 0);
+        if (lastIndexSearchCell === 0) return 0;
         if (valueCellTag(0, lastIndexSearchCell) !==
                 RecordLayout.VALUE_TAG_REFERENCE) lastIndexValid = 0;
         var lastIndexSearch = valueCellReference(0, lastIndexSearchCell);
@@ -4999,14 +4952,9 @@
         }
         var lastIndexPosition = lastIndexSourceLength;
         if (intrinsicArgumentCount > 1) {
-            var lastIndexPositionDescriptor = lastIndexSearchDescriptor +
-                RecordLayout.VALUE_CELL_BYTES;
-            if (valueCellTag(0, lastIndexPositionDescriptor) !==
-                    VALUE_TAG_INT32) lastIndexValid = 0;
-            var lastIndexPositionRegister = valueCellInt32(
-                0, lastIndexPositionDescriptor);
-            var lastIndexPositionCell = registerAddress +
-                lastIndexPositionRegister * RecordLayout.VALUE_CELL_BYTES;
+            var lastIndexPositionCell = programArgumentCellKernel(heapBase,
+                intrinsicArgumentsVector, registerAddress, 1);
+            if (lastIndexPositionCell === 0) return 0;
             var lastIndexPositionTag = valueCellTag(
                 0, lastIndexPositionCell);
             if (lastIndexPositionTag === VALUE_TAG_UNDEFINED) {
@@ -5080,14 +5028,9 @@
         var splitSeparator = 0;
         var splitSeparatorLength = 0;
         if (intrinsicArgumentCount > 0) {
-            var splitSeparatorDescriptor = heapBase +
-                intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS;
-            if (valueCellTag(0, splitSeparatorDescriptor) !==
-                    VALUE_TAG_INT32) splitValid = 0;
-            var splitSeparatorRegister = valueCellInt32(
-                0, splitSeparatorDescriptor);
-            var splitSeparatorCell = registerAddress +
-                splitSeparatorRegister * RecordLayout.VALUE_CELL_BYTES;
+            var splitSeparatorCell = programArgumentCellKernel(heapBase,
+                intrinsicArgumentsVector, registerAddress, 0);
+            if (splitSeparatorCell === 0) return 0;
             if (valueCellTag(0, splitSeparatorCell) !==
                     RecordLayout.VALUE_TAG_REFERENCE) splitValid = 0;
             splitSeparator = valueCellReference(0, splitSeparatorCell);
@@ -5103,13 +5046,9 @@
             if (intrinsicArgumentCount > 0) splitLimit = splitSourceLength;
         }
         if (intrinsicArgumentCount > 1) {
-            var splitLimitDescriptor = heapBase +
-                intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS + RecordLayout.VALUE_CELL_BYTES;
-            if (valueCellTag(0, splitLimitDescriptor) !==
-                    VALUE_TAG_INT32) splitValid = 0;
-            var splitLimitRegister = valueCellInt32(0, splitLimitDescriptor);
-            var splitLimitCell = registerAddress +
-                splitLimitRegister * RecordLayout.VALUE_CELL_BYTES;
+            var splitLimitCell = programArgumentCellKernel(heapBase,
+                intrinsicArgumentsVector, registerAddress, 1);
+            if (splitLimitCell === 0) return 0;
             var splitLimitTag = valueCellTag(0, splitLimitCell);
             if (splitLimitTag === VALUE_TAG_INT32) {
                 splitLimit = valueCellInt32(0, splitLimitCell);
@@ -5263,14 +5202,9 @@
         var fromCharCodeResult = 0;
         var fromCharCodeConvertedArgument = 0;
         if (intrinsicArgumentCount === 1) {
-            var fromCharCodeSingleDescriptor = heapBase +
-                intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS;
-            if (valueCellTag(0, fromCharCodeSingleDescriptor) ===
-                    VALUE_TAG_INT32) {
-                var fromCharCodeSingleRegister = valueCellInt32(
-                    0, fromCharCodeSingleDescriptor);
-                var fromCharCodeSingleCell = registerAddress +
-                    fromCharCodeSingleRegister * RecordLayout.VALUE_CELL_BYTES;
+            var fromCharCodeSingleCell = programArgumentCellKernel(heapBase,
+                intrinsicArgumentsVector, registerAddress, 0);
+            if (fromCharCodeSingleCell !== 0) {
                 if (valueCellTag(0, fromCharCodeSingleCell) ===
                         RecordLayout.VALUE_TAG_REFERENCE) {
                     if (recordType(heapBase,
@@ -5320,26 +5254,13 @@
                 var fromCharCodeIndex = 0;
                 while (fromCharCodeIndex <
                        intrinsicArgumentCount) {
-                    var fromCharCodeDescriptor = heapBase +
-                        intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS +
-                        fromCharCodeIndex * RecordLayout.VALUE_CELL_BYTES;
-                    if (valueCellTag(0,
-                        fromCharCodeDescriptor) !==
-                        VALUE_TAG_INT32) {
-                        fromCharCodeValid = 0;
+                    var fromCharCodeValueCell = programArgumentCellKernel(heapBase,
+                        intrinsicArgumentsVector, registerAddress, fromCharCodeIndex);
+                    if (fromCharCodeValueCell === 0) {
                         setEngineCallRejectReason(heapBase, state,
-                            CALL_DIAGNOSTIC_ARGUMENT_DESCRIPTOR_TAG_BASE +
-                            valueCellTag(
-                                0, fromCharCodeDescriptor));
+                            CALL_REJECT_ARGUMENT_REGISTER);
+                        return 0;
                     }
-                    var fromCharCodeRegister = 0;
-                    if (fromCharCodeValid === 1) {
-                        fromCharCodeRegister = valueCellInt32(
-                            0, fromCharCodeDescriptor);
-                    }
-                    var fromCharCodeValueCell =
-                        registerAddress + fromCharCodeRegister *
-                        RecordLayout.VALUE_CELL_BYTES;
                     if (fromCharCodeConvertedArgument === 1) {
                         fromCharCodeValueCell = intrinsicTarget;
                     }
@@ -5442,16 +5363,9 @@
         var substrArgumentIndex = 0;
         while (substrArgumentIndex < intrinsicArgumentCount) {
             if (substrArgumentIndex < 2) {
-                var substrRegisterCell = heapBase +
-                    intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS +
-                    substrArgumentIndex * RecordLayout.VALUE_CELL_BYTES;
-                if (load32(substrRegisterCell) !== VALUE_TAG_INT32) {
-                    substrValid = 0;
-                }
-                var substrRegister = load32(
-                    substrRegisterCell + RecordLayout.VALUE_CELL_LOW);
-                var substrValueCell = registerAddress +
-                    substrRegister * RecordLayout.VALUE_CELL_BYTES;
+                var substrValueCell = programArgumentCellKernel(heapBase,
+                    intrinsicArgumentsVector, registerAddress, substrArgumentIndex);
+                if (substrValueCell === 0) return 0;
                 var substrValueTag = load32(substrValueCell);
                 if (substrValueTag !== VALUE_TAG_INT32) {
                     if (substrValueTag !== VALUE_TAG_DOUBLE) {
@@ -5553,22 +5467,11 @@
                 replaceValid = 0;
             }
         }
-        var replaceSearchRegisterCell = heapBase +
-            intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS;
-        var replaceValueRegisterCell = replaceSearchRegisterCell +
-            RecordLayout.VALUE_CELL_BYTES;
-        if (valueCellTag(0, replaceSearchRegisterCell) !==
-            VALUE_TAG_INT32) replaceValid = 0;
-        if (valueCellTag(0, replaceValueRegisterCell) !==
-            VALUE_TAG_INT32) replaceValid = 0;
-        var replaceSearchRegister = load32(
-            replaceSearchRegisterCell + RecordLayout.VALUE_CELL_LOW);
-        var replaceValueRegister = load32(
-            replaceValueRegisterCell + RecordLayout.VALUE_CELL_LOW);
-        var replaceSearchCell = registerAddress +
-            replaceSearchRegister * RecordLayout.VALUE_CELL_BYTES;
-        var replaceValueCell = registerAddress +
-            replaceValueRegister * RecordLayout.VALUE_CELL_BYTES;
+        var replaceSearchCell = programArgumentCellKernel(heapBase,
+            intrinsicArgumentsVector, registerAddress, 0);
+        var replaceValueCell = programArgumentCellKernel(heapBase,
+            intrinsicArgumentsVector, registerAddress, 1);
+        if (replaceSearchCell === 0 || replaceValueCell === 0) return 0;
         if (valueCellTag(0, replaceSearchCell) !==
             RecordLayout.VALUE_TAG_REFERENCE) replaceValid = 0;
         if (valueCellTag(0, replaceValueCell) !==
@@ -8024,10 +7927,8 @@
 
     function programArgumentCellKernel(heapBase, argumentsVector,
                                        registerAddress, argumentIndex) {
-        var descriptor = vectorCellAddress(
+        var registerIndex = integerVectorValue(
             heapBase, argumentsVector, argumentIndex);
-        if (valueCellTag(0, descriptor) !== VALUE_TAG_INT32) return 0;
-        var registerIndex = valueCellInt32(0, descriptor);
         if (registerIndex < 0) return 0;
         return valueCellAddress(0, registerAddress, registerIndex);
     }
@@ -8108,17 +8009,14 @@
         return bytes;
     }
 
-    /* Compiler register lists are immutable integers, not guest arrays.
-     * Resolve a tagged execution view once; all existing intrinsic argument
-     * readers then retain their direct value-cell access. Ordinary ARRAY
-     * descriptors from embedders remain supported and independently mutable;
-     * validate those here, not again in each bytecode-call consumer. */
+    /* One format after the call boundary. Compiler lists are already packed;
+     * mutable embedding lists are validated and copied for this invocation.
+     * Readers need only the existing integer-vector accessor. No expanded
+     * tagged cache is attached to immutable program metadata. */
     function argumentRegisterVectorKernel(heapBase, state, descriptor) {
         var kind = recordType(heapBase, descriptor);
         if (kind === RecordLayout.HEAP_TYPE_INTEGER_VECTOR) {
-            var cached = integerVectorExecutionCache(heapBase, descriptor);
-            if (cached !== 0) return cached;
-            return prepareArgumentRegisterVectorKernel(heapBase, state, descriptor);
+            return descriptor;
         }
         var vector = 0;
         if (kind === RecordLayout.HEAP_TYPE_ARRAY) vector = arrayElements(heapBase, descriptor);
@@ -8126,30 +8024,26 @@
         else return 0;
         var count = vectorLength(heapBase, vector), index = 0;
         while (index < count) {
-            if (valueCellTag(0, vectorCellAddress(heapBase, vector, index)) !== VALUE_TAG_INT32) {
+            var sourceCell = vectorCellAddress(heapBase, vector, index);
+            if (valueCellTag(0, sourceCell) !== VALUE_TAG_INT32 ||
+                    valueCellInt32(0, sourceCell) < 0) {
                 setEngineCallRejectReason(heapBase, state, CALL_REJECT_ARGUMENT_REGISTER);
                 return 0;
             }
             index++;
         }
-        return vector;
-    }
-
-    function prepareArgumentRegisterVectorKernel(heapBase, state, descriptor) {
-        var count = integerVectorLength(heapBase, descriptor);
-        var bytes = VECTOR_FIXED_BYTES + count * RecordLayout.VALUE_CELL_BYTES;
+        var bytes = integerVectorRecordBytesKernel(count);
         if (reserveNativeAllocationKernel(heapBase, state, bytes) === 0) return 0;
-        var cached = engineHeapBump(heapBase, state);
-        initializeProgramVectorKernel(heapBase, cached, count, INVALID_PROGRAM_INTEGER);
-        var index = 0;
+        var packed = engineHeapBump(heapBase, state);
+        initializeIntegerVectorKernel(heapBase, packed, count, 0);
+        index = 0;
         while (index < count) {
-            setValueCellInt32(vectorCellAddress(heapBase, cached, index),
-                integerVectorValue(heapBase, descriptor, index));
-            index = index + 1;
+            setIntegerVectorValue(heapBase, packed, index,
+                valueCellInt32(0, vectorCellAddress(heapBase, vector, index)));
+            index++;
         }
-        setEngineHeapBump(heapBase, state, cached + bytes);
-        setIntegerVectorExecutionCache(heapBase, descriptor, cached);
-        return cached;
+        setEngineHeapBump(heapBase, state, packed + bytes);
+        return packed;
     }
 
     function programCallableRecordBytesKernel(strict, selfBindingName) {
@@ -9115,12 +9009,9 @@
         var end = sourceLength;
         var argumentIndex = 0;
         while (argumentIndex < argumentCount) {
-            var registerCell = heapBase + argumentsVector + RecordLayout.VECTOR_CELLS +
-                argumentIndex * RecordLayout.VALUE_CELL_BYTES;
-            if (valueCellTag(0, registerCell) !== VALUE_TAG_INT32) return 14;
-            var registerIndex = load32(registerCell + RecordLayout.VALUE_CELL_LOW);
-            var argumentCell = registerAddress +
-                registerIndex * RecordLayout.VALUE_CELL_BYTES;
+            var argumentCell = programArgumentCellKernel(heapBase,
+                argumentsVector, registerAddress, argumentIndex);
+            if (argumentCell === 0) return 14;
             var argumentTag = valueCellTag(0, argumentCell);
             var argumentValue = 0;
             if (argumentTag === VALUE_TAG_INT32) {
@@ -9194,12 +9085,9 @@
         var resultLength = receiverLength;
         var argumentIndex = 0;
         while (argumentIndex < argumentCount) {
-            var descriptorCell = heapBase + argumentsVector + RecordLayout.VECTOR_CELLS +
-                argumentIndex * RecordLayout.VALUE_CELL_BYTES;
-            if (valueCellTag(0, descriptorCell) !== VALUE_TAG_INT32) return 0;
-            var argumentRegister = load32(descriptorCell + RecordLayout.VALUE_CELL_LOW);
-            var argumentCell = registerAddress +
-                argumentRegister * RecordLayout.VALUE_CELL_BYTES;
+            var argumentCell = programArgumentCellKernel(heapBase,
+                argumentsVector, registerAddress, argumentIndex);
+            if (argumentCell === 0) return 0;
             var addedLength = 1;
             if (valueCellTag(0, argumentCell) === RecordLayout.VALUE_TAG_REFERENCE) {
                 var argumentReference = valueCellReference(0, argumentCell);
@@ -9242,11 +9130,9 @@
         }
         argumentIndex = 0;
         while (argumentIndex < argumentCount) {
-            var concatDescriptorCell = heapBase + argumentsVector +
-                RecordLayout.VECTOR_CELLS + argumentIndex * RecordLayout.VALUE_CELL_BYTES;
-            var concatRegister = load32(concatDescriptorCell + RecordLayout.VALUE_CELL_LOW);
-            var concatArgumentCell = registerAddress +
-                concatRegister * RecordLayout.VALUE_CELL_BYTES;
+            var concatArgumentCell = programArgumentCellKernel(heapBase,
+                argumentsVector, registerAddress, argumentIndex);
+            if (concatArgumentCell === 0) return 0;
             var concatArray = 0;
             var concatLength = 1;
             var concatVector = 0;
@@ -9286,12 +9172,9 @@
             heapBase, state, targetCell, registerAddress, argumentsVector,
             argumentCount, context, stringSupport) {
         if (argumentCount !== 1) return 0;
-        var argumentDescriptor = vectorCellAddress(
-            heapBase, argumentsVector, 0);
-        if (valueCellTag(0, argumentDescriptor) !== VALUE_TAG_INT32) return 0;
-        var argumentRegister = valueCellInt32(0, argumentDescriptor);
-        var sourceCell = registerAddress +
-            argumentRegister * RecordLayout.VALUE_CELL_BYTES;
+        var sourceCell = programArgumentCellKernel(heapBase,
+            argumentsVector, registerAddress, 0);
+        if (sourceCell === 0) return 0;
         if (valueCellTag(0, sourceCell) !== RecordLayout.VALUE_TAG_REFERENCE) return 0;
         var source = valueCellReference(0, sourceCell);
         if (recordType(heapBase, source) !== RecordLayout.HEAP_TYPE_STRING) return 0;
@@ -10307,20 +10190,16 @@
             setValueCellDoubleBits(targetCell, 0, IEEE754_QUIET_NAN_HIGH);
             return 1;
         }
-        var sourceDescriptor = vectorCellAddress(
-            heapBase, argumentsVector, 0);
-        if (valueCellTag(0, sourceDescriptor) !== VALUE_TAG_INT32) return 0;
-        var sourceCell = registerAddress +
-            valueCellInt32(0, sourceDescriptor) * RecordLayout.VALUE_CELL_BYTES;
+        var sourceCell = programArgumentCellKernel(heapBase,
+            argumentsVector, registerAddress, 0);
+        if (sourceCell === 0) return 0;
         var sourceTag = valueCellTag(0, sourceCell);
 
         var radix = 0;
         if (argumentCount > 1) {
-            var radixDescriptor = vectorCellAddress(
-                heapBase, argumentsVector, 1);
-            if (valueCellTag(0, radixDescriptor) !== VALUE_TAG_INT32) return 0;
-            var radixCell = registerAddress +
-                valueCellInt32(0, radixDescriptor) * RecordLayout.VALUE_CELL_BYTES;
+            var radixCell = programArgumentCellKernel(heapBase,
+                argumentsVector, registerAddress, 1);
+            if (radixCell === 0) return 0;
             var radixTag = valueCellTag(0, radixCell);
             if (radixTag === VALUE_TAG_INT32) {
                 radix = valueCellInt32(0, radixCell);
@@ -10817,7 +10696,6 @@
             initializeIntegerVectorKernel: initializeIntegerVectorKernel,
             integerVectorRecordBytesKernel: integerVectorRecordBytesKernel,
             argumentRegisterVectorKernel: argumentRegisterVectorKernel,
-            prepareArgumentRegisterVectorKernel: prepareArgumentRegisterVectorKernel,
             interpreterKernel: interpreterKernel,
             prepareExecutionBytecodeKernel: prepareExecutionBytecodeKernel,
             canonicalBytecodeWordKernel: canonicalBytecodeWordKernel,

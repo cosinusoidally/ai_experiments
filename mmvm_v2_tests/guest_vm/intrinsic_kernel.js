@@ -96,8 +96,7 @@
                     CALL_REJECT_INTRINSIC_ARGUMENT_ARRAY);
             }
             else {
-                intrinsicArgumentCount = load32(
-                    heapBase + intrinsicArgumentsVector + RecordLayout.VECTOR_LENGTH);
+                intrinsicArgumentCount = vectorLength(heapBase, intrinsicArgumentsVector);
             }
         }
         /* Bytecode targets are handled by bytecodeCallKernel. Forward native
@@ -153,14 +152,12 @@
             }
             callReceiverIndex = -1;
             if (intrinsicArgumentCount > 0) {
-                var forwardedThisDescriptor = vectorCellAddress(
+                callReceiverIndex = integerVectorValue(
                     heapBase, intrinsicArgumentsVector, 0);
-                if (valueCellTag(0, forwardedThisDescriptor) !==
-                        VALUE_TAG_INT32) {
+                if (callReceiverIndex < 0) {
                     return unsupportedDiagnosticExitKernel(
                         heapBase, state, frame, pc, opcode, instructions);
                 }
-                callReceiverIndex = valueCellInt32(0, forwardedThisDescriptor);
                 var forwardedArguments = argumentRegisterTailKernel(
                     heapBase, state, intrinsicArgumentsVector);
                 if (forwardedArguments === 0) {
@@ -1265,19 +1262,14 @@
 
     function argumentRegisterTailKernel(heapBase, state, sourceVector) {
         var length = vectorLength(heapBase, sourceVector) - 1;
-        var bytes = RecordLayout.VECTOR_CELLS + length * RecordLayout.VALUE_CELL_BYTES;
+        var bytes = integerVectorRecordBytesKernel(length);
         if (reserveNativeAllocationKernel(heapBase, state, bytes) === 0) return 0;
         var targetVector = engineHeapBump(heapBase, state);
-        setRecordType(heapBase, targetVector, RecordLayout.HEAP_TYPE_VALUE_VECTOR);
-        setRecordSize(heapBase, targetVector, bytes);
-        setRecordMark(heapBase, targetVector, 0);
-        setRecordFlags(heapBase, targetVector, 0);
-        setVectorLength(heapBase, targetVector, length);
-        setVectorCapacity(heapBase, targetVector, length);
+        initializeIntegerVectorKernel(heapBase, targetVector, length, 0);
         var index = 0;
         while (index < length) {
-            copyValueCell(vectorCellAddress(heapBase, targetVector, index),
-                vectorCellAddress(heapBase, sourceVector, index + 1));
+            setIntegerVectorValue(heapBase, targetVector, index,
+                integerVectorValue(heapBase, sourceVector, index + 1));
             index = index + 1;
         }
         setEngineHeapBump(heapBase, state, targetVector + bytes);
@@ -1320,16 +1312,9 @@
             var ffiArg7 = 0;
             var ffiConvertIndex = 0;
             while (ffiConvertIndex < intrinsicArgumentCount) {
-                var ffiRegisterCell = heapBase +
-                    intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS +
-                    ffiConvertIndex * RecordLayout.VALUE_CELL_BYTES;
-                if (load32(ffiRegisterCell) !== VALUE_TAG_INT32) {
-                    ffiValid = 0;
-                }
-                var ffiRegister = load32(
-                    ffiRegisterCell + RecordLayout.VALUE_CELL_LOW);
-                var ffiValueCell = registerAddress +
-                    ffiRegister * RecordLayout.VALUE_CELL_BYTES;
+                var ffiValueCell = programArgumentCellKernel(heapBase,
+                    intrinsicArgumentsVector, registerAddress, ffiConvertIndex);
+                if (ffiValueCell === 0) return 0;
                 var ffiValueTag = load32(ffiValueCell);
                 var ffiValue = 0;
                 if (ffiValueTag === VALUE_TAG_INT32) {
@@ -1543,19 +1528,11 @@
                     arrayConstructIndex = 0;
                     while (arrayConstructIndex <
                            intrinsicArgumentCount) {
-                        var arrayArgumentDescriptor = heapBase +
-                            intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS +
-                            arrayConstructIndex * RecordLayout.VALUE_CELL_BYTES;
-                        if (valueCellTag(0,
-                            arrayArgumentDescriptor) !==
-                            VALUE_TAG_INT32) {
+                        var arrayArgumentSource = programArgumentCellKernel(heapBase,
+                            intrinsicArgumentsVector, registerAddress, arrayConstructIndex);
+                        if (arrayArgumentSource === 0) {
                             arrayConstructValid = 0;
                         } else {
-                            var arrayArgumentRegister = valueCellInt32(
-                                0, arrayArgumentDescriptor);
-                            var arrayArgumentSource =
-                                registerAddress + arrayArgumentRegister *
-                                RecordLayout.VALUE_CELL_BYTES;
                             var arrayArgumentTarget = heapBase +
                                 arrayConstructVector + RecordLayout.VECTOR_CELLS +
                                 arrayConstructIndex * RecordLayout.VALUE_CELL_BYTES;
@@ -1601,14 +1578,9 @@
             var stringConvertSourceCell = 0;
             var stringConvertTag = VALUE_TAG_UNDEFINED;
             if (intrinsicArgumentCount > 0) {
-                var stringConvertRegisterCell = heapBase +
-                    intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS;
-                if (valueCellTag(0, stringConvertRegisterCell) !==
-                    VALUE_TAG_INT32) stringConvertValid = 0;
-                var stringConvertRegister = load32(
-                    stringConvertRegisterCell + RecordLayout.VALUE_CELL_LOW);
-                stringConvertSourceCell = registerAddress +
-                    stringConvertRegister * RecordLayout.VALUE_CELL_BYTES;
+                stringConvertSourceCell = programArgumentCellKernel(heapBase,
+                    intrinsicArgumentsVector, registerAddress, 0);
+                if (stringConvertSourceCell === 0) return 0;
                 stringConvertTag = valueCellTag(
                     0, stringConvertSourceCell);
             }
@@ -1872,14 +1844,9 @@
             } else if (objectReferenceIsObjectKernel(heapBase, ownObject) === 1) {
                 ownProperty = lastOwnPropertyEntryKernel(heapBase, ownObject);
             } else ownValid = 0;
-            var ownKeyRegisterCell = heapBase +
-                intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS;
-            if (valueCellTag(0, ownKeyRegisterCell) !==
-                VALUE_TAG_INT32) return 0;
-            var ownKeyRegister = load32(
-                ownKeyRegisterCell + RecordLayout.VALUE_CELL_LOW);
-            var ownKeyCell = registerAddress +
-                ownKeyRegister * RecordLayout.VALUE_CELL_BYTES;
+            var ownKeyCell = programArgumentCellKernel(heapBase,
+                intrinsicArgumentsVector, registerAddress, 0);
+            if (ownKeyCell === 0) return 0;
             if (valueCellTag(0, ownKeyCell) !==
                 RecordLayout.VALUE_TAG_REFERENCE) return 0;
             var ownKey = valueCellReference(0, ownKeyCell);
@@ -2409,14 +2376,9 @@
                 heapBase, state);
             setValueCellUndefined(indexOfSoughtCell);
             if (intrinsicArgumentCount > 0) {
-                var indexOfSoughtDescriptor = heapBase +
-                    intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS;
-                if (valueCellTag(0, indexOfSoughtDescriptor) !==
-                    VALUE_TAG_INT32) indexOfValid = 0;
-                var indexOfSoughtRegister = valueCellInt32(
-                    0, indexOfSoughtDescriptor);
-                indexOfSoughtCell = registerAddress +
-                    indexOfSoughtRegister * RecordLayout.VALUE_CELL_BYTES;
+                indexOfSoughtCell = programArgumentCellKernel(heapBase,
+                    intrinsicArgumentsVector, registerAddress, 0);
+                if (indexOfSoughtCell === 0) return 0;
             }
             var indexOfVector = 0;
             var indexOfLength = 0;
@@ -2427,15 +2389,9 @@
             var indexOfStart = 0;
             if (indexOfValid === 1) {
             if (intrinsicArgumentCount > 1) {
-                var indexOfStartDescriptor = heapBase +
-                    intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS +
-                    RecordLayout.VALUE_CELL_BYTES;
-                if (valueCellTag(0, indexOfStartDescriptor) !==
-                    VALUE_TAG_INT32) indexOfValid = 0;
-                var indexOfStartRegister = valueCellInt32(
-                    0, indexOfStartDescriptor);
-                var indexOfStartCell = registerAddress +
-                    indexOfStartRegister * RecordLayout.VALUE_CELL_BYTES;
+                var indexOfStartCell = programArgumentCellKernel(heapBase,
+                    intrinsicArgumentsVector, registerAddress, 1);
+                if (indexOfStartCell === 0) return 0;
                 var indexOfStartTag = valueCellTag(0, indexOfStartCell);
                 if (indexOfStartTag !== VALUE_TAG_INT32) {
                     if (indexOfStartTag !== VALUE_TAG_DOUBLE) {
@@ -2699,15 +2655,6 @@
                 } else pushVector = arrayElements(heapBase, pushArray);
             }
             var pushIndex = 0;
-            while (pushIndex < intrinsicArgumentCount) {
-                var pushRegisterCell = heapBase +
-                    intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS +
-                    pushIndex * RecordLayout.VALUE_CELL_BYTES;
-                if (load32(pushRegisterCell) !== VALUE_TAG_INT32) {
-                    pushValid = 0;
-                }
-                pushIndex = pushIndex + 1;
-            }
             if (pushValid === 0) {
                 setEngineExitReason(heapBase, state, EXIT_UNSUPPORTED);
                 setEnginePC(heapBase, state, pc);
@@ -2718,13 +2665,9 @@
             }
             pushIndex = 0;
             while (pushIndex < intrinsicArgumentCount) {
-                var pushSourceRegisterCell = heapBase +
-                    intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS +
-                    pushIndex * RecordLayout.VALUE_CELL_BYTES;
-                var pushSourceRegister = load32(
-                    pushSourceRegisterCell + RecordLayout.VALUE_CELL_LOW);
-                var pushSource = registerAddress +
-                    pushSourceRegister * RecordLayout.VALUE_CELL_BYTES;
+                var pushSource = programArgumentCellKernel(heapBase,
+                    intrinsicArgumentsVector, registerAddress, pushIndex);
+                if (pushSource === 0) return 0;
                 var pushTarget = heapBase + pushVector + RecordLayout.VECTOR_CELLS +
                     (pushLength + pushIndex) * RecordLayout.VALUE_CELL_BYTES;
                 copyValueCell(pushTarget, pushSource);
@@ -2751,14 +2694,6 @@
                     RecordLayout.HEAP_TYPE_ARRAY) unshiftValid = 0;
             }
             var unshiftArgumentIndex = 0;
-            while (unshiftArgumentIndex < intrinsicArgumentCount) {
-                var unshiftArgumentDescriptor = heapBase +
-                    intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS +
-                    unshiftArgumentIndex * RecordLayout.VALUE_CELL_BYTES;
-                if (valueCellTag(0, unshiftArgumentDescriptor) !==
-                    VALUE_TAG_INT32) unshiftValid = 0;
-                unshiftArgumentIndex = unshiftArgumentIndex + 1;
-            }
             var unshiftVector = 0;
             var unshiftLength = 0;
             if (unshiftValid === 1) {
@@ -2792,13 +2727,9 @@
             }
             unshiftArgumentIndex = 0;
             while (unshiftArgumentIndex < intrinsicArgumentCount) {
-                unshiftArgumentDescriptor = heapBase +
-                    intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS +
-                    unshiftArgumentIndex * RecordLayout.VALUE_CELL_BYTES;
-                var unshiftSourceRegister = valueCellInt32(
-                    0, unshiftArgumentDescriptor);
-                var unshiftSource = registerAddress +
-                    unshiftSourceRegister * RecordLayout.VALUE_CELL_BYTES;
+                var unshiftSource = programArgumentCellKernel(heapBase,
+                    intrinsicArgumentsVector, registerAddress, unshiftArgumentIndex);
+                if (unshiftSource === 0) return 0;
                 var unshiftTarget = heapBase + unshiftVector +
                     RecordLayout.VECTOR_CELLS +
                     unshiftArgumentIndex * RecordLayout.VALUE_CELL_BYTES;
@@ -3324,16 +3255,10 @@
         /* A fill value has additional observable semantics. Keep
          * that uncommon form on the reference path until the
          * kernel fill operation is shared with Buffer.fill. */
-        if (intrinsicArgumentCount !== 1) bufferAllocValid = 0;
-        var bufferAllocRegisterCell = heapBase +
-            intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS;
-        if (load32(bufferAllocRegisterCell) !== VALUE_TAG_INT32) {
-            bufferAllocValid = 0;
-        }
-        var bufferAllocRegister = load32(
-            bufferAllocRegisterCell + RecordLayout.VALUE_CELL_LOW);
-        var bufferAllocSizeCell = registerAddress +
-            bufferAllocRegister * RecordLayout.VALUE_CELL_BYTES;
+        if (intrinsicArgumentCount !== 1) return 0;
+        var bufferAllocSizeCell = programArgumentCellKernel(heapBase,
+            intrinsicArgumentsVector, registerAddress, 0);
+        if (bufferAllocSizeCell === 0) return 0;
         var bufferAllocSizeTag = load32(bufferAllocSizeCell);
         if (bufferAllocSizeTag !== VALUE_TAG_INT32) {
             if (bufferAllocSizeTag !== VALUE_TAG_DOUBLE) {
@@ -3412,11 +3337,9 @@
                                      intrinsicArgumentCount, stringSupport) {
         if (intrinsicArgumentCount < 1) return 0;
         if (intrinsicArgumentCount > 2) return 0;
-        var sourceRegisterCell = heapBase + intrinsicArgumentsVector +
-            RecordLayout.VECTOR_CELLS;
-        if (valueCellTag(0, sourceRegisterCell) !== VALUE_TAG_INT32) return 0;
-        var sourceCell = registerAddress +
-            valueCellInt32(0, sourceRegisterCell) * RecordLayout.VALUE_CELL_BYTES;
+        var sourceCell = programArgumentCellKernel(heapBase,
+            intrinsicArgumentsVector, registerAddress, 0);
+        if (sourceCell === 0) return 0;
         var sourceTag = valueCellTag(0, sourceCell);
         var numericSource = 0;
         if (sourceTag === VALUE_TAG_INT32) numericSource = 1;
@@ -3494,11 +3417,9 @@
 
         var asciiEncoding = 0;
         if (intrinsicArgumentCount > 1) {
-            var encodingRegisterCell = sourceRegisterCell + RecordLayout.VALUE_CELL_BYTES;
-            if (valueCellTag(0, encodingRegisterCell) !==
-                    VALUE_TAG_INT32) return 0;
-            var encodingCell = registerAddress +
-                valueCellInt32(0, encodingRegisterCell) * RecordLayout.VALUE_CELL_BYTES;
+            var encodingCell = programArgumentCellKernel(heapBase,
+                intrinsicArgumentsVector, registerAddress, 1);
+            if (encodingCell === 0) return 0;
             if (valueCellTag(0, encodingCell) !== RecordLayout.VALUE_TAG_REFERENCE) return 0;
             var encodingString = valueCellReference(0, encodingCell);
             if (recordType(heapBase, encodingString) !== RecordLayout.HEAP_TYPE_STRING) {
@@ -3700,16 +3621,9 @@
         var sliceEnd = sliceLength;
         var sliceArgumentIndex = 0;
         while (sliceArgumentIndex < intrinsicArgumentCount && sliceArgumentIndex < 2) {
-            var sliceRegisterCell = heapBase +
-                intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS +
-                sliceArgumentIndex * RecordLayout.VALUE_CELL_BYTES;
-            if (load32(sliceRegisterCell) !== VALUE_TAG_INT32) {
-                return 0;
-            }
-            var sliceRegister = load32(
-                sliceRegisterCell + RecordLayout.VALUE_CELL_LOW);
-            var sliceValueCell = registerAddress +
-                sliceRegister * RecordLayout.VALUE_CELL_BYTES;
+            var sliceValueCell = programArgumentCellKernel(heapBase,
+                intrinsicArgumentsVector, registerAddress, sliceArgumentIndex);
+            if (sliceValueCell === 0) return 0;
             var sliceDefault = 0;
             if (sliceArgumentIndex === 1) sliceDefault = sliceLength;
             var sliceValue = relativeIndexKernel(heapBase, state, sliceValueCell,
@@ -3779,18 +3693,14 @@
         }
         var toStringAscii = 0;
         if (intrinsicArgumentCount === 1) {
-            var toStringEncodingDescriptor = heapBase +
-                intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS;
-            if (load32(toStringEncodingDescriptor) !== VALUE_TAG_INT32) {
+            var toStringEncodingCell = programArgumentCellKernel(heapBase,
+                intrinsicArgumentsVector, registerAddress, 0);
+            if (toStringEncodingCell === 0) {
                 setEngineCallRejectReason(
                     heapBase, state,
                     CALL_REJECT_BUFFER_ARGUMENT_DESCRIPTOR);
                 return 0;
             }
-            var toStringEncodingRegister = load32(
-                toStringEncodingDescriptor + RecordLayout.VALUE_CELL_LOW);
-            var toStringEncodingCell = registerAddress +
-                toStringEncodingRegister * RecordLayout.VALUE_CELL_BYTES;
             if (load32(toStringEncodingCell) !== RecordLayout.VALUE_TAG_REFERENCE) {
                 setEngineCallRejectReason(
                     heapBase, state, CALL_REJECT_BUFFER_ARGUMENT_VALUE);
@@ -4019,8 +3929,6 @@
             if (recordType(heapBase, bufferView) !==
                 RecordLayout.HEAP_TYPE_BUFFER_VIEW) bufferReceiverValid = 0;
         }
-        var bufferOffsetRegisterCell = heapBase +
-            intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS;
         var bufferWriteAccess = 0;
         if (intrinsicId === NativeIntrinsics.BUFFER_WRITE_U32_LE) {
             bufferWriteAccess = 1;
@@ -4030,17 +3938,9 @@
                    (intrinsicId === NativeIntrinsics.BUFFER_WRITE_I16_LE)) {
             bufferWriteAccess = 1;
         }
-        if (bufferWriteAccess === 1) {
-            bufferOffsetRegisterCell = bufferOffsetRegisterCell +
-                                       RecordLayout.VALUE_CELL_BYTES;
-        }
-        if (load32(bufferOffsetRegisterCell) !== VALUE_TAG_INT32) {
-            bufferReceiverValid = 0;
-        }
-        var bufferOffsetRegister = load32(
-            bufferOffsetRegisterCell + RecordLayout.VALUE_CELL_LOW);
-        var bufferOffsetCell = registerAddress +
-            bufferOffsetRegister * RecordLayout.VALUE_CELL_BYTES;
+        var bufferOffsetCell = programArgumentCellKernel(heapBase,
+            intrinsicArgumentsVector, registerAddress, bufferWriteAccess);
+        if (bufferOffsetCell === 0) return 0;
         var bufferOffsetTag = load32(bufferOffsetCell);
         if (bufferOffsetTag !== VALUE_TAG_INT32) {
             if (bufferOffsetTag !== VALUE_TAG_DOUBLE) {
@@ -4099,15 +3999,9 @@
         } else if (intrinsicId === NativeIntrinsics.BUFFER_READ_U8) {
             setValueCellInt32(intrinsicTarget, loadRaw8(bufferAddress));
         } else {
-            var bufferValueRegisterCell = heapBase +
-                intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS;
-            if (load32(bufferValueRegisterCell) !== VALUE_TAG_INT32) {
-                return 0;
-            }
-            var bufferValueRegister = load32(
-                bufferValueRegisterCell + RecordLayout.VALUE_CELL_LOW);
-            var bufferValueCell = registerAddress +
-                bufferValueRegister * RecordLayout.VALUE_CELL_BYTES;
+            var bufferValueCell = programArgumentCellKernel(heapBase,
+                intrinsicArgumentsVector, registerAddress, 0);
+            if (bufferValueCell === 0) return 0;
             var bufferValueTag = load32(bufferValueCell);
             if (bufferValueTag !== VALUE_TAG_INT32) {
                 if (bufferValueTag !== VALUE_TAG_DOUBLE) {
@@ -4132,15 +4026,9 @@
     }
     }
     if (isRawMemoryIntrinsic === 1) {
-    var intrinsicPointerRegisterCell = heapBase +
-        intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS;
-    if (load32(intrinsicPointerRegisterCell) !== VALUE_TAG_INT32) {
-        return 0;
-    }
-    var intrinsicPointerRegister = load32(
-        intrinsicPointerRegisterCell + RecordLayout.VALUE_CELL_LOW);
-    var intrinsicPointerCell = registerAddress +
-        intrinsicPointerRegister * RecordLayout.VALUE_CELL_BYTES;
+    var intrinsicPointerCell = programArgumentCellKernel(heapBase,
+        intrinsicArgumentsVector, registerAddress, 0);
+    if (intrinsicPointerCell === 0) return 0;
     var intrinsicPointerTag = load32(intrinsicPointerCell);
     if (intrinsicPointerTag !== VALUE_TAG_INT32) {
         if (intrinsicPointerTag !== VALUE_TAG_DOUBLE) {
@@ -4155,15 +4043,9 @@
     } else if (intrinsicId === NativeIntrinsics.PEEK32) {
         setValueCellInt32(intrinsicTarget, loadRaw32(intrinsicPointer));
     } else {
-        var intrinsicValueRegisterCell =
-            intrinsicPointerRegisterCell + RecordLayout.VALUE_CELL_BYTES;
-        if (load32(intrinsicValueRegisterCell) !== VALUE_TAG_INT32) {
-            return 0;
-        }
-        var intrinsicValueRegister = load32(
-            intrinsicValueRegisterCell + RecordLayout.VALUE_CELL_LOW);
-        var intrinsicValueCell = registerAddress +
-            intrinsicValueRegister * RecordLayout.VALUE_CELL_BYTES;
+        var intrinsicValueCell = programArgumentCellKernel(heapBase,
+            intrinsicArgumentsVector, registerAddress, 1);
+        if (intrinsicValueCell === 0) return 0;
         var intrinsicValueTag = load32(intrinsicValueCell);
         if (intrinsicValueTag !== VALUE_TAG_INT32) {
             if (intrinsicValueTag !== VALUE_TAG_DOUBLE) {
@@ -4199,15 +4081,9 @@
             if (recordType(heapBase, copyReceiver) !==
                 RecordLayout.HEAP_TYPE_BUFFER_VIEW) copyValid = 0;
         }
-        var copyTargetRegisterCell = heapBase +
-            intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS;
-        if (load32(copyTargetRegisterCell) !== VALUE_TAG_INT32) {
-            copyValid = 0;
-        }
-        var copyTargetRegister = load32(
-            copyTargetRegisterCell + RecordLayout.VALUE_CELL_LOW);
-        var copyTargetCell = registerAddress +
-            copyTargetRegister * RecordLayout.VALUE_CELL_BYTES;
+        var copyTargetCell = programArgumentCellKernel(heapBase,
+            intrinsicArgumentsVector, registerAddress, 0);
+        if (copyTargetCell === 0) return 0;
         if (load32(copyTargetCell) !== RecordLayout.VALUE_TAG_REFERENCE) {
             copyValid = 0;
         }
@@ -4230,15 +4106,9 @@
         var copyArgumentIndex = 1;
         while (copyArgumentIndex < intrinsicArgumentCount) {
             if (copyArgumentIndex < 4) {
-                var copyValueRegisterCell = heapBase +
-                    intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS +
-                    copyArgumentIndex * RecordLayout.VALUE_CELL_BYTES;
-                if (load32(copyValueRegisterCell) !==
-                    VALUE_TAG_INT32) copyValid = 0;
-                var copyValueRegister = load32(
-                    copyValueRegisterCell + RecordLayout.VALUE_CELL_LOW);
-                var copyValueCell = registerAddress +
-                    copyValueRegister * RecordLayout.VALUE_CELL_BYTES;
+                var copyValueCell = programArgumentCellKernel(heapBase,
+                    intrinsicArgumentsVector, registerAddress, copyArgumentIndex);
+                if (copyValueCell === 0) return 0;
                 var copyValueTag = load32(copyValueCell);
                 if (copyValueTag !== VALUE_TAG_INT32) {
                     if (copyValueTag !== VALUE_TAG_DOUBLE) {
@@ -4375,16 +4245,9 @@
             selectExtreme = 1;
         }
         while (mathArgumentIndex < intrinsicArgumentCount) {
-            var mathRegisterCell = heapBase +
-                intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS +
-                mathArgumentIndex * RecordLayout.VALUE_CELL_BYTES;
-            if (load32(mathRegisterCell) !== VALUE_TAG_INT32) {
-                mathArgumentsValid = 0;
-            }
-            var mathRegister = load32(
-                mathRegisterCell + RecordLayout.VALUE_CELL_LOW);
-            var mathValueCell = registerAddress +
-                mathRegister * RecordLayout.VALUE_CELL_BYTES;
+            var mathValueCell = programArgumentCellKernel(heapBase,
+                intrinsicArgumentsVector, registerAddress, mathArgumentIndex);
+            if (mathValueCell === 0) return 0;
             var mathValueTag = load32(mathValueCell);
             if (mathArgumentIndex === 0) unaryMathCell = mathValueCell;
             else if (mathArgumentIndex === 1) {
@@ -4639,24 +4502,14 @@
                         unaryMathCell + RecordLayout.VALUE_CELL_LOW, trigTag)));
             }
         } else if (intrinsicId === NativeIntrinsics.MATH_SQRT) {
-            var sqrtRegisterCell = heapBase +
-                intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS;
-            var sqrtRegister = load32(
-                sqrtRegisterCell + RecordLayout.VALUE_CELL_LOW);
-            var sqrtValueCell = registerAddress +
-                sqrtRegister * RecordLayout.VALUE_CELL_BYTES;
+            var sqrtValueCell = unaryMathCell;
             var sqrtValueTag = load32(sqrtValueCell);
             store32(intrinsicTarget, VALUE_TAG_DOUBLE);
             storeF64(intrinsicTarget + RecordLayout.VALUE_CELL_LOW,
                 sqrtF64(loadNumberF64(
                     sqrtValueCell + RecordLayout.VALUE_CELL_LOW, sqrtValueTag)));
         } else if (intrinsicId === NativeIntrinsics.MATH_ABS) {
-            var absRegisterCell = heapBase +
-                intrinsicArgumentsVector + RecordLayout.VECTOR_CELLS;
-            var absRegister = load32(
-                absRegisterCell + RecordLayout.VALUE_CELL_LOW);
-            var absValueCell = registerAddress +
-                absRegister * RecordLayout.VALUE_CELL_BYTES;
+            var absValueCell = unaryMathCell;
             var absValueTag = load32(absValueCell);
             store32(intrinsicTarget, VALUE_TAG_DOUBLE);
             storeF64(intrinsicTarget + RecordLayout.VALUE_CELL_LOW,
@@ -5034,16 +4887,13 @@
         }
         var precision = 0;
         if (intrinsicArgumentCount === 1) {
-            var precisionDescriptor = heapBase + intrinsicArgumentsVector +
-                RecordLayout.VECTOR_CELLS;
-            if (valueCellTag(0, precisionDescriptor) !== VALUE_TAG_INT32) {
+            var precisionCell = programArgumentCellKernel(heapBase,
+                intrinsicArgumentsVector, registerAddress, 0);
+            if (precisionCell === 0) {
                 setEngineCallRejectReason(
                     heapBase, state, CALL_REJECT_INTRINSIC_ARGUMENT);
                 return 0;
             }
-            var precisionRegister = valueCellInt32(0, precisionDescriptor);
-            var precisionCell = registerAddress +
-                precisionRegister * RecordLayout.VALUE_CELL_BYTES;
             var precisionTag = valueCellTag(0, precisionCell);
             if (precisionTag === VALUE_TAG_UNDEFINED) {
                 if (intrinsicId === NativeIntrinsics.NUMBER_TO_PRECISION) return 0;

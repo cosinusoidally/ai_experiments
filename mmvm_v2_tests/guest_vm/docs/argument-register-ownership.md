@@ -1,9 +1,10 @@
 # Call argument ownership cleanup
 
-Design checkpoint, 1 January 2027. This is a proposed follow-on cleanup, not
-an accepted performance result or a new public embedding API.
+Implementation checkpoint, 1 January 2027, candidate native contract 191.
+Focused validation is in progress; this is not broad acceptance or a new
+public embedding API.
 
-## Current duplication
+## Previous duplication
 
 Compiler-created call-site register lists already use immutable INTEGER_VECTOR
 records. Native execution nevertheless materializes and retains a second,
@@ -19,11 +20,12 @@ embedding/forwarding paths are a different protocol and must stay supported.
 Actual argument values, apply arrays and register-index lists must not become
 interchangeable merely because all currently have vector-shaped storage.
 
-## Candidate boundary
+## Implemented boundary
 
 1. Resolve/validate a register-list descriptor once. Compiler-created immutable
-   integer lists remain integer lists; mutable tagged lists retain their
-   compatibility validation. Do not create a cached expanded copy.
+   integer lists remain integer lists; mutable tagged lists are validated
+   and normalized into an invocation-owned packed list. Do not attach a
+   cached expanded copy to program metadata.
 2. Use one named register-index reader and the existing argument-value-cell
    reader. Replace handwritten descriptor offsets/tag decoding in intrinsics
    with those interfaces. Length comes from the common vector length field.
@@ -42,6 +44,42 @@ another call fast path, tune assembly, add a JIT or specialize a workload.
 Code should become shorter and consumers easier to read. CPU benefit is not
 assumed: measure the dictionary workload and ordinary benchmarks, retain
 only a design with decent performance, and preserve build/GC/debug behavior.
+
+All resolved register lists have one representation, INTEGER_VECTOR. Native
+callers use the existing named `integerVectorValue` accessor and
+`programArgumentCellKernel`. The checked `frameIncomingArgumentCell` uses
+`Records.integerVectorValue`; its native counterpart uses the corresponding
+kernel field accessor. No separate polymorphic index-reader algorithm or
+lazy-compiled record-reader service is necessary. Compatibility validation
+and normalization happen at `argumentRegisterVectorKernel`, not throughout
+the consumers.
+
+The legacy integer-vector execution-cache word is kept zero in new records
+and still traced/read by compatibility inspectors. Its layout is not repurposed.
+Temporary bound/apply value banks remain tagged value vectors; their register
+lists and forwarded tails are packed integer vectors. No source-level syntax or
+JavaScript argument semantics changes. Date's existing argument consumers
+are adapted to this boundary without adding Date features.
+
+The intermediate 190 version was 265 net lines smaller than contract 189.
+It retained two representations behind a common reader; the final boundary
+normalization above is simpler. Its rebuilt snapshot had zero expanded
+argument views (contract 186's seed has 43 views, 2248 bytes), shrinking from
+8608256 to 8595304 bytes. That modest seed measurement is not a claim of
+large runtime RSS savings. Its direct Node core, snapshot construction and
+executable hello passed, but its targeted dictionary run gained no files:
+partitions 1--6 timed out and 7--8 passed. Adjacent no-watchdog partition-6
+diagnostics were 10854/10612/10766 ms on 186/189/190, all semantically
+complete; these are not normal-watchdog acceptance passes. Candidate 191
+is being rebuilt/tested separately; it does not inherit those results.
+
+Candidate 191 subsequently passes direct Node core (15 programs / 376
+assertions), fresh snapshot construction and executable hello. Its seed is
+**8579984 bytes**, with **864248 kernel bytes**, versus contract 189's
+8608744/866072. This is a modest footprint reduction, not an asserted broad
+CPU gain. The full executable queue begins at 02:38 UTC on 1 January against
+the exact contract-186 baseline. Snapshot SHA-256:
+`f90cff4d51a8b280fbe0a4726bb7bcb45dba1db3d1f593be981cab631b527f98`.
 
 ## Validation
 
