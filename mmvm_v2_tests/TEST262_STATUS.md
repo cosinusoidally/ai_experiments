@@ -1,5 +1,28 @@
 # Test262 status
 
+## Cleanup candidate 193, 1 January 2027, 11:29--11:35 UTC
+
+- Standalone executable, source through `c543d3f`; snapshot SHA-256
+  `aceff702511f1ac68bb32d47d8d6c5c5b3c51344c30942ab2e5241139800b39b`.
+  The disposable input snapshot is absent throughout executable acceptance.
+- **3292 pass / 0 fail / 0 timed out / 0 unrun**, exit zero. Harness
+  **329286 ms**, summed tests **304334 ms**, process wall **329.84 s**,
+  peak RSS **218584 KiB**. No corpus, instruction-limit or strict-policy changes.
+- Freestanding core and all eleven bounded demo/server outcomes also pass.
+  Full ECMA/Octane/build/platform gates are pending, not inherited. See the
+  [recovery report](guest_vm/docs/ecma-general-recovery.md).
+- Receipt: `artifacts/parity193-exe-cycle/exe-test262.{log,time.json}`.
+
+Recent preceding full executable runs, same imported test scope:
+
+- 1 January, candidate 192: **3292/0/0/0**, **339.10 s / 216448 KiB**.
+  Its later ECMA/Mandreel failures still reject that broader cycle.
+- 1 January, candidate 191: **3292/0/0/0**, **373.08 s / 229012 KiB**.
+  Its later ECMA/resource regressions still reject that broader cycle.
+- 31 December, accepted contract 186: **3292/0/0/0**,
+  **336.28 s / 212192 KiB**. The linked recovery report records the separate
+  snapshot-launcher and Wine runs as well; these lines are executable metrics.
+
 ## Final Date-library image, 30 December 2026
 
 - Source through `dde0e86`, snapshot `38b077fb...8271a4`, executable acceptance

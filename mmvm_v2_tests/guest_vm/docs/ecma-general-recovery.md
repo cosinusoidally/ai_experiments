@@ -535,3 +535,11 @@ Final candidate seed: **8600688 bytes / 865720 kernel bytes**, SHA-256
 `aceff702511f1ac68bb32d47d8d6c5c5b3c51344c30942ab2e5241139800b39b`.
 The next full executable queue uses this frozen source against the exact
 1228-pass accepted baseline. All pending gates remain pending until measured.
+
+At 11:35 UTC the frozen executable has passed core (172.64 s / 267632 KiB),
+tokenizer/language/objects/GC/JSON and all eleven bounded demo/server outcomes.
+Test262 completes **3292/3292**, zero failures/timeouts/unrun,
+**329.84 s / 218584 KiB**, with unchanged corpus and limits. The full ECMA
+run follows; no full passing-set verdict is claimed yet. The central
+[Test262 run log](../../TEST262_STATUS.md) records these new and intervening
+measurements separately from broad-cycle acceptance.
