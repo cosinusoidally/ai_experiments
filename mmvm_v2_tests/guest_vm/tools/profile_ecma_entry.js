@@ -16,19 +16,22 @@
  * preloads the same support set as a complete run (FILE is runner --list
  * output), without executing all preceding tests. Diagnostic timings never
  * replace ordinary default-watchdog acceptance results.
+ * --cpu-time additionally reports process CPU versus wall time inside the
+ * measured worker (Linux/glibc clock ticks are microseconds).
  * --counts reports execution/allocator timings periodically without adopting
  * guest frame metadata. It is diagnostic, not the runner's watchdog acceptance.
  */
 (function () {
     var fs = require("fs"), FFI = require("../host_ffi.js");
     var args = process.argv.slice(2), countsOnly = false, sourceLines = false;
-    var runOnly = false, forkWorker = false, suiteList = null;
+    var runOnly = false, forkWorker = false, suiteList = null, cpuTime = false;
     while (args.length && args[0].substring(0, 2) === "--") {
         var option = args.shift();
         if (option === "--counts") countsOnly = true;
         else if (option === "--lines") sourceLines = true;
         else if (option === "--run") runOnly = true;
         else if (option === "--fork") forkWorker = true;
+        else if (option === "--cpu-time") cpuTime = true;
         else if (option === "--suite-list") {
             suiteList = args.shift();
             if (!suiteList) throw new Error("--suite-list requires a filename");
@@ -86,6 +89,22 @@
         kernelSourceReader: sourceLines ? function (filename) {
             return fs.readFileSync(filename, "utf8");
         } : null});
+    if (cpuTime) {
+        var clockFFI = new FFI(), clockPointer = clockFFI.resolve("clock");
+        var measuredRun = backend.runTest;
+        backend.runTest = function (filename, text, files, negative, limit) {
+            var cpuBefore = clockFFI.call(clockPointer, []);
+            var wallBefore = new Date().getTime();
+            try { return measuredRun(filename, text, files, negative, limit); }
+            finally {
+                var wallMs = new Date().getTime() - wallBefore;
+                var cpuAfter = clockFFI.call(clockPointer, []);
+                console.log("ECMA_CPU_TIME " + JSON.stringify({wallMs: wallMs,
+                    cpuMs: cpuBefore === -1 || cpuAfter === -1 ? null :
+                        ((cpuAfter - cpuBefore) >>> 0) / 1000}));
+            }
+        };
+    }
     if (runOnly) {
         console.log("ECMA profile: preparing " + preload.length + " harnesses");
         var prepared = backend.prepareHarnesses(preload);

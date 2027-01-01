@@ -1,5 +1,16 @@
 # Historical ECMA test bring-up
 
+## Candidate 199 executable, 1 January 2027 — activation layout, one timeout remains
+
+Full executable ECMA: **1227 pass / 21 fail (15 watchdog timeouts) /
+85 configured skips / zero unrun**, **436.39 s / 243104 KiB**; harness elapsed
+436020 ms. All 1333 verdicts in `standalone199_2027_01_01` match 198.
+FunctionObjects passes at 8812 ms; dictionary partition 6 still times out
+at 10025 ms. Partition 8 passes in 8094 ms, redefinition partition 2 in
+5073 ms. The higher process peak is retained, not called memory parity.
+Broader acceptance is pending; the next correction reduces call-entry
+marshalling without changing the watchdog or scope.
+
 ## Candidate 198 executable, 1 January 2027 — descriptor cleanup, same passing set
 
 Full executable ECMA: **1227 pass / 21 fail (15 watchdog timeouts) /

@@ -1765,12 +1765,7 @@
                  * so swaps and repeated argument references remain correct. */
                 var tailArguments = node.value.arguments;
                 var tailDebugStart = state.debug ? assembler.length : 0;
-                emitCallArguments(assembler, tailArguments, state);
-                var tailIndex = 0;
-                while (tailIndex < tailArguments.length) {
-                    assembler.popEax();
-                    assembler.movEbpArgumentEax(tailIndex++);
-                }
+                emitTailArguments(assembler, tailArguments, state);
                 if (state.debug) state.debug.cfi.push({offset: assembler.length, kind: "remember"});
                 restoreKernelRegisters(assembler, state.preserveEdx, state.debug);
                 assembler.leave();
@@ -2330,6 +2325,43 @@
                     expressionMayCall(node[key])) return true;
         }
         return false;
+    }
+
+    /* Tail calls transfer parallel argument values into the caller's owned
+     * argument homes. Scalar forwards need no temporary copy when no later
+     * source reads an overwritten home. Keep complete staging for cycles,
+     * loads, calls and other expressions: no alias/effect assumption is made
+     * about them. Pinned argument registers still have canonical stack homes. */
+    function tailArgumentsCanWriteInOrder(args) {
+        var changed = {}, index = 0;
+        while (index < args.length) {
+            var value = args[index];
+            if (!isSimpleIntegerOperand(value)) return false;
+            if (value.op === "arg_i32" && changed["$" + value.index]) return false;
+            if (value.op !== "arg_i32" || value.index !== index) changed["$" + index] = true;
+            index++;
+        }
+        return true;
+    }
+
+    function emitTailArguments(assembler, args, state) {
+        var index = 0;
+        if (tailArgumentsCanWriteInOrder(args)) {
+            while (index < args.length) {
+                var value = args[index];
+                if (value.op !== "arg_i32" || value.index !== index) {
+                    emitControlExpression(assembler, value, state);
+                    assembler.movEbpArgumentEax(index);
+                }
+                index++;
+            }
+            return;
+        }
+        emitCallArguments(assembler, args, state);
+        while (index < args.length) {
+            assembler.popEax();
+            assembler.movEbpArgumentEax(index++);
+        }
     }
 
     /* cdecl orders stack slots, not evaluation. Calls inside operands can

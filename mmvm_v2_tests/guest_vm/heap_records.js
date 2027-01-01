@@ -452,7 +452,7 @@
     /* Executable compatibility changes independently of the heap layout.
      * Bump when native kernel/backend semantics change: loaders deliberately
      * do not fingerprint current sources at startup. */
-    Records.NativeInterpreterContractVersion = 199;
+    Records.NativeInterpreterContractVersion = 200;
     /* Frame header flags select a return continuation, not a bit set. A
      * portable-created callee can hand ordinary return ownership to native
      * execution once its registers and caller continuation are initialized. */
