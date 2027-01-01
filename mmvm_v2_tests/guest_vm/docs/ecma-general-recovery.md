@@ -176,3 +176,36 @@ changes must not be presented as compiler speedups or regressions alone.
 Receipt: `artifacts/parity186-snapshot-cycle/results.json`. These complete
 Linux queues do not substitute for the remaining source-host, Windows,
 packaging/debug and mishmashvm gates, which resume on 1 January 2027.
+
+## Source-host checkpoint, 1 January 2027
+
+The existing i386 js_min source build completes in **112.64 s / 280000 KiB**
+and matches the Node seed byte-for-byte. Its previous contract-184 observation
+was 107.73 s / 280520 KiB: RSS is effectively flat; these are unpaired times.
+No js_min rebuild, rpath change or emulation is used.
+
+Microsoft cscript **5.7** completes a fresh source build in **708.857 s** and
+also produces the common snapshot bytes. The corrected `wsh_` process match
+observes both source JScript and binary-conversion helper. Source-process
+high-water RSS is **1135188 KiB**, compared with 1131700 KiB previously
+(about 0.3% higher). Maximum sampled aggregate RSS-plus-swap is **1155844 KiB**;
+source and helper overlap is included, unlike the old source-only matcher.
+Maximum aggregate target swap is **zero**, minimum host available memory is
+**780932 KiB**, no sustained swap-exchange interval or guard failure occurs.
+Host-wide paging does occur; this is not a zero-system-swap claim. The
+16384 KiB static target-swap ceiling remains explicit and is not consumed.
+The older cscript source observation was 638.989 s, so this sample does not
+establish CPU neutrality despite the stable RSS. No workload-specific build
+shortcut or artifact copying is used.
+
+Receipts: `artifacts/parity186-jsmin.{log,time}` and
+`artifacts/parity186-wsh.{log,memory.jsonl,result.json}`. Node Windows packaging
+passes all 17 structural checks; cscript packaging and runtime gates follow.
+
+Cscript Windows packaging then completes in **50.786 s**, with three actual
+processes measured: source JScript and the serial binary/hex helpers.
+Maximum simultaneous RSS-plus-swap is **80620 KiB**, target swap zero,
+no guard failure. Its PE compares byte-for-byte with Node's; the packaging
+input pathname is renamed away before runtime validation. This is similar
+to the previous 47.989 s / 79540 KiB packaging observation, not evidence of
+a substantial memory regression. Receipts: `artifacts/parity186-wsh-pe.*`.

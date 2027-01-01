@@ -38,8 +38,13 @@ An existing js_min needs its library path set, not a rebuild.
 ## Current implementation and acceptance
 
 Current source native interpreter contract: **186**. Standalone file format: **2**.
-The [general VM/parity batch](ecma-general-recovery.md) is in progress; its
-focused CPU checks do not replace the completed contract-184 cycle below.
+The [general VM/parity batch](ecma-general-recovery.md) has completed both
+Linux launcher queues: ECMA **1228 pass / 20 fail / 85 skips**, two gains and
+no lost baseline passes, imported Test262 **3292/3292**, all fifteen stock
+Octane groups, core/GC and bounded demos/servers. Both genuine self-builds
+and the existing js_min source build reproduce the Node image. Remaining
+cross-platform/application gates are in progress; these partial results do
+not replace the completed contract-184 cross-platform cycle below.
 The [completed contract-184 cycle](full-cycle-184.md) covers both Linux
 launchers, all fifteen stock Octane groups, imported Test262 on Linux/Wine,
 GC, bounded demos/servers, debugger consumers, clean application bootstraps
