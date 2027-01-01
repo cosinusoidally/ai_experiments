@@ -624,3 +624,46 @@ partition 2 at 5189 ms. Column `snapshot194_2027_01_01` records all 1333
 statuses; the earlier focused failures remain separate. Node parity is
 unchanged at 1194 common, 20 Node-only and 34 guest-only passes. The stock
 snapshot Octane queue follows; executable/platform acceptance is still pending.
+
+### Complete 194 snapshot phase, 15:38--16:15 UTC
+
+Every snapshot-phase gate completes: core/integration, tokenizer,
+language/objects/GC/JSON, all eleven bounded demos/servers, Test262 3292/3292,
+the exact 1228-pass ECMA set, all fifteen full-stock Octane groups, and a
+genuine byte-identical self-build. This is phase completion, not the combined
+supervisor's final verdict or cross-platform acceptance.
+
+Scores/wall seconds/peak RSS KiB:
+
+| Group | Score | Wall s | RSS KiB |
+| --- | ---: | ---: | ---: |
+| Richards | 98.6 | 3.36 | 23808 |
+| DeltaBlue | 101 | 3.47 | 54528 |
+| Crypto | 187 | 25.01 | 38528 |
+| RayTrace | 236 | 11.41 | 58880 |
+| EarleyBoyer | 462 | 25.97 | 58880 |
+| RegExp | 3.36 | 489.94 | 59008 |
+| Splay | 586 | 5.20 | 294784 |
+| NavierStokes | 257 | 10.67 | 27648 |
+| PdfJS | 1074 | 18.22 | 97488 |
+| Mandreel | 350 | 120.09 | 383832 |
+| Gameboy | 897 | 15.53 | 57216 |
+| CodeLoad | 99.9 | 29.87 | 59008 |
+| Box2D | 419 | 13.82 | 59008 |
+| zlib | 588 | 260.48 | 60288 |
+| Typescript | 1421 | 100.57 | 290064 |
+
+Mandreel's full-queue load no longer exhibits the classification cliff;
+its 120.09-s process time agrees with the focused 117.28-s observation.
+Self-build is **93.64 s / 199004 KiB**, output byte-identical to the frozen
+seed. The accepted 186 executable self-build was 98.54 s / 239644 KiB;
+its separate snapshot observation was faster at 83.09 s, so these unpaired
+timings do not establish a universal speedup on every run. Memory is lower
+than both those accepted observations. Typescript's RSS remains one growth
+step above 186's executable observation; do not claim every workload shrank.
+
+The input `artifacts/parity194-accept.snap` is deleted at 16:15 UTC before
+the executable half starts. The archived seed remains available for byte
+comparison; the deleted input is not recreated during executable tests.
+Receipt: `artifacts/parity194-linux-cycle/`. Full executable and platform
+gates continue serially on the same source, through `70d6be1`.
