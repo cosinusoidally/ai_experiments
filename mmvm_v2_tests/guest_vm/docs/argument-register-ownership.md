@@ -137,3 +137,36 @@ microtests. Compare exact full ECMA passing sets, imported Test262, all stock
 Octane groups, demos/servers, five-host build identity, debugger consumers and
 clean original-tree Linux/Windows application bootstraps in the final frozen
 cycle. No external test/demo edits, timeout changes, new skips or larger heap.
+
+## Measured follow-up: bound the classification workspace
+
+The full 192 queue reveals a Mandreel loading regression. A late native
+profile spends 93% of CPU in property lookup; read-only guest-frame samples
+at 85 and 90 seconds both locate `argumentOnlyConstants` at bytecode PC 142.
+The helper creates an `ordinaryValues` dictionary for every CONST, merely
+to subtract that set from the much smaller call-metadata candidate set.
+This duplicates a large generated constant pool in an unrelated dictionary.
+
+The forward correction keeps only candidates: first scan calls, then scan
+CONST instructions and delete any matching candidate. A mixed constant is
+excluded whether its CONST appears before or after the call. Both adoption
+routes still use the same classifier; no corpus detection, persistent cache,
+special compiler mode or additional semantic representation is introduced.
+The two linear scans replace an unnecessarily large transient dictionary.
+
+Full stock Mandreel completes again: score **354**, **148.66 s / 395992 KiB**.
+The accepted 186 observation is 341, 128.21 s / 377284 KiB. Thus scored
+execution recovers, but loading/RSS still require attention; this is not a
+complete resource acceptance. The previously interrupted attempt and all
+full-queue results remain in [the recovery report](ecma-general-recovery.md).
+
+Separately, the descriptor diagnostic has an allocation retry cliff. Both
+images execute 68276100 measured bytecodes; counter-enabled 186/192 runs
+take 7267/37343 ms and 708/175471 entries. Counter-free workers with the
+same 67 shared harnesses take 5483 ms / over the diagnostic 20-second limit.
+Counters perturb collection policy, so they are not acceptance timings.
+The extended existing opt-in allocation log shows repeated 96-byte and
+56-byte requests at one CALL PC/frame, matching a message-bearing error
+object and lexical catch environment. The separate allocate/error/unwind
+sequence must be treated as one exception-entry allocation transaction,
+not fixed by increasing the watchdog or heap. No such fix is claimed here.

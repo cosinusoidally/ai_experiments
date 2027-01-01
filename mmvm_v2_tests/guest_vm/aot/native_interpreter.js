@@ -12205,7 +12205,10 @@
                     var allocationExitLine =
                         "native guest allocation exit " +
                         this.allocationExitCount + ": " +
-                        (Bytecode.NAMES[allocationOpcode] || allocationOpcode);
+                        (Bytecode.NAMES[allocationOpcode] || allocationOpcode) +
+                        " request=" + records.engineAllocationRequestBytes(this.stateAddress) +
+                        " pc=" + records.enginePC(this.stateAddress) +
+                        " frame=" + records.engineCurrentFrame(this.stateAddress);
                     if (typeof print === "function") print(allocationExitLine);
                     else if (typeof console !== "undefined" && console.log) {
                         console.log(allocationExitLine);

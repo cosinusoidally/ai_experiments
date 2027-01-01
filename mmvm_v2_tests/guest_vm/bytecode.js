@@ -387,7 +387,7 @@
      * as an ordinary value. Share this classification across both adoption
      * routes; copying every array would break embedder-built programs. */
     op.argumentOnlyConstants = function (program) {
-        var argumentsOnly = {}, ordinaryValues = {}, code = program.code || [];
+        var argumentsOnly = {}, code = program.code || [];
         var pc = 0;
         while (pc < code.length) {
             var opcode = code[pc], width = op.WIDTHS[opcode];
@@ -395,11 +395,19 @@
             /* Lists and CONST payloads are final operands in the schema. */
             if (opcode === op.CALL || opcode === op.CALL_EVAL || opcode === op.CONSTRUCT) {
                 argumentsOnly["$" + code[pc + width - 1]] = true;
-            } else if (opcode === op.CONST) ordinaryValues["$" + code[pc + width - 1]] = true;
+            }
             pc += width;
         }
-        for (var key in ordinaryValues) {
-            if (Object.prototype.hasOwnProperty.call(ordinaryValues, key)) delete argumentsOnly[key];
+        /* Keep only the candidate set. Generated numeric tables can contain
+         * vastly more ordinary constants than calls; recording all of those
+         * just to subtract them duplicates the constant pool in a dictionary.
+         * A second scan also handles CONST before or after the matching call. */
+        pc = 0;
+        while (pc < code.length) {
+            opcode = code[pc];
+            width = op.WIDTHS[opcode];
+            if (opcode === op.CONST) delete argumentsOnly["$" + code[pc + width - 1]];
+            pc += width;
         }
         return argumentsOnly;
     };
