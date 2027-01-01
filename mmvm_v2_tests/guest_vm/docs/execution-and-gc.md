@@ -72,6 +72,15 @@ is attempted for bytecode functions and native Function.call/Function.apply
 forwarding, which can resolve to a bytecode target. This does not bypass
 receiver normalization, argument ownership, construction or exception handling.
 
+Portable call preparation is not itself a reason to require a portable return.
+After initializing an ordinary CALL/direct-eval frame, the adapter explicitly
+hands its return continuation to the native engine. The engine copies the
+result, restores contexts and retires that frame normally. Root entries and
+portable constructors keep their distinct embedding/receiver continuations.
+The native heap chain remains authoritative if portable mirrors still mention
+retired callees. See [native return continuations](native-return-continuations.md)
+for the boundary and validation record.
+
 After completing a comparison, the kernel may consume an immediately
 following NOT that reads its result, and a following JUMP_IF_FALSE that reads
 the latest boolean result. A standalone NOT can also consume its branch.

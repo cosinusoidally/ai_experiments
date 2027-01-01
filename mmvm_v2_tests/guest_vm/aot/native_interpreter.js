@@ -1358,7 +1358,7 @@
                 }
                 var calleeProgram = functionMetadata(
                     heapBase, bytecodeCallable);
-                if (prepareProgramRegisterTemplateKernel(heapBase, state, calleeProgram) === 0) return 0;
+                if (prepareProgramActivationLayoutKernel(heapBase, state, calleeProgram) === 0) return 0;
                 /* Program flags cannot change during call setup. Reuse the
                  * same read for receiver normalization and arguments layout. */
                 var calleeProgramFlags = programFlags(heapBase, calleeProgram);
@@ -1830,9 +1830,11 @@
         return 0;
     }
 
-    function callBindingCellKernel(heapBase, frame, environment, registers, slot) {
-        if (registers === 0) return environmentCellAddress(heapBase, environment, slot);
-        return frameRegisterCellAddress(heapBase, frame, integerVectorValue(heapBase, registers, slot));
+    function activationBindingOffsetKernel(heapBase, bindings, slot) {
+        if (slot < 0) return -1;
+        if (bindings === 0) return RecordLayout.ENVIRONMENT_CELLS + slot * RecordLayout.VALUE_CELL_BYTES;
+        return RecordLayout.FRAME_REGISTERS +
+            integerVectorValue(heapBase, bindings, slot) * RecordLayout.VALUE_CELL_BYTES;
     }
 
     /* One entry operation for both a borrowed cached frame and a freshly
@@ -1863,7 +1865,8 @@
         if (sourceMode === CallArgumentMode.BORROWED_REGISTERS) borrowedIncoming = source;
         setFrameIncomingDescriptors(heapBase, frame, borrowedIncoming);
         setFrameIncomingOffset(heapBase, frame, sourceOffset);
-        copyProgramRegisterTemplateKernel(heapBase, program,
+        var layout = programActivationLayout(heapBase, program);
+        copyActivationRegistersKernel(heapBase, layout,
             frameRegisterCellAddress(heapBase, frame, 0));
         var incomingIndex = 0;
         while (incomingIndex < incomingCount && borrowedIncoming === 0) {
@@ -1872,13 +1875,13 @@
                     sourceOffset, callerRegisters, incomingIndex));
             incomingIndex++;
         }
-        var bindings = programBindingRegisters(heapBase, program);
-        var parameters = programParameterSlots(heapBase, program);
+        var bindingBase = heapBase + frame;
+        if (programBindingRegisters(heapBase, program) === 0) bindingBase = heapBase + environment;
+        var parameters = activationParameterOffsets(heapBase, layout);
         var parameterCount = integerVectorLength(heapBase, parameters);
         var index = 0;
         while (index < parameterCount) {
-            var target = callBindingCellKernel(heapBase, frame, environment, bindings,
-                integerVectorValue(heapBase, parameters, index));
+            var target = bindingBase + integerVectorValue(heapBase, parameters, index);
             if (index < argumentCount) {
                 var value = callArgumentSourceCellKernel(heapBase, state,
                     source, sourceMode, sourceOffset, callerRegisters, index);
@@ -1886,13 +1889,12 @@
             } else setValueCellUndefined(target);
             index++;
         }
-        var thisSlot = programThisSlot(heapBase, program);
-        if (thisSlot >= 0) {
+        var thisOffset = activationThisOffset(heapBase, layout);
+        if (thisOffset >= 0) {
             if (argumentsArray !== 0) {
-                setValueCellReference(callBindingCellKernel(heapBase, frame, environment, bindings,
-                    programArgumentsSlot(heapBase, program)), argumentsArray);
+                setValueCellReference(bindingBase + activationArgumentsOffset(heapBase, layout), argumentsArray);
             }
-            var thisTarget = callBindingCellKernel(heapBase, frame, environment, bindings, thisSlot);
+            var thisTarget = bindingBase + thisOffset;
             var strict = programFlags(heapBase, program) & PROGRAM_FLAG_STRICT;
             if (boxedReceiver !== 0) setValueCellReference(thisTarget, boxedReceiver);
             else if (receiver === 0) {
@@ -2736,8 +2738,9 @@
         var entry = findCachedOwnObjectPropertyKernel(heapBase, state, object, key,
             RecordLayout.PROPERTY_INDEX_MINIMUM_PROPERTIES);
         if (entry === 0) return OwnDataProbeResult.OWN_ENTRY_ABSENT;
-        if ((ownPropertyEntryAttributesKernel(heapBase, object, entry) & RecordLayout.PROPERTY_ATTRIBUTE_ACCESSOR) !== 0) return OwnDataProbeResult.NEEDS_FULL_LOOKUP;
-        copyValueCell(target, ownPropertyEntryValueCellKernel(heapBase, object, entry));
+        var descriptor = ownPropertyEntryDescriptorKernel(heapBase, object, entry);
+        if ((propertyDescriptorAttributes(0, descriptor) & RecordLayout.PROPERTY_ATTRIBUTE_ACCESSOR) !== 0) return OwnDataProbeResult.NEEDS_FULL_LOOKUP;
+        copyValueCell(target, propertyDescriptorValueCell(0, descriptor));
         return OwnDataProbeResult.COMPLETED;
     }
 
@@ -2752,10 +2755,11 @@
         var entry = findCachedOwnObjectPropertyKernel(heapBase, state, object, valueCellReference(0, keyCell),
             RecordLayout.PROPERTY_INDEX_MINIMUM_PROPERTIES);
         if (entry === 0) return 0;
-        var attributes = ownPropertyEntryAttributesKernel(heapBase, object, entry);
+        var descriptor = ownPropertyEntryDescriptorKernel(heapBase, object, entry);
+        var attributes = propertyDescriptorAttributes(0, descriptor);
         if ((attributes & (RecordLayout.PROPERTY_ATTRIBUTE_ACCESSOR | PROPERTY_ATTRIBUTE_WRITABLE)) !==
                 PROPERTY_ATTRIBUTE_WRITABLE) return 0;
-        copyValueCell(ownPropertyEntryValueCellKernel(heapBase, object, entry), source);
+        copyValueCell(propertyDescriptorValueCell(0, descriptor), source);
         return 1;
     }
 
@@ -6626,19 +6630,23 @@
          * so no callback can invalidate the resulting entry in this phase. */
         var existingProperty = findOwnPropertyEntryKernel(heapBase, state, object, key);
         var property = existingProperty;
+        var existingDescriptor = 0;
         var attributes = 0;
-        if (existingProperty !== 0) attributes = ownPropertyEntryAttributesKernel(heapBase, object, existingProperty);
+        if (existingProperty !== 0) {
+            existingDescriptor = ownPropertyEntryDescriptorKernel(heapBase, object, existingProperty);
+            attributes = propertyDescriptorAttributes(0, existingDescriptor);
+        }
         var exists = existingProperty;
         var oldValueCell = 0, mappedArgument = 0;
         if (valueCell !== 0 && existingProperty !== 0 && isLegacyArgumentsDescriptorKernel(
-                heapBase, ownPropertyEntryDescriptorKernel(heapBase, object, existingProperty), stringSupport) !== 0 &&
+                heapBase, existingDescriptor, stringSupport) !== 0 &&
                 legacyFunctionInvocationKernel(heapBase, state, object) !== 0) {
             return DEFINE_PROPERTY_REJECTED;
         }
-        if (existingProperty !== 0) oldValueCell = ownPropertyEntryValueCellKernel(heapBase, object, existingProperty);
+        if (existingProperty !== 0) oldValueCell = propertyDescriptorValueCell(0, existingDescriptor);
         var legacyCallerProperty = 0;
         if (existingProperty !== 0) legacyCallerProperty = isLegacyCallerDescriptorKernel(heapBase,
-                ownPropertyEntryDescriptorKernel(heapBase, object, existingProperty), stringSupport);
+                existingDescriptor, stringSupport);
         if (legacyCallerProperty !== 0) {
             oldValueCell = engineScratchRightAddress(heapBase, state);
             legacyFunctionCallerKernel(heapBase, state, object, oldValueCell);
@@ -6731,22 +6739,26 @@
                 heapBase, state, object, key, attributes);
             if (property === 0) return 2;
         }
-        var destination = ownPropertyEntryValueCellKernel(heapBase, object, property);
-        var previousAttributes = ownPropertyEntryAttributesKernel(heapBase, object, property);
+        /* Appending may replace packed storage. Resolve the committed entry
+         * once, after that possible mutation; no callback/collection occurs
+         * while consuming its descriptor fields below. */
+        var committedDescriptor = ownPropertyEntryDescriptorKernel(heapBase, object, property);
+        var destination = propertyDescriptorValueCell(0, committedDescriptor);
+        var previousAttributes = propertyDescriptorAttributes(0, committedDescriptor);
         if (existingProperty === 0 ||
                 ((previousAttributes ^ attributes) & RecordLayout.PROPERTY_ATTRIBUTE_ACCESSOR) !== 0) {
             setValueCellUndefined(destination);
-            setOwnPropertyEntrySetterKernel(heapBase, object, property, 0);
+            setPropertyDescriptorSetter(0, committedDescriptor, 0);
         }
         if ((attributes & PropertyAttributes.ACCESSOR) === 0 && oldValueCell !== 0 &&
                 (existingProperty === 0 || mappedArgument !== 0)) copyValueCell(destination, oldValueCell);
-        setOwnPropertyEntryAttributesKernel(heapBase, object, property, attributes);
+        setPropertyDescriptorAttributes(0, committedDescriptor, attributes);
         if ((attributes & RecordLayout.PROPERTY_ATTRIBUTE_ACCESSOR) !== 0) {
             if (getterCell !== 0) {
                 if (getter === 0) setValueCellUndefined(destination);
                 else setValueCellReference(destination, getter);
             }
-            if (setterCell !== 0) setOwnPropertyEntrySetterKernel(heapBase, object, property, setter);
+            if (setterCell !== 0) setPropertyDescriptorSetter(0, committedDescriptor, setter);
         } else if (valueCell !== 0) copyValueCell(destination, valueCell);
         if (mappedArgument !== 0 && valueCell !== 0) copyValueCell(mappedArgument, valueCell);
         if (arrayIndex !== -1) {
@@ -8496,7 +8508,7 @@
         setProgramBindingCount(heapBase, program, bindingCount);
         setProgramSource(heapBase, program, sourceProgram);
         setProgramDebugReference(heapBase, program, debugReference);
-        setProgramRegisterTemplate(heapBase, program, 0);
+        setProgramActivationLayout(heapBase, program, 0);
         setProgramBindingIndex(heapBase, program, 0);
         setProgramReserved(heapBase, program, 0);
         if (bindingNamesLength === 0) setProgramBindingNames(heapBase, program, 0);
@@ -8597,33 +8609,56 @@
         return 0;
     }
 
-    /* Program-owned, traced initial register values, never an activation's
-     * mutable registers. Prepare before call allocation so a failed reserve
-     * returns at the ordinary retry boundary, not with a half-published frame. */
-    function prepareProgramRegisterTemplateKernel(heapBase, state, program) {
-        var cached = programRegisterTemplate(heapBase, program);
+    /* Prepare immutable activation layout once, before call allocation. A
+     * single reservation owns the tuple, register template and formal-offset
+     * table; publication is last, with no callback/collection during commit. */
+    function prepareProgramActivationLayoutKernel(heapBase, state, program) {
+        var cached = programActivationLayout(heapBase, program);
         if (cached !== 0) return cached;
         if (prepareProgramBindingIndexKernel(heapBase, state, program) === 0) return 0;
         var constants = executionProgramConstantsKernel(heapBase, state, program);
         if (constants === 0) return 0;
         var count = programRegisterCount(heapBase, program);
-        var bytes = VECTOR_FIXED_BYTES + count * RecordLayout.VALUE_CELL_BYTES;
+        var parameters = programParameterSlots(heapBase, program);
+        var parameterCount = integerVectorLength(heapBase, parameters);
+        var layoutBytes = VECTOR_FIXED_BYTES + ActivationLayout.COUNT * RecordLayout.VALUE_CELL_BYTES;
+        var offsetBytes = integerVectorRecordBytesKernel(parameterCount);
+        var registerBytes = VECTOR_FIXED_BYTES + count * RecordLayout.VALUE_CELL_BYTES;
+        var bytes = layoutBytes + offsetBytes + registerBytes;
         if (reserveNativeAllocationKernel(heapBase, state, bytes) === 0) return 0;
         cached = engineHeapBump(heapBase, state);
-        initializeProgramVectorKernel(heapBase, cached, count, INVALID_PROGRAM_INTEGER);
-        var cells = vectorCellAddress(heapBase, cached, 0);
+        var offsets = cached + layoutBytes;
+        var registers = offsets + offsetBytes;
+        initializeProgramVectorKernel(heapBase, cached, ActivationLayout.COUNT, INVALID_PROGRAM_INTEGER);
+        initializeIntegerVectorKernel(heapBase, offsets, parameterCount, 0);
+        initializeProgramVectorKernel(heapBase, registers, count, INVALID_PROGRAM_INTEGER);
+        var cells = vectorCellAddress(heapBase, registers, 0);
         initializeRegisterBankKernel(heapBase, state, cells, count);
         copyProgramRegisterConstantsKernel(heapBase, constants,
             programConstantRegisters(heapBase, program), cells);
+        var bindings = programBindingRegisters(heapBase, program);
+        var parameter = 0;
+        while (parameter < parameterCount) {
+            setIntegerVectorValue(heapBase, offsets, parameter,
+                activationBindingOffsetKernel(heapBase, bindings,
+                    integerVectorValue(heapBase, parameters, parameter)));
+            parameter++;
+        }
+        setValueCellReference(vectorCellAddress(heapBase, cached, ActivationLayout.REGISTERS), registers);
+        setValueCellReference(vectorCellAddress(heapBase, cached, ActivationLayout.PARAMETER_OFFSETS), offsets);
+        setValueCellInt32(vectorCellAddress(heapBase, cached, ActivationLayout.THIS_OFFSET),
+            activationBindingOffsetKernel(heapBase, bindings, programThisSlot(heapBase, program)));
+        setValueCellInt32(vectorCellAddress(heapBase, cached, ActivationLayout.ARGUMENTS_OFFSET),
+            activationBindingOffsetKernel(heapBase, bindings, programArgumentsSlot(heapBase, program)));
         setEngineHeapBump(heapBase, state, cached + bytes);
-        setProgramRegisterTemplate(heapBase, program, cached);
+        setProgramActivationLayout(heapBase, program, cached);
         return cached;
     }
 
-    function copyProgramRegisterTemplateKernel(heapBase, program, registers) {
-        var template = programRegisterTemplate(heapBase, program);
+    function copyActivationRegistersKernel(heapBase, layout, registers) {
+        var template = activationRegisters(heapBase, layout);
         copyValueCells(registers, vectorCellAddress(heapBase, template, 0),
-            programRegisterCount(heapBase, program));
+            vectorLength(heapBase, template));
         return 0;
     }
 
@@ -8735,7 +8770,7 @@
         var constants = executionProgramConstantsKernel(heapBase, state, program);
         if (constants === 0) return 0;
         if (index >= vectorLength(heapBase, constants)) return 0;
-        setProgramRegisterTemplate(heapBase, program, 0);
+        setProgramActivationLayout(heapBase, program, 0);
         var target = vectorCellAddress(heapBase, constants, index);
         copyValueCell(target, source);
         var canonicalized = canonicalizeNumberCellKernel(target);
@@ -8773,7 +8808,7 @@
             position++;
         }
         setValueCellReference(vectorCellAddress(heapBase, constants, index), packed);
-        setProgramRegisterTemplate(heapBase, program, 0);
+        setProgramActivationLayout(heapBase, program, 0);
         setValueCellReference(targetCell, callable);
         return 1;
     }
@@ -8792,7 +8827,7 @@
         if (names === 0 || index < 0 || index >= vectorLength(heapBase, names)) return 0;
         copyValueCell(vectorCellAddress(heapBase, names, index), nameCell);
         setProgramBindingIndex(heapBase, functionMetadata(heapBase, callable), 0);
-        setProgramRegisterTemplate(heapBase, functionMetadata(heapBase, callable), 0);
+        setProgramActivationLayout(heapBase, functionMetadata(heapBase, callable), 0);
         setValueCellReference(target, callable);
         return 1;
     }
@@ -8839,7 +8874,7 @@
             vector = writable;
         }
         setIntegerVectorValue(heapBase, vector, index, value);
-        if (kind === 0) setProgramRegisterTemplate(heapBase, program, 0);
+        setProgramActivationLayout(heapBase, program, 0);
         setValueCellReference(targetCell, callable);
         return 1;
     }
@@ -10699,7 +10734,7 @@
             findFunctionInvocationKernel: findFunctionInvocationKernel,
             legacyFunctionInvocationKernel: legacyFunctionInvocationKernel,
             legacyFunctionArgumentsKernel: legacyFunctionArgumentsKernel,
-            callBindingCellKernel: callBindingCellKernel,
+            activationBindingOffsetKernel: activationBindingOffsetKernel,
             dateAddIntegerComponentKernel: dateAddIntegerComponentKernel,
             dateArgumentIntegerKernel: dateArgumentIntegerKernel,
             dateDayFromYearKernel: dateDayFromYearKernel,
@@ -10771,8 +10806,8 @@
             programCallableRecordBytesKernel: programCallableRecordBytesKernel,
             initializeRestrictedPropertyKernel: initializeRestrictedPropertyKernel,
             initializeRegisterBankKernel: initializeRegisterBankKernel,
-            prepareProgramRegisterTemplateKernel: prepareProgramRegisterTemplateKernel,
-            copyProgramRegisterTemplateKernel: copyProgramRegisterTemplateKernel,
+            prepareProgramActivationLayoutKernel: prepareProgramActivationLayoutKernel,
+            copyActivationRegistersKernel: copyActivationRegistersKernel,
             booleanBranchMatchesKernel: booleanBranchMatchesKernel,
             copyProgramRegisterConstantsKernel: copyProgramRegisterConstantsKernel,
             executionProgramConstantsKernel: executionProgramConstantsKernel,
@@ -11078,6 +11113,7 @@
                     GlobalDeclarationResult: GlobalDeclarationResult,
                     OwnDataProbeResult: OwnDataProbeResult,
                     CallArgumentMode: CallArgumentMode,
+                    ActivationLayout: HeapRecords.ActivationLayout,
                     HeapSizePolicy: HeapSizePolicy,
                     DescriptorFields: PropertySemantics.namespaces.DescriptorFields,
                     PropertyAttributes: PropertySemantics.namespaces.PropertyAttributes,

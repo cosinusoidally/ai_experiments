@@ -564,6 +564,14 @@ records target/binding/continuation scope information. The context points to
 its published active frame. A native frame chain is executable state, not a
 debug-only copy of the portable `Execution.frames` array.
 
+The frame header flags encode one return-continuation mode, not independent
+bits. `HeapRecords.FrameReturnModes` shares these IDs between portable frame
+preparation and the native compiler. An ordinary CALL or direct-eval frame
+prepared by the portable adapter can hand its completed initialization to
+native return handling. Root entries retain the embedding boundary;
+portable-created constructors retain their receiver-return continuation.
+See [return ownership](native-return-continuations.md).
+
 The context's existing flags payload can mark an internal standard-library
 implementation context. Its closures retain that private lexical global.
 Context-sensitive eval/Function callbacks resolve the nearest application

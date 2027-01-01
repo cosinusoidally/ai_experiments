@@ -64,3 +64,10 @@ watchdog verdict. The complete executable ECMA preflight, exact accepted-186
 passing-set comparison, all remaining suites/demos, structural GC, genuine
 self-build identity/performance and Windows/cscript/application gates remain
 to be recorded on this source before final acceptance.
+
+The completed 197 executable preflight is **1227 pass / 21 fail (15 timeouts)
+/ 85 skips / zero unrun**, **431.54 s / 221092 KiB**. FunctionObjects passes
+at 7889 ms; dictionary partition 6 still times out at 10026 ms. This is one
+recovered pass versus 196, no other changed filename verdicts, and still one
+lost accepted-186 pass. All filenames remain in `standalone197_2027_01_01`.
+The return correction is not claimed to resolve the native-heavy regression.

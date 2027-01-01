@@ -390,7 +390,7 @@
                     else if (referenceIndex === 5) target = programSource(heapBase, address);
                     else if (referenceIndex === CollectorLayout.PROGRAM_BINDING_NAMES_EDGE) target = programBindingNames(heapBase, address);
                     else if (referenceIndex === CollectorLayout.PROGRAM_DEBUG_EDGE) target = programDebugReference(heapBase, address);
-                    else if (referenceIndex === CollectorLayout.PROGRAM_REGISTER_TEMPLATE_EDGE) target = programRegisterTemplate(heapBase, address);
+                    else if (referenceIndex === CollectorLayout.PROGRAM_ACTIVATION_LAYOUT_EDGE) target = programActivationLayout(heapBase, address);
                     else if (referenceIndex === CollectorLayout.PROGRAM_SELF_BINDING_NAME_EDGE) target = programSelfBindingName(heapBase, address);
                     else if (referenceIndex === CollectorLayout.PROGRAM_BINDING_INDEX_EDGE) target = programBindingIndex(heapBase, address);
                     else referenceIndex = -2;

@@ -56,6 +56,13 @@ their own invocation. A checked accessor validates its record/bounds; a
 resolved-only accessor is legal only after that check. These interfaces are
 internal, not a stable public descriptor API.
 
+Within a non-allocating, non-callback phase, native own-data Get/Put and
+DefineOwnProperty validation/commit resolve the owner/entry pair once and
+consume its named descriptor fields. They do not separately rediscover the
+physical descriptor for attributes and value. DefineOwnProperty resolves
+again after a possible append, since that operation can replace packed
+storage. No interior descriptor address is added to a persistent cache.
+
 Shared storage leaves do not perform ToPropertyDescriptor, decide strict
 write errors, invoke getters, allocate a replacement backing or publish a
 partially initialized object. Those responsibilities belong to the semantic

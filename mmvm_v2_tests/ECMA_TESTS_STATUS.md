@@ -1,5 +1,28 @@
 # Historical ECMA test bring-up
 
+## Candidate 198 executable, 1 January 2027 — descriptor cleanup, same passing set
+
+Full executable ECMA: **1227 pass / 21 fail (15 watchdog timeouts) /
+85 configured skips / zero unrun**, **438.27 s / 219844 KiB**; harness elapsed
+437911 ms. All 1333 filename verdicts in `standalone198_2027_01_01` match
+197. FunctionObjects passes at 8015 ms; dictionary partition 6 still times
+out at 10023 ms. Resolving physical descriptors once within mutation-free
+phases is not sufficient to recover the remaining watchdog loss. No timeout
+or corpus-scope changes. The next candidate prepares immutable activation
+layout before entry instead of repeatedly resolving parameter destinations.
+
+## Candidate 197 executable, 1 January 2027 — one recovered pass, one timeout remains
+
+Full executable ECMA: **1227 pass / 21 fail (15 watchdog timeouts) /
+85 configured skips / zero unrun**, **431.54 s / 221092 KiB**; harness elapsed
+429993 ms. Column `standalone197_2027_01_01` retains all 1333 filename results.
+Native return ownership recovers FunctionObjects/15.3.1.1-3 (7889 ms), with
+no other changed filename verdicts versus 196. Dictionary redefinition
+partition 6 still times out (10026 ms); accepted-186 parity is not restored.
+Partition 8 passes in 8355 ms and the large JSON array passes in 7905 ms.
+No watchdog or scope change. Further native-heavy performance work precedes
+the remaining broad acceptance gates.
+
 ## Candidate 196 executable, 1 January 2027 — two watchdog losses, not accepted
 
 Full executable ECMA: **1226 pass / 22 fail (16 watchdog timeouts) /

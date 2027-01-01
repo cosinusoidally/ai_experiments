@@ -262,7 +262,7 @@
      * Only environment-backed programs need a slot-to-name vector. */
     var PROGRAM_BINDING_NAMES = 52;
     var PROGRAM_DEBUG_REFERENCE = 56;
-    var PROGRAM_REGISTER_TEMPLATE = 60;
+    var PROGRAM_ACTIVATION_LAYOUT = 60;
     var PROGRAM_BINDING_INDEX = 64;
     var PROGRAM_RESERVED = 68;
     var PROGRAM_BYTES = 72;
@@ -452,13 +452,17 @@
     /* Executable compatibility changes independently of the heap layout.
      * Bump when native kernel/backend semantics change: loaders deliberately
      * do not fingerprint current sources at startup. */
-    Records.NativeInterpreterContractVersion = 197;
+    Records.NativeInterpreterContractVersion = 199;
     /* Frame header flags select a return continuation, not a bit set. A
      * portable-created callee can hand ordinary return ownership to native
      * execution once its registers and caller continuation are initialized. */
     Records.FrameReturnModes = {PORTABLE: 0, CALL: 1, CONSTRUCT: 2,
         INDIRECT_EVAL_COMPILE: 3, FUNCTION_COMPILE: 4, DIRECT_EVAL_COMPILE: 5};
     Records.ProgramFlags = {USES_ARGUMENTS: 1, STRICT: 2, EVAL_CODE: 4};
+    /* Immutable program-owned tuple, traced as an ordinary VALUE_VECTOR.
+     * Byte offsets describe binding locations, never invocation addresses. */
+    Records.ActivationLayout = {REGISTERS: 0, PARAMETER_OFFSETS: 1,
+        THIS_OFFSET: 2, ARGUMENTS_OFFSET: 3, COUNT: 4};
     Records.HeapSizePolicy = Heap.SizePolicy;
     Records.ProgramDebugLayout = ProgramDebugLayout;
     /* Ordinary-object header flags retain internal [[Class]] identity even
@@ -575,7 +579,7 @@
         PROGRAM_BINDING_NAMES: Heap.HEADER_SIZE + PROGRAM_BINDING_NAMES,
         PROGRAM_BINDING_NAMES_EDGE: 6,
         PROGRAM_DEBUG_EDGE: 7,
-        PROGRAM_REGISTER_TEMPLATE_EDGE: 8,
+        PROGRAM_ACTIVATION_LAYOUT_EDGE: 8,
         PROGRAM_SELF_BINDING_NAME_EDGE: 9,
         PROGRAM_BINDING_INDEX_EDGE: 10,
         LEXICAL_LOOKUP_UNSUPPORTED: -1,
@@ -718,7 +722,15 @@
         PROGRAM_PARAMETER_SLOTS: Heap.HEADER_SIZE + PROGRAM_PARAMETER_SLOTS,
         PROGRAM_SOURCE: Heap.HEADER_SIZE + PROGRAM_SOURCE,
         PROGRAM_DEBUG_REFERENCE: Heap.HEADER_SIZE + PROGRAM_DEBUG_REFERENCE,
-        PROGRAM_REGISTER_TEMPLATE: Heap.HEADER_SIZE + PROGRAM_REGISTER_TEMPLATE,
+        PROGRAM_ACTIVATION_LAYOUT: Heap.HEADER_SIZE + PROGRAM_ACTIVATION_LAYOUT,
+        ACTIVATION_REGISTERS: Heap.HEADER_SIZE + VECTOR_CELLS +
+            Records.ActivationLayout.REGISTERS * CELL_BYTES + ValueCells.KernelConstants.VALUE_CELL_LOW,
+        ACTIVATION_PARAMETER_OFFSETS: Heap.HEADER_SIZE + VECTOR_CELLS +
+            Records.ActivationLayout.PARAMETER_OFFSETS * CELL_BYTES + ValueCells.KernelConstants.VALUE_CELL_LOW,
+        ACTIVATION_THIS_OFFSET: Heap.HEADER_SIZE + VECTOR_CELLS +
+            Records.ActivationLayout.THIS_OFFSET * CELL_BYTES + ValueCells.KernelConstants.VALUE_CELL_LOW,
+        ACTIVATION_ARGUMENTS_OFFSET: Heap.HEADER_SIZE + VECTOR_CELLS +
+            Records.ActivationLayout.ARGUMENTS_OFFSET * CELL_BYTES + ValueCells.KernelConstants.VALUE_CELL_LOW,
         PROGRAM_BINDING_INDEX: Heap.HEADER_SIZE + PROGRAM_BINDING_INDEX,
         PROGRAM_RESERVED: Heap.HEADER_SIZE + PROGRAM_RESERVED,
         PROGRAM_BINDING_INDEX_MINIMUM_NAMES: PROGRAM_BINDING_INDEX_MINIMUM_NAMES,
@@ -3013,7 +3025,7 @@
     };
 
     Records.prototype.setProgramConstantRegisters = function (program, vector) {
-        this.setProgramRegisterTemplate(program, 0);
+        this.setProgramActivationLayout(program, 0);
         this.heap.writeTrustedFieldU32(program, PROGRAM_CONSTANT_REGISTERS,
             vector, Heap.Types.PROGRAM);
     };
@@ -3047,7 +3059,7 @@
         this.heap.writeTrustedFieldU32(program, PROGRAM_BINDING_NAMES, names,
             Heap.Types.PROGRAM);
         this.setProgramBindingIndex(program, 0);
-        this.setProgramRegisterTemplate(program, 0);
+        this.setProgramActivationLayout(program, 0);
     };
 
     Records.prototype.programBindingIndex = function (program) {
@@ -3100,12 +3112,28 @@
         return this.heap.readTrustedFieldU32(program, PROGRAM_DEBUG_REFERENCE);
     };
 
-    Records.prototype.programRegisterTemplate = function (program) {
-        return this.heap.readTrustedFieldU32(program, PROGRAM_REGISTER_TEMPLATE, Heap.Types.PROGRAM);
+    Records.prototype.programActivationLayout = function (program) {
+        return this.heap.readTrustedFieldU32(program, PROGRAM_ACTIVATION_LAYOUT, Heap.Types.PROGRAM);
     };
 
-    Records.prototype.setProgramRegisterTemplate = function (program, vector) {
-        this.heap.writeTrustedFieldU32(program, PROGRAM_REGISTER_TEMPLATE, vector, Heap.Types.PROGRAM);
+    Records.prototype.setProgramActivationLayout = function (program, vector) {
+        this.heap.writeTrustedFieldU32(program, PROGRAM_ACTIVATION_LAYOUT, vector, Heap.Types.PROGRAM);
+    };
+
+    Records.prototype.activationRegisters = function (layout) {
+        return this.cells.referenceAddressAt(this.vectorCell(layout, Records.ActivationLayout.REGISTERS));
+    };
+
+    Records.prototype.activationParameterOffsets = function (layout) {
+        return this.cells.referenceAddressAt(this.vectorCell(layout, Records.ActivationLayout.PARAMETER_OFFSETS));
+    };
+
+    Records.prototype.activationThisOffset = function (layout) {
+        return this.cells.readPrimitiveAt(this.vectorCell(layout, Records.ActivationLayout.THIS_OFFSET));
+    };
+
+    Records.prototype.activationArgumentsOffset = function (layout) {
+        return this.cells.readPrimitiveAt(this.vectorCell(layout, Records.ActivationLayout.ARGUMENTS_OFFSET));
     };
 
     Records.prototype.programSource = function (program) {
@@ -4085,7 +4113,7 @@
             visitHeapReference(visit, records.programParameterSlots(address));
             visitHeapReference(visit, records.programSource(address));
             visitHeapReference(visit, records.programDebugReference(address));
-            visitHeapReference(visit, records.programRegisterTemplate(address));
+            visitHeapReference(visit, records.programActivationLayout(address));
             visitHeapReference(visit, records.programSelfBindingName(address));
         } else if (type === Heap.Types.CONTEXT) {
             visitHeapReference(visit, records.contextGlobal(address));

@@ -4673,7 +4673,7 @@
                 runtime.valueCells.writeReferenceAt(runtime.heapRecords.vectorCell(names, index),
                     runtime.internStringAddress(args[2]));
                 runtime.heapRecords.setProgramBindingIndex(program.heapAddress, 0);
-                runtime.heapRecords.setProgramRegisterTemplate(program.heapAddress, 0);
+                runtime.heapRecords.setProgramActivationLayout(program.heapAddress, 0);
                 program.bindings[index] = args[2];
                 return args[0];
             }, "intrinsic", NativeIntrinsics.PROGRAM_SET_BINDING_NAME));
@@ -4728,7 +4728,7 @@
                             runtime.heapRecords.executionProgramConstants(program.heapAddress), index), value);
                 }
                 program.constants[index] = value;
-                runtime.heapRecords.setProgramRegisterTemplate(program.heapAddress, 0);
+                runtime.heapRecords.setProgramActivationLayout(program.heapAddress, 0);
                 return args[0];
             }, "intrinsic", NativeIntrinsics.PROGRAM_SET_CONSTANT));
         /* The caller declares metadata ownership explicitly. Ordinary
@@ -4759,7 +4759,7 @@
                 runtime.valueCells.writeReferenceAt(
                     runtime.heapRecords.vectorCell(constants, index), address);
                 program.constants[index] = values;
-                runtime.heapRecords.setProgramRegisterTemplate(program.heapAddress, 0);
+                runtime.heapRecords.setProgramActivationLayout(program.heapAddress, 0);
                 return args[0];
             }, "intrinsic", NativeIntrinsics.PROGRAM_SET_ARGUMENT_LIST));
         this.setGlobal("__guestVMProgramSetVector", this.makeNativeFunction(
@@ -4786,7 +4786,7 @@
                 values[index] = value;
                 address = runtime.writableProgramVector(program, kind);
                 runtime.heapRecords.setIntegerVectorValue(address, index, value);
-                if (kind === 0) runtime.heapRecords.setProgramRegisterTemplate(program.heapAddress, 0);
+                runtime.heapRecords.setProgramActivationLayout(program.heapAddress, 0);
                 return args[0];
             }, "intrinsic", NativeIntrinsics.PROGRAM_SET_VECTOR));
     };
