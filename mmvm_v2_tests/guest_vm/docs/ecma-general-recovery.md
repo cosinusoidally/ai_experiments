@@ -154,3 +154,25 @@ external sources. Profiling determines the implementation, not a promise that
 all timeout cases have a common cause. Keep Date/Unicode work parked unless
 needed for another accepted feature. Check in stable progress and pause after
 the additional cycle; this is not continuing authorization to start more cycles.
+
+## Full snapshot checkpoint, 22:29--23:06 UTC
+
+The separate snapshot queue completes with `accepted=true` and no unexpected
+outcomes. It executes the same frozen contract-186 source and archived image
+as the executable queue. Both full ECMA runs have exactly the same filename
+statuses: **1228 pass / 20 fail (14 timeouts) / 85 skip / zero unrun**. The
+snapshot matrix column is `snapshot186_2026_12_31`; its process cost is
+**425.50 s / 260164 KiB**. Both intended gains remain and no baseline pass
+is lost.
+
+Snapshot core passes in **179.86 s / 374176 KiB**. Imported Test262 passes
+**3292/3292**, **354.79 s / 211984 KiB**. All fifteen full-stock Octane
+groups pass, as do native GC, JSON, language/objects and all eleven bounded
+demo/server checks. Genuine snapshot-hosted source rebuilding takes
+**83.09 s / 238464 KiB** and reproduces the common image bytes. The separate
+snapshot/executable timing differences illustrate why unpaired elapsed-time
+changes must not be presented as compiler speedups or regressions alone.
+
+Receipt: `artifacts/parity186-snapshot-cycle/results.json`. These complete
+Linux queues do not substitute for the remaining source-host, Windows,
+packaging/debug and mishmashvm gates, which resume on 1 January 2027.
