@@ -449,3 +449,15 @@ native GC and JSON also pass before a working-point commit. The same frozen
 queue continues through demos, Test262, full ECMA, all stock Octane groups and
 genuine self-building. Broad/platform acceptance is still pending, not inferred
 from focused passes. Receipt: `artifacts/parity192-exe-cycle/`.
+
+At 10:34 UTC the full ECMA run completes **1227 pass / 21 fail (15
+watchdog timeouts) / 85 skips / zero unrun**, **434.64 s / 220760 KiB**.
+All four 191 losses recover, but `15.2.3.6-redefinition-2-of-4.js` newly
+times out. Contract 186 passed it in 5309/5025 ms on executable/snapshot,
+so a measured explanation is required, not a timeout increase or a claim
+that the recovered tests establish acceptance. Dictionary partition 6 is
+also close to the limit at 9948 ms. Matrix column
+`standalone192_2027_01_01` retains the complete failed passing-set comparison.
+Test262 passes **3292/3292**, **339.10 s / 216448 KiB**, versus 191's
+373.08 s / 229012 KiB. The stock Octane queue continues serially before
+the next diagnostic measurement; no concurrent heavy test is introduced.

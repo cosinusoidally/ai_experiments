@@ -1,5 +1,18 @@
 # Historical ECMA test bring-up
 
+## Follow-on candidate 192, 1 January 2027 — regression still outstanding
+
+Complete executable ECMA run, 10:27--10:34 UTC: **1227 pass / 21 fail
+(15 watchdog timeouts) / 85 configured skips / zero unrun**,
+**434.64 s / 220760 KiB**. Column `standalone192_2027_01_01` preserves all
+1333 filename results. The four contract-191 losses below recover, but
+`ecma_5/Object/15.2.3.6-redefinition-2-of-4.js` newly times out against
+the accepted 186 baseline. Thus there are zero new gains and one lost pass
+against that baseline, not acceptance. Its earlier 186 observations were
+5309 ms (executable) and 5025 ms (snapshot); this is not dismissed as noise.
+Dictionary partition 6 passes at 9948 ms, close to the unchanged watchdog.
+Test262 is 3292/3292; the remaining full queue and investigation continue.
+
 ## Follow-on candidate 191, 1 January 2027 — not accepted
 
 Complete executable run: **1224 pass / 24 fail (18 watchdog timeouts) /
