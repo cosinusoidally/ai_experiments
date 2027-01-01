@@ -3,8 +3,11 @@
 The current source contract is **192**, the metadata-ownership correction
 following the focused-tested active-limit placement working point (189).
 The complete 191 queue is rejected for four lost ECMA watchdog passes and
-resource regressions. A fresh 192 executable queue is running against the
-exact contract-186 passing set; full acceptance is pending. Contract **186**'s
+resource regressions. The fresh 192 full ECMA run recovers those four files,
+but loses one other descriptor test to the watchdog: **1227 pass / 21 fail /
+85 skips**, zero unrun. Test262 passes **3292/3292**. Its remaining executable
+queue and diagnosis continue against the exact contract-186 passing set;
+full acceptance is pending. Contract **186**'s
 [general VM/parity batch](ecma-general-recovery.md) is in progress. Full Linux
 snapshot and executable ECMA each have 1228 passes, 20 known failures,
 85 configured exclusions
