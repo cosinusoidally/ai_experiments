@@ -2,9 +2,14 @@
  * Requires an optimized -g snapshot packaged with --debug-info. No VM policy,
  * record layout, allocation or normal-execution instrumentation is changed.
  * js_min.exe guest_vm/tools/trace_heap_growth.js IMAGE PROGRAM [ARGS...]
+ * Optional leading --growth-only avoids the frequent allocation/collection
+ * stops. This reduces perturbation when reproducing timing-sensitive growth.
  * JSON lines are prefixed HEAP_TRACE; inferior output remains unmodified.
  */
 (function (root, args) {
+    args = Array.prototype.slice.call(args);
+    var growthOnly = args[0] === "--growth-only";
+    if (growthOnly) args.shift();
     var modules = ["host_ffi", "byte_search_kernel", "host_memory", "binary64",
         "linear_memory", "heap", "value_cell", "bytecode", "program_debug_layout",
         "string_hash", "heap_records", "json", "aot/debug_binary", "aot/kernel_dwarf",
@@ -140,10 +145,12 @@
         var sites = {};
         function add(kind, spec) { sites["$" + engine.addBreakpoint(spec, false).id] = kind; }
         add("grow-limit", "growNativeHeapLimitKernel");
-        add("allocation-miss", sourceSite(source, "function reserveNativeAllocationKernel(",
-            "function typeofValueKernel(", "setEngineAllocationFailed(heapBase, state, 1)", true));
-        add("post-collection", sourceSite(source, "function nativeExecutionKernel(",
-            "function nativeTailAllocationLimitKernel(", "setEngineGCCollections(heapBase, state,", false));
+        if (!growthOnly) {
+            add("allocation-miss", sourceSite(source, "function reserveNativeAllocationKernel(",
+                "function typeofValueKernel(", "setEngineAllocationFailed(heapBase, state, 1)", true));
+            add("post-collection", sourceSite(source, "function nativeExecutionKernel(",
+                "function nativeTailAllocationLimitKernel(", "setEngineGCCollections(heapBase, state,", false));
+        }
         add("retry-growth-complete", sourceSite(source, "function nativeExecutionKernel(",
             "if (shouldCollect === 1)", "setEngineAllocationFailed(heapBase, state, 0)", false));
         /* launch must stop before inspection: the first breakpoint owns the

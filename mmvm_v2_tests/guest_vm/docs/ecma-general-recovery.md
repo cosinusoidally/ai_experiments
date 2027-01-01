@@ -225,3 +225,90 @@ Node/cscript. Receipts: `artifacts/parity186-winself.*`,
 `parity186-wine-{test262,shell,web,web-all}.*` and `parity186-crt.log`.
 Original-tree Linux/Windows application bootstraps, bounded SDL, supplementary
 GC/program and real debugger consumers remain to complete this cycle.
+
+### Snapshot stock scores and timing qualifications
+
+All stock groups pass on the snapshot path as well. Scores (contract-184
+snapshot reference / current snapshot) are Richards 105/104, DeltaBlue
+104/105, Crypto 199/199, RayTrace 243/244, EarleyBoyer 488/491, RegExp
+3.52/3.51, Splay 628/583, NavierStokes 278/278, PdfJS 1117/1111,
+Mandreel 372/375, Gameboy 960/965, CodeLoad 108/110, Box2D 446/453,
+zlib 632/641 and Typescript 1375/1488. These unpaired scores neither prove
+a global speedup nor explain Splay's lower score. Current snapshot CodeLoad
+RSS is 75392 KiB versus executable 59392 KiB; Typescript is 283404 versus
+274076 KiB. Preserve these observations rather than substituting the smaller
+sample. Adjacent controls are needed before assigning a source-level cause.
+
+The clean Linux mishmashvm bootstrap completes in **238.340 s** (process
+238.49 s / 207608 KiB), at the default heap maximum. All eight original-tree
+outputs match their established reference hashes. The older unpaired Linux
+bootstrap was 244.041 s / 207380 KiB. Windows/bootstrap and remaining bounded
+application checks are still pending at this checkpoint.
+
+## Application and final consumer gates, 1 January 2027
+
+The clean Windows mishmashvm bootstrap completes in **243.023 s**, with the
+original shell restored. All eight outputs match the established goldens
+and compare byte-for-byte with Linux. Both bootstraps use the default VM
+heap maximum, the original application checkout and unchanged build scripts.
+The mishmashvm worktree remains clean. Receipts:
+`artifacts/parity186-mish-{linux,wine}/`.
+
+Bounded SDL checks pass: Linux test(0)/test(16) **5.384/31.065 s**, Windows
+test(2)/test(16) **22.320/31.262 s**. The injected input includes `i`, followed
+by continued rendering and normal close. Windows shell restoration succeeds.
+These are bounded interaction checks, not long-duration graphical stress runs.
+
+The supplementary snapshot/executable matrix passes **14/14**. Each launcher
+runs structural GC, raw FFI, frontend compilation (including net.js), native
+dependencies, demo8 I/O and three-context scheduling. The disposable snapshot
+is deleted before the executable half. Structural GC completes **30 audits /
+169327 edges / 425 property-index and 57 binding-index audits / 86 embedding
+collections**, maximum observed bump **515664 bytes**, guest cap **8 MiB**.
+The earlier full queues separately passed the native-counter workload with
+24 rounds and 69 collections. Receipts: `artifacts/parity186-extra/`.
+
+All **61 ELF/launch checks** pass, covering production packaging through
+Node/js_min/guest, source preservation, no-clobber and current argv/environment.
+All **16 bounded JS-Interpreter outcomes** pass: four default programs on
+Node and guest, using upstream and the local optimized interpreter. No long
+nested/self-build interpreter experiment is counted in these results.
+
+Optimized/O0 debug artifact checks pass: corresponding debug/nondebug code
+bytes, deterministic renamed outputs, sidecar validation and execution without
+snapshot/sidecar inputs. Real GDB and the kernel debugger on both existing
+js_min and the guest executable pass, including interrupt/resume of real GC.
+No new source/debug-layout failure results from the public-entry precision
+scope. Receipts: `artifacts/parity186-{elf,jsinterp-*,debug-build,gdb,kdbg-*}.log`
+and `artifacts/parity186-debug/`. Adjacent Splay/CodeLoad controls finish the
+measurement review before this cycle's final publication.
+
+## Resource-gate finding and forward fix, candidate contract 187
+
+Adjacent executable controls complete all workloads but expose a CodeLoad RSS
+increase: contract 184 **28.75 s / 59264 KiB**, contract 185 **29.31 s /
+59264 KiB**, contract 186 **28.39 s / 75776 KiB**. The strict-search change
+alone does not reproduce it. Splay wall time improves **5.32 -> 4.64 s** and
+RSS is flat **295296 -> 295168 KiB**, but its combined score decreases
+**604 -> 579**: latency-sensitive score variation is retained, not hidden.
+
+Read-only normal-image samples show similar post-GC occupancy, about 17 MiB,
+but 186's tail grows from 48 to 64 MiB. A full breakpoint trace perturbs
+CodeLoad enough not to reproduce that growth. The new optional
+`trace_heap_growth.js --growth-only` mode omits allocation/collection stops
+and catches the actual no-progress retry: **22704-byte** program-adoption
+request, **16684240 occupied bytes**, **30689512 indexed free bytes** across
+24072 spans, largest **20376 bytes**, tail/limit **50331600**. The existing
+minimum growth grants **16777216 bytes**, raising the limit to **67108816**.
+This is a real contiguous-fit failure plus excessive headroom, not retained
+live application state. The unchanged external workload is not special-cased.
+
+Candidate 187 removes the separate 16-MiB retry minimum and uses the existing
+shared collector minimum headroom (1 MiB), still granting at least the full
+requested span and clamping to the configured maximum. Live-based post-GC
+budgeting is unchanged; no compaction, page advice, heap-base move, larger
+maximum or new per-object state is introduced. Measure collection cost and
+whole-workload RSS before accepting this policy: lower memory alone cannot
+justify collector thrashing. The already completed 186 correctness gates do
+not automatically validate this new kernel. Receipts:
+`artifacts/parity186-{control*,memory*-CodeLoad*,growth*-CodeLoad*}`.

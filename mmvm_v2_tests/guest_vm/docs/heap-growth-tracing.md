@@ -55,6 +55,13 @@ The tool emits `HEAP_TRACE` JSON lines mixed with unmodified inferior output:
 - `retry-growth-complete`: actual limit after no-progress retry growth.
 - `exit`: actual child result and event count.
 
+For a less perturbing trace, place `--growth-only` before the executable.
+This retains `grow-limit`, `retry-growth-complete` and `exit`, but omits the
+frequent allocation-miss/post-collection stops. It is useful when those stops
+change the wall-clock-calibrated workload enough to hide a growth decision.
+It still inspects the indexed free spans at a growth stop and changes no
+allocator state. Neither mode supplies an unperturbed benchmark score.
+
 Reported fields include request bytes, published tail/limit/maximum, indexed
 free bytes/span count/largest span, last post-GC occupied bytes, native
 locations and bounded guest call stacks. `collections` is the raw engine
