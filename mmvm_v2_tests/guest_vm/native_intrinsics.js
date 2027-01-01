@@ -109,8 +109,9 @@
                       OBJECT_PROTO_GET: 142,
                       OBJECT_PROTO_SET: 143,
                       REGEXP_REPLACE_CONTENTS: 144,
-                      DATE_SET_TIME: 145};
-    Intrinsics.LAST_ID = Intrinsics.DATE_SET_TIME;
+                      DATE_SET_TIME: 145,
+                      PROGRAM_SET_ARGUMENT_LIST: 146};
+    Intrinsics.LAST_ID = Intrinsics.PROGRAM_SET_ARGUMENT_LIST;
     /* Date construction consumes year through millisecond; later arguments
      * are ignored without conversion. Shared by runtime and kernel dispatch. */
     Intrinsics.DATE_COMPONENT_COUNT = 7;
@@ -245,7 +246,8 @@
             Intrinsics.BUFFER_WRITE_U32_LE, Intrinsics.BUFFER_WRITE_U8,
             Intrinsics.BUFFER_WRITE_U16_LE, Intrinsics.BUFFER_WRITE_I16_LE], 2);
         assign([Intrinsics.OBJECT_DEFINE_PROPERTY, Intrinsics.PROGRAM_SET_CODE,
-            Intrinsics.PROGRAM_SET_BINDING_NAME, Intrinsics.PROGRAM_SET_CONSTANT], 3);
+            Intrinsics.PROGRAM_SET_BINDING_NAME, Intrinsics.PROGRAM_SET_CONSTANT,
+            Intrinsics.PROGRAM_SET_ARGUMENT_LIST], 3);
         counts[Intrinsics.PROGRAM_SET_VECTOR] = 4;
         counts[Intrinsics.PROGRAM_CREATE] = 12;
         return counts;

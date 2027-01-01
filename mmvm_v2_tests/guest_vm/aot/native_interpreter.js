@@ -8691,6 +8691,34 @@
         return 1;
     }
 
+    /* Publication is the metadata boundary: reserve/normalize first, validate
+     * every register, then replace the constant and invalidate its template.
+     * A failed reservation retries the untouched builder operation. */
+    function programSetArgumentListKernel(heapBase, state, targetCell,
+            registerAddress, argumentsVector) {
+        var callable = programCallableKernel(heapBase, argumentsVector, registerAddress);
+        var index = programIntArgumentKernel(heapBase, state, argumentsVector, registerAddress, 1);
+        var source = programArgumentCellKernel(heapBase, argumentsVector, registerAddress, 2);
+        if (callable === 0 || index < 0 || source === 0) return 0;
+        if (valueCellTag(0, source) !== RecordLayout.VALUE_TAG_REFERENCE) return 0;
+        var program = functionMetadata(heapBase, callable);
+        var constants = executionProgramConstantsKernel(heapBase, state, program);
+        if (constants === 0 || index >= vectorLength(heapBase, constants)) return 0;
+        var packed = argumentRegisterVectorKernel(heapBase, state, valueCellReference(0, source));
+        if (packed === 0) return 0;
+        var count = integerVectorLength(heapBase, packed), position = 0;
+        var registerCount = programRegisterCount(heapBase, program);
+        while (position < count) {
+            var register = integerVectorValue(heapBase, packed, position);
+            if (register < 0 || register >= registerCount) return 0;
+            position++;
+        }
+        setValueCellReference(vectorCellAddress(heapBase, constants, index), packed);
+        setProgramRegisterTemplate(heapBase, program, 0);
+        setValueCellReference(targetCell, callable);
+        return 1;
+    }
+
     function programSetBindingNameKernel(heapBase, target, registers, argumentsVector) {
         var callable = programCallableKernel(heapBase, argumentsVector, registers);
         if (callable === 0) return 0;
@@ -10765,6 +10793,7 @@
             bufferIsBufferKernel: bufferIsBufferKernel,
             programSetCodeKernel: programSetCodeKernel,
             programSetConstantKernel: programSetConstantKernel,
+            programSetArgumentListKernel: programSetArgumentListKernel,
             programSetVectorKernel: programSetVectorKernel,
             integerDecimalLengthKernel: integerDecimalLengthKernel,
             integerDecimalCodeUnitKernel: integerDecimalCodeUnitKernel,

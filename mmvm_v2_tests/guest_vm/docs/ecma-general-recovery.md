@@ -430,3 +430,22 @@ independently of compact-storage policy. Mixed ordinary-value constants
 remain mutable. Its initial four-file retest restores FunctionObjects
 (8799 ms) and the huge JSON array (7365 ms), while dictionary 6/8 still time
 out. These are focused results, not a new full passing-set claim.
+
+## Candidate 192 ownership boundary, 10:17 UTC onward
+
+The final 8593888-byte snapshot has SHA-256
+`ccf8a3196ffd5c55920b759234edd0402d50c1d87e0f963ade0cc52d3af75edb`.
+The [argument ownership reference](argument-register-ownership.md) documents
+the shared constant classifier, explicit metadata builder, mutable-value
+exception, publication/rooting order and native/portable contracts.
+No heap maximum, timeout, scope or source-program changes are used to regain
+passes. Existing i386 execution is verified after the machine restart.
+
+The final executable's full core passes 15 programs / 376 guest assertions
+and integration checks in **166.88 s / 269548 KiB**. This improves on the
+191 observation of 175.52 s / 269328 KiB, without reproducing its elapsed-time
+increase; it remains an unpaired measurement. Tokenizer, language/objects,
+native GC and JSON also pass before a working-point commit. The same frozen
+queue continues through demos, Test262, full ECMA, all stock Octane groups and
+genuine self-building. Broad/platform acceptance is still pending, not inferred
+from focused passes. Receipt: `artifacts/parity192-exe-cycle/`.

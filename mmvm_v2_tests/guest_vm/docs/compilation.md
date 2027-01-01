@@ -672,6 +672,14 @@ contract 191, removes their second tagged execution copy and routes argument
 consumers through the named integer-vector accessor. Mutable descriptor
 lists are normalized once at entry. Compiler metadata and
 mutable embedding lists are not silently treated as interchangeable objects.
+The 192 ownership correction packs compiler-owned lists at registration and
+adoption, independent of compact storage, rather than repeatedly converting
+them at call entry. `Bytecode.argumentOnlyConstants` is shared by both routes;
+the private builder uses `__guestVMProgramSetArgumentList` for metadata and
+retains `__guestVMProgramSetConstant` for ordinary values. Constants read as
+both values and call descriptors keep their mutable value semantics. The
+[ownership reference](argument-register-ownership.md) specifies publication,
+range validation and allocation-retry behavior.
 Do not infer the compiler policy from the presence of `argumentLists`: null
 also represents a paged program that needs no argument metadata. Logical
 constant access continues through the same accessors below.

@@ -645,6 +645,10 @@
             intrinsicHandled = programSetVectorKernel(
                 heapBase, state, intrinsicTarget, registerAddress,
                 intrinsicArgumentsVector);
+        } else if (intrinsicId === NativeIntrinsics.PROGRAM_SET_ARGUMENT_LIST) {
+            intrinsicHandled = programSetArgumentListKernel(
+                heapBase, state, intrinsicTarget, registerAddress,
+                intrinsicArgumentsVector);
         }
         if (intrinsicId === NativeIntrinsics.PROGRAM_SET_BINDING_NAME) {
             intrinsicHandled = programSetBindingNameKernel(heapBase, intrinsicTarget,

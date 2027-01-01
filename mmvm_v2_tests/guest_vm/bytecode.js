@@ -383,6 +383,26 @@
         var argumentsList = program.argumentLists && program.argumentLists.get(index);
         return argumentsList || op.tableGet(program.constants, index);
     };
+    /* Call metadata is immutable only when the same constant is never read
+     * as an ordinary value. Share this classification across both adoption
+     * routes; copying every array would break embedder-built programs. */
+    op.argumentOnlyConstants = function (program) {
+        var argumentsOnly = {}, ordinaryValues = {}, code = program.code || [];
+        var pc = 0;
+        while (pc < code.length) {
+            var opcode = code[pc], width = op.WIDTHS[opcode];
+            if (!width) return {};
+            /* Lists and CONST payloads are final operands in the schema. */
+            if (opcode === op.CALL || opcode === op.CALL_EVAL || opcode === op.CONSTRUCT) {
+                argumentsOnly["$" + code[pc + width - 1]] = true;
+            } else if (opcode === op.CONST) ordinaryValues["$" + code[pc + width - 1]] = true;
+            pc += width;
+        }
+        for (var key in ordinaryValues) {
+            if (Object.prototype.hasOwnProperty.call(ordinaryValues, key)) delete argumentsOnly[key];
+        }
+        return argumentsOnly;
+    };
     op.setArgumentList = function (program, index, registers) {
         if (program.argumentLists) program.argumentLists.set(index, registers);
         else op.tableSet(program.constants, index, registers);

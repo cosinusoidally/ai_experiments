@@ -2478,20 +2478,7 @@
      * Standard compiler products only put register lists in these slots, but
      * registration also accepts embedder-built bytecode. */
     Runtime.prototype.programArgumentConstants = function (program) {
-        var argumentsOnly = {}, ordinaryValues = {}, code = program.code || [];
-        var pc = 0;
-        while (pc < code.length) {
-            var opcode = code[pc], width = Bytecode.WIDTHS[opcode];
-            if (!width) return {};
-            if (opcode === Bytecode.CALL || opcode === Bytecode.CALL_EVAL) argumentsOnly["$" + code[pc + 4]] = true;
-            else if (opcode === Bytecode.CONSTRUCT) argumentsOnly["$" + code[pc + 3]] = true;
-            else if (opcode === Bytecode.CONST) ordinaryValues["$" + code[pc + 2]] = true;
-            pc += width;
-        }
-        for (var key in ordinaryValues) {
-            if (own(ordinaryValues, key)) delete argumentsOnly[key];
-        }
-        return argumentsOnly;
+        return Bytecode.argumentOnlyConstants(program);
     };
 
     Runtime.prototype.internProgramIntegerVector = function (values, length) {
@@ -2523,21 +2510,12 @@
         var key = "$arguments:" + Array.prototype.join.call(values, ",");
         var address = pool[key];
         if (address) return address;
-        if (this.compactProgramStorage) {
-            address = this.heapRecords.allocateIntegerVector(values.length);
-        } else {
-            address = this.heapRecords.allocateArray(
-                this.arrayPrototype ? this.arrayPrototype.heapAddress : 0, values.length);
-        }
+        address = this.heapRecords.allocateIntegerVector(values.length);
         index = 0;
         while (index < values.length) {
-            if (this.compactProgramStorage) {
-                this.heapRecords.setIntegerVectorValue(address, index, values[index]);
-            } else this.valueCells.writePrimitiveAt(
-                this.heapRecords.arrayElementCell(address, index), values[index]);
+            this.heapRecords.setIntegerVectorValue(address, index, values[index]);
             index++;
         }
-        if (!this.compactProgramStorage) this.heapRecords.setArrayLength(address, values.length);
         pool[key] = address;
         return address;
     };
@@ -4749,6 +4727,37 @@
                 runtime.heapRecords.setProgramRegisterTemplate(program.heapAddress, 0);
                 return args[0];
             }, "intrinsic", NativeIntrinsics.PROGRAM_SET_CONSTANT));
+        /* The caller declares metadata ownership explicitly. Ordinary
+         * constants keep reference identity; argument-only lists are copied
+         * once into immutable packed program storage, never on each CALL. */
+        this.setGlobal("__guestVMProgramSetArgumentList", this.makeNativeFunction(
+            "__guestVMProgramSetArgumentList", function (receiver, args) {
+                var program = programFor(args[0]);
+                var index = integer(args[1], "constant index");
+                var list = args[2], values = [];
+                if (index < 0 || index >= program.constants.length) {
+                    throw new RangeError("constant index is out of bounds");
+                }
+                if (!list || list.guestType !== "array") {
+                    throw new TypeError("argument metadata must be a register list");
+                }
+                var count = runtime.arrayLength(list), position = 0;
+                while (position < count) {
+                    var value = runtime.getProperty(list, String(position));
+                    if (typeof value !== "number" || value !== (value | 0) ||
+                            value < 0 || value >= program.registerCount) {
+                        throw new RangeError("invalid argument register");
+                    }
+                    values[position++] = value;
+                }
+                var constants = runtime.heapRecords.executionProgramConstants(program.heapAddress);
+                var address = runtime.internProgramArgumentList(values);
+                runtime.valueCells.writeReferenceAt(
+                    runtime.heapRecords.vectorCell(constants, index), address);
+                program.constants[index] = values;
+                runtime.heapRecords.setProgramRegisterTemplate(program.heapAddress, 0);
+                return args[0];
+            }, "intrinsic", NativeIntrinsics.PROGRAM_SET_ARGUMENT_LIST));
         this.setGlobal("__guestVMProgramSetVector", this.makeNativeFunction(
             "__guestVMProgramSetVector", function (receiver, args) {
                 var program = programFor(args[0]);

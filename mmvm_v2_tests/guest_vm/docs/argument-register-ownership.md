@@ -1,6 +1,6 @@
 # Call argument ownership cleanup
 
-Implementation checkpoint, 1 January 2027, candidate native contract 191.
+Implementation checkpoint, 1 January 2027, candidate native contract 192.
 Focused validation is in progress; this is not broad acceptance or a new
 public embedding API.
 
@@ -80,6 +80,53 @@ assertions), fresh snapshot construction and executable hello. Its seed is
 CPU gain. The full executable queue begins at 02:38 UTC on 1 January against
 the exact contract-186 baseline. Snapshot SHA-256:
 `f90cff4d51a8b280fbe0a4726bb7bcb45dba1db3d1f593be981cab631b527f98`.
+
+## Adoption, not invocation: 192 forward correction
+
+The complete 191 queue is **not accepted**: four previously passing ECMA
+files time out, stock benchmark resources worsen, and self-build RSS rises.
+See [the complete results](ecma-general-recovery.md#complete-191-executable-queue-rejected-0238--0319-utc).
+The missing ownership boundary is explicit in the source: noncompact runtime
+registration still chooses ARRAY metadata, and self-hosted adoption installs
+call lists through the ordinary constant setter. Consequently the new call
+boundary repeatedly packs compiler-produced lists as if they were mutable
+embedding inputs. Keeping readers simple does not justify that allocation.
+
+192 normalizes argument-only compiler metadata during both registration and
+adoption, independent of compact-storage policy. `Bytecode.argumentOnlyConstants`
+owns the existing classification: CALL/CALL_EVAL/CONSTRUCT list constants
+qualify unless also read by CONST. Runtime registration delegates to it;
+the compiler exposes the same function to self-hosted adoption. There is one
+classification implementation and one pass over each program's own code,
+not a code scan for each constant or invocation.
+
+The private builder ABI adds
+`__guestVMProgramSetArgumentList(callable, constantIndex, registerList)`:
+
+- Input is verified dense integer register metadata, not an ordinary value
+  constant. Each register must be within the target program's register bank.
+- Resolve constant storage and reserve/construct the packed list before
+  publication. No native collection/callback occurs mid-construction; a failed
+  reservation retries the unchanged builder instruction.
+- Publish the packed reference and invalidate the program register template.
+  The portable adapter resolves constant storage before creating an otherwise
+  unrooted packed result, so a later expansion cannot collect that result.
+- The source descriptor array remains separate. A constant also used as a
+  JavaScript value keeps the ordinary setter/reference semantics, including
+  its mutable compatibility path. No public JavaScript array is frozen.
+
+The native interpreter implements the builder operation directly. The callback
+in Runtime defines the portable adapter contract, not a host-VM language
+dependency in standalone execution. Stable intrinsic IDs are appended, never
+renumbered, and the record/snapshot layout is unchanged.
+
+Initial 192 checks pass direct Node core, source build and executable hello.
+A four-file regression retest restores FunctionObjects (8799 ms) and the huge
+JSON array (7365 ms), but dictionary 6/8 still time out in that combined run.
+An adjacent single-file partition-8 control passes on both retained 186
+(8191 ms) and 192 (7921 ms). These are focused observations, not acceptance.
+The final frozen 192 executable queue begins at 10:17 UTC against the exact
+1228-pass contract-186 baseline, with no timeout or scope changes.
 
 ## Validation
 

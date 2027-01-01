@@ -1952,6 +1952,7 @@
     };
     Compiler.visitSourceLocations = op.visitSourceLocations;
     Compiler.constantAt = op.constantAt;
+    Compiler.argumentOnlyConstants = op.argumentOnlyConstants;
     Compiler.constantRegisterAt = function (program, index) {
         return op.tableGet(program.constantRegisters, index);
     };

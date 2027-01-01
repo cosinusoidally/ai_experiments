@@ -98,6 +98,7 @@ function adoptProgramDescriptor(program, contextAnchor, consumeLocations) {
             __guestVMProgramSetCode(callable, 0, program.code);
             var constants = program.constants, constantRegisters = program.constantRegisters;
             var pagedConstants = !!constants.pages, pagedRegisters = !!constantRegisters.pages;
+            var argumentConstants = SelfHostedCompiler.argumentOnlyConstants(program);
             var index = 0;
             while (index < constants.length) {
                 var constant = SelfHostedCompiler.constantAt(program, index);
@@ -106,7 +107,9 @@ function adoptProgramDescriptor(program, contextAnchor, consumeLocations) {
                     constant = adoptProgramDescriptor(
                         constant, contextAnchor, consumeLocations);
                 }
-                __guestVMProgramSetConstant(callable, index, constant);
+                if (argumentConstants["$" + index]) {
+                    __guestVMProgramSetArgumentList(callable, index, constant);
+                } else __guestVMProgramSetConstant(callable, index, constant);
                 index++;
             }
             index = 0;
