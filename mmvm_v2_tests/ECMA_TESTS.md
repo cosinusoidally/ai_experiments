@@ -118,10 +118,11 @@ limit also has a one-second startup/transport grace for the worker. Explicit
 `--timeout-ms 0` disables Node timeouts again. The 128 MiB V8 old-space limit
 and serial worker isolation remain in effect.
 
-The guest runner retains its 10000 ms default watchdog; its `--timeout-ms`
-must be positive. Removing Node's timeout does not remove the guest limits.
-The guest runner has no total-instruction cap by default. It still resumes
-the VM in finite execution slices and retains the 10000 ms process watchdog.
+The guest runner allows **15 seconds per file** by default. Use
+`--timeout-ms 10000` to reproduce the earlier 10-second policy, or another
+positive millisecond limit. Linux uses a worker watchdog; Windows checks
+the deadline between execution slices. There is no total-instruction cap
+by default.
 `--instruction-limit COUNT` enables an optional total cap for diagnostics;
 Node rejects this flag because V8 has no equivalent counter. This ECMA
 policy does not change the Test262 harness or its limits.

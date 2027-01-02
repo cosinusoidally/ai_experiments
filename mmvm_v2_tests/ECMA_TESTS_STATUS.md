@@ -1,5 +1,23 @@
 # Historical ECMA test bring-up
 
+## 2 January 2027 — Linux executable, 15-second guest watchdog
+
+VM source `4eac329`, matrix column `standalone_4eac329_15s_2027_01_02`.
+Full ECMA: **1239 pass / 9 fail (3 timeouts) / 85 skipped / zero unrun**.
+Process 464.80 s, user 435.27 s, system 23.96 s, peak RSS 265240 KiB.
+All 1333 filename verdicts compared against `standalone200_2027_01_01`:
+11 gains, no losses, no exclusion changes. Against the retained Node control:
+1205 common passes, 9 Node-only, 34 guest-only.
+
+All eleven gains exceeded the old deadline in this run: DST partitions 4–8
+(11.118–11.258 s), generated switch regress-444979 (10.790 s), dictionary
+partitions 1–5 (10.901–11.505 s). The earlier focused 10-second run passed
+dictionary 1, 2 and 4, but that margin did not hold here. This is a policy
+change, not evidence of eleven language fixes. DST partitions 1–3 still
+time out. Six other failures remain: legacy Date parsing, three casing
+tests, one Unicode identifier and constructor error wording. This receipt
+covers ECMA only; use `--timeout-ms 10000` for the previous policy.
+
 ## Candidate 200 snapshot, 2 January 2027 — identical passing set
 
 Full snapshot ECMA: **1228 pass / 20 known fail (14 watchdog timeouts) /

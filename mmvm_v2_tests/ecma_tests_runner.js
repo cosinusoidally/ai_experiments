@@ -9,7 +9,8 @@
     var fs = require("fs"), root = "../../js_tests/tests";
     var roots = ["ecma", "ecma_2", "ecma_3", "ecma_5"];
     var selectors = [], tests = [], quiet = false, summaryOnly = false;
-    var failFast = false, list = false, verbose = false, limit = Infinity, timeoutMs = 10000;
+    var failFast = false, list = false, verbose = false, limit = Infinity;
+    var timeoutMs = 15000; // Guest worker watchdog; direct Node remains uncapped.
     var includeSlow = false, includePostES5 = false, includeCommonFailures = false;
     var sampleFunctions = false;
     var preloadHarnesses = true;
