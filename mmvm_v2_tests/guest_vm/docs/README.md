@@ -41,8 +41,9 @@ Current source native interpreter contract: **201**. Standalone file format: **2
 These numbers describe executable compatibility, not language compliance.
 
 Contract 201 changes [constructor bytecode and object addition](compilation.md#constructor-diagnostics-and-addition).
-Rebuild the snapshot and executable together. The broad results below describe
-contract 200, not acceptance of 201.
+Rebuild the snapshot and executable together. See the [201 cycle](full-cycle-201.md)
+for the current results and the stale ECMA control mismatch. The following
+historical results describe contract 200.
 
 The contract 200 cleanup uses [heap-owned budget continuations](native-budget-continuations.md),
 [native return ownership](native-return-continuations.md),
@@ -63,7 +64,7 @@ pass. See the [completed validation ledger](full-cycle-200.md) for receipts,
 exact scope and CPU/RSS tradeoffs. This is not full language compliance or
 a universal performance improvement.
 
-The last completed cross-platform accepted batch is **200**. Contract **186**
+The last batch with automatic supervisor acceptance was **200**. Contract **186**
 remains its comparison baseline; see [the measured batch history](ecma-general-recovery.md)
 and [current validation scope](validation.md). Failed intermediate runs remain
 in the ECMA filename matrix and status

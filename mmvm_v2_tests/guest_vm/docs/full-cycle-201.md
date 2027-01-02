@@ -99,3 +99,26 @@ The input snapshot was moved away before Windows execution.
   observed. Local receipts: `artifacts/c201-wsh.result.json` and
   `artifacts/c201-wsh-pe.result.json`. These sample actual cscript
   processes rather than reporting only the Wine launcher.
+
+## Platform and integration results
+
+The serial platform queue completed successfully (local log
+`artifacts/c201-platform.log`).
+
+- Win32 under Wine: Test262 3292/3292, zero timeouts or unrun, 307.41 s.
+  Shell/ctypes passed. Loopback and all-interface node_web each passed
+  106 checks. Raw MSVCRT packaging passed no-clobber checks and matched
+  the Node-built PE byte-for-byte.
+- Clean mishmashvm bootstrap: Linux 236.695 s, Wine 244.704 s. Eight
+  outputs matched their expected hashes and each other. SHA-256 for
+  `tcc_boot3.o`: `b64ff3010f2de6eb50762169fc5309b66ef704924cfc21648e7b75f088af3365`.
+  Bounded SDL checks passed on Linux (0, 16) and Wine (2, 16), including
+  the test(16) i-key check.
+- 61 ELF/launch checks passed. Debug artifact builds, optimized and
+  -O0 GDB/objdump tests and the real kernel debugger under js_min and
+  the Linux executable passed.
+- JS-Interpreter: upstream and local optimized implementations each
+  passed four cases on Node and four on Linux ELF. The guest pre-execution
+  image round-tripped byte-identically in a fresh realm, SHA-256
+  `a4037fb494a662ad301bb72ec3d04d04fd082c5445fce1650f0760aa3a407bcc`.
+  This checks serialization, not execution of the nested implementation.

@@ -1,6 +1,15 @@
 # Validation scope and current limitations
 
-The current source contract is **200**. Its full executable ECMA preflight is
+The [contract 201 cycle](full-cycle-201.md) is complete. Both Linux paths
+agree on 1235 ECMA passes, five failures and 93 skips. The supervisor rejected
+the ECMA comparison against a pre-exclusion control. Comparing filenames
+under the approved exclusions shows one gain and no losses. Both Linux paths
+passed all 15 stock Octane groups; Linux and Wine passed Test262 3292/3292.
+See the ledger for builds, memory, application and integration checks.
+
+## Historical contract 200
+
+Its full executable ECMA preflight is
 **1228 pass / 20 known fail (14 watchdog timeouts) / 85 configured skips /
 zero unrun**, with all 1333 verdicts exactly matching accepted 186. Process
 cost is **426.68 s / 264968 KiB**. Node core, real-i386 kernel integration and
