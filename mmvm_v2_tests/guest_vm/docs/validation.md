@@ -8,10 +8,15 @@ bounded structural GC pass. Both Linux Test262 runs pass 3292/3292. The full
 snapshot and remaining executable selections accept all gates, including all
 fifteen stock Octane groups, bounded applications and byte-identical source
 rebuilds. Fourteen supplementary outcomes pass across both launchers, and
-fresh js_min builds the identical snapshot. Remaining platform/debug/application
-acceptance is in progress; no pending gate is implied
-to have passed. The [contract-200 ledger](full-cycle-200.md) records receipts,
-resource measurements and the outstanding checks.
+fresh js_min builds the identical snapshot. Microsoft cscript and Windows
+self-builds match; Node/cscript PE outputs match. Wine Test262, shell/network,
+raw CRT, clean Linux/Wine mishmashvm bootstrap/SDL, packaging/debug consumers
+and JS-Interpreter checks pass. The [completed contract-200 ledger](full-cycle-200.md)
+records receipts, scope and resource tradeoffs. Adjacent same-source builds
+show a 2.9% current-engine slowdown in one pair, not a build speedup; slower
+historical bootstrap comparisons and higher Typescript/Mandreel RSS are retained.
+
+## Intermediate cleanup candidates 191--199 (historical)
 
 The changes retain the metadata-ownership
 cleanup with bounded classification workspace and
@@ -37,7 +42,7 @@ skips**, zero unrun. Its Test262 passes **3292/3292** and fourteen stock
 Octane groups finish, but Mandreel loading is interrupted after 324 seconds.
 These failed results remain recorded; no focused pass overrides them.
 
-The last completed accepted batch is contract **186**. Its
+The preceding completed accepted batch is contract **186**. Its
 [general VM/parity report](ecma-general-recovery.md) records full Linux
 snapshot and executable ECMA runs, each with 1228 passes, 20 known failures,
 85 configured exclusions and no unrun: two gains and no lost contract-184
@@ -45,7 +50,8 @@ passes. Both Linux queues
 accept all stated gates, including all stock Octane groups and Test262.
 Five-host source-build identity, Microsoft cscript packaging, Wine Test262,
 debug consumers and clean Linux/Windows application bootstraps also complete
-for 186. Those results are not inherited by current-source candidates.
+for 186. Contract 200 is independently validated above; those historical
+results were not inherited by the intermediate candidates.
 
 ## Earlier completed cross-platform cycle, contract 184
 

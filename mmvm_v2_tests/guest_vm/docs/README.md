@@ -52,17 +52,17 @@ byte-identical source rebuild. Both complete Linux selections are accepted;
 the executable ECMA preflight is retained separately to avoid rerunning it.
 Node core, real-i386 kernel integration and fourteen supplementary outcomes
 including bounded structural GC pass. Fresh js_min also builds the identical
-snapshot. Remaining platform/debug/application acceptance is in progress; see the
-[current validation ledger](full-cycle-200.md) for completed and pending
-gates. These partial results do not establish full cross-platform acceptance.
+snapshot. Microsoft cscript and Windows self-builds also match, Node/cscript
+Windows executables are identical, Wine Test262 passes, and clean Linux/Wine
+mishmashvm bootstrap/SDL, packaging, debug consumers and JS-Interpreter checks
+pass. See the [completed validation ledger](full-cycle-200.md) for receipts,
+exact scope and CPU/RSS tradeoffs. This is not full language compliance or
+a universal performance improvement.
 
-The last completed cross-platform accepted batch is **186**: both Linux
-launchers, imported Test262 3292/3292, all fifteen stock Octane groups, core/GC,
-bounded demos/servers, five-host build identity including Microsoft cscript,
-packaging/debugger checks and clean Linux/Windows mishmashvm bootstrap/SDL
-checks. See [the measured batch history](ecma-general-recovery.md) and
-[current validation scope](validation.md). Its results are not inherited by
-200. Failed intermediate runs remain in the ECMA filename matrix and status
+The last completed cross-platform accepted batch is **200**. Contract **186**
+remains its comparison baseline; see [the measured batch history](ecma-general-recovery.md)
+and [current validation scope](validation.md). Failed intermediate runs remain
+in the ECMA filename matrix and status
 log rather than being replaced by focused passing observations.
 
 ## Earlier implementation milestones

@@ -11,8 +11,9 @@ input snapshot is absent throughout its run. The [current validation
 ledger](guest_vm/docs/full-cycle-200.md) records every score, wall time and
 RSS, including the historical 186 comparison and resource tradeoffs.
 Executable zlib scores 602, Typescript 1496, Mandreel 359 and RegExp 3.43.
-Both Linux source rebuilds are byte-identical. Cross-platform validation is
-still pending; Octane completion does not imply those gates have passed.
+Both Linux source rebuilds are byte-identical. Separate cross-platform,
+application and debug checks also complete; their receipts and resource
+qualifications are in the ledger, not inferred from Octane completion.
 
 2026-12-31, performance recovery, native contract 184:
 **15/15 full-stock groups pass on both Linux launchers**, in serial processes

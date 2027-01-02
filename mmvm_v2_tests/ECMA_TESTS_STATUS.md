@@ -7,7 +7,8 @@ Full snapshot ECMA: **1228 pass / 20 known fail (14 watchdog timeouts) /
 417174 ms. Column `snapshot200_2027_01_02` records all 1333 filename
 verdicts, identical to accepted 186 and the separately completed executable
 200 run. No watchdog, corpus or exclusion change. The full snapshot queue
-accepts all its selected gates; broader platform validation is still pending.
+accepts all its selected gates; separate platform/application/debug validation
+also completes on the same source.
 See the [contract-200 ledger](guest_vm/docs/full-cycle-200.md).
 
 ## Candidate 200 executable, 1 January 2027 — accepted filename parity restored
@@ -21,8 +22,9 @@ partition 6 in 9734 ms and the large JSON array in 8176 ms. The actual
 packaging input snapshot is absent throughout this executable preflight.
 
 Node parity is again 1194 common / 20 Node-only / 34 guest-only passes. This
-is passing-set recovery, not completed full-suite/platform acceptance; the
-remaining serial cycle is in progress on source through `75a43a2`.
+is passing-set recovery, not complete language compliance. The separate full
+suite/platform cycle subsequently completes on source through `75a43a2`;
+see the [contract-200 ledger](guest_vm/docs/full-cycle-200.md).
 
 ## Candidate 199 executable, 1 January 2027 — activation layout, one timeout remains
 

@@ -1,8 +1,10 @@
 # Contract 200 regression recovery: validation ledger
 
-Source through `75a43a2`, standalone format 2. Validation is **in progress**;
-pending entries below are not inherited from an earlier image. The previous
-completed cross-platform baseline is contract 186.
+Source through `75a43a2`, standalone format 2. Validation completed on
+2 January 2027. All listed functional gates complete on this image; no gate
+inherits acceptance from an earlier image. Contract 186 remains the previous
+cross-platform comparison baseline. No source changes were needed during
+this final acceptance cycle.
 
 The correction combines [prepared activation layout](activation-layout.md),
 [native return ownership](native-return-continuations.md), and
@@ -146,14 +148,101 @@ improved.
   swap **81148 KiB**, target swap zero, minimum host available **1780640 KiB**.
   Receipt: `artifacts/parity200-wsh-pe.result.json`. The actual PE packaging
   input is renamed away before executable-only Windows validation.
-- Windows self-build and runtime checks remain pending.
+- Windows genuine source self-build is byte-identical: **84.89 s**, user
+  83.75 s, system 0.52 s, GNU-time process RSS peak **229560 KiB**. This is
+  a process measurement, not an aggregate Wine RSS claim. Node, js_min,
+  Linux snapshot/executable, Microsoft cscript and Windows execution all
+  produce the same normal snapshot bytes.
+- Wine Test262: **3292 pass / zero fail, timeout or unrun**, **317.82 s /
+  206580 KiB**; harness 317249 ms, summed tests 289031 ms. Shell/ctypes
+  integration passes. HTTP passes **106 checks each** for explicit loopback
+  and default all-interface binding, 2.28/2.27 s. Raw MSVCRT packaging produces
+  the same PE bytes and rejects a second publication with errno 17, preserving
+  no-clobber behavior. Receipts: `artifacts/parity200-winself.*`,
+  `parity200-wine-test262.*`, `parity200-shell-win.log`,
+  `parity200-web-win{,-all}.log`, and `parity200-crt.log`.
 
-## Remaining acceptance work
+## Clean application and packaging checks
 
-- Clean Linux/Windows mishmashvm bootstraps and SDL input checks.
-- Packaging, optimized/O0 debug consumers, and JS-Interpreter checks.
-- Review current CPU/RSS/build measurements against controls before making
-  performance claims. Historical samples are not paired measurements.
+Clean bootstrap runs use the original mishmashvm tree. The helper moves only
+the eight designated generated outputs aside before each run, records all
+result hashes, and restores the substituted Windows SpiderMonkey shell.
+Neither application source nor external tests are changed.
+
+- Linux bootstrap passes in **255.649 s**; Windows/Wine in **266.184 s**.
+- All eight objects match the golden hashes and match one another across
+  platforms, including both `tcc_boot3.o` generations. Receipts:
+  `artifacts/parity200-mish-{linux,wine}/result.json` and retained `after/`
+  object copies. Windows shell restoration is verified.
+- Bounded Linux SDL tests 0 and 16 pass in **5.880 / 31.606 s**; Wine tests
+  2 and 16 pass in **22.690 / 31.820 s**. Test 16 includes `i`, continued
+  rendering and normal close. Both result files report success and no signal.
+  Receipts: `artifacts/parity200-sdl-{linux,wine}/result.json`.
+- ELF packaging/launch acceptance passes **61 checks**, including the real
+  available builder hosts. Receipt: `artifacts/parity200-elf-check.log`.
+
+The clean bootstrap wall samples are slower than historical 186:
+Linux 238.340 -> 255.649 s (+7.3%), Wine 243.023 -> 266.184 s (+9.5%).
+These are unpaired measurements and are not hidden by the faster executable
+source-build/Octane observations. Correct object identity is established;
+universal CPU parity is not.
+
+## Debug and JS-Interpreter acceptance
+
+- Fresh Node optimized/O0, debug/non-debug and renamed builds pass ten
+  artifact checks. `-g` leaves generated instructions unchanged for each
+  optimization policy; debug snapshots, sidecars and executables are identical
+  under renamed output paths. Damaged sidecars are rejected before publication;
+  missing-sidecar packaging and executable-only operation pass. This is the
+  normal Node build matrix, **not** an additional all-host debug-build matrix.
+  Receipt: `artifacts/parity200-debug/results.json`.
+- Real installed GDB/objdump consumer validation passes **22 checks / nine
+  runs**, including optimized/O0 source/locals, call-stack and frame-boundary
+  unwinding. Snapshot/sidecar inputs are absent during executable checks;
+  executables are not mutated. Receipt:
+  `artifacts/parity200-debug/exe-debug-acceptance.json`.
+- The JS kernel debugger passes under both existing js_min and the standalone
+  executable. Both decode real kernel functions, resolve source/symbols, and
+  interrupt and resume the bounded GC workload without pending signal delivery.
+  Receipts: `artifacts/parity200-kdbg-{jsmin,exe}.log`.
+- External default and local optimized JS-Interpreter each pass four bounded
+  cases on Node and four on the guest executable: **16/16 outcomes**. No
+  external implementation changes. Receipts:
+  `artifacts/parity200-jsinterp-{node,opt-node,guest,opt-guest}.log`.
+- Guest pre-execution self-image generation takes **20.42 s / 187520 KiB**;
+  fresh-realm restore and byte-identical reserialization take **28.41 s /
+  211164 KiB**. The image retains its known SHA-256:
+  `a4037fb494a662ad301bb72ec3d04d04fd082c5445fce1650f0760aa3a407bcc`.
+  This is guest self-image identity, not a claim that the separately documented
+  native-function-name differences against Node disappear. Receipts:
+  `artifacts/parity200-self-image-{build,verify}.{log,time}`.
+
+## Measurement review
+
+All functional gates are complete. A final adjacent control uses old contract
+196 and current contract 200 to compile the **same current sources**, in that
+order, serially. Both genuinely rebuild the identical current seed:
+
+- Old engine: **96.57 s**, user 95.93 s, system 0.29 s, **215920 KiB**.
+- Current engine: **99.35 s**, user 98.69 s, system 0.31 s, **215936 KiB**.
+- Current wall/CPU is about **2.9% slower** in this single pair; RSS is
+  effectively unchanged. It is not a measured build speedup, nor a comparison
+  of different builder-source workloads. Receipts:
+  `artifacts/parity200-build-control-{old,new}.{log,time}`; both snapshots
+  compare byte-for-byte with the seed. No fingerprint/cache shortcut is used.
+
+This control does not reproduce the much larger slowdown implied by comparing
+different historical source builds, but it also does not justify claiming zero
+CPU cost. Together with the slower unpaired mishmashvm samples and the higher
+Typescript/Mandreel peaks above, it qualifies the restored correctness claim.
+All fifteen full executable Octane scores are above the historical 186 scores,
+and js_min build time/RSS remains close to its historical sample. Those are
+separate workload measurements, not a universal performance guarantee.
+
+The source correction is committed in `75a43a2`, with supporting changes in
+`b767960` and `9463554`. Generated snapshots, executables, dumps and raw test
+logs remain ignored artifacts; only the design, matrix and reports are tracked.
+No heavy test/build process remains at handoff.
 
 The snapshot self-build is slower than the historical 186 snapshot sample
 (98.24 versus 83.09 s), despite lower peak RSS (199744 versus 238464 KiB).

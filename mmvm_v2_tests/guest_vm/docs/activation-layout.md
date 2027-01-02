@@ -1,6 +1,10 @@
 # Prepared activation layout
 
-Candidate native contract 199, 1 January 2027. Full acceptance is pending.
+Introduced in native contract 199, 1 January 2027. The full 199 ECMA run
+retains one watchdog regression; this layout remains in contract 200, whose
+[complete validation ledger](full-cycle-200.md) records restored filename
+parity and the separate broad checks. Do not attribute 200's acceptance to
+the unsuccessful 199 candidate.
 
 ## Purpose
 

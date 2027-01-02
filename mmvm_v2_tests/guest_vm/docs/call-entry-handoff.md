@@ -1,6 +1,8 @@
 # Call-entry handoff and kernel tail transfers
 
-Candidate contract 200, 1 January 2027. Full acceptance is pending.
+Native contract 200, 1 January 2027. The [complete validation
+ledger](full-cycle-200.md) records full Linux suite/benchmark, cross-platform
+build/application and debug acceptance on the final source.
 
 ## One frame-header commit
 
@@ -63,5 +65,7 @@ ranges retain the existing protocol. O0 keeps ordinary call lowering.
 The existing diagnostic tool gains `--cpu-time`, measured inside its worker
 using Linux/glibc `clock`, not the sleeping supervisor. It does not alter the
 acceptance runner, workload, budget or watchdog. Receipts use
-`artifacts/parity200-`. Full ECMA and remaining Linux/platform gates must be
-completed on the final source before acceptance.
+`artifacts/parity200-`. Subsequent full ECMA restores every accepted-186
+filename verdict without a timeout or scope change. The linked ledger
+separates these initial working-point measurements from the completed broad
+acceptance and its resource tradeoffs.

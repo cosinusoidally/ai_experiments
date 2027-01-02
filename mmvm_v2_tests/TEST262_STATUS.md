@@ -1,6 +1,6 @@
 # Test262 status
 
-## Contract 200, 2 January 2027 — both Linux launchers complete
+## Contract 200, 2 January 2027 — Linux and Wine complete
 
 - Source through `75a43a2`; snapshot SHA-256
   `2f56b131b159f882ae4e632ef5d114b069a5a0abcec718b3797d053b86591d3b`.
@@ -12,8 +12,14 @@
   0 unrun**, exit zero. Harness **290143 ms**, summed tests **264218 ms**,
   process wall **290.70 s**, peak RSS **202144 KiB**.
 - The complete snapshot acceptance queue finished with `accepted=true`.
-  Remaining executable and cross-platform checks are still running; these
-  Test262 results do not stand in for those separate gates.
+  The remaining executable selection subsequently accepts all selected gates.
+- Windows executable under Wine: **3292 pass / 0 fail / 0 timeout / 0 unrun**;
+  harness **317249 ms**, summed tests **289031 ms**, process **317.82 s**,
+  peak RSS **206580 KiB**. Its packaging input snapshot is absent. Receipt:
+  `artifacts/parity200-wine-test262.{log,time}`.
+- The separate application/debug acceptance also completes; see the
+  [full ledger](guest_vm/docs/full-cycle-200.md). These Test262 results alone
+  do not establish full ES5.1 compliance.
 - Receipt: `artifacts/parity200-snapshot-cycle/results.json` and
   `snapshot-test262.{log,time.json}` in that directory.
   Executable receipt: `artifacts/parity200-exe-cycle/exe-test262.{log,time.json}`.
