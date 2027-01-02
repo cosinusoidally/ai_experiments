@@ -1,5 +1,11 @@
 # Test262 status
 
+## Contract 201, 2 January 2027 — Linux
+
+- Source `d7ccd6c`; 3292 pass, zero failures, timeouts or unrun on each path.
+- Snapshot: 321.47 s, 231160 KiB peak RSS. Standalone executable with
+  its input snapshot removed: 311.66 s, 216420 KiB peak RSS.
+
 ## Contract 200, 2 January 2027 — Linux and Wine complete
 
 - Source through `75a43a2`; snapshot SHA-256

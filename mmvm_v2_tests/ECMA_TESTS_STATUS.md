@@ -1,10 +1,12 @@
 # Historical ECMA test bring-up
 
-## 2 January 2027 — contract 201, full Linux snapshot ECMA
+## 2 January 2027 — contract 201, full Linux snapshot and executable ECMA
 
 Source `d7ccd6c`, 15-second guest watchdog. **1235 pass / 5 fail /
-0 timeouts / 93 skipped / 0 unrun**. Process 331.51 s, peak RSS 250984 KiB.
-Matrix column `snapshot201_2027_01_02`. Against the prior 15-second run
+0 timeouts / 93 skipped / 0 unrun** on both paths. Snapshot: 331.51 s,
+250984 KiB peak RSS. Executable without its input snapshot: 325.25 s,
+250768 KiB. Matrix columns `snapshot201_2027_01_02` and
+`exe201_2027_01_02` match exactly. Against the prior 15-second run
 with the eight approved DST exclusions applied, the only changed result is
 `ecma_3/Exceptions/15.11.5.js` (FAIL to PASS). All 1333 filenames checked.
 The original supervisor control mistakenly retained the prior DST results;
