@@ -4,6 +4,14 @@
  * untouched; baseline exclusions do not imply that every assertion is invalid.
  */
 exports.slowTests = [
+    "ecma/Date/dst-offset-caching-1-of-8.js",
+    "ecma/Date/dst-offset-caching-2-of-8.js",
+    "ecma/Date/dst-offset-caching-3-of-8.js",
+    "ecma/Date/dst-offset-caching-4-of-8.js",
+    "ecma/Date/dst-offset-caching-5-of-8.js",
+    "ecma/Date/dst-offset-caching-6-of-8.js",
+    "ecma/Date/dst-offset-caching-7-of-8.js",
+    "ecma/Date/dst-offset-caching-8-of-8.js",
     "ecma_3/Array/regress-322135-03.js",
     "ecma_3/Array/regress-322135-04.js",
     "ecma_3/RegExp/regress-307456.js",

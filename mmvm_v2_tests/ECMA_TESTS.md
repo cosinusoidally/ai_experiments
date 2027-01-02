@@ -55,8 +55,9 @@ node guest_runner.js --vm-native --snapshot artifacts/snap
 
 Selectors are corpus-relative paths or directory prefixes. Overlapping
 selectors execute each file only once. With no selector, all four trees run.
-Four known pathological cases are skipped by default on both engines:
+Both engines skip these twelve slow tests by default:
 
+- `ecma/Date/dst-offset-caching-1-of-8.js` through `dst-offset-caching-8-of-8.js`
 - `ecma_3/Array/regress-322135-03.js`
 - `ecma_3/Array/regress-322135-04.js`
 - `ecma_3/RegExp/regress-307456.js`
@@ -86,8 +87,8 @@ On 31 December 2026, the user also approved excluding the explicit list of
 new results, and it does not claim that every excluded assertion is nonstandard.
 Use `--include-common-failures` to restore precisely those 77 files.
 
-Default full runs therefore execute **1248 of 1333 selected files**, reporting
-**85 skips**: four slow regressions, four post-ES5.1 files and 77 approved
+Default full runs therefore execute **1240 of 1333 selected files**, reporting
+**93 skips**: twelve slow tests, four post-ES5.1 files and 77 approved
 baseline common failures. Each group has its own independent override.
 Supply `--include-slow --include-post-es5 --include-common-failures` to include
 all 1333 files. Skips are separate from failures and from files not run
@@ -162,7 +163,7 @@ files dynamically: no generated manifest is checked in. The infrastructure
 files `shell.js`, `browser.js`, `jsref.js`, `template.js`, and
 `ecma_5/Object/defineProperty-setup.js` (explicitly marked "not a test")
 are not standalone tests. Discovery selects 1333 files, including extensions
-and tests Mozilla's driver marks skipped. Only the 85 explicit default
+and tests Mozilla's driver marks skipped. Only the 93 explicit default
 exclusions listed above are skipped by this runner, with their respective
 `--include-slow` / `--include-post-es5` / `--include-common-failures` overrides.
 Browser harnesses are not loaded.

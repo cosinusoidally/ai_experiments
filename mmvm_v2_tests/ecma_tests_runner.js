@@ -1,5 +1,5 @@
 /* External historical ES1--ES5.1 corpus. Run unchanged tests, including
- * extensions and historical expectations. Four pathological slow regressions
+ * extensions and historical expectations. Slow regressions and DST stress tests
  * require --include-slow; four post-ES5.1 Proxy/destructuring files require
  * --include-post-es5. Approved shared baseline failures require
  * --include-common-failures. Policies are shared with the direct Node control.

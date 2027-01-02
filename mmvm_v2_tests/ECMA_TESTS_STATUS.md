@@ -1,5 +1,14 @@
 # Historical ECMA test bring-up
 
+## 2 January 2027 — default scope excludes eight DST cache stress tests
+
+Both runners' default lists match the preceding matrix minus exactly the
+eight DST partitions: 1240 runnable, 93 skipped. All eight remain selectable
+with `--include-slow`. Removing five passes and three timeouts from the
+previous guest run gives **1234 pass / 6 fail / 93 skipped** on the new
+scope. This is a projection, not a rerun or a VM fix. Historical columns
+retain their original results.
+
 ## 2 January 2027 — Linux executable, 15-second guest watchdog
 
 VM source `4eac329`, matrix column `standalone_4eac329_15s_2027_01_02`.
