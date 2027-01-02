@@ -5,6 +5,10 @@ then-blocking failures remain history, not a competing current status table.
 Use [validation](guest_vm/docs/validation.md) for exact cross-suite/platform
 scope; a stock score is not a total-process speed ratio.
 
+2027-01-02, contract 201: **15/15 full-stock groups passed on each Linux
+launcher**. [Scores, process times and memory](guest_vm/docs/full-cycle-201.md#stock-octane)
+include RegExp, Mandreel and Typescript.
+
 2027-01-02, native contract 200: **15/15 full-stock groups pass on both
 Linux launchers**, serially, with the normal maximum heap. The executable
 input snapshot is absent throughout its run. The [current validation
