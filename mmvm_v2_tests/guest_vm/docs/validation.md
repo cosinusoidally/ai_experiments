@@ -4,8 +4,14 @@ The current source contract is **200**. Its full executable ECMA preflight is
 **1228 pass / 20 known fail (14 watchdog timeouts) / 85 configured skips /
 zero unrun**, with all 1333 verdicts exactly matching accepted 186. Process
 cost is **426.68 s / 264968 KiB**. Node core, real-i386 kernel integration and
-bounded structural GC pass. Full Linux/platform acceptance is in progress;
-no pending gate is implied to have passed.
+bounded structural GC pass. Both Linux Test262 runs pass 3292/3292. The full
+snapshot and remaining executable selections accept all gates, including all
+fifteen stock Octane groups, bounded applications and byte-identical source
+rebuilds. Fourteen supplementary outcomes pass across both launchers, and
+fresh js_min builds the identical snapshot. Remaining platform/debug/application
+acceptance is in progress; no pending gate is implied
+to have passed. The [contract-200 ledger](full-cycle-200.md) records receipts,
+resource measurements and the outstanding checks.
 
 The changes retain the metadata-ownership
 cleanup with bounded classification workspace and

@@ -75,19 +75,81 @@ is absent throughout. Receipts: `artifacts/parity200-ecma.{log,time}`.
 Against the retained Node control this is 1194 common passes, 20 Node-only
 passes and 34 guest-only passes. It is not full ES5.1 compliance.
 
-## Remaining acceptance work
+## Completed remaining Linux executable selection
 
 The executable Test262 gate has also completed: **3292 pass / zero fail,
 timeout or unrun**, process 290.70 s / 202144 KiB; harness 290143 ms and
 summed tests 264218 ms. Core, tokenizer, language, objects, GC, JSON and all
-eleven bounded application outcomes pass. The executable queue is now in
-Octane; its overall acceptance is not yet complete.
+eleven bounded application outcomes pass. Core takes 158.05 s / 268488 KiB.
+The selected queue finishes on 2 January at 10:30 UTC with `accepted=true`;
+receipt `artifacts/parity200-exe-cycle/results.json`. Its 26 gates exclude
+the separately completed full executable ECMA preflight above, deliberately
+avoiding a duplicate full run. The actual input snapshot was removed before
+the first executable gate.
 
-- Finish the separate executable queue, without unnecessarily repeating its
-  completed full ECMA preflight.
-- Supplementary programs and bounded structural GC through both launchers.
-- Fresh js_min, Microsoft cscript and Windows self-build identity and memory
-  measurements; Windows packaging and runtime checks.
+All fifteen stock groups pass. The following compares completed serial
+executable runs; the 186 samples are historical, not adjacent controls.
+Score is the stock overall group score, not a total-process speed ratio.
+
+| Group | Historical 186 score | Current 200 score | 200 wall seconds | 200 peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: |
+| Richards | 101 | 106 | 3.34 | 24320 |
+| DeltaBlue | 101 | 104 | 3.33 | 54912 |
+| Crypto | 192 | 193 | 23.16 | 37760 |
+| RayTrace | 235 | 246 | 11.26 | 59136 |
+| EarleyBoyer | 466 | 486 | 24.64 | 59136 |
+| RegExp | 3.22 | 3.43 | 481.10 | 59136 |
+| Splay | 568 | 620 | 4.85 | 295424 |
+| NavierStokes | 253 | 269 | 10.19 | 27904 |
+| PdfJS | 988 | 1078 | 19.35 | 97984 |
+| Mandreel | 341 | 359 | 116.46 | 383736 |
+| Gameboy | 845 | 964 | 14.50 | 57600 |
+| CodeLoad | 93.5 | 104 | 28.85 | 59136 |
+| Box2D | 375 | 444 | 13.09 | 59136 |
+| zlib | 573 | 602 | 254.23 | 60416 |
+| Typescript | 1239 | 1496 | 95.81 | 290748 |
+
+The executable's genuine source rebuild also matches the seed byte for byte:
+89.06 s / 216108 KiB, versus historical 186's 98.55 s / 239644 KiB.
+The snapshot sample above is slower, illustrating why these observations
+are not a paired build-speed claim. Mandreel RSS increases from historical
+377284 to 383736 KiB (1.7%); Typescript from 274076 to 290748 KiB (6.1%).
+Those changes are retained rather than describing every resource metric as
+improved.
+
+## Supplementary and build/platform progress
+
+- Supplementary validation is complete: **14/14 outcomes**, seven through
+  each launcher. Structural GC performs 30 audits over 169619 edges, with
+  425 property-index and 57 binding-index audits, 86 embedding collections,
+  maximum bump 515984 bytes under the unchanged 8-MiB cap. Raw FFI, frontend,
+  frontend compilation of net.js, native dependencies, demo8 I/O and three
+  multiplexed contexts pass. Actual input is deleted between launcher halves.
+  Receipt: `artifacts/parity200-extra/results.json`.
+- Fresh js_min source build is complete and byte-identical: **110.38 s**,
+  user 109.47 s, system 0.47 s, **280292 KiB** peak RSS. Historical 186 was
+  112.64 s / 280000 KiB; this is no material observed regression, not a
+  paired speedup. The existing binary uses the normal library path and is
+  not rebuilt. Receipts: `artifacts/parity200-jsmin.{log,time}`.
+- Microsoft cscript **5.7**, verified before use, builds the identical snapshot
+  from source in **628.010 s**. Actual main-process high-water RSS is
+  **1143760 KiB**; maximum aggregate RSS plus swap, including the conversion
+  helper, is **1164560 KiB**. Target swap is **zero**, the sustained-exchange
+  counter is zero, no guard fires, and minimum host available memory is
+  **805912 KiB**. Historical 186 source HWM/aggregate were 1135188/1155844
+  KiB: increases of 0.8%, not a substantial observed regression. Host-wide
+  cold-page swap-out is recorded separately; zero *host-wide* paging is not
+  claimed. Receipt: `artifacts/parity200-wsh.result.json`, with one-second
+  per-process samples and mappings retained beside it.
+- Node Windows packaging passes **17 structural checks**. Microsoft cscript
+  produces the identical PE bytes in **47.948 s**, maximum aggregate RSS plus
+  swap **81148 KiB**, target swap zero, minimum host available **1780640 KiB**.
+  Receipt: `artifacts/parity200-wsh-pe.result.json`. The actual PE packaging
+  input is renamed away before executable-only Windows validation.
+- Windows self-build and runtime checks remain pending.
+
+## Remaining acceptance work
+
 - Clean Linux/Windows mishmashvm bootstraps and SDL input checks.
 - Packaging, optimized/O0 debug consumers, and JS-Interpreter checks.
 - Review current CPU/RSS/build measurements against controls before making

@@ -46,9 +46,15 @@ The current cleanup uses [heap-owned budget continuations](native-budget-continu
 [common call-entry commit with safe kernel tail transfers](call-entry-handoff.md).
 The full executable ECMA preflight restores **1228 pass / 20 known fail /
 85 configured skips / zero unrun**, exactly matching every accepted-186
-filename status. Node core, real-i386 kernel integration and bounded structural
-GC also pass. The remaining Linux/platform acceptance cycle is in progress;
-these preflight results do not establish full acceptance.
+filename status. Both Linux launchers pass imported Test262 3292/3292,
+core, all bounded applications, all fifteen stock Octane groups and a
+byte-identical source rebuild. Both complete Linux selections are accepted;
+the executable ECMA preflight is retained separately to avoid rerunning it.
+Node core, real-i386 kernel integration and fourteen supplementary outcomes
+including bounded structural GC pass. Fresh js_min also builds the identical
+snapshot. Remaining platform/debug/application acceptance is in progress; see the
+[current validation ledger](full-cycle-200.md) for completed and pending
+gates. These partial results do not establish full cross-platform acceptance.
 
 The last completed cross-platform accepted batch is **186**: both Linux
 launchers, imported Test262 3292/3292, all fifteen stock Octane groups, core/GC,
