@@ -5643,10 +5643,10 @@
         return callable.callback(receiver, args, context || null);
     };
 
-    Runtime.prototype.construct = function (callable, args, context) {
+    Runtime.prototype.construct = function (callable, args, context, diagnostic) {
         this.assertOwned(callable);
         if (!callable || callable.guestType !== "function") {
-            throw new TypeError("value is not a constructor");
+            throw new TypeError(diagnostic || "value is not a constructor");
         }
         if (callable.callMode === "host") {
             throw new Error("external host constructor must be serviced by the embedder");

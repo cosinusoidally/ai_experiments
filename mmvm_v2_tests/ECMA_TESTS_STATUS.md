@@ -1,5 +1,12 @@
 # Historical ECMA test bring-up
 
+## Contract 201 — focused constructor checks
+
+The Linux executable passes all 17 ecma/FunctionObjects files and
+ecma_3/Exceptions/15.11.5.js (18/18). The latter previously failed on
+diagnostic wording. Direct shell concatenation of the caught TypeError
+also succeeds. This is one focused recovery, not a new full matrix run.
+
 ## 2 January 2027 — default scope excludes eight DST cache stress tests
 
 Both runners' default lists match the preceding matrix minus exactly the

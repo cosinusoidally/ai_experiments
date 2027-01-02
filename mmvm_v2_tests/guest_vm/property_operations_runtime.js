@@ -2,9 +2,10 @@
  * in the guest, never as bootstrap-host language support. Its captured
  * primitives cannot be replaced by later public prototype/global writes. */
 (function (root) {
-    var methods = ["PRIMITIVE", "KEY", "GET", "SET", "SET_STRICT", "DELETE", "DELETE_STRICT", "HAS", "TYPEOF"];
+    var methods = ["PRIMITIVE", "KEY", "GET", "SET", "SET_STRICT", "DELETE", "DELETE_STRICT", "HAS", "TYPEOF", "ADD"];
     var slots = {};
     for (var index = 0; index < methods.length; index++) slots[methods[index]] = index;
+    var dateHints = {LEFT: 1, RIGHT: 2};
     var source = [
         "(function (string, call, typeError) {",
         "  function primitive(value, stringHint) {",
@@ -38,10 +39,13 @@
         "      throw new typeError('right operand of in must be an object');",
         "    return key(value) in object;",
         "  }",
-        "  return {PRIMITIVE:primitive, KEY:key, GET:get, SET:set, SET_STRICT:setStrict, DELETE:remove, DELETE_STRICT:removeStrict, HAS:has, TYPEOF:typeOf};",
+        "  function add(left, right, hints) {",
+        "    return primitive(left, hints & " + dateHints.LEFT + ") + primitive(right, hints & " + dateHints.RIGHT + ");",
+        "  }",
+        "  return {PRIMITIVE:primitive, KEY:key, GET:get, SET:set, SET_STRICT:setStrict, DELETE:remove, DELETE_STRICT:removeStrict, HAS:has, TYPEOF:typeOf, ADD:add};",
         "})(__guestPropertyString, Function.prototype.call.bind(Function.prototype.call), TypeError);"
     ].join("\n");
-    var exports = {source: source, methods: methods, slots: slots};
+    var exports = {source: source, methods: methods, slots: slots, dateHints: dateHints};
     root.GuestVMPropertyOperationsRuntime = exports;
     if (typeof module !== "undefined" && module.exports) module.exports = exports;
 }(this));

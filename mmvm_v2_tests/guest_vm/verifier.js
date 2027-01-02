@@ -130,6 +130,11 @@
                 requireArgumentList(program, code[pc + 4], pc);
             } else if (opcode === op.CONSTRUCT) {
                 requireArgumentList(program, code[pc + 3], pc);
+                var message = code[pc + 4];
+                if (message < 0 || message >= constants.length || message !== (message | 0) ||
+                    typeof (pagedConstants ? constants.get(message) : constants[message]) !== "string") {
+                    throw new Error("invalid constructor diagnostic at bytecode " + pc);
+                }
             } else if (opcode === op.MAKE_REGEXP) {
                 if (code[pc + 2] < 0 || code[pc + 2] >= program.constants.length ||
                     code[pc + 3] < 0 || code[pc + 3] >= program.constants.length) {

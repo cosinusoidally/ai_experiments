@@ -1494,7 +1494,8 @@
             }
             var constructed = this.allocate();
             this.emit(op.CONSTRUCT, constructed, constructor,
-                      this.argumentListConstant(constructorValues));
+                      this.argumentListConstant(constructorValues),
+                      this.constant(constructorLabel(expression.callee) + " is not a constructor"));
             return constructed;
         }
         if (expression.type === "SequenceExpression") {
@@ -1503,6 +1504,18 @@
         }
         throw new Error("unsupported expression: " + expression.type);
     };
+
+    /* Describe statically named callees without re-reading a getter or
+     * evaluating a computed key while reporting a failed construction. */
+    function constructorLabel(node) {
+        var path = "";
+        while (node.type === "MemberExpression" && !node.computed &&
+               isLiteralExpression(node.property)) {
+            path = "." + literalExpressionValue(node.property) + path;
+            node = node.object;
+        }
+        return node.type === "Identifier" ? node.name + path : "value";
+    }
 
     Compiler.prototype.expressionWritesRegister = function (node, register) {
         if (!node || typeof node !== "object") return false;

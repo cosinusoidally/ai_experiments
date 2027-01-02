@@ -1098,7 +1098,7 @@
                             "native-fallback-construct");
                     }
                     var constructDestination = code[pc + 1];
-                    frame.pc = pc + 4;
+                    frame.pc = pc + op.WIDTHS[op.CONSTRUCT];
                     if (constructorValue && constructorValue.guestType === "function" &&
                         constructorValue.callMode === "host") {
                         if (this.runtime.forbidHostCalls) {
@@ -1145,7 +1145,7 @@
                         }
                     } else {
                         registers[constructDestination] = this.runtime.construct(
-                            constructorValue, args, frame.context);
+                            constructorValue, args, frame.context, constants[code[pc + 4]]);
                         if (!this.runtime.nativeInterpreter) {
                             this.runtime.gcSafePoint();
                         }

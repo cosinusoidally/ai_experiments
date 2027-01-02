@@ -9,6 +9,22 @@ This page explains the two pipelines first, followed by their storage policies
 and optimization constraints. [Self-hosting](self-hosting.md) explains how the
 compiler itself runs as guest code during a rebuild.
 
+## Constructor diagnostics and addition
+
+From native contract 201, CONSTRUCT has five words: opcode, destination,
+callee register, argument-list constant index and diagnostic string constant
+index. CALL also has five words but its argument list is last. The compiler
+uses an identifier or dotted identifier path for the diagnostic and falls
+back to “value” for other expressions. Reporting an error never re-evaluates
+the callee or its getters. Rebuild old images rather than mixing layouts.
+
+ADD retains the primitive and guarded built-in paths. When conversion needs
+guest methods, the private ADD continuation takes both original values and
+Date hint bits. It converts left before right, then adds the primitives.
+The left conversion can change the right object's methods, so a speculative
+conversion of the right operand cannot be reused here. Guest calls and
+exceptions use the ordinary frame machinery.
+
 ## Guest ES5.1 source to bytecode
 
 [`tokenizer.js`](../tokenizer.js) scans characters without regular expressions.

@@ -77,6 +77,17 @@
                 }
             }
             if (constructible === 0) {
+                /* Unsupported host calls and Number/String boxing still
+                 * need fallback, not a spurious constructor TypeError. */
+                if (intrinsicCallValid !== 0 && opcode === Bytecode.CONSTRUCT &&
+                        intrinsicId !== NativeIntrinsics.NUMBER_CONSTRUCTOR &&
+                        intrinsicId !== NativeIntrinsics.STRING_CONSTRUCTOR &&
+                        intrinsicId !== NativeIntrinsics.GUEST_BUILTIN && explicitTargetCell === 0) {
+                    if (raiseConstructorErrorKernel(heapBase, state, frame,
+                            valueCellAddress(0, registerAddress, callTargetIndex),
+                            stringSupport, bytecodeAddress, pc) !== 0)
+                        return INTRINSIC_RESULT_EXCEPTION_HANDLED;
+                }
                 intrinsicCallValid = 0;
                 setEngineCallRejectReason(
                     heapBase, state, CALL_REJECT_INTRINSIC_CALL_FORM);
@@ -327,6 +338,14 @@
         if (intrinsicId === NativeIntrinsics.ARRAY_TO_STRING && callReceiverIndex >= 0) {
             intrinsicHandled = arrayBuiltinStringKernel(heapBase, state, intrinsicTarget,
                 valueCellAddress(0, registerAddress, callReceiverIndex), stringSupport);
+        }
+        if (intrinsicId === NativeIntrinsics.OBJECT_VALUE_OF && callReceiverIndex >= 0) {
+            var valueReceiver = valueCellAddress(0, registerAddress, callReceiverIndex);
+            if (valueCellTag(0, valueReceiver) === RecordLayout.VALUE_TAG_REFERENCE &&
+                    objectReferenceIsObjectKernel(heapBase, valueCellReference(0, valueReceiver)) !== 0) {
+                copyValueCell(intrinsicTarget, valueReceiver);
+                intrinsicHandled = 1;
+            }
         }
         if (intrinsicId === NativeIntrinsics.OBJECT_TO_STRING && callReceiverIndex >= 0) {
             intrinsicHandled = objectToStringKernel(heapBase, intrinsicTarget,
@@ -662,7 +681,6 @@
                 RuntimeSupportLayout.FUNCTION_COMPILER);
             if (valueCellTag(0, functionCompilerCell) === RecordLayout.VALUE_TAG_REFERENCE) {
                 var functionCallerAdvance = FIVE_WORD_INSTRUCTION;
-                if (callOperation === CALL_OPERATION_CONSTRUCT) functionCallerAdvance = FOUR_WORD_INSTRUCTION;
                 var functionCompilerReceiver = engineScratchRightAddress(heapBase, state);
                 setValueCellUndefined(functionCompilerReceiver);
                 /* Call the compiler normally, even for new Function(...).

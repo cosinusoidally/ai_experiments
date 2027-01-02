@@ -107,9 +107,9 @@
         op.MULTIPLY, op.DIVIDE, op.REMAINDER, op.STRICT_EQUAL, op.EQUAL,
         op.LESS, op.LESS_EQUAL, op.GREATER, op.GREATER_EQUAL, op.BIT_AND,
         op.BIT_OR, op.BIT_XOR, op.SHIFT_LEFT, op.SHIFT_RIGHT,
-        op.SHIFT_UNSIGNED_RIGHT, op.MAKE_REGEXP, op.DELETE_PROPERTY, op.CONSTRUCT,
+        op.SHIFT_UNSIGNED_RIGHT, op.MAKE_REGEXP, op.DELETE_PROPERTY,
         op.ADD_INT32, op.SUBTRACT_INT32, op.PREPARE_PROPERTY_KEY, op.HAS_ENUMERATION_KEY]);
-    layout(5, 1, [op.CALL, op.CALL_EVAL]);
+    layout(5, 1, [op.CALL, op.CALL_EVAL, op.CONSTRUCT]);
 
     /* Explicit register reads. Constant indices, lexical slots, jump targets
      * and CALL argument-vector indices are not register operands. CALL and
@@ -397,7 +397,7 @@
             if (!width) return new PagedTable(true);
             /* Lists and CONST payloads are final operands in the schema. */
             if (opcode === op.CALL || opcode === op.CALL_EVAL || opcode === op.CONSTRUCT) {
-                argumentsOnly.set(code[pc + width - 1], 1);
+                argumentsOnly.set(code[pc + (opcode === op.CONSTRUCT ? 3 : 4)], 1);
             }
             pc += width;
         }

@@ -357,10 +357,9 @@
                              this.runtime.functionHomeContext(callable, null));
     };
 
-    ThreadedCompiler.prototype.construct = function (callable, args, context) {
+    ThreadedCompiler.prototype.construct = function (callable, args, context, diagnostic) {
         this.runtime.assertOwned(callable);
-        if (!callable) throw new TypeError("value is not a constructor");
-        if (callable.guestType === "bytecodeFunction") {
+        if (callable && callable.guestType === "bytecodeFunction") {
             /* Keep this binding distinct from the generated function's
              * `receiver` formal.  The Firefox 1 shell used by js_min.exe can
              * otherwise reuse the caller's activation slot across this
@@ -389,7 +388,7 @@
                 this.constructionReceivers.length = constructionIndex;
             }
         }
-        return this.runtime.construct(callable, args, context);
+        return this.runtime.construct(callable, args, context, diagnostic);
     };
 
     ThreadedCompiler.prototype.get = function (object, key) {
@@ -837,7 +836,7 @@
             }
         } else if (opcode === op.CONSTRUCT) {
             lines.push(rr(1) + "=hc.construct(" + rr(2) + "," +
-                       argumentSource(program.constants[c[pc + 3]]) + ",context);");
+                       argumentSource(program.constants[c[pc + 3]]) + ",context," + constant(4) + ");");
         } else if (opcode === op.MAKE_OBJECT) lines.push(rr(1) + "=runtime.makeObject();");
         else if (opcode === op.MAKE_ARRAY) {
             lines.push(rr(1) + "=runtime.makeArrayLiteral(" + c[pc + 2] + ");");

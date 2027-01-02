@@ -37,10 +37,14 @@ An existing js_min needs its library path set, not a rebuild.
 
 ## Current implementation and acceptance
 
-Current source native interpreter contract: **200**. Standalone file format: **2**.
+Current source native interpreter contract: **201**. Standalone file format: **2**.
 These numbers describe executable compatibility, not language compliance.
 
-The current cleanup uses [heap-owned budget continuations](native-budget-continuations.md),
+Contract 201 changes [constructor bytecode and object addition](compilation.md#constructor-diagnostics-and-addition).
+Rebuild the snapshot and executable together. The broad results below describe
+contract 200, not acceptance of 201.
+
+The contract 200 cleanup uses [heap-owned budget continuations](native-budget-continuations.md),
 [native return ownership](native-return-continuations.md),
 [prepared activation layouts](activation-layout.md), and a
 [common call-entry commit with safe kernel tail transfers](call-entry-handoff.md).

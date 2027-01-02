@@ -496,6 +496,7 @@
             TWO_WORD_INSTRUCTION: 2,
             THREE_WORD_INSTRUCTION: 3,
             FOUR_WORD_INSTRUCTION: 4,
+            FOURTH_OPERAND: 4,
             FIVE_WORD_INSTRUCTION: 5,
             VALUE_CELL_INT32: ValueCells.KernelConstants.VALUE_CELL_INT32,
             VALUE_TAG_UNDEFINED: ValueCells.Tags.UNDEFINED,
@@ -1429,7 +1430,6 @@
                 if (callerAdvance === 0) callerAdvance = FIVE_WORD_INSTRUCTION;
                 if (callOperation === CALL_OPERATION_CONSTRUCT) {
                     calleeFrameFlags = FRAME_FLAG_NATIVE_CONSTRUCT;
-                    if (explicitCallerAdvance === 0) callerAdvance = FOUR_WORD_INSTRUCTION;
                 }
                 /* Reuse needs no allocation planning for register-backed
                  * ordinary calls without an arguments object or boxing.
@@ -2132,7 +2132,6 @@
         setValueCellReference(descriptorCell, descriptors);
         var forwardedRegisters = vectorCellAddress(heapBase, values, 0);
         var advance = FIVE_WORD_INSTRUCTION;
-        if (operation === CALL_OPERATION_CONSTRUCT) advance = FOUR_WORD_INSTRUCTION;
         var entered = bytecodeCallKernel(heapBase, state, frame, functionCell,
             descriptorCell, operation, targetIndex, context, stringSupport,
             arrayPrototype, bytecodeAddress, forwardedRegisters, pc, pc,
@@ -2527,7 +2526,6 @@
         setValueCellFalse(mode);
         if (operation === CALL_OPERATION_CONSTRUCT) {
             setValueCellTrue(mode);
-            advance = FOUR_WORD_INSTRUCTION;
         }
         /* The legacy frame-PC-address argument is unused by the shared
          * call entry. Keep it empty, not another representation offset. */
@@ -3354,6 +3352,15 @@
         }
         return enterExceptionHandlerKernel(heapBase, state, frame, catchFrame,
             targetCell, preparedEnvironment);
+    }
+
+    function raiseConstructorErrorKernel(heapBase, state, frame, targetCell, stringSupport, code, pc) {
+        var constants = executionProgramConstantsKernel(heapBase, state, frameProgram(heapBase, frame));
+        if (constants === 0) return 0;
+        var index = load32(code + (pc + FOURTH_OPERAND) * WORD_BYTES);
+        var message = valueCellReference(0, vectorCellAddress(heapBase, constants, index));
+        return raiseErrorKernel(heapBase, state, frame, targetCell, message,
+            RuntimeSupportLayout.TYPE_ERROR_PROTOTYPE, stringSupport);
     }
 
     function raiseTypeErrorKernel(heapBase, state, frame, targetCell, stringSupport) {
@@ -10687,6 +10694,7 @@
             initializeErrorKernel: initializeErrorKernel,
             raiseErrorKernel: raiseErrorKernel,
             raiseTypeErrorKernel: raiseTypeErrorKernel,
+            raiseConstructorErrorKernel: raiseConstructorErrorKernel,
             errorConstructorKernel: errorConstructorKernel,
             allocateObjectKernel: allocateObjectKernel,
             allocateObjectWithPrototypeKernel:
@@ -11111,6 +11119,7 @@
                         SET_PROPERTY_CONST: Bytecode.WIDTHS[Bytecode.SET_PROPERTY_CONST]
                     },
                     PropertyOperation: PropertyOperations.slots,
+                    AdditionDateHint: PropertyOperations.dateHints,
                     PropertyInstructionResult: PropertyInstructionResult,
                     GlobalDeclarationResult: GlobalDeclarationResult,
                     OwnDataProbeResult: OwnDataProbeResult,

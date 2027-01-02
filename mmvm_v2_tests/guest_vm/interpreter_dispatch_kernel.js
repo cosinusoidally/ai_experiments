@@ -1207,13 +1207,14 @@
                     }
                     if (integerArithmetic === 0) {
                     if (opcode === Bytecode.ADD) {
+                        var additionNeedsGuest = 0;
                         if (arithmeticLeftTag === RecordLayout.VALUE_TAG_REFERENCE &&
                             recordType(heapBase, valueCellReference(0, arithmeticLeft)) !== RecordLayout.HEAP_TYPE_STRING) {
                             if (defaultAdditionPrimitiveKernel(heapBase, state,
                                 engineScratchLeftAddress(heapBase, state), arithmeticLeft, stringSupport) === 1) {
                                 arithmeticLeft = engineScratchLeftAddress(heapBase, state);
                                 arithmeticLeftTag = RecordLayout.VALUE_TAG_REFERENCE;
-                            }
+                            } else additionNeedsGuest = 1;
                         }
                         if (arithmeticRightTag === RecordLayout.VALUE_TAG_REFERENCE &&
                             recordType(heapBase, valueCellReference(0, arithmeticRight)) !== RecordLayout.HEAP_TYPE_STRING) {
@@ -1221,7 +1222,24 @@
                                 engineScratchRightAddress(heapBase, state), arithmeticRight, stringSupport) === 1) {
                                 arithmeticRight = engineScratchRightAddress(heapBase, state);
                                 arithmeticRightTag = RecordLayout.VALUE_TAG_REFERENCE;
-                            }
+                            } else additionNeedsGuest = 1;
+                        }
+                        if (additionNeedsGuest !== 0) {
+                            /* Restart from both original operands: a left conversion
+                             * can change the right operand's conversion methods. */
+                            var leftInput = bytecodeRegisterCellAddress(0, registerAddress, arithmeticLeftOperand);
+                            var rightInput = bytecodeRegisterCellAddress(0, registerAddress, arithmeticRightOperand);
+                            var dateHints = 0;
+                            if (objectClassIndexKernel(heapBase, leftInput, stringSupport) === OBJECT_CLASS_DATE)
+                                dateHints = AdditionDateHint.LEFT;
+                            if (objectClassIndexKernel(heapBase, rightInput, stringSupport) === OBJECT_CLASS_DATE)
+                                dateHints = dateHints | AdditionDateHint.RIGHT;
+                            var hintsCell = engineScratchLeftAddress(heapBase, state);
+                            setValueCellInt32(hintsCell, dateHints);
+                            if (enterPropertyOperationKernel(heapBase, state, frame, pc, PropertyOperation.ADD,
+                                    arithmeticTarget, leftInput, rightInput, hintsCell, stringSupport, arrayPrototype) === 0)
+                                return unsupportedExitKernel(heapBase, state, frame, pc, opcode, initialBudget - budget);
+                            return resumeEnteredPropertyFrameKernel(heapBase, state, initialBudget - budget);
                         }
                     }
                     var stringConcatenation = 0;
@@ -2700,7 +2718,11 @@
                 if (callableValueValid === 0) {
                     var invalidCallTarget = registerAddress +
                         callTargetIndex * RecordLayout.VALUE_CELL_BYTES;
-                    var invalidCallRaised = raiseTypeErrorKernel(
+                    var invalidCallRaised = 0;
+                    if (opcode === Bytecode.CONSTRUCT) {
+                        invalidCallRaised = raiseConstructorErrorKernel(heapBase, state, frame,
+                            invalidCallTarget, stringSupport, bytecodeAddress, pc);
+                    } else invalidCallRaised = raiseTypeErrorKernel(
                         heapBase, state, frame, invalidCallTarget, stringSupport);
                     if (invalidCallRaised === 0) {
                         return unsupportedDiagnosticExitKernel(
@@ -2760,8 +2782,6 @@
                                INTRINSIC_RESULT_COMPLETE) {
                         return unsupportedDiagnosticExitKernel(
                             heapBase, state, frame, pc, opcode, (initialBudget - budget));
-                    } else if (callOperation === CALL_OPERATION_CONSTRUCT) {
-                        pc = pc + FOUR_WORD_INSTRUCTION;
                     } else pc = pc + FIVE_WORD_INSTRUCTION;
                 }
                 if (callFrameEntered === 1) {
