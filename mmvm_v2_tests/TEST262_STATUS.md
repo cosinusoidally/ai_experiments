@@ -1,5 +1,23 @@
 # Test262 status
 
+## Contract 200, 2 January 2027 — both Linux launchers complete
+
+- Source through `75a43a2`; snapshot SHA-256
+  `2f56b131b159f882ae4e632ef5d114b069a5a0abcec718b3797d053b86591d3b`.
+- Snapshot: **3292 pass / 0 fail / 0 timeout / 0 unrun**, exit zero.
+  Harness **293322 ms**, summed tests **266442 ms**, process wall
+  **293.90 s**, peak RSS **217156 KiB**. Corpus, limits and strict policy
+  are unchanged.
+- Executable, input snapshot absent: **3292 pass / 0 fail / 0 timeout /
+  0 unrun**, exit zero. Harness **290143 ms**, summed tests **264218 ms**,
+  process wall **290.70 s**, peak RSS **202144 KiB**.
+- The complete snapshot acceptance queue finished with `accepted=true`.
+  Remaining executable and cross-platform checks are still running; these
+  Test262 results do not stand in for those separate gates.
+- Receipt: `artifacts/parity200-snapshot-cycle/results.json` and
+  `snapshot-test262.{log,time.json}` in that directory.
+  Executable receipt: `artifacts/parity200-exe-cycle/exe-test262.{log,time.json}`.
+
 ## Paged-metadata candidate 194, 1 January 2027, both Linux launchers
 
 - Source through `70d6be1`, snapshot SHA-256

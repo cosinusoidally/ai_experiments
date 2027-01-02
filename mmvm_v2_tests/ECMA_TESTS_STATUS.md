@@ -1,5 +1,15 @@
 # Historical ECMA test bring-up
 
+## Candidate 200 snapshot, 2 January 2027 — identical passing set
+
+Full snapshot ECMA: **1228 pass / 20 known fail (14 watchdog timeouts) /
+85 configured skips / zero unrun**, **417.49 s / 264980 KiB**; harness
+417174 ms. Column `snapshot200_2027_01_02` records all 1333 filename
+verdicts, identical to accepted 186 and the separately completed executable
+200 run. No watchdog, corpus or exclusion change. The full snapshot queue
+accepts all its selected gates; broader platform validation is still pending.
+See the [contract-200 ledger](guest_vm/docs/full-cycle-200.md).
+
 ## Candidate 200 executable, 1 January 2027 — accepted filename parity restored
 
 Full executable ECMA: **1228 pass / 20 known fail (14 watchdog timeouts) /
