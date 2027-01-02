@@ -607,22 +607,22 @@
             return;
         }
         if (statement.type === "IfStatement") {
-            var condition = this.compileExpression(statement.test);
-            var falseJump = this.emit(op.JUMP_IF_FALSE, condition, 0);
+            var falseExits = [];
+            this.compileCondition(statement.test, falseExits);
             this.compileIfBranch(statement.consequent);
+            var endJump = statement.alternate ? this.emit(op.JUMP, 0) : -1;
+            for (var exit = 0; exit < falseExits.length; exit++) {
+                this.patch(falseExits[exit], this.code.length);
+            }
             if (statement.alternate) {
-                var endJump = this.emit(op.JUMP, 0);
-                this.patch(falseJump + 2, this.code.length);
                 this.compileIfBranch(statement.alternate);
                 this.patch(endJump + 1, this.code.length);
-            } else {
-                this.patch(falseJump + 2, this.code.length);
             }
             return;
         }
         if (statement.type === "WhileStatement") {
             var whileStart = this.code.length;
-            condition = this.compileExpression(statement.test);
+            var condition = this.compileExpression(statement.test);
             var whileEnd = this.emit(op.JUMP_IF_FALSE, condition, 0);
             var whileBreaks = this.makeJumpTarget(-1);
             var whileContinues = this.makeJumpTarget(whileStart);
@@ -924,6 +924,19 @@
             var value = this.compileExpression(statement.expression);
             this.emit(op.MOVE, this.completionRegister, value);
         } else this.compileOrdinaryStatement(statement);
+    };
+
+    /* In a condition only truthiness is observable. Branch directly from
+     * each conjunct to the shared false destination, without producing and
+     * retesting an intermediate value. Value contexts keep normal &&. */
+    Compiler.prototype.compileCondition = function (expression, falseExits) {
+        if (expression.type === "BinaryExpression" && expression.operator === "&&") {
+            this.compileCondition(expression.left, falseExits);
+            this.compileCondition(expression.right, falseExits);
+            return;
+        }
+        var condition = this.compileExpression(expression);
+        falseExits.push(this.emit(op.JUMP_IF_FALSE, condition, 0) + 2);
     };
 
     Compiler.prototype.emitBinary = function (operator, target, left, right) {

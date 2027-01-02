@@ -5912,12 +5912,11 @@
                 this.programObjects[index] = null;
                 this.programAddresses[index] = 0;
                 this.freeProgramMetadataIndices.push(index);
-            } else if (address && this.programMetadata["$" + address]) {
-                liveMetadata["$" + address] =
-                    this.programMetadata["$" + address];
             }
             index++;
         }
+        /* The address table also contains programs without a portable slot.
+         * Filter it once here; the slot walk only retires dead handles. */
         var key;
         for (key in this.programMetadata) {
             if (own(this.programMetadata, key)) {
